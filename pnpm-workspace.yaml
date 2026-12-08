@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+  - db
+  - evals
+  - scripts
+
+allowBuilds:
+  esbuild: true
+
+# Added by pnpm 11: these approved pins are younger than pnpm's default minimum release age.
+minimumReleaseAgeExclude:
+  - hono@4.13.24
+  - vite@8.4.2

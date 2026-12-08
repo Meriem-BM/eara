@@ -1,0 +1,14 @@
+import type { SystemStore, SystemTx } from '@eara/core/system-store';
+import type { Database } from './db.ts';
+import { runInSystemScope } from './scope.ts';
+
+/**
+ * SystemStore over the memory_worker connection. Its own entry point
+ * (`@eara/storage/system`) so dependency-cruiser can limit who wires it up.
+ */
+export function createPgSystemStore(workerDb: Database): SystemStore {
+  return {
+    withSystemScope: <T>(workspaceId: string, fn: (tx: SystemTx) => Promise<T>) =>
+      runInSystemScope(workerDb, workspaceId, () => fn({ workspaceId })),
+  };
+}

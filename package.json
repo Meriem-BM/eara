@@ -1,0 +1,38 @@
+{
+  "name": "eara",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@eara/api",
+    "build": "turbo run build",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "typecheck": "turbo run typecheck",
+    "lint": "biome check . && depcruise apps packages db evals scripts --config .dependency-cruiser.cjs",
+    "format": "biome format --write .",
+    "db:migrate": "pnpm --filter @eara/db run migrate",
+    "db:migrate:down": "pnpm --filter @eara/db run migrate:down",
+    "db:types": "node --env-file-if-exists=.env node_modules/kysely-codegen/dist/cli/bin.js --dialect postgres --url 'env(DATABASE_ADMIN_URL)' --exclude-pattern 'public.kysely_migration*' --out-file packages/storage/src/generated/db.ts && biome format --write packages/storage/src/generated/db.ts",
+    "db:seed": "pnpm --filter @eara/db run seed",
+    "evals": "pnpm --filter @eara/evals run evals",
+    "evals:leak": "pnpm --filter @eara/evals run leak-gate",
+    "cli": "pnpm --filter @eara/scripts run cli",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm evals:leak"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "24.19.4",
+    "dependency-cruiser": "18.9.0",
+    "kysely-codegen": "0.20.0",
+    "tsx": "4.23.15",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@eara/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./system-store": {
+      "development": "./src/ports/system-store.ts",
+      "types": "./src/ports/system-store.ts",
+      "default": "./dist/ports/system-store.js"
+    },
+    "./testing": {
+      "development": "./src/testing/index.ts",
+      "types": "./src/testing/index.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

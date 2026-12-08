@@ -1,0 +1,199 @@
+// Layer rules from AGENTS.md "Layers and borders". Don't loosen a rule to make a
+// change fit; change the design instead.
+//
+// Workspace packages resolve (through pnpm symlinks and the "development" export
+// condition) to their real paths, e.g. `@eara/core` -> packages/core/src/index.ts,
+// so the rules below are written against repo paths.
+
+const CORE = '^packages/core/';
+const MEMORY = '^packages/memory/';
+const STORAGE = '^packages/storage/';
+const LLM = '^packages/llm/';
+const APPS = '^apps/';
+const NPM = 'node_modules/';
+
+/**
+ * Any npm package except the listed ones. pnpm's real path ends in
+ * `.pnpm/<pkg>@<v>/node_modules/<pkg>/...`, so matching `node_modules/<pkg>/` is enough.
+ */
+const npmExcept = (...names) => ({
+  path: NPM,
+  pathNot: names.map((name) => `node_modules/${name}/`),
+});
+
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    // ---- core: zod only, no I/O ------------------------------------------
+    {
+      name: 'core-imports-nothing-internal',
+      severity: 'error',
+      from: { path: CORE },
+      to: { path: [MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
+    },
+    {
+      name: 'core-only-zod',
+      comment: 'core may import zod and nothing else from npm; tests may also use vitest.',
+      severity: 'error',
+      from: { path: CORE, pathNot: '\\.test\\.ts$' },
+      to: npmExcept('zod'),
+    },
+    {
+      name: 'core-tests-only-zod-and-vitest',
+      severity: 'error',
+      from: { path: `${CORE}.*\\.test\\.ts$` },
+      to: npmExcept('zod', 'vitest', '@vitest/[^/]+'),
+    },
+    {
+      name: 'core-no-io',
+      comment: 'core is pure: no Node built-ins (fs, net, crypto, ...).',
+      severity: 'error',
+      from: { path: CORE, pathNot: '\\.test\\.ts$' },
+      to: { dependencyTypes: ['core'] },
+    },
+
+    // ---- memory: core only -------------------------------------------------
+    {
+      name: 'memory-only-core',
+      severity: 'error',
+      from: { path: MEMORY },
+      to: { path: [STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
+    },
+    {
+      name: 'memory-no-vendor',
+      comment: 'No pg, kysely, ai or vendor SDKs in memory. Tests may use vitest.',
+      severity: 'error',
+      from: { path: MEMORY },
+      to: npmExcept('vitest', '@vitest/[^/]+'),
+    },
+
+    // ---- storage: core, kysely, pg -----------------------------------------
+    {
+      name: 'storage-no-memory-llm-apps',
+      severity: 'error',
+      from: { path: STORAGE },
+      to: { path: [MEMORY, LLM, APPS] },
+    },
+    {
+      name: 'storage-only-kysely-pg',
+      severity: 'error',
+      from: { path: STORAGE, pathNot: '^packages/storage/test/' },
+      to: npmExcept('kysely', 'pg', 'pg-[^/]+'),
+    },
+
+    // ---- llm: core, ai, provider SDKs ---------------------------------------
+    {
+      name: 'llm-no-memory-storage-apps',
+      severity: 'error',
+      from: { path: LLM },
+      to: { path: [MEMORY, STORAGE, APPS] },
+    },
+    {
+      name: 'llm-no-db-drivers',
+      severity: 'error',
+      from: { path: LLM },
+      to: npmExcept('ai', '@ai-sdk/[^/]+', 'zod', 'vitest', '@vitest/[^/]+'),
+    },
+
+    // ---- apps: not each other ----------------------------------------------
+    {
+      name: 'apps-not-each-other',
+      severity: 'error',
+      from: { path: '^apps/([^/]+)/' },
+      to: { path: '^apps/', pathNot: '^apps/$1/' },
+    },
+
+    // ---- public APIs only --------------------------------------------------
+    {
+      name: 'no-package-internals',
+      comment:
+        'Import another package through its entry points (@eara/x, or a subpath it exports), never its src files.',
+      severity: 'error',
+      from: { path: '^(packages|apps)/([^/]+)/' },
+      to: {
+        path: '^packages/([^/]+)/src/',
+        pathNot: [
+          '^packages/$2/',
+          '^packages/[^/]+/src/index\\.ts$',
+          '^packages/core/src/testing/index\\.ts$',
+          '^packages/core/src/ports/system-store\\.ts$',
+          '^packages/storage/src/system\\.ts$',
+        ],
+      },
+    },
+    {
+      name: 'generated-only-in-storage',
+      severity: 'error',
+      from: { pathNot: STORAGE },
+      to: { path: '^packages/storage/src/generated/' },
+    },
+
+    // ---- system scope ------------------------------------------------------
+    {
+      name: 'system-store-only-from-write-path',
+      comment:
+        'withSystemScope sees every audience in a workspace: only the memory write path may use it (SPEC §7.3).',
+      severity: 'error',
+      from: {
+        pathNot: ['^packages/memory/src/write/', '^packages/core/src/', '^packages/storage/src/'],
+      },
+      to: { path: '^packages/core/src/ports/system-store\\.ts$' },
+    },
+    {
+      name: 'system-store-wired-only-in-composition-root',
+      severity: 'error',
+      from: { pathNot: ['^packages/storage/', '^apps/[^/]+/src/main\\.ts$'] },
+      to: { path: '^packages/storage/src/system\\.ts$' },
+    },
+    {
+      name: 'testing-fakes-only-in-tests',
+      comment: 'core/testing is for tests and evals, never for production code.',
+      severity: 'error',
+      from: {
+        path: '^(packages|apps)/',
+        pathNot: [
+          '\\.test\\.ts$',
+          '^packages/[^/]+/test/',
+          '^apps/[^/]+/test/',
+          '^packages/core/src/testing/',
+        ],
+      },
+      to: { path: '^packages/core/src/testing/' },
+    },
+
+    // ---- hygiene -----------------------------------------------------------
+    {
+      name: 'no-circular',
+      severity: 'error',
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: 'not-to-unresolvable',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true },
+    },
+    {
+      name: 'no-undeclared-npm',
+      comment: "Every npm import must be in the importing package's package.json.",
+      severity: 'error',
+      from: {},
+      to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
+    },
+  ],
+  options: {
+    doNotFollow: { path: NPM },
+    // Only dist is excluded: excluding node_modules would hide npm deps from the rules.
+    exclude: { path: '(^|/)dist/' },
+    tsPreCompilationDeps: true,
+    combinedDependencies: false,
+    tsConfig: { fileName: 'tsconfig.base.json' },
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['development', 'types', 'import', 'node', 'default'],
+      extensions: ['.ts', '.js', '.json'],
+      mainFields: ['module', 'main', 'types'],
+    },
+  },
+};

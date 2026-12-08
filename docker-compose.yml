@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    # Credentials come from .env (Compose reads it automatically). `:?` stops
+    # `docker compose up` with a clear message if one is missing.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      # Defaults to 54320, not 5432, so it doesn't collide with other local Postgres instances.
+      - "127.0.0.1:${POSTGRES_PORT:-54320}:5432"
+    volumes:
+      - eara-pg:/var/lib/postgresql/data
+    healthcheck:
+      # $$ = read the container's own env at check time, not .env at compose time.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  eara-pg:

@@ -1,0 +1,19 @@
+{
+  "name": "@eara/db",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "tsx --env-file-if-exists=../.env migrate.ts",
+    "seed": "tsx --env-file-if-exists=../.env seed/index.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "migrate:down": "tsx --env-file-if-exists=../.env migrate.ts down"
+  },
+  "dependencies": {
+    "kysely": "0.29.9",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@eara/evals",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "evals": "tsx --conditions=development --env-file-if-exists=../.env src/run.ts",
+    "leak-gate": "tsx --conditions=development --env-file-if-exists=../.env src/leak-gate.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@eara/core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

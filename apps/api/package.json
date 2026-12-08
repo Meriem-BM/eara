@@ -1,0 +1,19 @@
+{
+  "name": "@eara/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@eara/core": "workspace:*",
+    "@eara/memory": "workspace:*",
+    "@eara/storage": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.24",
+    "zod": "4.6.7"
+  }
+}

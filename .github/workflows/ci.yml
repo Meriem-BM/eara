@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: eara
+          POSTGRES_PASSWORD: eara_ci
+          POSTGRES_DB: eara
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eara -d eara"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    env:
+      NODE_ENV: test
+      DATABASE_ADMIN_URL: postgres://eara:eara_ci@localhost:5432/eara
+      DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/eara
+      DATABASE_WORKER_URL: postgres://memory_worker:memory_worker_ci@localhost:5432/eara
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Gate 4: migrations apply cleanly on an empty database...
+      - name: Migrate empty database
+        run: pnpm db:migrate
+
+      - name: Migrations are idempotent
+        run: pnpm db:migrate
+
+      # ...and the generated Kysely types match the schema.
+      - name: Generated types are up to date
+        run: |
+          pnpm db:types
+          git diff --exit-code -- packages/storage/src/generated/
+
+      # Gates 1, 2, 3 and 5: typecheck, lint, unit + integration tests, eval leak gate.
+      - run: pnpm check
+
+      - run: pnpm build
