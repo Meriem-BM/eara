@@ -78,7 +78,7 @@ module.exports = {
       name: 'storage-only-kysely-pg',
       severity: 'error',
       from: { path: STORAGE, pathNot: '^packages/storage/test/' },
-      to: npmExcept('kysely', 'pg', 'pg-[^/]+'),
+      to: npmExcept('kysely', 'pg', 'pg-[^/]+', 'pgvector'),
     },
 
     // ---- llm: core, ai, provider SDKs ---------------------------------------

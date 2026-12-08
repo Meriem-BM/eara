@@ -91,7 +91,7 @@ apps/api  ──►  memory  ──►  core  ◄──  storage
 |---|---|---|
 | `core` | `zod` only | anything internal, any I/O library |
 | `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
-| `storage` | `core`, `kysely`, `pg` | `memory`, `llm`, apps |
+| `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
 | `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, apps |
 | `apps/*` | everything | other apps |
 
