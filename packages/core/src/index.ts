@@ -4,6 +4,7 @@ export {
   Episode,
   EpisodeMeta,
   EpisodeTurn,
+  IdentityKind,
   Person,
   Scope,
   Thread,
@@ -23,6 +24,7 @@ export {
 export {
   AnswerInput,
   AnswerOutput,
+  ExtractedEntity,
   ExtractedRecord,
   ExtractionInput,
   ExtractionOutput,
@@ -31,6 +33,21 @@ export {
   ResolveOutput,
   RetrievedItem,
 } from './domain/model-io.ts';
+export type {
+  CandidateQuery,
+  EntityMatch,
+  NewContact,
+  NewEdge,
+  NewEntity,
+  NewEpisode,
+  NewIdentity,
+  NewRecord,
+  NewRecordSource,
+  NewThread,
+  PersonMatch,
+  RecordWithSources,
+  SourceLocation,
+} from './domain/write.ts';
 export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
 export type { MemoryStore, ScopedTx } from './ports/memory-store.ts';
 export {

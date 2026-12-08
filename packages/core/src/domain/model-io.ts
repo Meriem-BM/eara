@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MemoryRecord, RecordKind } from './memory.ts';
+import { EntityKind, MemoryRecord, RecordKind } from './memory.ts';
 
 // Inputs and outputs of the model-backed ports. Outputs are what every adapter
 // must parse model responses into (SPEC §5.2 step 6, step 8; §6 steps 1 and 5).
@@ -14,14 +14,22 @@ export const ExtractionInput = z.object({
 });
 export type ExtractionInput = z.infer<typeof ExtractionInput>;
 
+/** A project, client, product, ... mentioned by a record. The kind is needed to create it. */
+export const ExtractedEntity = z.object({
+  name: z.string().min(1),
+  kind: EntityKind,
+});
+export type ExtractedEntity = z.infer<typeof ExtractedEntity>;
+
 export const ExtractedRecord = z.object({
   kind: RecordKind,
   content: z.string().min(1),
   /** Must be an exact substring of the episode text; checked in code. */
   quote: z.string().min(1),
   speaker: z.string().min(1),
+  /** A speaker name, or 'group' for an agreed position. */
   heldBy: z.string().min(1),
-  entities: z.array(z.string().min(1)),
+  entities: z.array(ExtractedEntity),
   dueDate: z.iso.date().optional(),
   validFrom: z.iso.datetime({ offset: true }).optional(),
   confidence: z.number().min(0).max(1),

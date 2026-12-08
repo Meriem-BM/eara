@@ -17,6 +17,17 @@ export const ChannelKind = z.enum([
 ]);
 export type ChannelKind = z.infer<typeof ChannelKind>;
 
+export const IdentityKind = z.enum([
+  'email',
+  'phone',
+  'telegram',
+  'whatsapp',
+  'meeting_name',
+  'voiceprint',
+  'slack',
+]);
+export type IdentityKind = z.infer<typeof IdentityKind>;
+
 export const Person = z.object({
   id: z.uuid(),
   workspaceId: z.uuid(),

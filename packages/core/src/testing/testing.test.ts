@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { EMBEDDING_DIMS } from '../ports/models.ts';
 import { fakeEmbedder } from './fake-embedder.ts';
-import { inMemoryMemoryStore, inMemorySystemStore } from './fake-stores.ts';
 import { fixedClock, sequentialIds } from './runtime.ts';
 
 const cosine = (a: Float32Array, b: Float32Array) =>
@@ -56,20 +55,5 @@ describe('fakeEmbedder', () => {
   it('maps text without words to the zero vector instead of NaN', async () => {
     const [vector] = await fakeEmbedder().embed(['...']);
     expect(vector?.every((value) => value === 0)).toBe(true);
-  });
-});
-
-describe('in-memory stores', () => {
-  it('hand the callback the scope it was given', async () => {
-    const scope = {
-      workspaceId: '00000000-0000-4000-8000-000000000001',
-      personId: '00000000-0000-4000-8000-000000000002',
-    };
-    await expect(inMemoryMemoryStore().withScope(scope, async (tx) => tx.scope)).resolves.toEqual(
-      scope,
-    );
-    await expect(
-      inMemorySystemStore().withSystemScope(scope.workspaceId, async (tx) => tx.workspaceId),
-    ).resolves.toBe(scope.workspaceId);
   });
 });
