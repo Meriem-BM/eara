@@ -1,6 +1,7 @@
 import type { SystemStore, SystemTx } from '@eara/core/system-store';
 import type { Database } from './db.ts';
 import { runInSystemScope } from './scope.ts';
+import { pgSystemTx } from './system-tx/index.ts';
 
 /**
  * SystemStore over the memory_worker connection. Its own entry point
@@ -9,6 +10,6 @@ import { runInSystemScope } from './scope.ts';
 export function createPgSystemStore(workerDb: Database): SystemStore {
   return {
     withSystemScope: <T>(workspaceId: string, fn: (tx: SystemTx) => Promise<T>) =>
-      runInSystemScope(workerDb, workspaceId, () => fn({ workspaceId })),
+      runInSystemScope(workerDb, workspaceId, (trx) => fn(pgSystemTx(trx, workspaceId))),
   };
 }
