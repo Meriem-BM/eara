@@ -1,0 +1,38 @@
+import type { QueryPlanner } from '@eara/core';
+import type { LanguageModel } from 'ai';
+import { callStructured } from '../../runtime/structured-call.ts';
+import type { Telemetry } from '../../runtime/telemetry.ts';
+import { PlanWire, toQueryPlan } from './schema.ts';
+
+export interface PlannerOptions {
+  model: LanguageModel;
+  modelRef: string;
+  prompt: string;
+  promptVersion: number;
+  timeoutMs: number;
+  telemetry: Telemetry;
+}
+
+export function createPlanner(options: PlannerOptions): QueryPlanner {
+  return {
+    version: `plan@v${options.promptVersion}/${options.modelRef}`,
+    plan: async (question, now) => {
+      const wire = await callStructured({
+        task: 'plan',
+        model: options.model,
+        modelRef: options.modelRef,
+        system: options.prompt,
+        userMessage: planningMessage(question, now),
+        schema: PlanWire,
+        timeoutMs: options.timeoutMs,
+        telemetry: options.telemetry,
+      });
+      return toQueryPlan(wire, question);
+    },
+  };
+}
+
+/** The question is user text: delimited, and never in the system prompt. */
+function planningMessage(question: string, now: Date): string {
+  return [`Now: ${now.toISOString()}`, '', '<question>', question, '</question>'].join('\n');
+}
