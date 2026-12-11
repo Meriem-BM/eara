@@ -2,11 +2,17 @@
   "name": "@eara/db",
   "private": true,
   "type": "module",
+  "exports": {
+    "./env": "./common/env.ts",
+    "./meetings": "./evals/meetings.ts",
+    "./seed": "./seed/fernway.ts",
+    "./snapshot": "./evals/snapshot.ts"
+  },
   "scripts": {
-    "migrate": "tsx --env-file-if-exists=../.env migrate.ts",
+    "migrate": "tsx --env-file-if-exists=../.env migrate/index.ts",
+    "migrate:down": "tsx --env-file-if-exists=../.env migrate/index.ts down",
     "seed": "tsx --env-file-if-exists=../.env seed/index.ts",
-    "typecheck": "tsc -p tsconfig.json",
-    "migrate:down": "tsx --env-file-if-exists=../.env migrate.ts down"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "kysely": "0.29.9",
