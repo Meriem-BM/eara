@@ -1,0 +1,75 @@
+import {
+  type Answer,
+  type AnswerOutput,
+  type AnswerSurface,
+  type AskInput,
+  EaraError,
+  type Person,
+  type Scope,
+} from '@eara/core';
+import type { ReadDeps } from '../deps.ts';
+import { checkAnswer } from './answer/citations.ts';
+import { buildItems } from './answer/items.ts';
+import { retrieve } from './search/retrieve.ts';
+import { searchWindow } from './search/window.ts';
+
+/**
+ * Model calls (plan, embed, answer) run outside any transaction; every
+ * read runs in the asker's scope, so RLS decides what can be found at all.
+ */
+export async function ask(
+  deps: ReadDeps,
+  scope: Scope,
+  input: AskInput,
+  surface: AnswerSurface,
+): Promise<Answer> {
+  const started = deps.clock.now();
+  const asker = await findMember(deps, scope);
+
+  const plan = await deps.planner.plan(input.question, started);
+  const window = searchWindow(plan, input.asOf, started);
+  const [embedding] = await deps.embedder.embed([plan.searchText]);
+  if (embedding === undefined) throw new Error('embedder returned no vector');
+
+  const retrieval = await deps.scopedStore.withScope(scope, (tx) =>
+    retrieve(tx, plan, window, embedding),
+  );
+  const items = buildItems(retrieval);
+  // Nothing visible to go on: abstain without asking a model to make something up.
+  const output: AnswerOutput | null =
+    items.length === 0
+      ? null
+      : await deps.answerer.answer({
+          question: input.question,
+          askerName: asker.displayName,
+          today: started,
+          items,
+        });
+  const checked = checkAnswer(output, items, retrieval);
+  const latencyMs = deps.clock.now().getTime() - started.getTime();
+
+  await deps.scopedStore.withScope(scope, (tx) =>
+    tx.insertAnswer({
+      id: deps.ids.uuid(),
+      surface,
+      question: input.question,
+      answer: checked.answer,
+      abstained: checked.abstained,
+      recordIds: items.filter((item) => item.type === 'record').map((item) => item.id),
+      episodeIds: items.filter((item) => item.type === 'episode').map((item) => item.id),
+      model: deps.answerer.version,
+      latencyMs,
+      createdAt: deps.clock.now(),
+    }),
+  );
+  return { ...checked, latencyMs };
+}
+
+/** Like ingest: only workspace members (people who can log in) may ask. */
+async function findMember(deps: ReadDeps, scope: Scope): Promise<Person> {
+  const person = await deps.scopedStore.withScope(scope, (tx) => tx.findPerson(scope.personId));
+  if (person === null || person.userId === null) {
+    throw new EaraError('forbidden', 'only workspace members can ask');
+  }
+  return person;
+}
