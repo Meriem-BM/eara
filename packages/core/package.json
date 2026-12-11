@@ -9,9 +9,9 @@
       "default": "./dist/index.js"
     },
     "./system-store": {
-      "development": "./src/ports/system-store.ts",
-      "types": "./src/ports/system-store.ts",
-      "default": "./dist/ports/system-store.js"
+      "development": "./src/ports/stores/system-store.ts",
+      "types": "./src/ports/stores/system-store.ts",
+      "default": "./dist/ports/stores/system-store.js"
     },
     "./testing": {
       "development": "./src/testing/index.ts",

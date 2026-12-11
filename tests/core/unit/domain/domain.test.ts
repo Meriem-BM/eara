@@ -1,9 +1,10 @@
+import { TranscriptInput } from '@core/contracts/ingest.ts';
+import { MemoryRecord } from '@core/domain/memory/records.ts';
+import { ResolveOutput } from '@core/ports/models/resolver.ts';
+import { testUuid } from '@eara/core/testing';
 import { describe, expect, it } from 'vitest';
-import { TranscriptInput } from './ingest.ts';
-import { MemoryRecord } from './memory.ts';
-import { ResolveOutput } from './model-io.ts';
 
-const id = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
+const id = testUuid;
 
 const validTranscript = {
   externalId: 'fernway-weekly-2026-11-12',
@@ -15,7 +16,7 @@ const validTranscript = {
 };
 
 describe('TranscriptInput', () => {
-  it('accepts the SPEC §5.1 example', () => {
+  it('accepts the documented transcript example', () => {
     expect(TranscriptInput.safeParse(validTranscript).success).toBe(true);
   });
 

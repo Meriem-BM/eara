@@ -1,9 +1,12 @@
-import type { ChannelKind, Episode, IdentityKind, Person, Thread } from '../domain/conversation.ts';
-import type { Entity, MemoryRecord } from '../domain/memory.ts';
+import type { IdentityKind, Person } from '../../domain/conversation/people.ts';
+import type { ChannelKind, Episode, Thread } from '../../domain/conversation/threads.ts';
+import type { Entity } from '../../domain/memory/entities.ts';
+import type { MemoryRecord } from '../../domain/memory/records.ts';
 import type {
   CandidateQuery,
   EntityMatch,
   NewContact,
+  NewDoneVersion,
   NewEdge,
   NewEntity,
   NewEpisode,
@@ -12,15 +15,15 @@ import type {
   NewThread,
   PersonMatch,
   RecordWithSources,
-} from '../domain/write.ts';
+} from './system-commands.ts';
 
 /**
- * System scope (SPEC §7.3): sees every record in ONE workspace, regardless of
+ * System scope: sees every record in ONE workspace, regardless of
  * audience. Kept out of the core index on purpose: dependency-cruiser only lets
- * `packages/memory/src/write/` (and the storage adapter) import this file, so no
+ * memory's ingestion and consolidation (and the storage adapter) import this file, so no
  * read path can reach it. Results must never be returned to a user directly.
  *
- * One method per real need of the write path (SPEC §5.2 ingest, §5.4 delete).
+ * One method per real need of the write path: ingesting and deleting a thread.
  */
 export interface SystemTx {
   readonly workspaceId: string;
@@ -61,12 +64,18 @@ export interface SystemTx {
   // ---- Records (§5.2.8–10) ------------------------------------------------
   /** Current records (not closed, not retracted), best match first. */
   findResolutionCandidates(query: CandidateQuery): Promise<MemoryRecord[]>;
+  /** Includes retracted versions, which still reserve their numbers. Call under the write lock. */
+  nextRecordVersion(chainId: string): Promise<number>;
   insertRecord(record: NewRecord): Promise<MemoryRecord>;
   addRecordSource(recordId: string, source: NewRecordSource): Promise<void>;
   addEdge(edge: NewEdge): Promise<void>;
   /** Ends a version's validity (supersedes). */
   closeRecord(recordId: string, validTo: Date): Promise<void>;
-  markCommitmentDone(recordId: string): Promise<void>;
+  /**
+   * A commitment's next version, done: same content, attrs, entities and embedding
+   * as `targetId`, sourced only from the fulfilling quote. Only commitments.
+   */
+  insertDoneVersion(version: NewDoneVersion): Promise<MemoryRecord>;
   setRecordAudience(recordId: string, audienceSetId: string): Promise<void>;
 
   // ---- Deleting (§5.4) ----------------------------------------------------

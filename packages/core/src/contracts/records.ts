@@ -1,0 +1,38 @@
+import { z } from 'zod';
+
+import { CommitmentState, RecordAttrs, RecordKind } from '../domain/memory/records.ts';
+import { CitationSource } from './ask.ts';
+
+// Browsing memory (GET /records, /records/:id/history): records as an asker sees them.
+
+/**
+ * A record as shown to an asker. Leaves out what could reveal memory they can't
+ * see: valid_to (a private meeting may have closed the version), the version
+ * number (gaps show hidden versions) and the audience. `current` is computed from
+ * the versions the asker can see.
+ */
+export const RecordView = z.object({
+  id: z.uuid(),
+  kind: RecordKind,
+  content: z.string(),
+  attrs: RecordAttrs,
+  assertedBy: z.uuid().nullable(),
+  heldBy: z.uuid().nullable(),
+  commitmentState: CommitmentState.nullable(),
+  chainId: z.uuid(),
+  validFrom: z.date(),
+  recordedAt: z.date(),
+  confidence: z.number(),
+  current: z.boolean(),
+});
+export type RecordView = z.infer<typeof RecordView>;
+
+export const SourceView = CitationSource.extend({ quote: z.string().nullable() });
+export type SourceView = z.infer<typeof SourceView>;
+
+/** GET /records/:id/history: the visible versions, oldest first, each with its sources. */
+export const RecordHistory = z.object({
+  chainId: z.uuid(),
+  versions: z.array(RecordView.extend({ sources: z.array(SourceView) })),
+});
+export type RecordHistory = z.infer<typeof RecordHistory>;

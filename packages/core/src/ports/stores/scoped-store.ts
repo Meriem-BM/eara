@@ -1,0 +1,80 @@
+import type { Person, Scope } from '../../domain/conversation/people.ts';
+import type { Episode, Thread } from '../../domain/conversation/threads.ts';
+import type { RecordEdge } from '../../domain/memory/edges.ts';
+import type { MemoryRecord } from '../../domain/memory/records.ts';
+import type {
+  AnswerLog,
+  AsOf,
+  EdgeQuery,
+  EntityNameQuery,
+  RecordListQuery,
+  ScoredEpisode,
+  ScoredRecord,
+  SourceWithEpisode,
+  TextQuery,
+  VectorQuery,
+} from './scoped-queries.ts';
+
+/**
+ * A transaction whose reads are filtered by Postgres RLS to what `scope.personId`
+ * may see. One method per real need; there is deliberately no generic query
+ * escape hatch. Record searches return only records current for the asker (or at
+ * `asOf`): see domain/read.ts for what that means.
+ */
+export interface ScopedTx {
+  readonly scope: Scope;
+
+  /** A person in the scope's workspace, or null. Used to check the asker belongs there. */
+  findPerson(personId: string): Promise<Person | null>;
+
+  /** People in the scope's workspace, for speaker names. */
+  listPeople(personIds: readonly string[]): Promise<Person[]>;
+
+  /**
+   * The thread if the asker is in its audience, else null. "Not visible" and
+   * "doesn't exist" are deliberately the same answer, so nothing leaks.
+   */
+  findVisibleThread(threadId: string): Promise<Thread | null>;
+
+  listVisibleThreads(threadIds: readonly string[]): Promise<Thread[]>;
+
+  /** Nearest records first. */
+  searchRecordsByVector(query: VectorQuery): Promise<ScoredRecord[]>;
+
+  /** Full-text matches, best first. */
+  searchRecordsByText(query: TextQuery): Promise<MemoryRecord[]>;
+
+  /** Records linked to an entity with one of these names, newest (valid_from) first. */
+  findRecordsByEntityNames(query: EntityNameQuery): Promise<MemoryRecord[]>;
+
+  /** Visible, non-retracted records by id; any version, but none recorded after `asOf`. */
+  getRecords(recordIds: readonly string[], asOf: AsOf): Promise<MemoryRecord[]>;
+
+  /** Those of these records that are current for the asker (at `asOf`), in no order. */
+  filterCurrent(recordIds: readonly string[], asOf: AsOf): Promise<string[]>;
+
+  /** Visible edges of these kinds touching any of the records, at either end. */
+  listEdges(query: EdgeQuery): Promise<RecordEdge[]>;
+
+  /** Every visible, non-retracted version of these chains (bounded by `asOf`), oldest first. */
+  listChainVersions(chainIds: readonly string[], asOf: AsOf): Promise<MemoryRecord[]>;
+
+  /** The visible sources of these records, oldest episode first. */
+  listRecordSources(recordIds: readonly string[]): Promise<SourceWithEpisode[]>;
+
+  /** For GET /records: current records (or all visible versions), newest (valid_from) first. */
+  listRecords(query: RecordListQuery): Promise<MemoryRecord[]>;
+
+  /** Nearest visible, non-deleted episodes first; with `asOf`, none that happened after it. */
+  searchEpisodesByVector(query: VectorQuery): Promise<ScoredEpisode[]>;
+
+  searchEpisodesByText(query: TextQuery): Promise<Episode[]>;
+
+  /** The asker's own answer log; the only write an asker's scope may do. */
+  insertAnswer(log: AnswerLog): Promise<void>;
+}
+
+/** The asker-facing store. Every user-data read happens inside `withScope`. */
+export interface ScopedStore {
+  withScope<T>(scope: Scope, fn: (tx: ScopedTx) => Promise<T>): Promise<T>;
+}

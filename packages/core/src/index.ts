@@ -1,42 +1,85 @@
-export { Answer, AskInput, Citation } from './domain/answer.ts';
+// @eara/core: the shared language of Eara. Types and interfaces only, no I/O.
+//
+//   domain/     the business model: who said what where, and what the team remembers
+//   contracts/  what crosses the system's edge: ingest, ask, browse records
+//   ports/      interfaces adapters implement (storage, llm, runtime), each with its own types
+//
+// The system store is deliberately not exported here: import it from
+// '@eara/core/system-store' (only the memory write path may). Fakes for tests are in
+// '@eara/core/testing'.
+
+// ---- contracts -----------------------------------------------------------
+export {
+  Answer,
+  type AnswerSurface,
+  AskInput,
+  Citation,
+  CitationSource,
+} from './contracts/ask.ts';
+export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
+export { RecordHistory, RecordView, SourceView } from './contracts/records.ts';
+
+// ---- domain --------------------------------------------------------------
+export { IdentityKind, Person, Scope } from './domain/conversation/people.ts';
 export {
   ChannelKind,
   Episode,
   EpisodeMeta,
   EpisodeTurn,
-  IdentityKind,
-  Person,
-  Scope,
   Thread,
-} from './domain/conversation.ts';
-export { IngestResult, TranscriptInput } from './domain/ingest.ts';
+} from './domain/conversation/threads.ts';
+export { EdgeKind, RecordEdge } from './domain/memory/edges.ts';
+export { Entity, EntityKind } from './domain/memory/entities.ts';
 export {
   CommitmentState,
-  EdgeKind,
-  Entity,
-  EntityKind,
   MemoryRecord,
   RecordAttrs,
-  RecordEdge,
   RecordKind,
   RecordSource,
-} from './domain/memory.ts';
+} from './domain/memory/records.ts';
+
+// ---- errors --------------------------------------------------------------
+export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
+
+// ---- ports: models -------------------------------------------------------
 export {
+  type Answerer,
   AnswerInput,
   AnswerOutput,
+  RetrievedItem,
+} from './ports/models/answerer.ts';
+export { EMBEDDING_DIMS, type Embedder } from './ports/models/embedder.ts';
+export {
   ExtractedEntity,
   ExtractedRecord,
   ExtractionInput,
   ExtractionOutput,
-  QueryPlan,
-  ResolveInput,
-  ResolveOutput,
-  RetrievedItem,
-} from './domain/model-io.ts';
+  type Extractor,
+} from './ports/models/extractor.ts';
+export { QueryPlan, type QueryPlanner } from './ports/models/planner.ts';
+export { ResolveInput, ResolveOutput, type Resolver } from './ports/models/resolver.ts';
+
+// ---- ports: runtime and stores -------------------------------------------
+export type { Clock, Ids } from './ports/runtime.ts';
+export type { MemberDirectory } from './ports/stores/members.ts';
+export type {
+  AnswerLog,
+  AsOf,
+  EdgeQuery,
+  EntityNameQuery,
+  RecordListQuery,
+  ScoredEpisode,
+  ScoredRecord,
+  SourceWithEpisode,
+  TextQuery,
+  VectorQuery,
+} from './ports/stores/scoped-queries.ts';
+export type { ScopedStore, ScopedTx } from './ports/stores/scoped-store.ts';
 export type {
   CandidateQuery,
   EntityMatch,
   NewContact,
+  NewDoneVersion,
   NewEdge,
   NewEntity,
   NewEpisode,
@@ -47,15 +90,4 @@ export type {
   PersonMatch,
   RecordWithSources,
   SourceLocation,
-} from './domain/write.ts';
-export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
-export type { MemoryStore, ScopedTx } from './ports/memory-store.ts';
-export {
-  type Answerer,
-  EMBEDDING_DIMS,
-  type Embedder,
-  type Extractor,
-  type QueryPlanner,
-  type Resolver,
-} from './ports/models.ts';
-export type { Clock, Ids } from './ports/runtime.ts';
+} from './ports/stores/system-commands.ts';

@@ -1,0 +1,86 @@
+import type { AnswerSurface } from '../../contracts/ask.ts';
+import type { Episode } from '../../domain/conversation/threads.ts';
+import type { EdgeKind } from '../../domain/memory/edges.ts';
+import type { MemoryRecord, RecordKind } from '../../domain/memory/records.ts';
+
+// Queries and results of the ScopedTx read methods. Like system-commands.ts, they
+// never cross a process boundary, so they are plain types.
+//
+// "Visible" always means: allowed by RLS for the asker. "Current for the asker"
+// means: not retracted, and no newer version in the chain that the asker can see.
+// It deliberately ignores valid_to, which a version in a private meeting may have
+// set: the asker then still sees the latest version visible to them.
+
+/**
+ * Which versions count. null: the asker's current view. A date: the latest version
+ * the asker can see that was valid and recorded by then. Retracted records never
+ * count: retraction means the source meeting was deleted.
+ */
+export type AsOf = Date | null;
+
+export interface VectorQuery {
+  embedding: Float32Array;
+  asOf: AsOf;
+  limit: number;
+}
+
+export interface TextQuery {
+  /** Search words; any of them may match. */
+  text: string;
+  asOf: AsOf;
+  limit: number;
+}
+
+export interface EntityNameQuery {
+  /** Canonical names or aliases, matched case-insensitively. */
+  names: readonly string[];
+  asOf: AsOf;
+  limit: number;
+}
+
+export interface ScoredRecord {
+  record: MemoryRecord;
+  /** Cosine similarity to the query embedding. */
+  similarity: number;
+}
+
+export interface ScoredEpisode {
+  episode: Episode;
+  similarity: number;
+}
+
+export interface RecordListQuery {
+  kind: RecordKind | null;
+  entityName: string | null;
+  /** Also earlier visible versions, not only the current ones. */
+  includeHistory: boolean;
+  limit: number;
+}
+
+/** A visible source of a visible record, with its episode. */
+export interface SourceWithEpisode {
+  recordId: string;
+  quote: string | null;
+  charStart: number | null;
+  charEnd: number | null;
+  episode: Episode;
+}
+
+export interface EdgeQuery {
+  recordIds: readonly string[];
+  kinds: readonly EdgeKind[];
+  asOf: AsOf;
+}
+
+export interface AnswerLog {
+  id: string;
+  surface: AnswerSurface;
+  question: string;
+  answer: string;
+  abstained: boolean;
+  recordIds: readonly string[];
+  episodeIds: readonly string[];
+  model: string;
+  latencyMs: number;
+  createdAt: Date;
+}

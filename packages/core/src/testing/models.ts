@@ -1,13 +1,7 @@
-import type {
-  AnswerInput,
-  AnswerOutput,
-  ExtractionInput,
-  ExtractionOutput,
-  QueryPlan,
-  ResolveInput,
-  ResolveOutput,
-} from '../domain/model-io.ts';
-import type { Answerer, Extractor, QueryPlanner, Resolver } from '../ports/models.ts';
+import type { Answerer, AnswerInput, AnswerOutput } from '../ports/models/answerer.ts';
+import type { ExtractionInput, ExtractionOutput, Extractor } from '../ports/models/extractor.ts';
+import type { QueryPlan, QueryPlanner } from '../ports/models/planner.ts';
+import type { ResolveInput, ResolveOutput, Resolver } from '../ports/models/resolver.ts';
 
 // Each fake answers through a function the test supplies, typically returning a
 // recorded model output for the given input. Outputs are typed, so a fake can

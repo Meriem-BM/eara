@@ -1,13 +1,13 @@
-import type { ChannelKind, EpisodeMeta, IdentityKind, Person } from './conversation.ts';
+import type { IdentityKind, Person } from '../../domain/conversation/people.ts';
+import type { ChannelKind, EpisodeMeta } from '../../domain/conversation/threads.ts';
+import type { EdgeKind } from '../../domain/memory/edges.ts';
+import type { Entity, EntityKind } from '../../domain/memory/entities.ts';
 import type {
   CommitmentState,
-  EdgeKind,
-  Entity,
-  EntityKind,
   MemoryRecord,
   RecordAttrs,
   RecordKind,
-} from './memory.ts';
+} from '../../domain/memory/records.ts';
 
 // Commands and results of the SystemTx port. They never cross a process boundary
 // (memory builds them, storage writes them), so they are plain types, not Zod schemas.
@@ -107,6 +107,17 @@ export interface NewRecord {
   embedText: string;
   embedding: Float32Array;
   entityIds: readonly string[];
+  source: NewRecordSource;
+}
+
+export interface NewDoneVersion {
+  version: number;
+  targetId: string;
+  id: string;
+  audienceSetId: string;
+  validFrom: Date;
+  recordedAt: Date;
+  extractor: string;
   source: NewRecordSource;
 }
 

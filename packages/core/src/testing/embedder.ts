@@ -1,4 +1,4 @@
-import { EMBEDDING_DIMS, type Embedder } from '../ports/models.ts';
+import { EMBEDDING_DIMS, type Embedder } from '../ports/models/embedder.ts';
 
 /**
  * Bag-of-words embedding: each lowercased word is hashed (FNV-1a) into one of 768
