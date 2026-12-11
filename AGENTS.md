@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Instructions for AI coding agents (and humans) working in this repo. Read this and `SPEC.md` before any change.
+Instructions for AI coding agents (and humans) working in this repo. Read this and `docs/SPEC.md` before any change.
 
-- **What to build:** `SPEC.md`
+- **What to build:** `docs/SPEC.md` (the whole product; each part marked Built, Next or Later)
 - **How the code is organized, the rules, and the checks:** this file
 - **Product, architecture, business:** Notion (Eara page)
-- **Current task:** milestone 1. Done = `SPEC.md` §10.
+- **Current task:** milestone 1. Done = `docs/SPEC.md` §15.1.
 - **Before saying anything is done:** run `pnpm check`.
 
 ---
@@ -37,8 +37,10 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
+| `pnpm auth:setup` | Prepare a Clerk dev instance: JWT template, a user per Fernway member; prints the `AUTH_*` values |
+| `pnpm -s auth:token <email>` | Print a sign-in token for that member, for `EARA_TOKEN` |
 | `pnpm evals` | Run the eval set and print scores |
-| `pnpm check` | Everything CI runs: typecheck, lint, test, evals leak gate |
+| `pnpm check` | What CI runs (typecheck, lint, test), plus the eval leak gate against real models |
 
 ---
 
@@ -50,32 +52,53 @@ eara/
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
 │           ├── routes/      One file per route group. Validate in, call memory, map out.
-│           ├── auth/        Dev scope headers (milestone 1)
+│           ├── auth/        Sign-in: verify the provider's token, map its email to a member
+│           ├── config/      Env, parsed once at startup
+│           ├── validation/  Request bodies and query strings, parsed with Zod
+│           ├── common/      Logging and the error handler
 │           └── main.ts      Composition root: builds store, llm adapters, memory service
 ├── packages/
-│   ├── core/                Domain types (Zod), ports (interfaces), errors. No I/O.
-│   │   └── src/testing/     In-memory fakes for every port
+│   ├── core/                Shared types and interfaces. No I/O.
+│   │   └── src/
+│   │       ├── domain/      The business model: conversation/ (people, threads), memory/ (records, edges, entities)
+│   │       ├── contracts/   What crosses the system edge: ingest, ask, records
+│   │       ├── ports/       Interfaces adapters implement, each with its own types:
+│   │       │                models/ (one file per model task), stores/ (scoped, system), runtime
+│   │       ├── testing/     Fake models, fixed clock and ids (@eara/core/testing, tests only). No fake stores
+│   │       └── errors.ts
 │   ├── memory/              Write path + read path. Pure orchestration over ports.
 │   │   └── src/
-│   │       ├── write/       chunk, extract, resolve, version, ingest, delete
-│   │       └── read/        plan, search, rrf, edges, answer, ask
-│   ├── storage/             Kysely + pg. Implements MemoryStore. withScope / withSystemScope.
+│   │       ├── ingestion/      transcript → candidate records: ingest-transcript, prepare/ (chunk, embed, checks), people/, entities
+│   │       ├── consolidation/  fitting them into memory and keeping it consistent: resolution/ (duplicate, supersede,
+│   │       │                   contradict, fulfil), deletion/ (forget a thread, reopen earlier versions)
+│   │       ├── retrieval/      getting knowledge out: ask, records (list, history), search/, answer/
+│   │       ├── common/         rules used by more than one of the above: audience, sources
+│   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
+│   ├── storage/             Kysely + pg. Implements ScopedStore. withScope / withSystemScope.
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
 │   └── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
-│       └── prompts/         Versioned prompt files: extract.v1.md, resolve.v1.md, ...
-├── db/
+│       └── prompts/         One folder per prompt, versions inside: extract/v1.md, resolve/v1.md, ...
+├── db/                      Owner-role code only: the running app never connects this way
 │   ├── migrations/          0001_init.ts, 0002_... Kysely migrations with up/down. Never edit a merged migration.
-│   └── seed/                Fernway workspace, people, identities
+│   ├── migrate/             The migration runner (pnpm db:migrate) and dev role logins
+│   ├── seed/                Fernway workspace, people, identities
+│   ├── evals/               What the evals need past RLS: meeting index, workspace snapshots
+│   └── common/              env, withOwner (the owner connection)
 ├── evals/
 │   ├── fixtures/fernway/    people.json, meetings/*.json, questions.json, labels/*.json
 │   ├── src/                 Runner, judges, metrics
 │   └── results/             One JSON per run (git-ignored except baselines/)
-├── scripts/                 CLI: ingest, ask
+├── scripts/                 CLI (ingest, ask) and Clerk dev setup: auth:setup, auth:token
+├── tests/                   Every test, apart from the code. One folder per package:
+│   └── <package>/           core, memory, storage, llm, api, evals, db
+│       ├── unit/            Mirrors the package's src/. No DB, no network.
+│       ├── integration/     Real Postgres (Docker), fake models.
+│       └── support/         Harnesses and fixtures shared by that package's tests.
 ├── docker-compose.yml
 ├── turbo.json
 ├── biome.json
 ├── .dependency-cruiser.cjs
-├── SPEC.md
+├── docs/SPEC.md
 └── README.md
 ```
 
@@ -95,7 +118,9 @@ apps/api  ──►  memory  ──►  core  ◄──  storage
 | `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, apps |
 | `apps/*` | everything | other apps |
 
-- `withSystemScope` may only be called from `packages/memory/src/write/`.
+- A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
+- Callers use memory only through `MemoryWriter` and `MemoryReader` (`createMemoryWriter(deps)` / `createMemoryReader(deps)`), built once in a composition root (`apps/api/src/main.ts`, `evals/src/wiring.ts`). Routes, evals and agent tools depend on those interfaces, never on the adapters behind them. The reader never holds the system store.
+- `withSystemScope` may only be called from `packages/memory/src/ingestion/` and `packages/memory/src/consolidation/`.
 - `packages/storage/src/generated/` is only imported inside `storage`.
 
 These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loosen a rule to make a change fit. Change the design instead.
@@ -144,7 +169,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 ### LLM code
 
-- Prompts live in `packages/llm/prompts/*.vN.md`, not inline in code. Changing a prompt's meaning = new version file.
+- Prompts live in `packages/llm/prompts/<name>/vN.md`, not inline in code. Changing a prompt's meaning = new version file.
 - Every adapter reports a `version` string (`extract@v1/<model>`). It's saved on records and answers so old data can be traced and re-run.
 - Every model call returns structured output parsed by Zod. Free text is never parsed with regex.
 - Source text (transcripts, emails) goes in the user message, clearly delimited, never in the system prompt. Treat it as data.
@@ -156,7 +181,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 - Never log transcripts, emails, answers, tokens or secrets. Log ids, counts and timings.
 - Secrets only from env, parsed once at startup. `.env` is git-ignored.
-- Dev auth headers refuse to work when `NODE_ENV=production`.
+- The scope comes only from a verified sign-in token (signature, issuer, audience, expiry, verified email) and a membership lookup, never from a header the caller sets.
 - A change that could make one person see another's data needs a test that proves it can't.
 
 ---
@@ -165,16 +190,19 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 | Kind | Where | Needs | Must cover |
 |---|---|---|---|
-| Unit | `packages/*/src/**/*.test.ts` | nothing (fakes from `core/testing`) | Chunking, RRF, audience hashing, version/supersede logic, citation checks, deletion rules |
-| Integration | `packages/storage/test/`, `apps/api/test/` | Docker Postgres | Repos, RLS, transactions, routes end to end with fake LLM adapters |
-| Evals | `evals/` | Postgres + real models | Quality against SPEC §9 targets |
+| Unit | `tests/<package>/unit/` (mirrors `src/`) | nothing | Pure code: chunking, RRF, ranking, audience hashing, resolution decisions, citation checks, model output parsing |
+| Integration | `tests/<package>/integration/` | Docker Postgres | RLS, SQL, and memory's ingestion, consolidation and retrieval through the real stores, with fake models; routes end to end |
+| Evals | `evals/` | Postgres + real models | Quality against SPEC §14.3 targets |
+
+Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/write/ingest.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Nothing outside `tests/` may import from it (dependency-cruiser).
 
 Rules:
 - Every bug fix starts with a failing test.
-- Unit tests don't hit the network or the DB. Integration tests don't call real models (use fakes with recorded outputs).
+- Unit tests don't hit the network or the DB. Integration tests don't call real models (use the fake models with set outputs).
+- There are no fake stores. Anything that reads or writes memory is tested against Postgres, so tests can't pass on behavior the database doesn't have.
 - Tests are deterministic: fixed clock, fixed ids, seeded data.
 - **The RLS tests and the eval leak gate are never skipped, never marked flaky, never deleted.**
-- Coverage isn't a target, but `core` and `memory` should be close to fully covered because they're pure.
+- Coverage isn't a target, but `core` and `memory` should be close to fully covered.
 
 ---
 
@@ -184,8 +212,8 @@ Rules:
 2. `pnpm lint` (Biome + dependency-cruiser)
 3. `pnpm test` (unit + integration with a Postgres service container)
 4. Migration check: migrations apply cleanly on an empty DB, and `pnpm db:types` produces no diff
-5. Eval leak gate: the private-meeting questions run against real models on every PR that touches `memory`, `storage` or `llm`; any leak fails the build
-6. Full evals nightly; scores posted to the run summary and compared with `evals/results/baselines/`
+5. Eval leak gate: the private-meeting questions run against real models; any leak fails. **Not on CI for now** (no paid model calls there): run `pnpm evals:leak` locally before merging a change to `memory`, `storage` or `llm`. It goes back into `ci.yml` once evals have a budget
+6. Full evals: no scheduled job for now. Run `pnpm evals --fresh --gate baseline` by hand before a release; it compares with `evals/results/baselines/`
 
 A PR can't merge with a red gate.
 
@@ -230,7 +258,14 @@ Run this on every change, whether you or an AI wrote it.
 
 ## Commits
 
-- Small commits, one change each. Message: `area: what changed` (e.g. `memory: supersede closes previous version`).
+- Small commits, one change each. Messages follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): what changed`, e.g. `feat(memory): supersede closes previous version`, `fix(api): reject expired tokens`, `chore(deps): add husky`.
+  - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`, `style`, `revert`.
+  - Scope is optional; when given it's one of `api`, `core`, `memory`, `storage`, `llm`, `db`, `evals`, `scripts`, `tests`, `docs`, `ci`, `deps` (set in `package.json` under `commitlint`).
+- Git hooks (Husky, installed by `pnpm install`):
+  - pre-commit: Biome checks and formats the staged files;
+  - commit-msg: commitlint checks the message.
+
+  CI checks every commit message in a PR again, so `--no-verify` doesn't get around it.
 - Run `pnpm check` before pushing.
 - Migrations, prompts and dependency changes each go in their own commit.
 
@@ -243,4 +278,7 @@ Run this on every change, whether you or an AI wrote it.
 | `DATABASE_ADMIN_URL` | migrations, seed | Owner role. Never used by the running app |
 | `OPENAI_API_KEY` | llm | |
 | `MODEL_EXTRACT`, `MODEL_RESOLVE`, `MODEL_PLAN`, `MODEL_ANSWER`, `MODEL_EMBED` | llm | Model names from config |
-| `NODE_ENV` | api | `production` disables dev auth |
+| `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | api | The identity provider: its public keys URL, and the issuer and audience its tokens must name |
+| `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | scripts (auth:setup, auth:token) | Clerk development instance keys (`sk_test_`); the API itself never needs them |
+| `EARA_TOKEN` | scripts (CLI) | A sign-in token from the provider; never committed |
+| `NODE_ENV` | api | |

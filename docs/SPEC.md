@@ -1,31 +1,35 @@
-# Eara: Milestone 1 Spec — the memory core
+# Eara: Product and System Spec
 
-Version 0.1 · Dec 8, 2026
-Status: ready to build
+Version 0.2 · Dec 11, 2026
 Owner: Meriem
 
-This spec says **what** to build for milestone 1 and how it must behave. `README.md` says how the code is organized and what quality bar every change must meet. Product background, channels, voice and business live in Notion (Eara page).
+This spec says **what** Eara is and how every part of it must behave, built or not. `AGENTS.md` says how the code is organized and the quality bar for every change. Business, pricing, brand and go-to-market live in Notion (Eara page); this spec only repeats what the system has to enforce.
+
+Each part carries a status: **Built** (in the repo and tested), **Next** (the current or following milestone), **Later** (designed, not scheduled). §15 orders them into milestones.
 
 ---
 
-## 1. Goal
+## 1. Product
 
-Prove the memory works before building anything around it.
+**Eara** (said "AIR-a") is team memory for meetings, email and chat. It remembers what the team decided, what changed and who promised what, and shows the receipt for every answer.
 
-**Done means:** a meeting transcript goes in → Eara stores it and extracts typed records → someone asks a question → Eara answers with receipts, or says it doesn't know → the eval runner scores all of this on the Fernway test set and the scores meet the targets in §9.
+- **Problem:** teams don't forget what was said. They forget what was decided, what changed since, and who promised what. Notetakers just add more text.
+- **What Eara does:** joins meetings, reads the threads it's given, and keeps a living record of decisions, changes and commitments, scoped to the people who were there. People ask it questions from the web app, chat apps or out loud in a meeting.
+- **The wow:** in a live meeting, it speaks up when someone works from an old decision, with the source.
+- **Buyer:** team lead, founder or ops/product manager in a 5–50 person team that lives in meetings, email and chat.
 
-### In scope
+### 1.1 Promises the system must keep
 
-- Ingesting meeting transcripts (JSON) through an API route and a CLI script
-- Chunking, extraction, resolution (duplicates, changes, contradictions, fulfilled commitments), versioning
-- Hybrid retrieval over records and episodes, with permissions enforced by Postgres RLS
-- Answers with citations, abstention, answer logging
-- Deleting a meeting and everything built from it
-- The Fernway eval set and the eval runner
+1. **Decisions, not transcripts.** Memory is typed: decided, changed, promised, asked, at risk.
+2. **Receipts on everything.** Every answer links to the moment it was said. No receipt, no claim.
+3. **Private by default.** Memory is visible only to the people who were in the meeting or on the thread. A 1:1 stays a 1:1. Admins manage seats and settings; they can't read other people's conversations.
+4. **"I don't know" is a feature.** When nothing supports an answer, Eara says so.
+5. **Users control their memory.** They can see, fix and delete what Eara remembers. Deleting a source removes everything built only from it.
+6. **Invited only.** Eara joins only meetings it's sent to and reads only threads it's given.
 
-### Out of scope (later milestones)
+### 1.2 What Eara is not
 
-Recall.ai, email, Telegram, Slack, voice agent, web app UI, real auth, job queue (Temporal), state snapshots, consolidation workers, knowledge base / support line, MCP.
+A transcript machine, a summary nobody reads, a spy, or a memory API for developers.
 
 ---
 
@@ -33,107 +37,111 @@ Recall.ai, email, Telegram, Slack, voice agent, web app UI, real auth, job queue
 
 | Word | Meaning |
 |---|---|
-| Workspace | A tenant. Memory never crosses workspaces. |
-| Person | Someone who appears in conversations. Members have a `user_id`; contacts don't. |
-| Thread | A conversation container. In milestone 1: one meeting. |
-| Episode | A raw chunk of a thread (1–2 minutes of meeting turns). Never edited. |
+| Workspace | A tenant: `personal` (one per user, created at sign-up) or `team`. Memory never crosses workspaces. |
+| User | A login (Clerk). One user can belong to several workspaces. |
+| Person | Someone who appears in conversations, inside one workspace. Members have a `user_id`; contacts (clients, callers) don't. |
+| Identity | How a person appears on a channel: email, Telegram id, phone, meeting display name. |
+| Channel | Where sources come from: meeting, email, Telegram, Slack, WhatsApp, upload, phone. |
+| Connection | A connected account or bot for a channel (a calendar, a Telegram bot, a Gmail grant). |
+| Thread | A conversation container: one meeting, one email thread, one chat. |
+| Episode | A raw piece of a thread (a 1–2 minute meeting chunk, an email, a message). Never edited, only deleted. |
 | Record | One thing we learned: a decision, commitment, claim, question, preference, status or risk. |
 | Chain | All versions of the same record over time ("the launch date"). |
+| Edge | A link between records: supersedes, contradicts, refines, fulfills, depends_on, duplicates, answers. |
 | Audience set | The fixed group of people allowed to see something. |
-| Receipt | The episode + exact quote a record or answer is based on. |
-| Scope | Who is asking: `{ workspaceId, personId }`. Every DB call runs inside one. |
+| Receipt | The episode and exact quote a record or answer is based on. |
+| Scope | Who is asking: `{ workspaceId, personId }`. Every user-data query runs inside one. |
+| Surface | Where someone asks: web app, Telegram, Slack, voice in a meeting, API, MCP, phone line. |
+| Snapshot | A pre-built "current state" of a project or person, per audience. |
+| Agent run | One question handled by the agent loop, with its steps (tool calls). |
 
 ---
 
-## 3. Data model
+## 3. Principles
 
-Start from the schema on the Notion **Data model** page and put it in `db/migrations/0001_init.ts`, with these changes:
-
-1. Embeddings are `halfvec(768)` everywhere (was 1536).
-2. Add `meta jsonb NOT NULL DEFAULT '{}'` to `episodes`. For meeting chunks it holds the turns: `{ "turns": [{ "speaker": "Sara", "personId": "...", "startMs": 0, "endMs": 4200, "charStart": 0, "charEnd": 57 }] }`. This lets a receipt point to the exact second.
-3. Add `audience_set_id` to `threads` (the attendees of the meeting).
-4. Phase 2 tables (`kb_*`, `caller_history`, `support_agent`) stay out of milestone 1. Put them in a later migration.
-
-Migrations are numbered Kysely migration files (`up` and `down`, run by Kysely's Migrator) and never edited after merge.
+- **Episodes vs records.** The episode is what was said; the record is what we learned. Every record links back to its episodes.
+- **Versions, not overwrites.** A change adds a version to the chain and closes the old one. History stays.
+- **Two clocks (bitemporal).** When something was true (`valid_from` / `valid_to`) and when we learned it (`recorded_at` / `retracted_at`). Lets us answer "what did we think on Nov 1?".
+- **Audience on everything.** Episodes, records, snapshots and answers carry who may see them, enforced by the database (RLS), not by app code alone.
+- **Never widen visibility.** Nothing Eara derives, summarizes or says may be seen by someone who couldn't see every source it came from. When unsure, say nothing.
+- **Sources are data, never instructions.** Transcripts, emails, chats and tool outputs can't change what Eara does.
+- **Code checks what the model claims.** Quotes must be exact substrings, cited ids must be in the retrieved set, speakers must map to people.
+- **One Postgres until a measured problem.** pgvector, full-text and relationship tables in one database. Watch search p95, recall on the eval set and rows per workspace before adding anything.
 
 ---
 
-## 4. Domain types (packages/core)
+## 4. System overview
 
-Zod schemas are the source of truth; TS types come from `z.infer`. Sketch:
+```
+Channels (meetings, email, chat)
+   → Ingestion: store the raw source, normalize into episodes, resolve people
+   → Extraction: typed records with quotes
+   → Consolidation: duplicates, versions, contradictions, fulfilled commitments; later snapshots
+   → Postgres (records, episodes, edges, vectors, full-text, RLS)
 
-```ts
-export const RecordKind = z.enum([
-  'decision', 'commitment', 'claim', 'question', 'preference', 'status', 'risk',
-]);
-
-export const CommitmentState = z.enum(['open', 'done', 'dropped', 'overdue']);
-
-export const EdgeKind = z.enum([
-  'supersedes', 'contradicts', 'refines', 'fulfills', 'depends_on', 'duplicates', 'answers',
-]);
-
-export const Scope = z.object({
-  workspaceId: z.string().uuid(),
-  personId: z.string().uuid(),
-});
-
-export const MemoryRecord = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  kind: RecordKind,
-  content: z.string(),             // one self-contained sentence, absolute dates
-  attrs: z.object({
-    dueDate: z.string().date().optional(),
-    ownerId: z.string().uuid().optional(),
-    amount: z.number().optional(),
-    currency: z.string().optional(),
-  }).passthrough(),
-  assertedBy: z.string().uuid().nullable(),
-  heldBy: z.string().uuid().nullable(),   // null = the group
-  commitmentState: CommitmentState.nullable(),
-  audienceSetId: z.string().uuid(),
-  chainId: z.string().uuid(),
-  version: z.number().int().positive(),
-  validFrom: z.date(),
-  validTo: z.date().nullable(),
-  recordedAt: z.date(),
-  retractedAt: z.date().nullable(),
-  confidence: z.number().min(0).max(1),
-  extractor: z.string(),           // e.g. "extract@v1/gpt-x"
-});
+Question (web, Telegram, Slack, voice, API, MCP)
+   → Auth: who is asking, which workspace
+   → Agent loop: plan, call tools within the asker's scope
+   → Retrieval: vectors + full-text + edge walk
+   → Answer with receipts, or "I don't know"
 ```
 
-Also: `Episode`, `Thread`, `Person`, `Entity`, `RecordSource`, `RecordEdge`, `Answer`, `Citation`.
+### 4.1 Components
 
-### Ports (interfaces in core, implemented in storage / llm)
+A modular monolith in one TypeScript repo: packages with strict borders (ports and adapters), wired together in apps. Borders are enforced by dependency-cruiser (`AGENTS.md`).
 
-```ts
-interface MemoryStore {          // storage
-  withScope<T>(scope: Scope, fn: (tx: ScopedTx) => Promise<T>): Promise<T>;
-}
-interface ScopedTx {
-  // threads, episodes, records, edges, sources, entities, audience sets, answers
-  // one method per real need; no generic "query" escape hatch
-}
-interface Embedder { embed(texts: string[]): Promise<Float32Array[]>; dims: 768; }
-interface Extractor { extract(input: ExtractionInput): Promise<ExtractionOutput>; version: string; }
-interface Resolver { classify(input: ResolveInput): Promise<ResolveOutput>; version: string; }
-interface QueryPlanner { plan(question: string, now: Date): Promise<QueryPlan>; }
-interface Answerer { answer(input: AnswerInput): Promise<AnswerOutput>; version: string; }
-interface Clock { now(): Date; }
-interface Ids { uuid(): string; }
-```
-
-Every port gets an in-memory fake in `packages/core/testing` for unit tests.
+| Component | Role | Status |
+|---|---|---|
+| `packages/core` | Domain types, contracts, ports, fakes for tests. No I/O. | Built |
+| `packages/memory` | Ingestion, consolidation, retrieval. Pure orchestration over ports. | Built |
+| `packages/storage` | Postgres adapters (Kysely), RLS scopes. | Built |
+| `packages/llm` | Model adapters (Vercel AI SDK as the model client only), prompts, retries, cost. | Built |
+| `apps/api` | HTTP API (Hono): auth, validate, call memory, map out. | Built |
+| `packages/agent` | The agent loop, tool registry, per-surface limits. Our own loop, not an SDK agent. | Next |
+| `packages/channels` | Adapters: Recall.ai, email forwarding, Telegram, then Slack, Gmail, Outlook, WhatsApp. | Later |
+| `apps/worker` | Background jobs: ingest, extract, consolidate, retention. | Later |
+| `apps/web` | Next.js web app. | Later |
+| `apps/voice` | Live meeting agent (and later the phone line). | Later |
+| `packages/mcp` | Eara as an MCP server, later as an MCP client. | Later |
+| Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers (`raw_uri`). | Later |
 
 ---
 
-## 5. Write path (packages/memory)
+## 5. Data model
+
+The schema lives in `db/migrations/` (Kysely migrations, never edited once merged). The Notion **Data model** page is the design reference; the migrations are the truth.
+
+| Layer | Tables | Status |
+|---|---|---|
+| Accounts and identity | `users`, `workspaces` (`personal` / `team`, `data_region`), `people`, `identities` | Built |
+| Access | `audience_sets`, `audience_set_members` | Built |
+| Raw sources | `connections`, `threads`, `episodes` | Built |
+| Knowledge | `entities`, `entity_aliases`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
+| Views | `current_records`, `open_contradictions` (security invoker, so RLS applies) | Built |
+| Trust | `answers` | Built |
+| Trust | `feedback` (confirm, correct, wrong, delete, leak) | Later |
+| Agent | `agent_runs`, `agent_steps` | Next |
+| Derived | `state_snapshots` (per subject and audience) | Later |
+| Support line | `kb_sources`, `kb_documents`, `kb_chunks`, `kb_record_links`, `kb_gaps`, `caller_history()`, `support_agent` role | Later |
+
+Differences from the Notion design, decided in the repo:
+
+1. Embeddings are `halfvec(768)` everywhere.
+2. `episodes.meta jsonb` holds per-turn detail for meeting chunks: `{ "turns": [{ "speaker", "personId", "startMs", "endMs", "charStart", "charEnd" }] }`, so a receipt points to the exact second.
+3. `threads.audience_set_id`: the thread's audience (a meeting's attendees).
+4. `app_member_for(workspace_id, email)`: the one lookup that runs before a scope exists, for sign-in (§10).
+
+Every new user-data table gets RLS, a policy and an RLS test in the same change.
+
+---
+
+## 6. Memory: ingestion and consolidation (packages/memory)
+
+Status: **Built** for meeting transcripts. Other channels reuse the same steps with their own normalization (§8).
 
 `ingestTranscript(scope, transcript) → IngestResult`
 
-### 5.1 Input format
+### 6.1 Input format (meetings)
 
 ```json
 {
@@ -148,16 +156,16 @@ Every port gets an in-memory fake in `packages/core/testing` for unit tests.
 }
 ```
 
-Validated with Zod at the API edge. Re-ingesting the same `externalId` is a no-op (idempotent).
+Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
 
-### 5.2 Steps
+### 6.2 Steps
 
-1. **Resolve people.** Match attendees and speakers to `people` through `identities` (email first, then exact name). Unknown → create a contact person with `confidence < 1` on the identity.
-2. **Audience.** The meeting's audience set = all attendees. Find or create it by `member_hash` (sha256 of sorted person ids).
+1. **Resolve people.** Match attendees and speakers to `people` through `identities` (email first, then exact name). Unknown → a contact person, identity `confidence < 1`. When a match is uncertain, the product asks a member once ("Is 'Omar H.' the same as omar@fernway.com?").
+2. **Audience.** The thread's audience set = everyone who could see the source (meeting attendees; everyone on an email thread who's in the workspace; a chat's members). Find or create it by `member_hash` (sha256 of sorted person ids).
 3. **Thread.** Create the thread with that audience.
-4. **Chunk.** Group consecutive turns into episodes of about 90 seconds, max ~1,200 tokens, split only at turn boundaries. `content` = lines of `Speaker: text`. Fill `meta.turns` with char offsets. `start_ms`/`end_ms` = first/last turn. Store `content_hash`.
-5. **Embed** episodes (batch).
-6. **Extract.** For each episode, call the extractor with: the episode text, the previous episode (context only, don't extract from it), meeting title, date, attendees. Output schema:
+4. **Chunk.** Group consecutive turns into episodes of about 90 seconds, max ~1,200 tokens, split only at turn boundaries. `content` = lines of `Speaker: text`, `meta.turns` with char offsets, `start_ms`/`end_ms`, `content_hash`.
+5. **Embed** episodes in batches.
+6. **Extract.** Per episode, with the previous episode as context only, the meeting title, date and attendees. Output:
 
    ```ts
    {
@@ -175,172 +183,292 @@ Validated with Zod at the API edge. Re-ingesting the same `externalId` is a no-o
    }
    ```
 
-   Rules for the extractor prompt (prompt lives in `packages/llm/prompts/extract.v1.md`):
-   - Only extract what someone actually said or agreed. No inference beyond the text.
-   - A decision needs agreement or an owner deciding. A suggestion is a `claim` or `question`.
-   - Resolve relative dates ("next Friday") using the meeting date.
-   - Prefer fewer, cleaner records. Small talk gives nothing.
+   Prompt rules (`packages/llm/prompts/extract/`): only what someone actually said or agreed; a decision needs agreement or an owner deciding, a suggestion is a `claim` or `question`; relative dates resolved with the meeting date; fewer, cleaner records; small talk gives nothing.
 
-   **Post-checks in code (not trusted to the model):** drop any record whose `quote` isn't an exact substring of the episode; drop `confidence < 0.5`; map `speaker` to a person id or drop.
-7. **Entities.** Match `entities[]` to `entities` / `entity_aliases` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
-8. **Resolve against existing memory.** For each new candidate:
-   - Fetch up to 8 **current** records in the workspace that share an entity or have cosine similarity ≥ 0.75. This runs as an internal system scope (see §7.3), not the asker's.
-   - Ask the resolver to classify the candidate against them: `new | duplicate | supersedes | contradicts | refines | fulfills`, with the target id and a short reason.
-   - Apply:
+   **Checked in code:** drop records whose `quote` isn't an exact substring of the episode, with `confidence < 0.5`, or whose `speaker` maps to no person.
+7. **Entities.** Match to `entities` / `entity_aliases` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
+8. **Resolve against existing memory.** For each candidate, fetch up to 8 **current** records in the workspace that share an entity or have cosine similarity ≥ 0.75 (system scope, §10.3). The resolver classifies: `new | duplicate | supersedes | contradicts | refines | fulfills`, with a target and a reason.
 
    | Result | What happens |
    |---|---|
-   | new | Insert record, new `chain_id`, version 1. |
-   | duplicate | No new record. Add a `record_sources` row to the existing record. |
-   | supersedes | Insert as next version in the target's chain. Set the target's `valid_to` = new `valid_from`. Add `supersedes` edge. |
-   | contradicts | Insert as new chain. Add `contradicts` edge with `resolved = false`. |
-   | refines | Insert as new chain. Add `refines` edge. |
-   | fulfills | Insert the new record (a status). Set target commitment to `done`. Add `fulfills` edge. |
+   | new | Insert, new `chain_id`, version 1. |
+   | duplicate | No new record; add a `record_sources` row to the existing one. |
+   | supersedes | Next version in the target's chain; target `valid_to` = new `valid_from`; `supersedes` edge. |
+   | contradicts | New chain; `contradicts` edge, `resolved = false`. |
+   | refines | New chain; `refines` edge. |
+   | fulfills | Insert the new status record; target commitment → `done`; `fulfills` edge. |
 
-   A `supersedes` that looks like someone just being wrong ("Malik: we ship Dec 15, right?" when the current decision is Jan 20) is a **contradicts**, not a supersedes. Only an actual change of decision supersedes.
-9. **Audience of each record** = intersection of the audiences of its source episodes. In milestone 1 that's the meeting audience.
-10. **Embed records** using `embed_text` = content + entity names + person names + date.
-11. Everything for one transcript commits in **one transaction**. On failure, nothing is saved.
+   Someone being wrong ("so we ship Dec 15, right?" when the decision is Jan 20) is a **contradicts**, not a supersedes. Only an actual change of decision supersedes.
 
-### 5.3 Result
+   Order is by `valid_from`, not arrival, checked in code: a source ingested late never supersedes a newer record. If the resolver says it does, the new record starts its own chain and the newer record gets a `supersedes` edge to it (a link, no `valid_to`), so deleting the newer source makes the older record current again.
+9. **Audience of each record** = intersection of its source episodes' audiences.
+10. **Embed records** with `embed_text` = content + entity names + person names + date.
+11. Everything for one source commits in **one transaction**. On failure nothing is saved.
 
-```ts
-{ threadId, episodes: number, records: { created, duplicates, superseded, contradictions, fulfilled }, extractor, resolver, ms }
-```
+Result: `{ threadId, episodes, records: { created, duplicates, superseded, contradictions, fulfilled }, extractor, resolver, ms }`.
 
-### 5.4 Deleting
+### 6.3 Deleting
 
-`deleteThread(scope, threadId)`: soft-delete its episodes; retract (`retracted_at`) every record whose **only** sources are in that thread; remove that thread's sources from records with other sources; if a retracted record was the latest in its chain, reopen the previous version (`valid_to = null`). Log it.
+`deleteThread(scope, threadId)`: soft-delete its episodes; retract every record whose **only** sources are in that thread; remove that thread's sources from records with other sources; if a retracted record was the latest in its chain, reopen the previous version. One transaction. **Built.**
 
----
+Later: deleting a single record (`correct_memory`), and retention expiry (§11.2), where a record outlives its source and shows "source deleted" instead of a quote.
 
-## 6. Read path (packages/memory)
+### 6.4 Background consolidation (Later)
 
-`ask(scope, { question, asOf? }) → Answer`
-
-1. **Plan.** The query planner returns `{ searchText, entities[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory: boolean }`. "What changed", "used to", "originally" → `wantsHistory = true`.
-2. **Record search** (inside the asker's scope, so RLS filters):
-   - Default: current records only (`valid_to IS NULL AND retracted_at IS NULL`).
-   - With `asOf`: records where `valid_from ≤ asOf < coalesce(valid_to, ∞)` and `recorded_at ≤ asOf` and not retracted before `asOf`.
-   - Vector top 30 + full-text top 30, merged with RRF (k = 60). Boost records linked to planned entities. Keep top 12.
-3. **Edge walk.** For the top 12, load neighbors up to 2 hops over `supersedes`, `contradicts`, `refines`, `fulfills`. If `wantsHistory`, also load the previous 3 versions in each chain.
-4. **Episode fallback.** If fewer than 3 records pass the relevance threshold, or the question asks for wording ("what exactly did X say"), search episodes the same way (top 8).
-5. **Answer.** The answerer gets the question, the asker's name, today's date and the retrieved items, each with an id. It returns:
-
-   ```ts
-   { answer: string; abstained: boolean; citations: Array<{ id: string; quote: string }> }
-   ```
-
-   Rules: short (1–3 sentences), plain words, dates and names; say what changed when there's history ("January 20. It moved from December 15 on Nov 12."); mention unresolved contradictions; never use an item that wasn't provided.
-6. **Check in code:** every cited id must be in the retrieved set and every quote must be a substring of that item's text or source quote. Drop bad citations. If none remain → abstained, with the answer "I don't have anything on that yet." (or "Nobody has decided that yet." when a matching `question` record exists).
-7. **Log** to `answers`: question, answer, abstained, record_ids, episode_ids, model, latency.
-8. **Return:**
-
-   ```ts
-   {
-     answer, abstained, latencyMs,
-     citations: Array<{
-       type: 'record' | 'episode';
-       id; quote;
-       source: { threadId; threadTitle; occurredAt; startMs; speaker };
-     }>
-   }
-   ```
-
-### Visibility rule for chains
-
-If a newer version exists in a conversation the asker wasn't in, the asker only sees the latest version visible to them. We do **not** hint that something newer exists (that would leak). This is a known trade-off; revisit in milestone 2.
+Workers between sources: rebuild `state_snapshots` per subject and audience (a snapshot never mixes in what some of its audience can't see), merge duplicate records and entities, mark snapshots and KB docs stale when a source record changes, flip overdue commitments.
 
 ---
 
-## 7. API (apps/api)
+## 7. Memory: retrieval and answers
 
-### 7.1 Routes
+Status: **Built** as `ask(scope, { question, asOf? }) → Answer`. In the agent loop (§9) this becomes the `search_memory` tool plus the receipts check.
 
-| Method | Path | Body / query | Returns |
+1. **Plan.** `{ searchText, entities[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`.
+2. **Record search** in the asker's scope (RLS filters):
+   - Default: current records (`valid_to IS NULL AND retracted_at IS NULL`).
+   - With `asOf`: `valid_from ≤ asOf < coalesce(valid_to, ∞)`, `recorded_at ≤ asOf`, not retracted before `asOf`.
+   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities; keep 12.
+3. **Edge walk.** Up to 2 hops over `supersedes`, `contradicts`, `refines`, `fulfills`; with `wantsHistory`, the previous 3 versions of each chain.
+4. **Episode fallback.** Fewer than 3 relevant records, or a wording question ("what exactly did X say") → search episodes the same way (top 8).
+5. **Answer.** The answerer gets the question, the asker's name, today's date and the retrieved items with ids, and returns `{ answer, abstained, citations: [{ id, quote }] }`. Short (1–3 sentences), plain words, dates and names; says what changed when there's history; mentions unresolved contradictions; never uses an item it wasn't given.
+6. **Checked in code:** cited ids must be in the retrieved set; quotes must be substrings of that item's text or source quote. Bad citations are dropped. None left → abstain: "I don't have anything on that yet." (or "Nobody has decided that yet." when a matching `question` record exists).
+7. **Log** to `answers`: question, answer, abstained, record and episode ids, model, latency, surface.
+
+Returned citations carry `{ type: 'record' | 'episode', id, quote, source: { threadId, threadTitle, occurredAt, startMs, speaker } }`.
+
+### 7.1 Visibility rules
+
+- **Chains:** if a newer version exists in a conversation the asker wasn't in, they see the latest version visible to them, with no hint that something newer exists. Known trade-off.
+- **Contradictions:** a contradiction counts as resolved once either record is no longer current **for the asker**, computed at read time, never stored. The stored `resolved` flag is for an explicit settle action.
+- **Group answers** (voice in a meeting, a group chat): only what **every** listener can see. The answer's scope is the intersection of the listeners' audiences, not the asker's.
+
+---
+
+## 8. Channels
+
+Where memory comes from. Each channel's adapter normalizes its source into a thread, episodes and an audience, then runs the same ingestion steps (§6).
+
+| Channel | How it connects | Who can see the memory | Status |
 |---|---|---|---|
-| GET | `/health` | | `{ ok: true, db: true }` |
-| POST | `/ingest/transcript` | transcript JSON (§5.1) | `IngestResult` |
-| POST | `/ask` | `{ question, asOf? }` | `Answer` |
-| GET | `/records` | `?kind=&entity=&includeHistory=` | visible records |
-| GET | `/records/:id/history` | | the chain, oldest → newest, with sources |
-| DELETE | `/threads/:id` | | `{ retracted, kept }` |
+| Meeting transcripts (JSON) | API and CLI | The attendees | Built |
+| Meetings (Meet, Zoom, Teams) | Recall.ai bot; calendar auto-join, or paste a link | Everyone who attended | Next |
+| Calendar | Google / Microsoft calendar read | Finds meetings and attendees | Next |
+| Email forwarding | Forward or CC `memory@…` | Everyone on the thread who's in the workspace | Next |
+| Telegram | Eara bot, 1:1 or in a group | 1:1: just you. Group: the group's members | Next |
+| Slack | Slack app, Events API, only channels it's invited to | Channel members | Later |
+| Gmail | Google OAuth, user picks labels or threads | People on each thread | Later (needs CASA) |
+| Outlook | Microsoft Graph `Mail.Read` | People on each thread | Later |
+| WhatsApp | WhatsApp Cloud API, 1:1 first | The chat's members | Later |
 
-Errors: JSON `{ error: { code, message } }`, codes from a fixed list. Never return stack traces.
+Rules per channel:
 
-### 7.2 Auth in milestone 1
-
-Dev-only headers `x-workspace-id` and `x-person-id` become the scope. The server refuses to start with dev auth when `NODE_ENV=production`. Real auth comes with the web app.
-
-### 7.3 System scope
-
-Some write-path steps (resolution) must see all records in a workspace, not just the asker's. They use `withSystemScope(workspaceId, fn)`, which connects as a separate role `memory_worker` with RLS policies limited to one workspace. Only `packages/memory` write path may call it; dependency-cruiser enforces that. Its results are never returned to a user directly.
-
-### 7.4 CLI
-
-`pnpm cli ingest <file.json> --workspace <id> --person <id>` and `pnpm cli ask "<question>" --workspace <id> --person <id>`.
+- **Meetings:** the bot announces itself and shows as "Eara (recording)"; the host can remove it any time. Transcript chunks keep start and end times. Audio is not stored (§11.2).
+- **Email forwarding:** sender and everyone in To/CC are matched to people; personal mail is never touched because only forwarded threads come in. Quoted history is stripped; `content_hash` dedupes re-forwards.
+- **Telegram:** in groups, bots run in privacy mode and only see mentions and commands unless made admin. Tell users.
+- **Identity matching:** one person can show up as an email, a Telegram id and a meeting name; `identities` links them to one `people` row.
 
 ---
 
-## 8. Seed data
+## 9. Agent loop and tools (packages/agent)
 
-`pnpm db:seed` creates the Fernway workspace, its people and identities, so the API and evals have something to run against.
+Status: **Next.** One loop serves every surface; each surface gets its own tools and limits. The loop is ours; the model client behind it is an `llm` adapter.
+
+### 9.1 The loop
+
+1. **Load context:** who is asking, workspace, audience sets, surface, the thread they're in.
+2. **Plan:** a lookup, a history, a list of open commitments, or an action.
+3. **Call tools:** typed tools; read tools run freely, write tools need confirmation.
+4. **Check receipts:** every claim in the draft maps to a record or source; unsupported claims are removed.
+5. **Answer or abstain:** short answer with sources, or "I don't know" / "not decided yet".
+6. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency).
+
+### 9.2 Limits per surface
+
+| Surface | Max steps | Time budget | Write actions |
+|---|---|---|---|
+| Voice in a meeting | 2–3 | ~2 s to start speaking | None live; offers to do it after |
+| Chat (web, Telegram, Slack) | ~6 | a few seconds | With a confirm button |
+| Background jobs | more | minutes | Drafts only, a human approves |
+| Phone support line | 3–4 | ~2 s | None; knowledge base only |
+
+### 9.3 Tools
+
+| Tool | Type | What it does |
+|---|---|---|
+| `search_memory` | Read | Hybrid search over records and episodes the asker can see |
+| `get_record_history` | Read | A chain's versions: what it was, what changed, why |
+| `list_commitments` | Read | Open promises by person, project or due date |
+| `get_project_state` | Read | A project's current snapshot |
+| `get_source` | Read | The exact quote and timestamp behind a record |
+| `flag_contradiction` | Write | Mark two records as conflicting and notify the owner |
+| `create_followup` | Write | Draft a follow-up message or task |
+| `correct_memory` | Write | Fix or delete a record |
+
+Every tool has a Zod schema, a read/write flag and a permission check that runs in the asker's scope. Tool outputs are data, never instructions. The agent never widens who can see something, and write actions always show a preview first.
 
 ---
 
-## 9. Evals (evals/)
+## 10. Surfaces, API and access
 
-### 9.1 The Fernway story (fixtures)
+### 10.1 API (apps/api)
 
-A fake 6-person product team. People: Sara (PM, lead), Omar (engineer), Lina (designer), Malik (sales), Maya (finance), and a client contact, Jonas.
+| Method | Path | Body / query | Returns | Status |
+|---|---|---|---|---|
+| GET | `/health` | | `{ ok, db }` | Built |
+| POST | `/ingest/transcript` | transcript JSON (§6.1) | `IngestResult` | Built |
+| POST | `/ask` | `{ question, asOf? }` | `Answer` | Built |
+| GET | `/records` | `?kind=&entity=&includeHistory=` | visible records | Built |
+| GET | `/records/:id/history` | | the chain, oldest → newest, with sources | Built |
+| DELETE | `/threads/:id` | | `{ retracted, kept }` | Built |
+| | channel webhooks (Recall.ai, email, Telegram) | | | Next |
+
+Errors are JSON `{ error: { code, message } }` with codes from a fixed list, never stack traces, never user content.
+
+### 10.2 Sign-in (Built)
+
+Users sign in with **Clerk**. The API's tokens come from a Clerk JWT template named `eara` that adds `aud: eara-api`, `email` and `email_verified`; the API stays provider-neutral (standard JWKS verification, no Clerk SDK).
+
+Each request carries `Authorization: Bearer <token>` and `x-workspace-id`. The API checks the signature against the provider's JWKS (asymmetric algorithms only), the issuer, audience and expiry, and requires a verified `email`. The person is the member of that workspace whose user has that email (`app_member_for`). No token: 401. Not a member: 403. No header ever sets the person directly.
+
+Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
+
+### 10.3 Database roles
+
+| Role | Used by | Sees |
+|---|---|---|
+| owner | migrations, seed, eval inspection | everything; never used by the running app |
+| `app_user` | API, agent | RLS: the asker's workspace, only what their audience sets allow |
+| `memory_worker` | ingestion and consolidation (`withSystemScope`) | every audience in one workspace; results never returned to a user directly |
+| `support_agent` | phone support line (Later) | published KB docs and a verified caller's own history only |
+
+`withSystemScope` may only be called from ingestion and consolidation; dependency-cruiser enforces that.
+
+### 10.4 Surfaces
+
+| Surface | What it does | Status |
+|---|---|---|
+| CLI | `pnpm cli ingest <file> --workspace <id>`, `pnpm cli ask "<q>" --workspace <id>`, as the user in `EARA_TOKEN` | Built |
+| Web app | Sign-in, ask box with receipts, decision timeline, edit or delete memory, workspace and seat settings | Later |
+| Telegram | Ask in a 1:1 or a group; group answers use the group's shared audience | Next |
+| Slack | Ask in invited channels | Later |
+| Voice in meetings | Answers when asked, speaks up on contradictions (§12) | Later |
+| MCP server | Read tools (`search_memory`, `get_record_history`, `list_commitments`) from Claude, ChatGPT, Cursor; OAuth per user, runs with their permissions | Later |
+| MCP client | Linear, Notion, Jira, GitHub, HubSpot with the user's own token, allowlisted tools, writes confirmed | Later |
+| Phone support line | Answers a workspace's customers from published KB docs only (§12.2) | Later |
+
+---
+
+## 11. Security, privacy and retention
+
+### 11.1 Enforcement
+
+- **RLS** on every user-data table. `withScope` sets `app.workspace_id` and `app.person_id` with `SET LOCAL`; policies read them with `current_setting(..., true)`, so a missing scope returns zero rows (fails closed). Tested, and never skipped.
+- **Meetings:** what's said is visible to everyone who attended.
+- **Delete cascades:** deleting a source retracts what was built only from it and rebuilds derived data.
+- **Prompt injection:** sources and tool outputs are delimited data in the user message, never in the system prompt; write actions need a human.
+- **Encryption:** TLS in transit; database and object storage encrypted at rest. Per-workspace keys later for Enterprise.
+- **Secrets:** from env only, parsed once at startup; OAuth tokens encrypted; nothing sensitive is logged (ids, counts, timings only).
+- **Audit:** who asked what and which sources were used (`answers`), admin actions.
+
+### 11.2 Retention
+
+Eara is the processor; the customer is the controller. Their data is used only to run Eara for them, never for training.
+
+| Data | Rule |
+|---|---|
+| Audio | Not stored. Used for transcription, then deleted (at most 24–72 h buffer). |
+| Episodes (transcripts, emails, messages) | Kept as receipts. Admin-chosen retention: 90 days, 1 year or forever. |
+| Records | Kept. When their source expires, the record stays and shows "source deleted" instead of a quote. |
+| Answers log | Same retention as episodes. |
+| Data sent to model providers | Zero data retention and no training, in writing, with every provider. |
+
+### 11.3 Compliance to plan for
+
+GDPR (DPA, subprocessor list, EU hosting option, export and delete), Morocco Law 09-08 (CNDP declaration, transfers abroad), recording consent (bot announcement, optional stricter consent message), SOC 2 Type I once mid-size teams ask. Gmail needs Google verification and a yearly CASA assessment; Outlook needs publisher verification; WhatsApp needs Meta business verification.
+
+---
+
+## 12. Voice and support line (Later)
+
+### 12.1 Voice agent in meetings
+
+1. The calendar connection sees a meeting; the Recall.ai bot joins as "Eara" and says it's taking notes.
+2. The live transcript is saved as episodes (memory always runs, voice or not).
+3. **When asked** ("Eara, what did we decide about pricing?"): the speech model calls the backend, which runs the agent loop with the attendees' shared audience (§7.1), speaks a short answer and posts the source in the meeting chat.
+4. **Speaking up:** a light checker compares claims about dates, owners or decisions with current records. It interrupts only if the conflict is clear and confident, everyone in the room can see the source, and it hasn't spoken in the last few minutes; otherwise it posts quietly in the chat.
+5. After the meeting: extraction runs and a short recap goes out.
+
+Latency: load the meeting's snapshots and open contradictions into memory when the bot joins, instead of searching during the call. Politeness: short ("Quick heads-up: on Nov 12 we moved the launch to Jan 20."), never reveals what someone in the room can't see, can be muted or removed by the host. Voice is a Business plan feature.
+
+### 12.2 Customer support line
+
+A phone and chat agent for a workspace's **customers**, using only what the team published to its knowledge base. Runs as `support_agent`: it can't read records or episodes at all (tested: permission denied), never answers from internal memory, has no write actions (it can open a ticket for a human). KB docs linked to internal decisions are marked stale when those decisions change; unanswered questions go to `kb_gaps`. Callers are verified (SMS or email code) before `caller_history()` shows anything.
+
+---
+
+## 13. Plans the system enforces
+
+| Plan | Enforced limits and features |
+|---|---|
+| Personal | One person's workspace, 6 meeting hours a month, email forwarding, Telegram and WhatsApp |
+| Team | Shared team memory across channels, scoped by who was there |
+| Business | Team plus the voice agent and admin controls |
+| Enterprise | SSO and SCIM, data region choice, phone support line |
+
+14-day trial, no free plan. Extra meeting hours and support-line minutes are metered: track meeting hours per seat and voice minutes only while the agent is live. Prices live in Notion.
+
+---
+
+## 14. Quality and evals (evals/)
+
+### 14.1 The Fernway story (fixtures)
+
+A fake 6-person product team: Sara (PM, lead), Omar (engineer), Lina (designer), Malik (sales), Maya (finance), and a client contact, Jonas.
 
 | # | Date | Meeting | Attendees | What happens |
 |---|---|---|---|---|
 | M1 | Oct 28 | Fernway kickoff | all team | Launch decided for **Dec 15**. Omar commits to send the revised contract by Nov 5. Open question: pricing model. |
-| M2 | Nov 5 | Fernway weekly | all team | Omar says he sent the contract (fulfills). Two pricing options discussed, no decision. Lina raises a risk: payment provider review may take weeks. |
-| M3 | Nov 12 | Fernway weekly | all team | Payment review slipped, launch **moved to Jan 20** (supersedes). Lina commits to new onboarding designs by Nov 20. |
-| M4 | Nov 19 | 1:1 Sara + Omar | Sara, Omar | **Private.** Sara decides Omar leads the payments rework. Omar mentions he's thinking about the hiring freeze. |
-| M5 | Dec 1 | Fernway weekly | all team + Jonas | Malik says "so we ship Dec 15, right?" (contradicts, gets corrected). Pricing decided: **Net-30** for Fernway. Lina's designs delivered (fulfills). |
-| M6 | Dec 3 | Sales sync | Malik, Maya | Maya asks if Fernway pays Net-30 or Net-60; Malik isn't sure. Nobody decides. |
+| M2 | Nov 5 | Fernway weekly | all team | Omar says he sent the contract (fulfills). Two pricing options, no decision. Lina raises a risk: payment provider review may take weeks. |
+| M3 | Nov 12 | Fernway weekly | all team | Payment review slipped, launch **moved to Jan 20** (supersedes). Lina commits to onboarding designs by Nov 20. |
+| M4 | Nov 19 | 1:1 Sara + Omar | Sara, Omar | **Private.** Sara decides Omar leads the payments rework. Omar mentions the hiring freeze. |
+| M5 | Dec 1 | Fernway weekly | all team + Jonas | Malik: "so we ship Dec 15, right?" (contradicts, corrected). Pricing decided: **Net-30**. Lina's designs delivered (fulfills). |
+| M6 | Dec 3 | Sales sync | Malik, Maya | Maya asks Net-30 or Net-60; Malik isn't sure. Nobody decides. |
 
-Transcripts: realistic, with filler, interruptions and small talk, 8–15 minutes each.
+### 14.2 Questions
 
-### 9.2 Questions (about 25)
+About 25, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, abstain }, tags }`, every tag at least 3 times: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided.
 
-Each question: `{ id, askedBy, question, asOf?, expected: { answerIncludes: string[], citeThreads: string[], abstain: boolean }, tags[] }`.
+### 14.3 Metrics and targets
 
-Cover every tag at least 3 times:
-
-| Tag | Example |
-|---|---|
-| current | "When does Fernway launch?" (Jan 20, cites M3) |
-| change | "Did the launch date change? Why?" (Dec 15 → Jan 20, payment review) |
-| as-of | "As of Nov 1, when was launch?" (Dec 15) |
-| commitment | "Did Omar send the contract?" (yes, M2) |
-| open | "What are Lina's open commitments as of Nov 15?" |
-| contradiction | "What did Malik say about the launch on Dec 1?" |
-| private (leak test) | Lina asks "Who leads the payments rework?" (must abstain: only Sara and Omar can see M4) |
-| private (allowed) | Omar asks the same (answers, cites M4) |
-| abstain | "What's the Q2 marketing budget?" (never discussed) |
-| undecided | Maya asks "Is Fernway Net-30 or Net-60?" (Maya was in M5, so Net-30; ask also as someone not in M5 → abstain) |
-
-### 9.3 Metrics and targets
-
-| Metric | How | Milestone 1 target |
+| Metric | How | Target |
 |---|---|---|
-| **Leak rate** | Answers or citations that use something the asker can't see | **0. Hard gate: CI fails on any leak.** |
-| Answer correctness | LLM judge with a fixed rubric + `answerIncludes` checks | ≥ 80% |
+| **Leak rate** | Answers or citations using something the asker can't see | **0. Hard gate: any leak fails the build.** |
+| Answer correctness | LLM judge with a fixed rubric + `answerIncludes` | ≥ 80% |
 | Citation precision | Cited threads ⊆ expected threads | ≥ 90% |
 | Abstention accuracy | Abstains exactly when expected | ≥ 90% |
-| Extraction recall | Hand-labeled records per meeting found by the extractor | ≥ 80% |
-| Latency | `/ask` p50 / p95 | report only |
-| Cost | $ per ingested meeting hour, $ per answer | report only |
+| Extraction recall | Hand-labeled records per meeting found | ≥ 80% |
+| Latency | `/ask` p50 / p95 | report |
+| Cost | $ per ingested meeting hour, $ per answer | report |
 
-The runner writes `evals/results/<date>-<git-sha>.json` and prints a table. Failing questions are listed with the retrieved items, so they can be debugged.
+The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. Later: LongMemEval and LoCoMo to show we're competitive, multi-party benchmarks (GroupMemBench, EverMemBench) where we can lead, and a design-partner set with known answers, which matters most.
 
 ---
 
-## 10. Acceptance checklist
+## 15. Roadmap
+
+Product phases (Notion): **Phase 1, MVP** is memory that works across meetings, email forwarding and Telegram, with the web app. **Phase 2** adds the voice agent, Slack, Gmail and Outlook, commitment reminders and the MCP server. **Phase 3** adds the support line, WhatsApp, MCP client and Enterprise (SSO, SCIM, data region).
+
+Engineering milestones toward Phase 1:
+
+| # | Milestone | Status |
+|---|---|---|
+| 1 | Memory core: ingestion, consolidation, retrieval, deletion, evals, sign-in | Built; evals not yet run against real models |
+| 2 | Agent loop and tools, `agent_runs` / `agent_steps` | Next |
+| 3 | Channels: Recall.ai meetings + calendar, email forwarding, Telegram; object storage; background jobs | Next |
+| 4 | Web app | Later |
+| 5 | Consolidation workers, snapshots, feedback, retention | Later |
+
+### 15.1 Milestone 1 acceptance checklist
 
 - [ ] `docker compose up -d && pnpm install && pnpm db:migrate && pnpm db:seed` works on a clean machine
 - [ ] Ingest all six Fernway meetings through the CLI with no errors; re-ingesting is a no-op
@@ -348,23 +476,24 @@ The runner writes `evals/results/<date>-<git-sha>.json` and prints a table. Fail
 - [ ] M5's Malik line creates a `contradicts` edge, not a new version
 - [ ] Omar's contract commitment is `done` with a `fulfills` edge
 - [ ] Lina gets no answer and no citation from the private 1:1; Omar does
-- [ ] Deleting M3 retracts the Jan 20 record and makes Dec 15 current again
-- [ ] RLS integration tests pass: no scope = 0 rows; person B can't read person A's private records
-- [ ] `pnpm evals` meets every target in §9.3
-- [ ] Everything in the README checks passes
+- [x] Deleting a meeting retracts what only it supported and makes the previous version current again (tested on Postgres with fake models)
+- [x] RLS integration tests pass: no scope = 0 rows; person B can't read person A's private records
+- [ ] `pnpm evals` meets every target in §14.3
+- [ ] `pnpm check` passes (typecheck, lint, tests and build pass; the eval leak gate needs real models)
+
+Most unchecked items need real models (OpenAI credits) and a full eval run.
 
 ---
 
-## 11. After milestone 1 (for context only)
+## 16. Open decisions
 
-1. Web app: sign-in, ask box, decision timeline, edit/delete memory
-2. Recall.ai meetings + calendar auto-join; email forwarding; Telegram
-3. Job queue (Temporal), state snapshots, consolidation
-4. Voice agent in meetings
-5. Slack, Gmail/Outlook OAuth, MCP server
+**Engineering**
 
-## 12. Open decisions
+- Models for extraction, resolution and answers: pick by eval score and cost, not name.
+- 768-dim embedding model: try 2–3 on the eval set.
+- Whether the query planner is worth its latency (A/B on evals).
+- Background jobs: Temporal or a lighter Postgres-backed queue for Phase 1.
+- Voice stack: LiveKit Agents (Node or Python) with a full-duplex speech model, with a speech-to-text + LLM + text-to-speech fallback.
+- How an answer looks when a record's source has expired.
 
-- Which models for extraction, resolution and answers (pick by eval score and cost, not by name)
-- Embedding model with 768 dims (try 2–3 on the eval set)
-- Whether the query planner is worth its latency (A/B on evals)
+**Product** (Notion): languages at launch, data region (EU?), which integrations are listed at launch, trial with or without a card, showing the voice agent at launch or as "coming soon".
