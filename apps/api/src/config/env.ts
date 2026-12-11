@@ -4,6 +4,12 @@ const ApiEnv = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(8787),
   DATABASE_URL: z.url(),
+  DATABASE_WORKER_URL: z.url(),
+  // The identity provider that signs users in: its public keys, and the issuer and
+  // audience its tokens must name.
+  AUTH_JWKS_URL: z.url(),
+  AUTH_ISSUER: z.string().min(1),
+  AUTH_AUDIENCE: z.string().min(1),
 });
 export type ApiEnv = z.infer<typeof ApiEnv>;
 

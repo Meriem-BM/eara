@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@eara/core": "workspace:*",
+    "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
     "@hono/node-server": "2.1.11",

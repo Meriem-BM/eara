@@ -1,7 +1,8 @@
+import { createApp } from '@api/app.ts';
 import { createDatabase, pingDatabase } from '@eara/storage';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createApp } from '../src/app.ts';
+import { testAuth } from '../support/auth.ts';
 
 const { DATABASE_URL } = z.object({ DATABASE_URL: z.url() }).parse(process.env);
 
@@ -10,7 +11,12 @@ describe('GET /health against Postgres', () => {
   afterAll(() => db.destroy());
 
   it('reaches the database as app_user', async () => {
-    const app = createApp({ pingDatabase: () => pingDatabase(db) });
+    const app = createApp({
+      pingDatabase: () => pingDatabase(db),
+      auth: testAuth(),
+      write: null,
+      read: null,
+    });
     const response = await app.request('/health');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, db: true });
@@ -20,7 +26,12 @@ describe('GET /health against Postgres', () => {
     const unreachable = createDatabase('postgres://app_user:wrong@127.0.0.1:1/eara', {
       maxConnections: 1,
     });
-    const app = createApp({ pingDatabase: () => pingDatabase(unreachable) });
+    const app = createApp({
+      pingDatabase: () => pingDatabase(unreachable),
+      auth: testAuth(),
+      write: null,
+      read: null,
+    });
     const response = await app.request('/health');
     expect(response.status).toBe(503);
     await unreachable.destroy();

@@ -1,10 +1,16 @@
+import { createApp } from '@api/app.ts';
 import { EaraError } from '@eara/core';
 import { describe, expect, it } from 'vitest';
-import { createApp } from './app.ts';
+import { testAuth } from '../support/auth.ts';
 
 describe('GET /health', () => {
   it('reports ok when the database answers', async () => {
-    const app = createApp({ pingDatabase: async () => {} });
+    const app = createApp({
+      pingDatabase: async () => {},
+      auth: testAuth(),
+      write: null,
+      read: null,
+    });
     const response = await app.request('/health');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, db: true });
@@ -15,6 +21,9 @@ describe('GET /health', () => {
       pingDatabase: async () => {
         throw new Error('connect ECONNREFUSED');
       },
+      auth: testAuth(),
+      write: null,
+      read: null,
     });
     const response = await app.request('/health');
     expect(response.status).toBe(503);
@@ -24,7 +33,12 @@ describe('GET /health', () => {
 
 describe('error mapping', () => {
   it('maps a typed error to its status and code, and hides anything else', async () => {
-    const app = createApp({ pingDatabase: async () => {} });
+    const app = createApp({
+      pingDatabase: async () => {},
+      auth: testAuth(),
+      write: null,
+      read: null,
+    });
     app.get('/typed', () => {
       throw new EaraError('not_found', 'Thread not found');
     });

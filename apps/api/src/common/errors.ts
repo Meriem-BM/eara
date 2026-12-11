@@ -1,6 +1,7 @@
 import { type ErrorCode, isEaraError } from '@eara/core';
 import type { ErrorHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { logError } from './log.ts';
 
 const STATUS_BY_CODE: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_input: 400,
@@ -19,8 +20,6 @@ export const handleError: ErrorHandler = (error, c) => {
       STATUS_BY_CODE[error.code],
     );
   }
-  console.error(
-    JSON.stringify({ level: 'error', msg: 'unhandled', path: c.req.path, error: error.name }),
-  );
+  logError('unhandled', { path: c.req.path, error: error.name });
   return c.json({ error: { code: 'internal', message: 'Internal error' } }, 500);
 };
