@@ -13,6 +13,26 @@ permissions:
   contents: read
 
 jobs:
+  # Hooks can be skipped with --no-verify, so every commit in a PR is checked here too.
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          pnpm exec commitlint
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -37,7 +57,6 @@ jobs:
       DATABASE_ADMIN_URL: postgres://eara:eara_ci@localhost:5432/eara
       DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/eara
       DATABASE_WORKER_URL: postgres://memory_worker:memory_worker_ci@localhost:5432/eara
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +83,10 @@ jobs:
           pnpm db:types
           git diff --exit-code -- packages/storage/src/generated/
 
-      # Gates 1, 2, 3 and 5: typecheck, lint, unit + integration tests, eval leak gate.
-      - run: pnpm check
+      # Gates 1, 2 and 3. Gate 5, the leak gate, calls real models and is off on CI
+      # for now: run `pnpm evals:leak` locally before merging memory, storage or llm.
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
 
       - run: pnpm build
