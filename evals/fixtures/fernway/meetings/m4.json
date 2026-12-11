@@ -1,0 +1,312 @@
+{
+  "externalId": "m4",
+  "title": "1:1 Sara + Omar",
+  "seriesKey": "sara-omar-1on1",
+  "startedAt": "2026-11-19T10:00:00Z",
+  "attendees": [
+    {
+      "name": "Sara Lindqvist",
+      "email": "sara@kestrel.test"
+    },
+    {
+      "name": "Omar Said",
+      "email": "omar@kestrel.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 0,
+      "endMs": 2608,
+      "text": "Hey Omar. How are you doing?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 3432,
+      "endMs": 8649,
+      "text": "Good, good. Tired. The little one is teething, so nights are short."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 9234,
+      "endMs": 11407,
+      "text": "Oh no. Hang in there."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 12519,
+      "endMs": 13823,
+      "text": "Thanks. It'll pass."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 14501,
+      "endMs": 25370,
+      "text": "So, two things from my side, and then your stuff. First, the payments rework for Fernway. I said I'd come back on who leads it."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 25889,
+      "endMs": 27089,
+      "text": "Yes."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 28211,
+      "endMs": 45602,
+      "text": "I've thought about it, and I want you to lead the payments rework. You know the Paylane integration better than anyone, and I'd rather have one person own it end to end, including working with Lina on the error screens."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 47654,
+      "endMs": 52871,
+      "text": "Okay. Yes, I'd like that, actually. I was hoping you'd say that."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 54711,
+      "endMs": 64276,
+      "text": "Great. So that's decided: you lead the payments rework. I'll mention it at the weekly, but I wanted to tell you first."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 66053,
+      "endMs": 69966,
+      "text": "Thanks. I'll need maybe two days of Lina's time."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 70765,
+      "endMs": 73373,
+      "text": "That's fine, talk to her directly."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 74739,
+      "endMs": 75939,
+      "text": "Will do."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 76837,
+      "endMs": 81184,
+      "text": "Second thing, the timeline. With January 20, are you comfortable?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 81894,
+      "endMs": 88415,
+      "text": "More comfortable than before. If Paylane starts on November 30 like they said, we're fine."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 89006,
+      "endMs": 99875,
+      "text": "Oh, one more on Fernway. Rui asked if they can see our test builds directly. I'd like to give them access to the test channel."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 100660,
+      "endMs": 105442,
+      "text": "Yes, that's fine, as long as it's only Rui and Jonas."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 107511,
+      "endMs": 114467,
+      "text": "Okay. And the Android crash on Ostra hasn't come back, by the way. The fix held."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 116359,
+      "endMs": 118967,
+      "text": "Good. How's the booking work going?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 120818,
+      "endMs": 130383,
+      "text": "Done on iOS, Android by Friday. Lina moved the booking button to the home screen after the testing, it works much better."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 132223,
+      "endMs": 137875,
+      "text": "Nice. And code reviews? I know the team has been slow on those."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 138623,
+      "endMs": 148188,
+      "text": "A bit. I'd like to try a rule that every review gets picked up within a day. Not finished, just picked up."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 149145,
+      "endMs": 153927,
+      "text": "Try it for two weeks and tell me how it goes."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 155455,
+      "endMs": 156655,
+      "text": "Will do."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 158372,
+      "endMs": 161850,
+      "text": "Okay. Now, your side. Anything on your mind?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 163788,
+      "endMs": 169874,
+      "text": "Um, yes, one thing, and I'd like to keep it between us for now."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 171858,
+      "endMs": 173058,
+      "text": "Of course."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 173614,
+      "endMs": 197527,
+      "text": "I've been thinking about the hiring freeze. You know, the one the leadership mentioned in October. I'm worried about what it means for the team next year, if we lose people we can't replace, and honestly I've been thinking about whether I want to stay on the product side or move to the platform team."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 199017,
+      "endMs": 207712,
+      "text": "Okay. Thanks for telling me. That's a fair worry. Nothing's decided about the freeze yet, as far as I know."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 209321,
+      "endMs": 214103,
+      "text": "I know. I just wanted you to hear it from me."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 215413,
+      "endMs": 223239,
+      "text": "I appreciate it. Let's talk about it properly after the launch, when things are calmer. Is that okay?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 223959,
+      "endMs": 225263,
+      "text": "Yes, that's fine."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 226515,
+      "endMs": 229993,
+      "text": "And outside work, how's the house hunt going?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 230553,
+      "endMs": 237074,
+      "text": "Slowly. We saw one on Saturday, nice garden, but the kitchen is from the seventies."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 239156,
+      "endMs": 240895,
+      "text": "Kitchens can be fixed."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 242852,
+      "endMs": 247634,
+      "text": "That's what my partner says. I'm less sure about my budget."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 249019,
+      "endMs": 250323,
+      "text": "Ha. Fair enough."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 251263,
+      "endMs": 260828,
+      "text": "Oh, and before I forget, the conference in March. Can I submit a talk? About the in-app payments, once Fernway is live."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 262863,
+      "endMs": 268515,
+      "text": "Yes, I'd love that. Check with Malik if Fernway is okay being named."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 269945,
+      "endMs": 272118,
+      "text": "Good idea. I'll ask him."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 274106,
+      "endMs": 283236,
+      "text": "And training budget, you still have some left for this year, I think. If you want a course, now's the time."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 285162,
+      "endMs": 290379,
+      "text": "I was looking at the advanced Kotlin one. It's two days online."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 291694,
+      "endMs": 296041,
+      "text": "Book it. Send me the link and I'll approve it."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 297186,
+      "endMs": 298386,
+      "text": "Thanks."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 299864,
+      "endMs": 304211,
+      "text": "How do you feel about the workload in general? Honestly."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 305386,
+      "endMs": 313212,
+      "text": "It's a lot right now, but it's the good kind. After the launch I'll want a quiet week."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 313902,
+      "endMs": 317380,
+      "text": "You'll get one. I'll make sure of it."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 318329,
+      "endMs": 319633,
+      "text": "Okay. Anything else?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 321495,
+      "endMs": 323668,
+      "text": "No, that's it. Thanks Sara."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 324145,
+      "endMs": 326318,
+      "text": "Thanks Omar. Get some sleep."
+    }
+  ]
+}

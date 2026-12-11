@@ -1,0 +1,563 @@
+{
+  "externalId": "m1",
+  "title": "Fernway kickoff",
+  "startedAt": "2026-10-28T14:00:00Z",
+  "attendees": [
+    {
+      "name": "Sara Lindqvist",
+      "email": "sara@kestrel.test"
+    },
+    {
+      "name": "Omar Said",
+      "email": "omar@kestrel.test"
+    },
+    {
+      "name": "Lina Haddad",
+      "email": "lina@kestrel.test"
+    },
+    {
+      "name": "Malik Osei",
+      "email": "malik@kestrel.test"
+    },
+    {
+      "name": "Maya Brandt",
+      "email": "maya@kestrel.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 0,
+      "endMs": 6521,
+      "text": "Okay, I think that's everyone. Can you all hear me? Malik, you're a bit quiet."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 7162,
+      "endMs": 10640,
+      "text": "Is this better? I switched to the headset."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 12565,
+      "endMs": 13869,
+      "text": "Much better, thanks."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 15643,
+      "endMs": 20425,
+      "text": "Sorry, one second, my coffee machine is making that noise again."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 21284,
+      "endMs": 23023,
+      "text": "The famous coffee machine."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 24314,
+      "endMs": 26922,
+      "text": "It's fine, it's fine. Go ahead."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 28131,
+      "endMs": 41174,
+      "text": "Right. So this is the Fernway kickoff. Fernway signed last Friday, which, honestly, after three months of back and forth, I'm very happy about. Thank you Malik for carrying that."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 42746,
+      "endMs": 50572,
+      "text": "Thanks. Jonas was great at the end, to be fair. Their procurement was the slow part, not him."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 52391,
+      "endMs": 65869,
+      "text": "Good. So the plan for today: scope, the launch date, the contract follow-ups, and then whatever's left on money and terms. We have forty-five minutes but I'd love to finish early."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 66437,
+      "endMs": 67741,
+      "text": "Famous last words."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 68192,
+      "endMs": 77322,
+      "text": "I know. Okay, scope first. Lina, do you want to walk us through what we agreed with them on the app?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 79226,
+      "endMs": 98791,
+      "text": "Sure. So it's the customer app for their members, iOS and Android, same feature set on both. Sign-up, onboarding, the member card, booking classes, and payments for the monthly plan. The admin side stays on their old system for now, that's explicitly out of scope."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 99969,
+      "endMs": 104751,
+      "text": "And the payments are in the app, not a web redirect?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 106523,
+      "endMs": 110436,
+      "text": "In the app. That was a must for them."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 110839,
+      "endMs": 122143,
+      "text": "Okay. That's the part I'm most nervous about, just so everyone knows. The provider integration is fine, it's the review on their side that takes time."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 123344,
+      "endMs": 126822,
+      "text": "Noted. We'll come back to that. Lina, designs?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 128520,
+      "endMs": 138954,
+      "text": "I have the first flows from the pitch. They're rough. I'd say two weeks to get them into a state Jonas can sign off."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 139765,
+      "endMs": 145417,
+      "text": "Okay. Malik, anything from the sales side on scope that we should know?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 147518,
+      "endMs": 160126,
+      "text": "Just that they asked twice whether the booking can show waiting lists. I said phase two. I want to make sure nobody promises it in a meeting with Jonas."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 162148,
+      "endMs": 166930,
+      "text": "Good point. Waiting lists are phase two. Everyone okay with that?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 167385,
+      "endMs": 168585,
+      "text": "Yes."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 169030,
+      "endMs": 170230,
+      "text": "Yes, please."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 171604,
+      "endMs": 187256,
+      "text": "Okay. Now the date. I've been going back and forth on this, and I talked to Omar yesterday. I want to put a date on it today so Fernway can plan their member campaign around it."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 189346,
+      "endMs": 194998,
+      "text": "They really want it before the holidays. Jonas said that a few times."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 196084,
+      "endMs": 204779,
+      "text": "Right. So, my proposal is December 15. That gives us about seven weeks, with a code freeze the week before."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 205568,
+      "endMs": 213828,
+      "text": "It's tight but doable, if the payment provider doesn't drag. I'd want a week of buffer at the end."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 214987,
+      "endMs": 217595,
+      "text": "The freeze week is the buffer."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 218047,
+      "endMs": 219247,
+      "text": "Okay, fair."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 220046,
+      "endMs": 226567,
+      "text": "From design, December 15 works if I get sign-off on the onboarding flow by mid-November."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 227755,
+      "endMs": 235146,
+      "text": "And from finance, launching before year end is actually nice, the first payment lands in this year."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 236438,
+      "endMs": 242090,
+      "text": "Okay. So, decision: we launch Fernway on December 15. I'll tell Jonas today."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 242909,
+      "endMs": 248126,
+      "text": "Great. I'll tell their marketing person too, she asked me last week."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 248941,
+      "endMs": 254593,
+      "text": "Perfect. Next, the contract. Omar, you had the changes from their legal team."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 255386,
+      "endMs": 270168,
+      "text": "Yes. Their legal sent back the redlines on Monday. Mostly the data processing annex and the support hours. Nothing scary. I need to fold them into a revised contract and send it to Jonas."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 271395,
+      "endMs": 273568,
+      "text": "When can you do that?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 274489,
+      "endMs": 281880,
+      "text": "I'll send the revised contract to Jonas by November 5. Probably earlier, but let's say November 5."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 282318,
+      "endMs": 285361,
+      "text": "November 5, okay. And you'll copy Malik?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 287268,
+      "endMs": 289007,
+      "text": "Yes, I'll copy Malik."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 290408,
+      "endMs": 291608,
+      "text": "Thanks."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 293164,
+      "endMs": 295772,
+      "text": "Okay, money. Maya, this is you."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 296506,
+      "endMs": 313897,
+      "text": "So the open thing is the pricing model, really, the payment terms. We have the fixed fee agreed, that's done, but we haven't decided how they pay. Our standard is Net-30. Their procurement asked about Net-60 in the last call."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 316083,
+      "endMs": 321300,
+      "text": "They did. I didn't agree to anything, I said we'd come back."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 323247,
+      "endMs": 335855,
+      "text": "For us, Net-60 on a contract this size is a real cash flow question. I'm not saying no, I'm saying I want to see the numbers before we agree."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 336472,
+      "endMs": 345602,
+      "text": "Okay, so we don't decide that today. Open question: Net-30 or Net-60 for Fernway. Maya, can you bring options next week?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 346600,
+      "endMs": 350078,
+      "text": "Yes. I'll have two options for the weekly."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 351776,
+      "endMs": 352976,
+      "text": "Good."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 354656,
+      "endMs": 356829,
+      "text": "Can I ask something unrelated?"
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 358914,
+      "endMs": 360114,
+      "text": "Sure."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 361273,
+      "endMs": 366925,
+      "text": "Are we doing the weekly on Thursdays or Wednesdays? My calendar has both."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 368819,
+      "endMs": 372297,
+      "text": "Thursdays. Wednesday was a mistake, I'll delete it."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 373903,
+      "endMs": 375103,
+      "text": "Okay, thanks."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 376049,
+      "endMs": 385179,
+      "text": "While we're on logistics, I'll set up the shared channel with Fernway's developers. Their backend person is called Rui, I think."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 386636,
+      "endMs": 388375,
+      "text": "Rui, yes. Nice guy."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 390363,
+      "endMs": 398623,
+      "text": "Before we move on, can I do two minutes on Ostra? It's not Fernway, but it's the same people."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 400546,
+      "endMs": 401746,
+      "text": "Go ahead."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 403055,
+      "endMs": 417402,
+      "text": "Ostra's maintenance contract renews in January. They asked whether the price stays the same. I'd like to raise it by five percent, in line with what we did for everyone else this year."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 418862,
+      "endMs": 426688,
+      "text": "That's fine with me, they've been asking for more support hours anyway. I can tell their account manager."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 427150,
+      "endMs": 431932,
+      "text": "Okay. Malik, can you check with them before you confirm anything?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 432768,
+      "endMs": 438420,
+      "text": "Sure, I'll bring it up at our next check-in, it's in two weeks."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 440255,
+      "endMs": 449385,
+      "text": "Also on Ostra, the crash on Android 12 is back. Same one as August. I think it's the image cache again."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 450530,
+      "endMs": 453138,
+      "text": "The one with the profile pictures?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 453849,
+      "endMs": 463414,
+      "text": "That one. It's a small fix, but someone has to do the release, and it'll have to go through their store account."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 464801,
+      "endMs": 466974,
+      "text": "Can it wait a week?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 468639,
+      "endMs": 471247,
+      "text": "It can. It's maybe twenty users."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 472861,
+      "endMs": 476774,
+      "text": "Then next week, after the Fernway setup is done."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 477848,
+      "endMs": 479048,
+      "text": "Okay."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 480238,
+      "endMs": 489803,
+      "text": "While we're on random things: the office is closed on the eleventh for the floor cleaning. So we're all remote that day."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 491118,
+      "endMs": 493726,
+      "text": "Again? They cleaned it in September."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 495527,
+      "endMs": 496831,
+      "text": "Different floor, apparently."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 498168,
+      "endMs": 504254,
+      "text": "Also, reminder, timesheets for October by Friday please. I'm closing the month on Monday."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 505361,
+      "endMs": 506561,
+      "text": "Yes, yes."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 507842,
+      "endMs": 514363,
+      "text": "Can I log the Fernway pitch hours on the Fernway project now, or on sales?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 514816,
+      "endMs": 518294,
+      "text": "Sales until signature, Fernway from this week on."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 518772,
+      "endMs": 519972,
+      "text": "Got it."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 521638,
+      "endMs": 531203,
+      "text": "Lina, one more on the designs. Are you using their brand colours as is, or are we adapting them for the app?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 533372,
+      "endMs": 545111,
+      "text": "Adapting slightly. Their green fails contrast on white, so I'll darken it a bit. I'll show Jonas side by side so he can say yes or no."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 546578,
+      "endMs": 550491,
+      "text": "Good idea. Better to ask than to surprise them."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 551599,
+      "endMs": 564207,
+      "text": "And I want to do one round of testing with real members on the onboarding. Five people, nothing fancy. Jonas said he can find volunteers at their downtown location."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 564913,
+      "endMs": 570565,
+      "text": "That would be great for the payment screens too, if you have time."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 571869,
+      "endMs": 574477,
+      "text": "I'll try to fit it in."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 576644,
+      "endMs": 578817,
+      "text": "Okay. Anything else? Risks, worries?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 580603,
+      "endMs": 591907,
+      "text": "Just the payment provider review, like I said. I don't know how long Paylane takes for a new merchant app. Could be days, could be weeks."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 593278,
+      "endMs": 595017,
+      "text": "Let's find out early."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 596965,
+      "endMs": 599138,
+      "text": "I'll ask them this week."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 599955,
+      "endMs": 615607,
+      "text": "Good. I think that's it. Recap: we launch on December 15. Omar sends the revised contract to Jonas by November 5. Payment terms are still open, Maya brings options next week. Waiting lists are phase two."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 616931,
+      "endMs": 618131,
+      "text": "Sounds right."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 620245,
+      "endMs": 621445,
+      "text": "Yep."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 622885,
+      "endMs": 626363,
+      "text": "Thanks everyone. Malik, stay on for two minutes?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 627589,
+      "endMs": 628789,
+      "text": "Sure."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "id": "m4-1",
+    "kind": "decision",
+    "description": "Omar leads the payments rework."
+  },
+  {
+    "id": "m4-2",
+    "kind": "claim",
+    "description": "Omar is worried about the hiring freeze and is thinking about moving to the platform team."
+  },
+  {
+    "id": "m4-3",
+    "kind": "commitment",
+    "description": "Omar will check with Malik whether Fernway can be named in a conference talk."
+  },
+  {
+    "id": "m4-4",
+    "kind": "decision",
+    "description": "Rui and Jonas get access to the test builds."
+  },
+  {
+    "id": "m4-5",
+    "kind": "decision",
+    "description": "Omar tries a rule that every code review is picked up within a day, for two weeks."
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "m1-1",
+    "kind": "decision",
+    "description": "The Fernway launch is set for December 15, 2026."
+  },
+  {
+    "id": "m1-2",
+    "kind": "commitment",
+    "description": "Omar will send the revised contract to Jonas by November 5, copying Malik."
+  },
+  {
+    "id": "m1-3",
+    "kind": "question",
+    "description": "Fernway payment terms (pricing model) are open: Net-30 or Net-60."
+  },
+  {
+    "id": "m1-4",
+    "kind": "decision",
+    "description": "Waiting lists are phase two, not in the first release."
+  },
+  {
+    "id": "m1-5",
+    "kind": "commitment",
+    "description": "Maya will bring payment-term options to the next weekly."
+  },
+  {
+    "id": "m1-6",
+    "kind": "risk",
+    "description": "The payment provider (Paylane) review could take a long time."
+  },
+  {
+    "id": "m1-7",
+    "kind": "commitment",
+    "description": "Omar will ask Paylane this week how long their review takes."
+  },
+  {
+    "id": "m1-8",
+    "kind": "preference",
+    "description": "Maya considers Net-60 a cash-flow concern and wants numbers before agreeing."
+  },
+  {
+    "id": "m1-9",
+    "kind": "decision",
+    "description": "The Ostra Android crash fix waits until next week."
+  },
+  {
+    "id": "m1-10",
+    "kind": "claim",
+    "description": "Lina will darken Fernway's brand green because it fails contrast on white."
+  }
+]

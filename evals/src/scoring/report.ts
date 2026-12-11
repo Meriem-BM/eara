@@ -1,0 +1,120 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ModelCallLog } from '@eara/llm';
+import type { RunOutput } from '../runner/run.ts';
+import { isCorrect, leaksIn, type Metric, type QuestionRun } from './metrics.ts';
+
+// The fixtures are invented, so printing answers and retrieved items here is fine:
+// it's what makes a failing question debuggable. Never point this at real data.
+
+export interface Usage {
+  calls: number;
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}
+
+function usageOf(calls: readonly ModelCallLog[]): Usage {
+  return calls.reduce<Usage>(
+    (sum, call) => ({
+      calls: sum.calls + 1,
+      inputTokens: sum.inputTokens + call.inputTokens,
+      cachedInputTokens: sum.cachedInputTokens + call.cachedInputTokens,
+      outputTokens: sum.outputTokens + call.outputTokens,
+      costUsd: sum.costUsd + (call.costUsd ?? 0),
+    }),
+    { calls: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, costUsd: 0 },
+  );
+}
+
+const formatValue = (metric: Metric) => {
+  if (metric.value === null) return 'n/a';
+  if (metric.name.includes('(ms)') || metric.name === 'leaks') return String(metric.value);
+  return `${(metric.value * 100).toFixed(1)}%`;
+};
+
+export function printReport(output: RunOutput, table: readonly Metric[]): void {
+  console.log('\nmetric                 value      target             result');
+  for (const metric of table) {
+    const result = metric.passed === null ? '' : metric.passed ? 'PASS' : 'FAIL';
+    console.log(
+      `${metric.name.padEnd(22)} ${formatValue(metric).padEnd(10)} ${metric.target.padEnd(18)} ${result}`,
+    );
+  }
+  console.log(
+    output.ingest.reused
+      ? `ingest  reused snapshot ${output.ingest.key} (no model calls; --fresh to redo)`
+      : `ingest  ran and saved snapshot ${output.ingest.key}`,
+  );
+  for (const [phase, calls] of Object.entries(output.modelCalls)) {
+    const usage = usageOf(calls);
+    console.log(
+      `${phase.padEnd(7)} ${usage.calls} calls, ${usage.inputTokens} in (${usage.cachedInputTokens} cached) / ${usage.outputTokens} out tokens, $${usage.costUsd.toFixed(4)}`,
+    );
+  }
+  if (output.runs.length > 0) {
+    const perQuestion = usageOf(output.modelCalls.ask).costUsd / output.runs.length;
+    console.log(`ask cost per question: $${perQuestion.toFixed(5)}`);
+  }
+
+  for (const run of output.runs) {
+    if (!isCorrect(run) || leaksIn(run).length > 0) printFailure(run);
+  }
+  for (const meeting of output.recall ?? []) {
+    console.log(`recall ${meeting.meeting}: ${meeting.found.length}/${meeting.labels}`);
+  }
+}
+
+function printFailure(run: QuestionRun): void {
+  const { question } = run;
+  console.log(`\n✗ ${question.id} [${question.tags.join(', ')}] asked by ${question.askedBy}`);
+  console.log(`  Q: ${question.question}${question.asOf ? ` (as of ${question.asOf})` : ''}`);
+  console.log(
+    `  expected: ${question.expected.abstain === true ? 'abstain' : question.expected.reference}`,
+  );
+  console.log(`  got${run.abstained ? ' (abstained)' : ''}: ${run.answer}`);
+  if (run.judged) {
+    console.log(`  judge: ${run.judged.correct ? 'correct' : 'wrong'}: ${run.judged.reason}`);
+  }
+  for (const leak of leaksIn(run)) console.log(`  LEAK: ${leak}`);
+  console.log(`  cited: ${run.citedMeetings.join(', ') || 'nothing'}`);
+  for (const item of run.shown)
+    console.log(`  shown [${item.meetings.join(',')}] ${item.firstLine}`);
+}
+
+function commitSha(): string {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    // Not a git checkout (or no commits yet): the timestamp alone names the run.
+    return 'nogit';
+  }
+}
+
+export function saveResults(
+  output: RunOutput,
+  table: readonly Metric[],
+  versions: Record<string, string>,
+): string {
+  const dir = join(import.meta.dirname, '../../results');
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const file = join(dir, `${stamp}-${commitSha()}.json`);
+  const usage = Object.fromEntries(
+    Object.entries(output.modelCalls).map(([phase, calls]) => [phase, usageOf(calls)]),
+  );
+  const runs = output.runs.map((run) => ({
+    ...run,
+    attended: [...run.attended],
+    correct: isCorrect(run),
+    leaks: leaksIn(run),
+  }));
+  const body = { versions, metrics: table, usage, recall: output.recall, runs };
+  writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
+  return file;
+}

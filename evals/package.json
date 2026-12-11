@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "evals": "tsx --conditions=development --env-file-if-exists=../.env src/run.ts",
-    "leak-gate": "tsx --conditions=development --env-file-if-exists=../.env src/leak-gate.ts",
+    "evals": "tsx --conditions=development --env-file-if-exists=../.env src/commands/evals.ts",
+    "leak-gate": "tsx --conditions=development --env-file-if-exists=../.env src/commands/leak.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@eara/core": "workspace:*",
+    "@eara/db": "workspace:*",
+    "@eara/llm": "workspace:*",
+    "@eara/memory": "workspace:*",
+    "@eara/storage": "workspace:*",
     "zod": "4.6.7"
   }
 }

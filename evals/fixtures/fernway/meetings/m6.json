@@ -1,0 +1,294 @@
+{
+  "externalId": "m6",
+  "title": "Sales sync",
+  "seriesKey": "sales-sync",
+  "startedAt": "2026-12-03T15:00:00Z",
+  "attendees": [
+    {
+      "name": "Malik Osei",
+      "email": "malik@kestrel.test"
+    },
+    {
+      "name": "Maya Brandt",
+      "email": "maya@kestrel.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 0,
+      "endMs": 2173,
+      "text": "Hi Malik. Got ten minutes?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 4001,
+      "endMs": 6174,
+      "text": "Sure. How's quarter end looking?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 8053,
+      "endMs": 11531,
+      "text": "Busy. Three invoices late from Ostra, as usual."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 12804,
+      "endMs": 17586,
+      "text": "I'll nudge them. Their new finance person is still settling in."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 18456,
+      "endMs": 22803,
+      "text": "Thanks. So, a few things. First the pipeline. Anything new?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 23203,
+      "endMs": 33637,
+      "text": "Two leads from the conference. A gym chain in Lyon and a climbing hall in Ghent. Both early, I'd say January for real conversations."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 35230,
+      "endMs": 39577,
+      "text": "Okay, I'll keep them out of the forecast for now."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 40823,
+      "endMs": 42023,
+      "text": "Yes, please."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 43790,
+      "endMs": 52050,
+      "text": "Second. Fernway. I'm updating the cash forecast for Q1, and I need to know: is Fernway Net-30 or Net-60?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 53121,
+      "endMs": 61381,
+      "text": "Oh. Hm. Good question. I had it in my head as Net-60, because procurement pushed for that so hard."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 63167,
+      "endMs": 64471,
+      "text": "Are you sure?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 65361,
+      "endMs": 72317,
+      "text": "Honestly, no, I'm not sure. There was some discussion and I don't remember where it landed."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 74160,
+      "endMs": 81116,
+      "text": "Okay. That's a problem, because it changes when the money comes in by a full month."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 82829,
+      "endMs": 85002,
+      "text": "Can you check the contract?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 86147,
+      "endMs": 90060,
+      "text": "The annex isn't updated yet, that's why I'm asking."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 91428,
+      "endMs": 98819,
+      "text": "Okay, then I don't know. Let's check later, I don't want to give you the wrong one."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 100446,
+      "endMs": 103054,
+      "text": "Fine. We'll leave it for now."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 103801,
+      "endMs": 107714,
+      "text": "Can I ask you something unrelated while we're here?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 109110,
+      "endMs": 110310,
+      "text": "Sure."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 112159,
+      "endMs": 119985,
+      "text": "The commission for the Fernway deal. Is that paid at signature or when they pay the first invoice?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 120862,
+      "endMs": 125644,
+      "text": "When they pay the first invoice. That's the rule for everyone."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 127490,
+      "endMs": 134881,
+      "text": "Okay, just checking. And the Ostra price increase, I talked to them, they accepted the five percent."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 136515,
+      "endMs": 139123,
+      "text": "Great, I'll update their renewal. Thanks."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 141042,
+      "endMs": 149302,
+      "text": "Also, the Lyon gym. They asked for a rough price for a booking app. What do I tell them?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 150306,
+      "endMs": 157697,
+      "text": "Don't give a number yet. Ask Sara for a range first, she'll want to see the scope."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 158264,
+      "endMs": 159464,
+      "text": "Fair."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 161304,
+      "endMs": 169130,
+      "text": "Another thing while I have you. The Ghent climbing hall, did they say how many members they have?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 170978,
+      "endMs": 174456,
+      "text": "About two thousand, two locations. Smaller than Fernway."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 175657,
+      "endMs": 183483,
+      "text": "Okay. If it gets serious, I'll want them on Net-30 from the start, it saves us these conversations."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 184051,
+      "endMs": 186224,
+      "text": "Noted. I'll say it early."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 186978,
+      "endMs": 192630,
+      "text": "And for the forecast, are we still expecting the Ostra renewal in January?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 194172,
+      "endMs": 198954,
+      "text": "Yes, they signed the price increase, the renewal starts January 1."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 199878,
+      "endMs": 206399,
+      "text": "Good. So January is Ostra renewal plus Fernway's first payment, if Fernway launches on time."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 208511,
+      "endMs": 212858,
+      "text": "Launch is January 20, I fixed my notes after Monday."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 214317,
+      "endMs": 219969,
+      "text": "Okay, so the second Fernway invoice is at launch, depending on the terms."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 220730,
+      "endMs": 225947,
+      "text": "Depending on the terms, yes. Which we still haven't confirmed between us."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 227526,
+      "endMs": 230134,
+      "text": "Right. Let's not go in circles."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 231182,
+      "endMs": 238573,
+      "text": "Agreed. Oh, and the trade fair in February. Do we have budget for a stand this year?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 240651,
+      "endMs": 244129,
+      "text": "Not a stand. Tickets for two people, yes."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 246166,
+      "endMs": 251383,
+      "text": "Okay, I'll go with Sara then. Or Lina, she's better at demos."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 252709,
+      "endMs": 253909,
+      "text": "Your call."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 255469,
+      "endMs": 256669,
+      "text": "Third thing?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 258325,
+      "endMs": 262238,
+      "text": "Expenses. Please submit the conference ones before the fifteenth."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 264087,
+      "endMs": 265826,
+      "text": "Will do. Anything else?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 267983,
+      "endMs": 269722,
+      "text": "No, that's it. Thanks."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 270173,
+      "endMs": 271373,
+      "text": "Thanks, Maya."
+    }
+  ]
+}

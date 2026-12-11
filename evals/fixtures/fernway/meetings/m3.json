@@ -1,0 +1,378 @@
+{
+  "externalId": "m3",
+  "title": "Fernway weekly",
+  "seriesKey": "fernway-weekly",
+  "startedAt": "2026-11-12T14:00:00Z",
+  "attendees": [
+    {
+      "name": "Sara Lindqvist",
+      "email": "sara@kestrel.test"
+    },
+    {
+      "name": "Omar Said",
+      "email": "omar@kestrel.test"
+    },
+    {
+      "name": "Lina Haddad",
+      "email": "lina@kestrel.test"
+    },
+    {
+      "name": "Malik Osei",
+      "email": "malik@kestrel.test"
+    },
+    {
+      "name": "Maya Brandt",
+      "email": "maya@kestrel.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 0,
+      "endMs": 3913,
+      "text": "Hi all. Let's start, we have a lot today."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 4741,
+      "endMs": 10393,
+      "text": "Can I just say, the new office plants are making me very happy."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 11772,
+      "endMs": 15250,
+      "text": "Somebody is going to have to water them."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 16315,
+      "endMs": 17515,
+      "text": "Not it."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 19002,
+      "endMs": 25523,
+      "text": "Okay, okay. Fernway weekly. I'll start with the hard one. Lina, Omar, the Paylane review."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 27049,
+      "endMs": 42701,
+      "text": "So, bad news. We submitted the payment screens on Monday. Paylane came back yesterday: their review queue is full and our review starts on November 30 at the earliest, then it takes up to three weeks."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 43218,
+      "endMs": 48000,
+      "text": "So the review slipped. Best case they finish around December 21."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 48423,
+      "endMs": 50596,
+      "text": "Which is after December 15."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 52503,
+      "endMs": 62937,
+      "text": "Yes. There's no way to launch payments on December 15. I asked if we can pay for a faster review, they don't offer that."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 63803,
+      "endMs": 67716,
+      "text": "Could we launch without payments and add them later?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 68537,
+      "endMs": 77667,
+      "text": "Jonas said no to that in the pitch. Payments on day one, it's half the point of the app for them."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 79859,
+      "endMs": 82467,
+      "text": "He did say that. Very clearly."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 83713,
+      "endMs": 107191,
+      "text": "Okay. Then we move the date. I don't want to launch the week of Christmas either, their members won't be paying attention, and half of us are away. So, my proposal is January 20. That gives Paylane until end of December, leaves the first two weeks of January for fixes, and it's a Tuesday."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 109096,
+      "endMs": 115182,
+      "text": "January 20 works for me. It actually gives me room to do payments properly."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 116439,
+      "endMs": 117743,
+      "text": "Works for design."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 119293,
+      "endMs": 126684,
+      "text": "From finance, it moves the first payment into next year, which is fine, I'll adjust the forecast."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 127355,
+      "endMs": 135181,
+      "text": "I'll have to tell Jonas. He won't love it, but it's not our fault, and he knows Paylane."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 136723,
+      "endMs": 147592,
+      "text": "I'll tell him myself today, with you, Malik. So, decision: because the payment review slipped, the Fernway launch moves from December 15 to January 20."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 149554,
+      "endMs": 155640,
+      "text": "Okay. I'll also update their marketing, they were planning the newsletter for the fifteenth."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 156981,
+      "endMs": 159154,
+      "text": "Thank you. Next. Lina, onboarding."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 160888,
+      "endMs": 176105,
+      "text": "So with the payment screens done, I'm back on onboarding. Jonas's team gave feedback on the first version, they want fewer steps and the member card visible right at the end. I'm redoing the flow."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 177713,
+      "endMs": 181191,
+      "text": "When can you have the new onboarding designs?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 181706,
+      "endMs": 186053,
+      "text": "I'll have the new onboarding designs ready by November 20."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 187817,
+      "endMs": 193469,
+      "text": "November 20, great. Omar, does that work for you on the dev side?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 194932,
+      "endMs": 198410,
+      "text": "Yes, I'll build the screens the week after."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 199352,
+      "endMs": 207612,
+      "text": "Good. Now, the payments code itself. Omar, you said on Monday that the current payments flow needs a rework."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 208067,
+      "endMs": 222849,
+      "text": "It does. The first version was built for the redirect approach. Now that it's fully in-app, the payment state handling has to be redone, and the receipts too. It's maybe two weeks of work."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 224806,
+      "endMs": 230023,
+      "text": "Who's going to own that? It touches design too, the error screens."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 231273,
+      "endMs": 233881,
+      "text": "Yeah, who's leading the payments rework?"
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 235574,
+      "endMs": 246443,
+      "text": "Good question. I need to think about it, honestly, with the other projects going on. Let me come back to you on who leads it."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 248424,
+      "endMs": 249624,
+      "text": "Okay."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 251309,
+      "endMs": 256961,
+      "text": "Can I share the results from the member testing? It was last Wednesday."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 259018,
+      "endMs": 260218,
+      "text": "Please."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 261328,
+      "endMs": 284806,
+      "text": "Five members, mixed ages. Sign-up went well for four of them. One got stuck on the password rules, so I'll make them visible from the start. Everybody understood the member card. Two people tried to book a class from the home screen and couldn't find it, so the booking button needs to move up."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 286647,
+      "endMs": 288820,
+      "text": "That's easy on our side."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 290020,
+      "endMs": 300889,
+      "text": "And one woman said, and I quote, finally an app that doesn't ask for my life story. So the shorter onboarding is the right direction."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 302973,
+      "endMs": 307755,
+      "text": "I love that. Can I use it in the case study?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 309736,
+      "endMs": 310936,
+      "text": "Anonymised, sure."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 311511,
+      "endMs": 314989,
+      "text": "Great work, Lina. Omar, anything else on development?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 315633,
+      "endMs": 326502,
+      "text": "The member card is done on both platforms. Booking is half done. The build numbers on the splash screen are live, no more wrong builds."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 327292,
+      "endMs": 333378,
+      "text": "Good. And Rui, their backend developer, is he still blocked on the API keys?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 335515,
+      "endMs": 338558,
+      "text": "Not anymore, they came through on Tuesday."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 339743,
+      "endMs": 349743,
+      "text": "Small thing: the team dinner moved by one hour, it's at seven thirty now on the tenth. The place had a double booking."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 351270,
+      "endMs": 352574,
+      "text": "Fine with me."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 353515,
+      "endMs": 354715,
+      "text": "Same."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 356028,
+      "endMs": 363419,
+      "text": "Sara, on Jonas: should we offer him anything for the delay? A small discount, extra support hours?"
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 364513,
+      "endMs": 374078,
+      "text": "No. The delay is on Paylane, not on us, and he knows it. Let's just be very clear and quick with him."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 375109,
+      "endMs": 376309,
+      "text": "Okay, fair."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 377762,
+      "endMs": 386457,
+      "text": "About the error screens for the payments, I'll need the full list of error codes from Paylane at some point."
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 387908,
+      "endMs": 391821,
+      "text": "I'll ask them for it, they have a document."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 393848,
+      "endMs": 395048,
+      "text": "Maya, anything?"
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 396675,
+      "endMs": 400153,
+      "text": "Just the terms. Malik, did procurement call back?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 402225,
+      "endMs": 407007,
+      "text": "Not yet. I've got a call with them in two weeks."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 408948,
+      "endMs": 410687,
+      "text": "Okay. So still open."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 412870,
+      "endMs": 415043,
+      "text": "Still open. Anything else? Omar?"
+    },
+    {
+      "speaker": "Omar Said",
+      "startMs": 416651,
+      "endMs": 423607,
+      "text": "No, that's it. Well, Rui from their side is great, the shared channel is working well."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 424300,
+      "endMs": 440821,
+      "text": "Good to hear. Okay, recap: launch moves to January 20 because of the payment review. Lina sends the new onboarding designs by November 20. I'll come back on who leads the payments rework. Terms still open. Thanks all."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 442770,
+      "endMs": 443970,
+      "text": "Thanks."
+    }
+  ]
+}

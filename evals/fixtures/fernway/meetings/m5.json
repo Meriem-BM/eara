@@ -1,0 +1,372 @@
+{
+  "externalId": "m5",
+  "title": "Fernway weekly",
+  "seriesKey": "fernway-weekly",
+  "startedAt": "2026-12-01T14:00:00Z",
+  "attendees": [
+    {
+      "name": "Sara Lindqvist",
+      "email": "sara@kestrel.test"
+    },
+    {
+      "name": "Lina Haddad",
+      "email": "lina@kestrel.test"
+    },
+    {
+      "name": "Malik Osei",
+      "email": "malik@kestrel.test"
+    },
+    {
+      "name": "Maya Brandt",
+      "email": "maya@kestrel.test"
+    },
+    {
+      "name": "Jonas Weber",
+      "email": "jonas@fernway.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 0,
+      "endMs": 6086,
+      "text": "Hi everyone, and welcome Jonas, nice to have you in the weekly for once."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 7607,
+      "endMs": 12389,
+      "text": "Thanks for having me. I've heard so much about these meetings."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 14124,
+      "endMs": 16297,
+      "text": "All good things, I promise."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 18128,
+      "endMs": 24214,
+      "text": "Omar's out sick today, so he won't join. Okay. Let's go round. Lina, design?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 26310,
+      "endMs": 39353,
+      "text": "So, the onboarding designs are delivered. I sent the new onboarding designs to the team and to Jonas last Thursday. Fewer steps, member card at the end, like you asked."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 41084,
+      "endMs": 46301,
+      "text": "Yes, we looked at them. My team loves them. Really nice work."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 48361,
+      "endMs": 49561,
+      "text": "Thank you!"
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 50013,
+      "endMs": 53056,
+      "text": "Great, so that's done. Malik, sales side?"
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 54294,
+      "endMs": 64728,
+      "text": "Yes. So Fernway's marketing has the newsletter ready, so we ship December 15, right? I wanted to confirm the date before they send it."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 66826,
+      "endMs": 77260,
+      "text": "No, no. The launch is January 20 now, Malik. We moved it two weeks ago because of the Paylane review. December 15 is off."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 78828,
+      "endMs": 85349,
+      "text": "Oh. Right, sorry, January 20. I had the old date in my notes. My mistake."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 87370,
+      "endMs": 95196,
+      "text": "Yes, January 20 is what we have on our side too. Our marketing knows, I told them myself."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 95799,
+      "endMs": 99712,
+      "text": "Okay, good, I'll fix my notes. Sorry about that."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 100956,
+      "endMs": 107912,
+      "text": "No worries. Next, the payment terms. Jonas, Malik had a call with your procurement last week."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 108755,
+      "endMs": 111363,
+      "text": "I did. They were reasonable, actually."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 112741,
+      "endMs": 121871,
+      "text": "So, I talked to procurement after that call. We'd take the discount. Net-30 with the two percent discount works for us."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 123304,
+      "endMs": 124608,
+      "text": "That's great news."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 125031,
+      "endMs": 131117,
+      "text": "So we agree: Fernway pays Net-30, with the two percent discount on the fee."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 131907,
+      "endMs": 133107,
+      "text": "Agreed."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 134010,
+      "endMs": 140966,
+      "text": "I'll put it in the forecast. And I'll need the invoice schedule in the contract annex."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 143015,
+      "endMs": 147362,
+      "text": "I'll send Jonas the updated invoice schedule by December 5."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 149140,
+      "endMs": 150340,
+      "text": "Perfect."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 151027,
+      "endMs": 159287,
+      "text": "Great. Payments update, since Omar's out: Paylane started the review yesterday, on schedule. The payments work is going well."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 161121,
+      "endMs": 162425,
+      "text": "Good to hear."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 163074,
+      "endMs": 169595,
+      "text": "Oh, and the error screens for payments, I'm working on them with Omar this week."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 171106,
+      "endMs": 173714,
+      "text": "Good. Jonas, anything from your side?"
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 174342,
+      "endMs": 180863,
+      "text": "Just that our members are excited. And yes, I know, waiting lists are phase two."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 181266,
+      "endMs": 182570,
+      "text": "You learn fast."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 184538,
+      "endMs": 186711,
+      "text": "I've been told enough times."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 187488,
+      "endMs": 194009,
+      "text": "Can I ask about the store listing? Who writes the description for the app stores?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 194796,
+      "endMs": 202622,
+      "text": "We usually draft it and you approve it. I can send a draft next week with the screenshots."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 204790,
+      "endMs": 208703,
+      "text": "Perfect. Our communications team will want to see it."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 210673,
+      "endMs": 216759,
+      "text": "And the app name in the store, is it just Fernway, or Fernway Members?"
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 217679,
+      "endMs": 223765,
+      "text": "Fernway Members. Just Fernway is taken by a furniture shop, believe it or not."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 225895,
+      "endMs": 228503,
+      "text": "Ha, okay. Fernway Members it is."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 229873,
+      "endMs": 237699,
+      "text": "Jonas, how are your front desk staff feeling about the change? They'll get the questions on day one."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 239319,
+      "endMs": 250188,
+      "text": "A bit nervous. We'll do a training session in early January. Could someone from your side join for half an hour, to show the app?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 250956,
+      "endMs": 252695,
+      "text": "I can do that."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 254788,
+      "endMs": 256092,
+      "text": "Great, thank you."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 257735,
+      "endMs": 265995,
+      "text": "Jonas, one practical question. Who should we send invoices to on your side? Your name, or accounts payable directly?"
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 268134,
+      "endMs": 273351,
+      "text": "Accounts payable, please, with me in copy. I'll send you the address."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 275359,
+      "endMs": 276559,
+      "text": "Thanks."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 277496,
+      "endMs": 287061,
+      "text": "Jonas, while you're here, the member card. Do you want the member number visible on the card, or only in the profile?"
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 288111,
+      "endMs": 293328,
+      "text": "On the card. The front desk scans it, they need it big."
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 294026,
+      "endMs": 295765,
+      "text": "Okay, big it is."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 296427,
+      "endMs": 305122,
+      "text": "And the case study, Jonas, would Fernway be open to one after the launch? We'd anonymise the members, of course."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 305639,
+      "endMs": 311725,
+      "text": "Probably yes. Let's talk after the launch, I'll need to ask our communications team."
+    },
+    {
+      "speaker": "Malik Osei",
+      "startMs": 312667,
+      "endMs": 313867,
+      "text": "Of course."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 315352,
+      "endMs": 319699,
+      "text": "Lina, the error screens, when do you expect to finish?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 320105,
+      "endMs": 330105,
+      "text": "End of next week, I think. It depends on how many error states Paylane gives us. Omar sent me their list, it's long."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 331725,
+      "endMs": 333464,
+      "text": "How long is long?"
+    },
+    {
+      "speaker": "Lina Haddad",
+      "startMs": 334472,
+      "endMs": 339254,
+      "text": "Twenty-three error codes. But most of them can share a screen."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 340211,
+      "endMs": 341515,
+      "text": "That's a relief."
+    },
+    {
+      "speaker": "Maya Brandt",
+      "startMs": 343388,
+      "endMs": 355127,
+      "text": "One last thing from me, for the team. The dinner is on the tenth at seven thirty, don't forget. Jonas, you're welcome to join, by the way."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 356392,
+      "endMs": 359000,
+      "text": "That's kind, I'll check my calendar."
+    },
+    {
+      "speaker": "Sara Lindqvist",
+      "startMs": 359968,
+      "endMs": 373446,
+      "text": "Okay. Recap: onboarding designs delivered. Launch is January 20, not December 15. Fernway pays Net-30 with the discount. Malik sends the invoice schedule by December 5. Thanks all, and thanks Jonas."
+    },
+    {
+      "speaker": "Jonas Weber",
+      "startMs": 374712,
+      "endMs": 376885,
+      "text": "Thank you, see you all."
+    }
+  ]
+}

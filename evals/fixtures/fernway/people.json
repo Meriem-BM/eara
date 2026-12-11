@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Sara",
+    "displayName": "Sara Lindqvist",
+    "email": "sara@kestrel.test",
+    "role": "owner"
+  },
+  { "name": "Omar", "displayName": "Omar Said", "email": "omar@kestrel.test", "role": "member" },
+  { "name": "Lina", "displayName": "Lina Haddad", "email": "lina@kestrel.test", "role": "member" },
+  { "name": "Malik", "displayName": "Malik Osei", "email": "malik@kestrel.test", "role": "member" },
+  { "name": "Maya", "displayName": "Maya Brandt", "email": "maya@kestrel.test", "role": "member" },
+  { "name": "Jonas", "displayName": "Jonas Weber", "email": "jonas@fernway.test", "role": null }
+]

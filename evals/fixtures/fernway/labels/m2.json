@@ -1,0 +1,37 @@
+[
+  {
+    "id": "m2-1",
+    "kind": "claim",
+    "description": "Omar sent the revised contract to Jonas (fulfils his commitment)."
+  },
+  {
+    "id": "m2-2",
+    "kind": "risk",
+    "description": "The Paylane review can take three to six weeks and could push the December 15 launch."
+  },
+  {
+    "id": "m2-3",
+    "kind": "claim",
+    "description": "Two payment-term options: Net-30 with a 2% discount, or Net-60 with invoicing in two parts."
+  },
+  {
+    "id": "m2-4",
+    "kind": "preference",
+    "description": "Maya prefers Net-30 with the 2% discount."
+  },
+  {
+    "id": "m2-5",
+    "kind": "question",
+    "description": "No decision on Fernway payment terms yet; Malik to sound out procurement."
+  },
+  {
+    "id": "m2-6",
+    "kind": "decision",
+    "description": "Test builds show the build number and every build is posted with its changes."
+  },
+  {
+    "id": "m2-7",
+    "kind": "status",
+    "description": "Sign-up and login work on both platforms."
+  }
+]

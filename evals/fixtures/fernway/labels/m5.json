@@ -1,0 +1,42 @@
+[
+  {
+    "id": "m5-1",
+    "kind": "claim",
+    "description": "Lina delivered the new onboarding designs (fulfils her commitment)."
+  },
+  {
+    "id": "m5-2",
+    "kind": "claim",
+    "description": "Malik said the launch is December 15, which contradicts the January 20 decision; he was corrected."
+  },
+  {
+    "id": "m5-3",
+    "kind": "decision",
+    "description": "Fernway pays Net-30 with a 2% discount on the fee."
+  },
+  {
+    "id": "m5-4",
+    "kind": "commitment",
+    "description": "Malik will send Jonas the updated invoice schedule by December 5."
+  },
+  {
+    "id": "m5-5",
+    "kind": "status",
+    "description": "Paylane started the review on schedule."
+  },
+  {
+    "id": "m5-6",
+    "kind": "decision",
+    "description": "The app store name is Fernway Members."
+  },
+  {
+    "id": "m5-7",
+    "kind": "commitment",
+    "description": "Lina will join Fernway's front desk training in early January."
+  },
+  {
+    "id": "m5-8",
+    "kind": "preference",
+    "description": "Fernway wants the member number shown large on the member card."
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "m6-1",
+    "kind": "question",
+    "description": "Maya asked whether Fernway is Net-30 or Net-60; Malik was not sure and nothing was decided."
+  },
+  {
+    "id": "m6-2",
+    "kind": "claim",
+    "description": "Ostra accepted the 5% price increase; their renewal starts January 1."
+  },
+  {
+    "id": "m6-3",
+    "kind": "claim",
+    "description": "Sales commission is paid when the client pays the first invoice."
+  },
+  {
+    "id": "m6-4",
+    "kind": "claim",
+    "description": "Two early leads: a gym chain in Lyon and a climbing hall in Ghent."
+  }
+]
