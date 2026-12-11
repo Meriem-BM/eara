@@ -7,4 +7,6 @@ coverage/
 !.env.example
 evals/results/*
 !evals/results/baselines/
+# Ingested fixture snapshots (evals/src/runner/cache.ts)
+evals/.cache/
 .DS_Store

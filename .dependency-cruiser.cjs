@@ -10,6 +10,7 @@ const MEMORY = '^packages/memory/';
 const STORAGE = '^packages/storage/';
 const LLM = '^packages/llm/';
 const APPS = '^apps/';
+const TESTS = '^tests/';
 const NPM = 'node_modules/';
 
 /**
@@ -33,22 +34,16 @@ module.exports = {
     },
     {
       name: 'core-only-zod',
-      comment: 'core may import zod and nothing else from npm; tests may also use vitest.',
+      comment: 'core may import zod and nothing else from npm.',
       severity: 'error',
-      from: { path: CORE, pathNot: '\\.test\\.ts$' },
+      from: { path: CORE },
       to: npmExcept('zod'),
-    },
-    {
-      name: 'core-tests-only-zod-and-vitest',
-      severity: 'error',
-      from: { path: `${CORE}.*\\.test\\.ts$` },
-      to: npmExcept('zod', 'vitest', '@vitest/[^/]+'),
     },
     {
       name: 'core-no-io',
       comment: 'core is pure: no Node built-ins (fs, net, crypto, ...).',
       severity: 'error',
-      from: { path: CORE, pathNot: '\\.test\\.ts$' },
+      from: { path: CORE },
       to: { dependencyTypes: ['core'] },
     },
 
@@ -61,10 +56,10 @@ module.exports = {
     },
     {
       name: 'memory-no-vendor',
-      comment: 'No pg, kysely, ai or vendor SDKs in memory. Tests may use vitest.',
+      comment: 'No pg, kysely, ai or vendor SDKs in memory: nothing from npm at all.',
       severity: 'error',
       from: { path: MEMORY },
-      to: npmExcept('vitest', '@vitest/[^/]+'),
+      to: { path: NPM },
     },
 
     // ---- storage: core, kysely, pg -----------------------------------------
@@ -77,7 +72,7 @@ module.exports = {
     {
       name: 'storage-only-kysely-pg',
       severity: 'error',
-      from: { path: STORAGE, pathNot: '^packages/storage/test/' },
+      from: { path: STORAGE },
       to: npmExcept('kysely', 'pg', 'pg-[^/]+', 'pgvector'),
     },
 
@@ -92,7 +87,7 @@ module.exports = {
       name: 'llm-no-db-drivers',
       severity: 'error',
       from: { path: LLM },
-      to: npmExcept('ai', '@ai-sdk/[^/]+', 'zod', 'vitest', '@vitest/[^/]+'),
+      to: npmExcept('ai', '@ai-sdk/[^/]+', 'zod'),
     },
 
     // ---- apps: not each other ----------------------------------------------
@@ -116,7 +111,7 @@ module.exports = {
           '^packages/$2/',
           '^packages/[^/]+/src/index\\.ts$',
           '^packages/core/src/testing/index\\.ts$',
-          '^packages/core/src/ports/system-store\\.ts$',
+          '^packages/core/src/ports/stores/system-store\\.ts$',
           '^packages/storage/src/system\\.ts$',
         ],
       },
@@ -132,33 +127,49 @@ module.exports = {
     {
       name: 'system-store-only-from-write-path',
       comment:
-        'withSystemScope sees every audience in a workspace: only the memory write path may use it (SPEC §7.3).',
+        'withSystemScope sees every audience in a workspace: only ingestion and consolidation may use it (deps.ts only names its type).',
       severity: 'error',
       from: {
-        pathNot: ['^packages/memory/src/write/', '^packages/core/src/', '^packages/storage/src/'],
+        pathNot: [
+          '^packages/memory/src/(ingestion|consolidation)/',
+          '^packages/memory/src/deps\\.ts$',
+          '^packages/core/src/',
+          '^packages/storage/src/',
+        ],
       },
-      to: { path: '^packages/core/src/ports/system-store\\.ts$' },
+      to: { path: '^packages/core/src/ports/stores/system-store\\.ts$' },
     },
     {
       name: 'system-store-wired-only-in-composition-root',
       severity: 'error',
-      from: { pathNot: ['^packages/storage/', '^apps/[^/]+/src/main\\.ts$'] },
+      // Tests may also wire it, to run HTTP → memory → Postgres end to end.
+      // The evals have one composition root of their own, which ingests the fixtures.
+      from: {
+        pathNot: [
+          '^packages/storage/',
+          '^apps/[^/]+/src/main\\.ts$',
+          '^evals/src/wiring\\.ts$',
+          TESTS,
+        ],
+      },
       to: { path: '^packages/storage/src/system\\.ts$' },
     },
     {
       name: 'testing-fakes-only-in-tests',
       comment: 'core/testing is for tests and evals, never for production code.',
       severity: 'error',
-      from: {
-        path: '^(packages|apps)/',
-        pathNot: [
-          '\\.test\\.ts$',
-          '^packages/[^/]+/test/',
-          '^apps/[^/]+/test/',
-          '^packages/core/src/testing/',
-        ],
-      },
+      from: { pathNot: [TESTS, '^packages/core/src/testing/'] },
       to: { path: '^packages/core/src/testing/' },
+    },
+
+    // ---- tests -------------------------------------------------------------
+    {
+      name: 'nothing-imports-tests',
+      comment:
+        'tests/ may reach into any package (through its aliases); nothing reaches into tests/.',
+      severity: 'error',
+      from: { pathNot: TESTS },
+      to: { path: TESTS },
     },
 
     // ---- hygiene -----------------------------------------------------------
@@ -188,7 +199,8 @@ module.exports = {
     exclude: { path: '(^|/)dist/' },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
-    tsConfig: { fileName: 'tsconfig.base.json' },
+    // tests/tsconfig.json extends the base config and adds the aliases tests use.
+    tsConfig: { fileName: 'tests/tsconfig.json' },
     enhancedResolveOptions: {
       exportsFields: ['exports'],
       conditionNames: ['development', 'types', 'import', 'node', 'default'],

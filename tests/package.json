@@ -1,0 +1,24 @@
+{
+  "name": "@eara/tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@eara/api": "workspace:*",
+    "@eara/core": "workspace:*",
+    "@eara/db": "workspace:*",
+    "@eara/evals": "workspace:*",
+    "@eara/llm": "workspace:*",
+    "@eara/memory": "workspace:*",
+    "@eara/storage": "workspace:*",
+    "@types/pg": "8.23.1",
+    "ai": "7.1.1",
+    "hono": "4.13.24",
+    "kysely": "0.29.9",
+    "pg": "8.23.1",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  }
+}

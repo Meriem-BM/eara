@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    // Tests are never compiled to JS, so `.ts` imports need no rewriting (aliases can't be).
+    "rewriteRelativeImportExtensions": false,
+    "allowImportingTsExtensions": true,
+    // Tests reach into a package's internals through these aliases (vitest.config.ts
+    // mirrors them). Production code never can: dependency-cruiser forbids it.
+    "paths": {
+      "@core/*": ["../packages/core/src/*"],
+      "@memory/*": ["../packages/memory/src/*"],
+      "@storage/*": ["../packages/storage/src/*"],
+      "@llm/*": ["../packages/llm/src/*"],
+      "@api/*": ["../apps/api/src/*"],
+      "@evals/*": ["../evals/src/*"],
+      "@db/*": ["../db/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

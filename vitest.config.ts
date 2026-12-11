@@ -1,29 +1,38 @@
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // Integration tests read DB URLs from the environment; locally that's .env, in CI the job env.
 if (existsSync('.env')) process.loadEnvFile('.env');
 
+const from = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
 export default defineConfig({
+  resolve: {
+    // Same aliases as tests/tsconfig.json: how a test reaches a package's internals.
+    alias: {
+      '@core/': from('./packages/core/src/'),
+      '@memory/': from('./packages/memory/src/'),
+      '@storage/': from('./packages/storage/src/'),
+      '@llm/': from('./packages/llm/src/'),
+      '@api/': from('./apps/api/src/'),
+      '@evals/': from('./evals/src/'),
+      '@db/': from('./db/'),
+    },
+  },
   test: {
     passWithNoTests: true,
     projects: [
       {
         extends: true,
-        test: {
-          name: 'unit',
-          include: [
-            'packages/*/src/**/*.test.ts',
-            'apps/*/src/**/*.test.ts',
-            'evals/src/**/*.test.ts',
-          ],
-        },
+        // No network, no database: pure code, with fake models from @eara/core/testing.
+        test: { name: 'unit', include: ['tests/*/unit/**/*.test.ts'] },
       },
       {
         extends: true,
         test: {
           name: 'integration',
-          include: ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts'],
+          include: ['tests/*/integration/**/*.test.ts'],
           // Files share one database; run them one at a time so fixtures can't collide.
           fileParallelism: false,
         },
