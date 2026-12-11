@@ -1,10 +1,10 @@
+import { createDatabase, type Database } from '@storage/db.ts';
+import { runInSystemScope } from '@storage/scope.ts';
+import { createPgSystemStore } from '@storage/system.ts';
+import { nearestCurrentRecords } from '@storage/system-tx/records.ts';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from '../src/db.ts';
-import { runInSystemScope } from '../src/scope.ts';
-import { createPgSystemStore } from '../src/system.ts';
-import { nearestCurrentRecords } from '../src/system-tx/records.ts';
-import { withAdmin } from './fixtures.ts';
+import { withAdmin } from '../support/fixtures.ts';
 import {
   at,
   id,
@@ -12,11 +12,12 @@ import {
   newRecord,
   newThread,
   removeSystemFixtures,
+  seededRandom,
   seedSystemFixtures,
   sys,
   TestEnv,
   vector,
-} from './system-fixtures.ts';
+} from '../support/system-fixtures.ts';
 
 let worker: Database;
 const store = () => createPgSystemStore(worker);
@@ -233,12 +234,41 @@ describe('records', () => {
 
   it('serves the nearest-records query from the HNSW index', async () => {
     const plan = await runInSystemScope(worker, sys.workspace, async (trx) => {
-      // Tiny test tables would always win a seq scan; turn it off to check the index *can* serve this query shape.
+      // Tiny test tables would always win a seq scan, and depending on the statistics
+      // other test files left, a btree scan plus a sort may too. With both off, only
+      // an index that yields rows in distance order can serve the query.
       await sql`SET LOCAL enable_seqscan = off`.execute(trx);
+      await sql`SET LOCAL enable_sort = off`.execute(trx);
       return nearestCurrentRecords(trx, sys.workspace, vector(1), 8).explain();
     });
     const text = plan.map((row) => String(row['QUERY PLAN'])).join('\n');
     expect(text).toMatch(/Index Scan using records_vec_current/);
+  });
+
+  it('still offers the current record when many closed versions are nearer', async () => {
+    // Closed versions stay in the HNSW index (it only leaves out retracted rows),
+    // and so do other workspaces' records. 200 of them nearer than the one current
+    // record fill the index's default candidate list (ef_search = 40) many times over.
+    // Along axis 2, away from the other tests' records (axes 0 and 1).
+    const random = seededRandom(3);
+    await store().withSystemScope(sys.workspace, async (tx) => {
+      for (let n = 0; n < 200; n += 1) {
+        const embedding = Float32Array.from({ length: 768 }, () => (random() - 0.5) * 0.02);
+        embedding[2] = 1;
+        await tx.insertRecord(newRecord(id(8700 + n), episodeA, { embedding }));
+        await tx.closeRecord(id(8700 + n), at);
+      }
+      await tx.insertRecord(newRecord(id(8699), episodeA, { embedding: vector(0, 0, 1, 0.5) }));
+    });
+    const candidates = await store().withSystemScope(sys.workspace, (tx) =>
+      tx.findResolutionCandidates({
+        entityIds: [],
+        embedding: vector(0, 0, 1),
+        minSimilarity: 0.75,
+        limit: 8,
+      }),
+    );
+    expect(candidates.map((r) => r.id)).toEqual([id(8699)]);
   });
 
   it('adds sources and edges once, even when asked twice', async () => {
@@ -272,25 +302,82 @@ describe('records', () => {
     expect(counts).toEqual({ sources: 2, edges: [{ resolved: false }] });
   });
 
-  it('marks only commitments done', async () => {
-    await store().withSystemScope(sys.workspace, async (tx) => {
+  it('inserts a done version of a commitment, copying it and sourcing it from the fulfilling quote', async () => {
+    const doneAt = new Date('2026-11-20T10:00:00Z');
+    const done = await store().withSystemScope(sys.workspace, async (tx) => {
       await tx.insertRecord(
-        newRecord(id(8531), episodeA, { kind: 'commitment', commitmentState: 'open' }),
+        newRecord(id(8531), episodeA, {
+          kind: 'commitment',
+          commitmentState: 'open',
+          attrs: { dueDate: '2026-11-20' },
+          heldBy: sys.lina,
+          entityIds: [id(8504)],
+        }),
       );
-      await tx.markCommitmentDone(id(8531));
+      return tx.insertDoneVersion({
+        targetId: id(8531),
+        id: id(8533),
+        version: 2,
+        audienceSetId: sys.privateSet,
+        validFrom: doneAt,
+        recordedAt: doneAt,
+        extractor: 'resolve@test',
+        source: { episodeId: episodeB, quote: 'another', charStart: 6, charEnd: 13 },
+      });
     });
-    const state = await withAdmin(
-      async (client) =>
-        (await client.query('SELECT commitment_state FROM records WHERE id = $1', [id(8531)]))
-          .rows[0],
-    );
-    expect(state).toEqual({ commitment_state: 'done' });
+    expect(done).toMatchObject({
+      id: id(8533),
+      chainId: id(8531),
+      version: 2,
+      commitmentState: 'done',
+      content: `Record ${id(8531)}`,
+      attrs: { dueDate: '2026-11-20' },
+      heldBy: sys.lina,
+      audienceSetId: sys.privateSet,
+      validFrom: doneAt,
+      validTo: null,
+      extractor: 'resolve@test',
+    });
+    const copied = await withAdmin(async (client) => {
+      const row = await client.query(
+        `SELECT (a.embedding = b.embedding) AS same_embedding, a.embed_text = b.embed_text AS same_text
+         FROM records a, records b WHERE a.id = $1 AND b.id = $2`,
+        [id(8533), id(8531)],
+      );
+      const entities = await client.query(
+        'SELECT entity_id FROM record_entities WHERE record_id = $1',
+        [id(8533)],
+      );
+      const sources = await client.query(
+        'SELECT episode_id FROM record_sources WHERE record_id = $1',
+        [id(8533)],
+      );
+      return { ...row.rows[0], entities: entities.rows, sources: sources.rows };
+    });
+    expect(copied).toEqual({
+      same_embedding: true,
+      same_text: true,
+      entities: [{ entity_id: id(8504) }],
+      sources: [{ episode_id: episodeB }],
+    });
+  });
+
+  it('refuses a done version of anything but a commitment', async () => {
     await expect(
       store().withSystemScope(sys.workspace, async (tx) => {
         await tx.insertRecord(newRecord(id(8532), episodeA));
-        await tx.markCommitmentDone(id(8532));
+        await tx.insertDoneVersion({
+          targetId: id(8532),
+          id: id(8534),
+          version: 2,
+          audienceSetId: sys.sharedSet,
+          validFrom: at,
+          recordedAt: at,
+          extractor: 'resolve@test',
+          source: { episodeId: episodeB, quote: 'another', charStart: 6, charEnd: 13 },
+        });
       }),
-    ).rejects.toThrow(/only commitments can be done/);
+    ).rejects.toThrow(/target is not a commitment/);
   });
 
   it("can't touch a record in another workspace", async () => {

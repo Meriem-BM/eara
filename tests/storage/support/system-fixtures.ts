@@ -1,10 +1,11 @@
 import type { NewEpisode, NewRecord } from '@eara/core';
+import { testUuid } from '@eara/core/testing';
 import { TestEnv, withAdmin } from './fixtures.ts';
 
 // Workspace for the SystemTx / ScopedTx adapter tests. Ids differ from rls.test.ts,
 // so the files can never step on each other's rows.
 
-const id = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
+const id = testUuid;
 
 export const sys = {
   user: id(7001),
@@ -134,3 +135,14 @@ export const newRecord = (
   source: { episodeId, quote: 'Sara', charStart: 0, charEnd: 4 },
   ...overrides,
 });
+
+/** Deterministic numbers in [0, 1) (mulberry32), so the test data is the same every run. */
+export function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

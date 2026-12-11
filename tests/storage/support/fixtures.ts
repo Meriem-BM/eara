@@ -1,3 +1,4 @@
+import { testUuid } from '@eara/core/testing';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -9,7 +10,7 @@ export const TestEnv = z
   })
   .parse(process.env);
 
-const id = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
+const id = testUuid;
 
 // Fixed ids. Two workspaces: Fernway (W) and an unrelated tenant (W2).
 // Sara and Lina share a meeting; Sara alone holds a private one.

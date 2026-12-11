@@ -1,8 +1,8 @@
+import { createDatabase, type Database } from '@storage/db.ts';
+import { runInScope, runInSystemScope, type ScopedTransaction } from '@storage/scope.ts';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDatabase, type Database } from '../src/db.ts';
-import { runInScope, runInSystemScope, type ScopedTransaction } from '../src/scope.ts';
-import { ids, removeFixtures, scopes, seedFixtures, TestEnv } from './fixtures.ts';
+import { ids, removeFixtures, scopes, seedFixtures, TestEnv } from '../support/fixtures.ts';
 
 // These tests are the proof that one person can't see another's data.
 // Never skip, never mark flaky, never delete (AGENTS.md).
