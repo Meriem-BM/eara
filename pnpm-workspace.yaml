@@ -4,6 +4,7 @@ packages:
   - db
   - evals
   - scripts
+  - tests
 
 allowBuilds:
   esbuild: true
