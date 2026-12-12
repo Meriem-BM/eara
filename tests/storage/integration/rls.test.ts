@@ -153,6 +153,34 @@ describe('person scope', () => {
   });
 });
 
+describe('room scope', () => {
+  const room = (personId: string, listenerIds: string[]) => ({
+    workspaceId: ids.workspace,
+    personId,
+    listenerIds,
+  });
+  const episodeIds = async (trx: Tx) =>
+    (await trx.selectFrom('episodes').select('id').orderBy('id').execute()).map((r) => r.id);
+
+  it('shows Sara, with Lina listening, only what Lina may see too', async () => {
+    await runInScope(app, room(ids.sara, [ids.sara, ids.lina]), async (trx) => {
+      expect(await recordIds(trx)).toEqual([ids.sharedRecord]);
+      expect(await episodeIds(trx)).toEqual([ids.sharedEpisode]);
+    });
+  });
+
+  it('never shows more than the asker sees alone', async () => {
+    expect(await runInScope(app, room(ids.lina, [ids.lina, ids.sara]), recordIds)).toEqual([
+      ids.sharedRecord,
+    ]);
+  });
+
+  it('shows nothing when a listener is in no audience', async () => {
+    const seen = await runInScope(app, room(ids.sara, [ids.sara, ids.outsider]), recordIds);
+    expect(seen).toEqual([]);
+  });
+});
+
 describe('app_user writes', () => {
   it('cannot write memory: all memory writes go through memory_worker', async () => {
     await expect(

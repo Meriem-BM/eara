@@ -17,10 +17,10 @@ type SearchMethods = Pick<
   | 'listRecords'
 >;
 
-type RecordsExpression = ExpressionBuilder<DB & { r: Records }, 'r'>;
+export type RecordsExpression = ExpressionBuilder<DB & { r: Records }, 'r'>;
 
 /** Is the record linked to an entity with one of these names (canonical or alias)? */
-const mentionsEntityNamed = (eb: RecordsExpression, names: readonly string[]) => {
+export const mentionsEntityNamed = (eb: RecordsExpression, names: readonly string[]) => {
   const lowered = names.map((name) => name.toLowerCase());
   return eb.exists(
     eb
