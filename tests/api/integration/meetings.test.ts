@@ -1,0 +1,95 @@
+import { createHmac } from 'node:crypto';
+import {
+  type Api,
+  admin,
+  app,
+  channels,
+  closeDatabases,
+  headers,
+  meetings,
+  people,
+  seedWorkspace,
+  W,
+} from '@support/harnesses/api.ts';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+// Joining a meeting and remembering it once it ends: API → Recall (faked at fetch)
+// → memory → Postgres.
+
+let api: Api;
+beforeEach(async () => {
+  await seedWorkspace();
+  api = app();
+});
+afterAll(closeDatabases);
+
+const join = async () => {
+  const response = await api.request('/meetings/join', {
+    method: 'POST',
+    headers: await headers(people.sara),
+    body: JSON.stringify({
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+      title: 'Launch sync',
+    }),
+  });
+  expect(response.status).toBe(200);
+  return z.object({ botId: z.string() }).parse(await response.json()).botId;
+};
+
+/** Signed the way Recall signs: HMAC-SHA256 over id.timestamp.body with the base64 secret. */
+const webhook = (body: string, secret = meetings.webhookSecret) => {
+  const id = 'msg_1';
+  const timestamp = String(Math.floor(Date.parse('2026-12-08T10:00:00Z') / 1000));
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  const signature = createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64');
+  return api.request('/meetings/recall/webhook', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'webhook-id': id,
+      'webhook-timestamp': timestamp,
+      'webhook-signature': `v1,${signature}`,
+    },
+    body,
+  });
+};
+
+const transcriptDone = (botId: string) =>
+  JSON.stringify({
+    event: 'transcript.done',
+    data: {
+      data: { code: 'done' },
+      bot: { id: botId, metadata: meetings.created.at(-1)?.metadata },
+    },
+  });
+
+const threads = () =>
+  admin.selectFrom('threads').select('external_id').where('workspace_id', '=', W).execute();
+
+describe('meetings', () => {
+  it('sends Eara to a meeting in the name of the member who asked', async () => {
+    const botId = await join();
+    expect(meetings.created.at(-1)).toMatchObject({
+      meeting_url: 'https://meet.google.com/abc-defg-hij',
+      bot_name: 'Eara',
+      metadata: { workspace_id: W, joiner_id: people.sara, title: 'Launch sync' },
+    });
+    expect(botId).toBe(meetings.botId);
+  });
+
+  it('remembers the meeting once its transcript is ready, once however often Recall says so', async () => {
+    const botId = await join();
+    expect((await webhook(transcriptDone(botId))).status).toBe(200);
+    expect((await webhook(transcriptDone(botId))).status).toBe(200);
+    await channels.settle();
+    expect(await threads()).toEqual([{ external_id: botId }]);
+  });
+
+  it('refuses a webhook Recall did not sign', async () => {
+    const botId = await join();
+    expect((await webhook(transcriptDone(botId), 'whsec_d3Jvbmctc2VjcmV0')).status).toBe(401);
+    await channels.settle();
+    expect(await threads()).toEqual([]);
+  });
+});

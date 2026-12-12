@@ -36,6 +36,7 @@ function testApp() {
     write: noThreads,
     read: null,
     channels: null,
+    meetings: null,
   });
 }
 
