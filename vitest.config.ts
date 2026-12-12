@@ -15,9 +15,14 @@ export default defineConfig({
       '@memory/': from('./packages/memory/src/'),
       '@storage/': from('./packages/storage/src/'),
       '@llm/': from('./packages/llm/src/'),
+      '@channels/': from('./packages/channels/src/'),
+      '@worker/': from('./apps/worker/src/'),
+      '@voice/': from('./apps/voice/src/'),
       '@api/': from('./apps/api/src/'),
       '@evals/': from('./evals/src/'),
       '@db/': from('./db/'),
+      // Shared test helpers, not a package: tests/support.
+      '@support/': from('./tests/support/'),
     },
   },
   test: {
@@ -25,7 +30,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        // No network, no database: pure code, with fake models from @eara/core/testing.
+        // No network, no database: pure code, with fake models from tests/support/mocks.
         test: { name: 'unit', include: ['tests/*/unit/**/*.test.ts'] },
       },
       {

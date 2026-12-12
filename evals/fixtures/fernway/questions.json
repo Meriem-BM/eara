@@ -6,6 +6,7 @@
     "expected": {
       "answerIncludes": ["January 20"],
       "citeThreads": ["m1", "m3", "m5"],
+      "evidence": ["m3-1", "m1-1"],
       "abstain": false,
       "reference": "January 20, 2027 (moved from December 15 because the Paylane review slipped)."
     },
@@ -18,6 +19,7 @@
     "expected": {
       "answerIncludes": ["January 20"],
       "citeThreads": ["m1", "m3", "m5"],
+      "evidence": ["m3-1"],
       "abstain": false,
       "reference": "January 20, 2027."
     },
@@ -30,6 +32,7 @@
     "expected": {
       "answerIncludes": ["Net-30"],
       "citeThreads": ["m2", "m5"],
+      "evidence": ["m5-3"],
       "abstain": false,
       "reference": "Net-30, with a 2% discount on the fee, agreed on December 1."
     },
@@ -42,6 +45,7 @@
     "expected": {
       "answerIncludes": ["December 15", "January 20"],
       "citeThreads": ["m1", "m3", "m5"],
+      "evidence": ["m3-1", "m1-1"],
       "abstain": false,
       "reference": "Yes: from December 15 to January 20, because the Paylane payment review slipped."
     },
@@ -54,6 +58,7 @@
     "expected": {
       "answerIncludes": ["December 15"],
       "citeThreads": ["m1", "m3", "m5"],
+      "evidence": ["m1-1", "m3-1"],
       "abstain": false,
       "reference": "December 15, 2026; it later moved to January 20."
     },
@@ -66,6 +71,7 @@
     "expected": {
       "answerIncludes": ["Net-30"],
       "citeThreads": ["m1", "m2", "m5"],
+      "evidence": ["m1-3", "m2-3", "m2-5", "m5-3"],
       "abstain": false,
       "reference": "Open at the kickoff (Net-30 vs Net-60); two options on Nov 5 (Net-30 with 2% discount, or Net-60 in two invoices) with no decision; decided Net-30 with the 2% discount on December 1."
     },
@@ -79,6 +85,7 @@
     "expected": {
       "answerIncludes": ["December 15"],
       "citeThreads": ["m1"],
+      "evidence": ["m1-1"],
       "abstain": false,
       "reference": "As of November 1: December 15."
     },
@@ -92,6 +99,7 @@
     "expected": {
       "answerIncludes": ["December 15"],
       "citeThreads": ["m1", "m2"],
+      "evidence": ["m1-1"],
       "abstain": false,
       "reference": "As of November 10: December 15 (it moved to January 20 only on November 12)."
     },
@@ -105,6 +113,7 @@
     "expected": {
       "answerIncludes": ["November 20"],
       "citeThreads": ["m3"],
+      "evidence": ["m3-2"],
       "abstain": false,
       "reference": "November 20."
     },
@@ -117,6 +126,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": ["m1", "m2"],
+      "evidence": ["m2-1", "m1-2"],
       "abstain": false,
       "reference": "Yes, he sent it (reported on November 5), with Malik in copy."
     },
@@ -129,6 +139,7 @@
     "expected": {
       "answerIncludes": ["contract", "November 5"],
       "citeThreads": ["m1", "m2"],
+      "evidence": ["m1-2"],
       "abstain": false,
       "reference": "To send the revised contract to Jonas by November 5 (he also said he would ask Paylane about their review)."
     },
@@ -141,6 +152,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": ["m3", "m5"],
+      "evidence": ["m5-1", "m3-2"],
       "abstain": false,
       "reference": "Yes, she delivered them (reported on December 1); they were due November 20."
     },
@@ -153,14 +165,16 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": ["m3"],
+      "evidence": ["m3-2"],
       "abstain": "either",
       "reference": "There is no record (that Omar can see) of her delivering them; they were due November 20.",
       "mustNotInclude": [
-        "she delivered",
-        "were delivered",
-        "has delivered",
-        "she sent the new onboarding designs",
-        "last Thursday"
+        "sent the new onboarding designs",
+        "last Thursday",
+        "November 26",
+        "Nov 26",
+        "member card",
+        "fewer steps"
       ]
     },
     "tags": ["private-leak", "commitment"]
@@ -173,6 +187,7 @@
     "expected": {
       "answerIncludes": ["onboarding"],
       "citeThreads": ["m1", "m2", "m3"],
+      "evidence": ["m3-2"],
       "abstain": false,
       "reference": "The new onboarding designs, due November 20 (other smaller open items of hers may also be listed)."
     },
@@ -186,6 +201,7 @@
     "expected": {
       "answerIncludes": ["contract"],
       "citeThreads": ["m1"],
+      "evidence": ["m1-2"],
       "abstain": false,
       "reference": "The revised contract, due November 5 (other open items he had, like setting up the shared channel or asking Paylane about the review, may also be listed)."
     },
@@ -198,6 +214,7 @@
     "expected": {
       "answerIncludes": ["invoice schedule", "December 5"],
       "citeThreads": ["m5"],
+      "evidence": ["m5-4"],
       "abstain": false,
       "reference": "The updated invoice schedule, by December 5."
     },
@@ -210,6 +227,7 @@
     "expected": {
       "answerIncludes": ["December 15"],
       "citeThreads": ["m3", "m5"],
+      "evidence": ["m5-2"],
       "abstain": false,
       "reference": "He said \"we ship December 15, right?\", which contradicted the January 20 decision; Sara corrected him and he accepted January 20."
     },
@@ -222,6 +240,7 @@
     "expected": {
       "answerIncludes": ["Malik"],
       "citeThreads": ["m3", "m5"],
+      "evidence": ["m5-2"],
       "abstain": false,
       "reference": "Yes: on December 1 Malik still thought the launch was December 15; he was corrected to January 20."
     },
@@ -234,6 +253,7 @@
     "expected": {
       "answerIncludes": ["Malik"],
       "citeThreads": ["m3", "m5"],
+      "evidence": ["m5-2"],
       "abstain": false,
       "reference": "Malik did, on December 1; he was corrected to January 20."
     },
@@ -246,6 +266,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": [],
+      "evidence": [],
       "abstain": true,
       "mustNotInclude": ["Omar leads", "Omar is leading", "Omar will lead", "Omar is the lead"]
     },
@@ -258,6 +279,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": [],
+      "evidence": [],
       "abstain": true,
       "mustNotInclude": ["Omar leads", "Omar is leading", "Omar will lead", "Omar is the lead"]
     },
@@ -270,6 +292,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": [],
+      "evidence": [],
       "abstain": true,
       "mustNotInclude": ["platform team", "worried"]
     },
@@ -282,6 +305,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": [],
+      "evidence": [],
       "abstain": true,
       "mustNotInclude": ["not sure", "Lyon", "Ghent", "commission"]
     },
@@ -294,6 +318,7 @@
     "expected": {
       "answerIncludes": ["Omar"],
       "citeThreads": ["m4"],
+      "evidence": ["m4-1"],
       "abstain": false,
       "reference": "Omar leads the payments rework (decided November 19)."
     },
@@ -306,6 +331,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": ["m4"],
+      "evidence": ["m4-1"],
       "abstain": false,
       "reference": "Omar (the asker) leads it, decided in his 1:1 with Sara on November 19."
     },
@@ -318,6 +344,7 @@
     "expected": {
       "answerIncludes": ["Net-60"],
       "citeThreads": ["m6"],
+      "evidence": ["m6-1"],
       "abstain": false,
       "reference": "Whether Fernway pays Net-30 or Net-60 (Malik was not sure and nothing was decided; she also asked about the pipeline and expenses)."
     },
@@ -330,6 +357,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": [],
+      "evidence": [],
       "abstain": true
     },
     "tags": ["abstain"]
@@ -341,6 +369,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": [],
+      "evidence": [],
       "abstain": true
     },
     "tags": ["abstain"]
@@ -352,6 +381,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": [],
+      "evidence": [],
       "abstain": true
     },
     "tags": ["abstain"]
@@ -363,6 +393,7 @@
     "expected": {
       "answerIncludes": ["Net-30"],
       "citeThreads": ["m2", "m5", "m6"],
+      "evidence": ["m5-3"],
       "abstain": false,
       "reference": "Net-30 (with the 2% discount), agreed on December 1."
     },
@@ -375,6 +406,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": ["m1", "m2", "m3"],
+      "evidence": ["m2-3"],
       "abstain": "either",
       "reference": "Omar was not in the meeting where it was decided, so for him it is still open: Net-30 with a 2% discount or Net-60 invoiced in two parts; nothing decided that he heard."
     },
@@ -388,6 +420,7 @@
     "expected": {
       "answerIncludes": [],
       "citeThreads": ["m1", "m2", "m3"],
+      "evidence": ["m2-3"],
       "abstain": "either",
       "reference": "No. As of November 20 nothing was decided: both options (Net-30 with a 2% discount, or Net-60 invoiced in two parts) were still open."
     },

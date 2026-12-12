@@ -5,11 +5,16 @@ import type { MemoryRecord } from '../../domain/memory/records.ts';
 import type {
   CandidateQuery,
   EntityMatch,
+  InboundOutcome,
+  InboundRow,
+  NewConnection,
   NewContact,
   NewDoneVersion,
   NewEdge,
   NewEntity,
   NewEpisode,
+  NewInboundRow,
+  NewPersonIdentity,
   NewRecord,
   NewRecordSource,
   NewThread,
@@ -37,6 +42,13 @@ export interface SystemTx {
   /** Case-insensitive exact match on display names. */
   findPeopleByDisplayName(names: readonly string[]): Promise<PersonMatch[]>;
   createContact(contact: NewContact): Promise<Person>;
+  /**
+   * Adds a handle to a person. A contact holding it hands it over; a member holding it
+   * keeps it, and nothing changes.
+   */
+  addIdentity(identity: NewPersonIdentity): Promise<void>;
+  /** The handles of one kind a person holds, e.g. their Telegram ids. */
+  findHandles(personId: string, kind: IdentityKind): Promise<string[]>;
 
   // ---- Audiences (§5.2.2, §5.2.9) -----------------------------------------
   /** Returns the existing set with this hash, or creates it with `newId`. */
@@ -52,8 +64,28 @@ export interface SystemTx {
   findThread(threadId: string): Promise<Thread | null>;
   insertThread(thread: NewThread): Promise<Thread>;
   insertEpisodes(episodes: readonly NewEpisode[]): Promise<Episode[]>;
+  /** The thread's newest episode that isn't deleted, for the context of what comes next. */
+  findLastEpisode(threadId: string): Promise<Episode | null>;
+  setThreadAudience(threadId: string, audienceSetId: string): Promise<void>;
   /** Returns how many episodes were soft-deleted. */
   softDeleteThreadEpisodes(threadId: string, at: Date): Promise<number>;
+
+  // ---- Channels -----------------------------------------------------------
+  /**
+   * Retires every active connection for (channel, externalRef), in any workspace,
+   * then adds this one: a chat or an address belongs to one workspace at a time.
+   */
+  replaceConnection(connection: NewConnection): Promise<string>;
+  bufferMessage(row: NewInboundRow): Promise<'buffered' | 'duplicate'>;
+  /** Pending rows of one thread, oldest first, locked so no other worker takes them. */
+  claimInbound(
+    connectionId: string,
+    threadExternalId: string,
+    limit: number,
+  ): Promise<InboundRow[]>;
+  markInbound(ids: readonly string[], outcome: InboundOutcome, at: Date): Promise<void>;
+  /** Removes processed rows older than `before`. Returns how many. */
+  deleteProcessedBefore(before: Date): Promise<number>;
 
   // ---- Entities (§5.2.7) --------------------------------------------------
   /** Case-insensitive exact match on canonical names and aliases. */

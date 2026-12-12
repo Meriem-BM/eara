@@ -1,7 +1,7 @@
 import { removeWorkspace, seedFernway, stableUuid } from '@eara/db/seed';
+import { countRows, ownerUrl, withOwner } from '@support/db.ts';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
-import { countRows, ownerUrl, withOwner } from '../support/owner.ts';
 
 const workspace = { id: stableUuid('workspace:db-seed-test'), name: 'Fernway' };
 

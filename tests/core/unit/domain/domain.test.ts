@@ -1,7 +1,7 @@
 import { TranscriptInput } from '@core/contracts/ingest.ts';
 import { MemoryRecord } from '@core/domain/memory/records.ts';
 import { ResolveOutput } from '@core/ports/models/resolver.ts';
-import { testUuid } from '@eara/core/testing';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 
 const id = testUuid;

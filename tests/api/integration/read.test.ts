@@ -1,6 +1,5 @@
 import type { AnswerInput, AnswerOutput } from '@eara/core';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import { meeting, said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
   admin,
@@ -8,23 +7,29 @@ import {
   closeDatabases,
   headers,
   ingest,
-  meeting,
   models,
   people,
-  said,
   seedWorkspace,
   W,
-} from '../support/e2e-harness.ts';
+} from '@support/harnesses/api.ts';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 // The whole read path, end to end: HTTP → memory → Postgres as app_user with RLS
 // on. Only the models are fakes. These are leak tests too: never skip them.
 
-const BOTH = ['Sara Lindqvist', 'Lina Haddad'];
-const shared = meeting('weekly-11-12', BOTH, 'We launch on December 1.', '2026-11-12T13:00:00Z');
+const BOTH = [{ name: 'Sara Lindqvist' }, { name: 'Lina Haddad' }];
+const SARA_ONLY = [{ name: 'Sara Lindqvist' }];
+const shared = meeting(
+  'weekly-11-12',
+  BOTH,
+  [['Sara Lindqvist', 'We launch on December 1.']],
+  '2026-11-12T13:00:00Z',
+);
 const saraOnly = meeting(
   'sara-solo',
-  ['Sara Lindqvist'],
-  'We moved the launch to January 20.',
+  SARA_ONLY,
+  [['Sara Lindqvist', 'We moved the launch to January 20.']],
   '2026-11-19T09:00:00Z',
 );
 
@@ -80,7 +85,10 @@ async function recordsAs(api: Api, personId: string, query = '') {
 
 /** Decided with Lina in the room, then moved in a meeting only Sara attended. */
 async function launchMovedWithoutLina(api: Api) {
-  models.extracted = [said('We launch on December 1.'), said('We moved the launch to January 20.')];
+  models.extracted = [
+    said({ quote: 'We launch on December 1.', speaker: 'Sara Lindqvist' }),
+    said({ quote: 'We moved the launch to January 20.', speaker: 'Sara Lindqvist' }),
+  ];
   const { threadId: sharedThread } = await ingest(api, people.sara, shared);
   models.resolve = (input) => {
     const target = input.existing[0];
@@ -98,6 +106,8 @@ beforeEach(async () => {
   models.plan = () => ({
     searchText: 'launch',
     entities: ['Launch'],
+    people: [],
+    conversations: [],
     kinds: [],
     timeRef: {},
     wantsHistory: true,

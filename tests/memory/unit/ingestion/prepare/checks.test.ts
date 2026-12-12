@@ -16,7 +16,7 @@ const people = new Map([
 ]);
 const context: ExtractionContext = {
   chunk,
-  meetingStart: new Date('2026-11-12T13:00:00Z'),
+  batchStart: new Date('2026-11-12T13:00:00Z'),
   personIdFor: (name) => people.get(nameKey(name)),
 };
 

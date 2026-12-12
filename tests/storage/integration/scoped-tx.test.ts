@@ -1,7 +1,8 @@
-import { createDatabase, type Database } from '@storage/db.ts';
-import { createPgScopedStore } from '@storage/scoped-store.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { createPgScopedStore } from '@storage/scoped/store.ts';
+import { testEnv } from '@support/db.ts';
+import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ids, removeFixtures, scopes, seedFixtures, TestEnv } from '../support/fixtures.ts';
 
 // ScopedTx runs as app_user, so these are RLS tests too: never skip, never delete.
 
@@ -9,7 +10,7 @@ let app: Database;
 
 beforeAll(async () => {
   await seedFixtures();
-  app = createDatabase(TestEnv.DATABASE_URL, { maxConnections: 1 });
+  app = createDatabase(testEnv.DATABASE_URL, { maxConnections: 1 });
 });
 
 afterAll(async () => {

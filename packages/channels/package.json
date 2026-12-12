@@ -1,0 +1,21 @@
+{
+  "name": "@eara/channels",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@eara/core": "workspace:*",
+    "mailparser": "3.15.4",
+    "zod": "4.6.7"
+  }
+}

@@ -1,5 +1,6 @@
 export type { DeleteResult } from './consolidation/deletion/delete-thread.ts';
 export type { ReadDeps, WriteDeps } from './deps.ts';
+export type { LinkRequest } from './ingestion/inbox/link.ts';
 export type { RecordListFilter } from './retrieval/records.ts';
 export {
   createMemoryReader,

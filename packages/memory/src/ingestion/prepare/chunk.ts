@@ -1,4 +1,4 @@
-import type { TranscriptInput } from '@eara/core';
+import type { ChannelKind } from '@eara/core';
 
 /** Where one turn sits inside an episode's content. Person ids are attached later, once people are resolved. */
 export interface ChunkTurn {
@@ -8,6 +8,8 @@ export interface ChunkTurn {
   /** Span of the turn's `Speaker: text` line inside the chunk content. */
   charStart: number;
   charEnd: number;
+  /** The channel's id for the message this turn is (chats, email); meetings have none. */
+  messageId?: string;
 }
 
 export interface EpisodeChunk {
@@ -25,10 +27,27 @@ export interface ChunkLimits {
 /** About 90 seconds, at most ~1,200 tokens. */
 const DEFAULT_CHUNK_LIMITS: ChunkLimits = { maxDurationMs: 90_000, maxTokens: 1_200 };
 
+/**
+ * Meetings: about 90 seconds. Chats: about 1,500 characters, however long the
+ * exchange took. Email: one message per episode, so each keeps its own sender.
+ */
+export function chunkLimitsFor(channel: ChannelKind): ChunkLimits {
+  if (channel === 'meeting') return DEFAULT_CHUNK_LIMITS;
+  if (channel === 'email') return { maxDurationMs: 0, maxTokens: Number.POSITIVE_INFINITY };
+  return { maxDurationMs: Number.POSITIVE_INFINITY, maxTokens: 375 };
+}
+
 /** Rough token count (≈4 characters per token for English). Chunk sizes are approximate by design. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
 
-type Turn = TranscriptInput['turns'][number];
+/** One turn or message, timed in ms from the start of its batch. */
+export interface Turn {
+  speaker: string;
+  startMs: number;
+  endMs: number;
+  text: string;
+  messageId?: string;
+}
 
 /**
  * Groups consecutive turns into episodes, splitting only at turn boundaries.
@@ -76,6 +95,7 @@ function buildChunk(turns: readonly Turn[]): EpisodeChunk {
       endMs: turn.endMs,
       charStart: offset,
       charEnd: offset + line.length,
+      ...(turn.messageId === undefined ? {} : { messageId: turn.messageId }),
     });
     offset += line.length + 1; // + the newline
   });

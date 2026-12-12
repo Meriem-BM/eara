@@ -1,8 +1,8 @@
 import { createApp } from '@api/app.ts';
 import { EaraError, type TranscriptInput } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
+import { signedIn, signToken, strangerKey, testAuth } from '@support/mocks/auth.ts';
 import { describe, expect, it } from 'vitest';
-import { signedIn, signToken, strangerKey, testAuth } from '../support/auth.ts';
 
 // What the API does before memory is reached: sign-in and input checks. Memory
 // itself is behind a stub that knows no threads; the routes end to end run
@@ -12,10 +12,15 @@ const workspaceId = '00000000-0000-4000-8000-0000000000a0';
 const sara = '00000000-0000-4000-8000-0000000000a1';
 const SARA_EMAIL = 'sara@example.test';
 
+const unreached = async (): Promise<never> => {
+  throw new Error('not reached by these tests');
+};
 const noThreads: MemoryWriter = {
-  ingestTranscript: async () => {
-    throw new Error('not reached by these tests');
-  },
+  ingestTranscript: unreached,
+  ingestConversation: unreached,
+  linkChannel: unreached,
+  bufferMessage: unreached,
+  drainThread: unreached,
   deleteThread: async () => {
     throw new EaraError('not_found', 'Thread not found');
   },
@@ -30,6 +35,8 @@ function testApp() {
     }),
     write: noThreads,
     read: null,
+    channels: null,
+    meetings: null,
   });
 }
 

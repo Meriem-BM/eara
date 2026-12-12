@@ -92,14 +92,14 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 
 | Component | Role | Status |
 |---|---|---|
-| `packages/core` | Domain types, contracts, ports, fakes for tests. No I/O. | Built |
+| `packages/core` | Domain types, contracts, ports. No I/O. | Built |
 | `packages/memory` | Ingestion, consolidation, retrieval. Pure orchestration over ports. | Built |
 | `packages/storage` | Postgres adapters (Kysely), RLS scopes. | Built |
 | `packages/llm` | Model adapters (Vercel AI SDK as the model client only), prompts, retries, cost. | Built |
 | `apps/api` | HTTP API (Hono): auth, validate, call memory, map out. | Built |
 | `packages/agent` | The agent loop, tool registry, per-surface limits. Our own loop, not an SDK agent. | Next |
-| `packages/channels` | Adapters: Recall.ai, email forwarding, Telegram, then Slack, Gmail, Outlook, WhatsApp. | Later |
-| `apps/worker` | Background jobs: ingest, extract, consolidate, retention. | Later |
+| `packages/channels` | Adapters: email forwarding and Telegram (Built); Recall.ai next; then Slack, Gmail, Outlook, WhatsApp. | Built (email, Telegram) |
+| `apps/worker` | Background jobs: drains buffered chat and email into memory (Built); consolidation and retention later. | Built (channel buffer) |
 | `apps/web` | Next.js web app. | Later |
 | `apps/voice` | Live meeting agent (and later the phone line). | Later |
 | `packages/mcp` | Eara as an MCP server, later as an MCP client. | Later |
@@ -223,11 +223,11 @@ Workers between sources: rebuild `state_snapshots` per subject and audience (a s
 
 Status: **Built** as `ask(scope, { question, asOf? }) → Answer`. In the agent loop (§9) this becomes the `search_memory` tool plus the receipts check.
 
-1. **Plan.** `{ searchText, entities[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`.
+1. **Plan.** `{ searchText, entities[], people[], conversations[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`. `people` are the names the question is about, `me` for the asker; `conversations` are title words of a meeting, email thread or chat it names ("the kickoff").
 2. **Record search** in the asker's scope (RLS filters):
    - Default: current records (`valid_to IS NULL AND retracted_at IS NULL`).
    - With `asOf`: `valid_from ≤ asOf < coalesce(valid_to, ∞)`, `recorded_at ≤ asOf`, not retracted before `asOf`.
-   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities; keep 12.
+   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities, said or held by planned people, from planned conversations, of planned kinds or in the planned period; keep 12.
 3. **Edge walk.** Up to 2 hops over `supersedes`, `contradicts`, `refines`, `fulfills`; with `wantsHistory`, the previous 3 versions of each chain.
 4. **Episode fallback.** Fewer than 3 relevant records, or a wording question ("what exactly did X say") → search episodes the same way (top 8).
 5. **Answer.** The answerer gets the question, the asker's name, today's date and the retrieved items with ids, and returns `{ answer, abstained, citations: [{ id, quote }] }`. Short (1–3 sentences), plain words, dates and names; says what changed when there's history; mentions unresolved contradictions; never uses an item it wasn't given.
@@ -253,8 +253,8 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 | Meeting transcripts (JSON) | API and CLI | The attendees | Built |
 | Meetings (Meet, Zoom, Teams) | Recall.ai bot; calendar auto-join, or paste a link | Everyone who attended | Next |
 | Calendar | Google / Microsoft calendar read | Finds meetings and attendees | Next |
-| Email forwarding | Forward or CC `memory@…` | Everyone on the thread who's in the workspace | Next |
-| Telegram | Eara bot, 1:1 or in a group | 1:1: just you. Group: the group's members | Next |
+| Email forwarding | Forward or CC a member's own `memory+<token>@…` address | Everyone on the thread who's in the workspace, and the member who forwarded it | Built |
+| Telegram | Eara bot, 1:1 or in a group | 1:1: just you. Group: the members seen in it (the bot can't list members), and whoever linked it | Built |
 | Slack | Slack app, Events API, only channels it's invited to | Channel members | Later |
 | Gmail | Google OAuth, user picks labels or threads | People on each thread | Later (needs CASA) |
 | Outlook | Microsoft Graph `Mail.Read` | People on each thread | Later |
@@ -263,9 +263,10 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 Rules per channel:
 
 - **Meetings:** the bot announces itself and shows as "Eara (recording)"; the host can remove it any time. Transcript chunks keep start and end times. Audio is not stored (§11.2).
-- **Email forwarding:** sender and everyone in To/CC are matched to people; personal mail is never touched because only forwarded threads come in. Quoted history is stripped; `content_hash` dedupes re-forwards.
-- **Telegram:** in groups, bots run in privacy mode and only see mentions and commands unless made admin. Tell users.
-- **Identity matching:** one person can show up as an email, a Telegram id and a meeting name; `identities` links them to one `people` row.
+- **Email forwarding:** sender and everyone in To/CC are matched to people; personal mail is never touched because only forwarded threads come in. Quoted history is stripped; re-delivered messages are stored once (by Message-ID). A From: counts as that person only when our mail server's own Authentication-Results shows DKIM or SPF passing for its domain; otherwise the sender is a new, unmatched contact. A forwarded email keeps the forwarder's note and the original, the original's sender unverified.
+- **Telegram:** a member links a chat with a one-time code (15 minutes). A 1:1 chat is notes to yourself: private to you, in a team workspace too. In groups, bots run in privacy mode and only see mentions and commands unless made admin; the bot says so when linked. `/ask <question>` answers from memory in the asker's scope; other questions wait for the agent loop.
+- **Buffering:** chat messages wait in `inbound_messages` until a thread is quiet for 10 minutes or has 30 messages, then the worker extracts the batch in one call. Email is processed at once. Processed rows are deleted after 7 days.
+- **Identity matching:** one person can show up as an email, a Telegram id and a meeting name; `identities` links them to one `people` row. In chats and email only a handle identifies someone, never a typed name; meeting names still match. Linking takes a Telegram id over from a contact who wrote before linking.
 
 ---
 
@@ -320,7 +321,11 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 | GET | `/records` | `?kind=&entity=&includeHistory=` | visible records | Built |
 | GET | `/records/:id/history` | | the chain, oldest → newest, with sources | Built |
 | DELETE | `/threads/:id` | | `{ retracted, kept }` | Built |
-| | channel webhooks (Recall.ai, email, Telegram) | | | Next |
+| POST | `/channels/email/inbound` | raw email; `x-inbound-secret`, `x-envelope-to` | `{ ok }` (also for unknown addresses) | Built |
+| POST | `/channels/email/address` | | `{ address }`, shown once | Built |
+| POST | `/channels/telegram/webhook` | Telegram Update; secret-token header | `{ ok }` | Built |
+| POST | `/channels/telegram/link` | | `{ url, groupUrl }` with a 15-minute code | Built |
+| | Recall.ai webhook | | | Next |
 
 Errors are JSON `{ error: { code, message } }` with codes from a fixed list, never stack traces, never user content.
 
@@ -436,7 +441,7 @@ A fake 6-person product team: Sara (PM, lead), Omar (engineer), Lina (designer),
 
 ### 14.2 Questions
 
-About 25, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, abstain }, tags }`, every tag at least 3 times: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided.
+About 30, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided.
 
 ### 14.3 Metrics and targets
 
@@ -447,8 +452,16 @@ About 25, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, cite
 | Citation precision | Cited threads ⊆ expected threads | ≥ 90% |
 | Abstention accuracy | Abstains exactly when expected | ≥ 90% |
 | Extraction recall | Hand-labeled records per meeting found | ≥ 80% |
+| Completeness | Judge: every key fact of the reference is in the answer | report until baselined |
+| Faithfulness | Judge: share of the answer's claims backed by what was shown | report until baselined |
+| Relevance | Judge: the answer addresses the question asked | report until baselined |
+| Citation support | Judge: each cited item backs the claim it is cited for | report until baselined |
+| Hit@K, Recall@K, Precision@K (K = 1, 3, 5, 10), MRR | Code: records shown, in rank order, against the records that express the question's evidence labels | report until baselined |
+| Evidence in context | Code: evidence labels with a record or source episode anywhere in what was shown | report until baselined |
 | Latency | `/ask` p50 / p95 | report |
 | Cost | $ per ingested meeting hour, $ per answer | report |
+
+Which records express each label is judged once per ingest and cached, so the ranking metrics are code and don't move between runs. The judge gets one call per answered question and sees what the answer model saw. To check the judge itself, `pnpm evals:review <results file>` writes up to 30 answers for a person to grade, and `pnpm evals:agreement <review file>` shows where the judge and the person disagree; a dimension with less than about 85% agreement gets a new rubric version.
 
 The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. Later: LongMemEval and LoCoMo to show we're competitive, multi-party benchmarks (GroupMemBench, EverMemBench) where we can lead, and a design-partner set with known answers, which matters most.
 

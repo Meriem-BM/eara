@@ -6,8 +6,18 @@ import type { ModelCallLog } from '@eara/llm';
 import type { Fixtures } from '../fixtures/load.ts';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import type { QuestionRun, RecallResult } from '../scoring/metrics.ts';
+import type { Evidence } from '../scoring/retrieval.ts';
 import type { EvalWiring } from '../wiring.ts';
-import { ingestKey, loadSnapshot, saveSnapshot } from './cache.ts';
+import {
+  type EvidenceMap,
+  evidenceKey,
+  evidencePlan,
+  ingestKey,
+  loadEvidence,
+  loadSnapshot,
+  saveEvidence,
+  saveSnapshot,
+} from './cache.ts';
 
 // One eval run: a fresh workspace, each meeting ingested at the moment it ended (so
 // recorded_at is its story date and as-of questions mean something), then every
@@ -20,7 +30,7 @@ const ASK_DAY = new Date('2026-12-04T12:00:00Z');
 
 export interface RunOptions {
   questions: readonly EvalQuestion[];
-  /** Also judge extraction recall against the hand labels. */
+  /** Judge the hand labels against stored records when no map is cached for this ingest. */
   recall: boolean;
   /** Also grade answers with the judge (the leak gate doesn't need it). */
   grade: boolean;
@@ -32,7 +42,10 @@ export interface RunOptions {
 
 export interface RunOutput {
   runs: QuestionRun[];
+  /** From the evidence map: null when there is none. */
   recall: RecallResult[] | null;
+  /** True when there was no evidence map, so retrieval metrics were skipped. */
+  evidenceSkipped: boolean;
   /** The ingest snapshot key, and whether this run reused it. */
   ingest: { key: string; reused: boolean };
   modelCalls: { ingest: ModelCallLog[]; ask: ModelCallLog[]; judge: ModelCallLog[] };
@@ -68,15 +81,29 @@ export async function runEval(
   }
   const ingestCalls = wiring.takeModelCalls();
   const index = await indexMeetings(wiring.adminUrl, EVAL_WORKSPACE.id);
+  const mapKey = evidenceKey(key, wiring.judge.recallVersion, fixtures.labels);
+  const cached = loadEvidence(mapKey);
+  const plan = evidencePlan({
+    ingested: snapshot === null,
+    cached: cached !== null,
+    recall: options.recall,
+  });
+  let evidenceMap: EvidenceMap | null = plan === 'reuse' ? cached : null;
+  if (plan === 'judge') {
+    evidenceMap = await judgeEvidence(wiring, fixtures, index);
+    saveEvidence(mapKey, evidenceMap);
+  }
+  const labelJudgeCalls = wiring.takeModelCalls();
 
   wiring.clock.set(ASK_DAY);
   const runs: QuestionRun[] = [];
-  const judgeCalls: ModelCallLog[] = [];
+  const judgeCalls: ModelCallLog[] = [...labelJudgeCalls];
   const askCalls: ModelCallLog[] = [];
   for (const question of options.questions) {
     const asker = byName.get(question.askedBy);
     if (asker === undefined) throw new Error(`question ${question.id}: unknown asker`);
     wiring.takeShownItems();
+    wiring.takePlan();
     const started = performance.now();
     const answer = await wiring.read.ask(
       scopeOf(asker),
@@ -85,6 +112,7 @@ export async function runEval(
     );
     const latencyMs = Math.round(performance.now() - started);
     const shown = wiring.takeShownItems();
+    const searchPlan = wiring.takePlan();
     askCalls.push(...wiring.takeModelCalls());
 
     const reference = question.expected.reference;
@@ -94,6 +122,12 @@ export async function runEval(
             question: question.question,
             reference,
             answer: answer.answer,
+            citations: answer.citations.map((citation, position) => ({
+              index: position,
+              itemId: citation.id,
+              quote: citation.quote,
+            })),
+            shown: shown.map((item) => ({ id: item.id, type: item.type, text: item.text })),
           })
         : null;
     judgeCalls.push(...wiring.takeModelCalls());
@@ -113,35 +147,58 @@ export async function runEval(
         (citation) => index.threadMeeting.get(citation.source.threadId) ?? 'unknown',
       ),
       latencyMs,
+      evidence: evidenceMap === null ? null : evidenceOf(question, evidenceMap, index),
       judged,
+      plan: searchPlan,
     };
     runs.push(run);
     options.onQuestion?.(run);
   }
 
-  const recall = options.recall ? await judgeRecall(wiring, fixtures, index) : null;
-  judgeCalls.push(...wiring.takeModelCalls());
   return {
     runs,
-    recall,
+    recall: evidenceMap === null ? null : recallOf(fixtures, evidenceMap),
+    evidenceSkipped: evidenceMap === null,
     ingest: { key, reused: snapshot !== null },
     modelCalls: { ingest: ingestCalls, ask: askCalls, judge: judgeCalls },
   };
 }
 
-async function judgeRecall(
+/** Which stored records express each hand label: judged once per ingest and matching model. */
+async function judgeEvidence(
   wiring: EvalWiring,
   fixtures: Fixtures,
   index: MeetingIndex,
-): Promise<RecallResult[]> {
-  const results: RecallResult[] = [];
+): Promise<EvidenceMap> {
+  const map: EvidenceMap = new Map();
   for (const [meeting, labels] of fixtures.labels) {
     const records = index.recordsByMeeting.get(meeting) ?? [];
-    const found = records.length === 0 ? [] : await wiring.judge.matchLabels(labels, records);
-    results.push({ meeting, labels: labels.length, found });
+    const matches =
+      records.length === 0
+        ? labels.map((label) => ({ labelId: label.id, recordIds: [] }))
+        : await wiring.judge.matchLabels(labels, records);
+    for (const match of matches) map.set(match.labelId, match.recordIds);
   }
-  return results;
+  return map;
 }
+
+/** Extraction recall: a label is found when some record expresses it. */
+const recallOf = (fixtures: Fixtures, map: EvidenceMap): RecallResult[] =>
+  [...fixtures.labels].map(([meeting, labels]) => ({
+    meeting,
+    labels: labels.length,
+    found: labels.filter((label) => (map.get(label.id) ?? []).length > 0).map((label) => label.id),
+  }));
+
+const evidenceOf = (question: EvalQuestion, map: EvidenceMap, index: MeetingIndex): Evidence[] =>
+  question.expected.evidence.map((label) => {
+    const recordIds = map.get(label) ?? [];
+    return {
+      label,
+      recordIds,
+      episodeIds: [...new Set(recordIds.flatMap((id) => index.recordEpisodes.get(id) ?? []))],
+    };
+  });
 
 const scopeOf = (person: SeededPerson) => ({
   workspaceId: EVAL_WORKSPACE.id,

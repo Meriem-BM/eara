@@ -1,18 +1,10 @@
 import { EaraError } from '@eara/core';
-import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
+import { ingestTranscript } from '@memory/ingestion/ingest.ts';
+import { launchDecision, launchMeeting, meeting, said } from '@support/fixtures/conversations.ts';
+import { SARA } from '@support/fixtures/people.ts';
+import { addContacts, addEntity } from '@support/harnesses/workspace.ts';
+import { people, scopeOf, workspaceId, writeHarness } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';
-import { addContacts, addEntity } from '../../support/database.ts';
-import {
-  launchDecision,
-  launchMeeting,
-  meeting,
-  people,
-  SARA,
-  said,
-  scopeOf,
-  workspaceId,
-  writeHarness,
-} from '../../support/write-harness.ts';
 
 describe('ingestTranscript', () => {
   it('writes people, the meeting audience, thread, episodes and a sourced record', async () => {
@@ -79,11 +71,13 @@ describe('ingestTranscript', () => {
     const result = await ingestTranscript(h.deps, scopeOf(people.sara), long);
 
     expect(result.episodes).toBe(2);
-    expect(h.extractorCalls.map((call) => call.previousEpisodeText)).toEqual([
-      null,
-      'Sara Lindqvist: First part.',
-    ]);
-    expect(h.extractorCalls[0]?.attendees).toEqual(['Sara Lindqvist', 'Lina Haddad']);
+    expect(
+      h.extractorCalls.map((call) =>
+        call.previousEpisode.map((line) => `${line.speaker}: ${line.text}`),
+      ),
+    ).toEqual([[], ['Sara Lindqvist: First part.']]);
+    expect(h.extractorCalls[0]?.channel).toBe('meeting');
+    expect(h.extractorCalls[0]?.participants).toEqual(['Sara Lindqvist', 'Lina Haddad']);
   });
 
   it('does nothing when the same meeting is ingested again', async () => {

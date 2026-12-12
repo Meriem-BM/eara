@@ -25,16 +25,7 @@ export async function ask(
 ): Promise<Answer> {
   const started = deps.clock.now();
   const asker = await findMember(deps, scope);
-
-  const plan = await deps.planner.plan(input.question, started);
-  const window = searchWindow(plan, input.asOf, started);
-  const [embedding] = await deps.embedder.embed([plan.searchText]);
-  if (embedding === undefined) throw new Error('embedder returned no vector');
-
-  const retrieval = await deps.scopedStore.withScope(scope, (tx) =>
-    retrieve(tx, plan, window, embedding),
-  );
-  const items = buildItems(retrieval);
+  const { window, retrieval, items } = await search(deps, scope, input, started);
   // Nothing visible to go on: abstain without asking a model to make something up.
   const output: AnswerOutput | null =
     items.length === 0
@@ -43,6 +34,7 @@ export async function ask(
           question: input.question,
           askerName: asker.displayName,
           today: started,
+          ...(window.asOf === null ? {} : { asOf: window.asOf }),
           items,
         });
   const checked = checkAnswer(output, items, retrieval);
@@ -65,8 +57,20 @@ export async function ask(
   return { ...checked, latencyMs };
 }
 
+/** Plan the question, then read in the asker's scope: what both ask and find work from. */
+export async function search(deps: ReadDeps, scope: Scope, input: AskInput, started: Date) {
+  const plan = await deps.planner.plan(input.question, started);
+  const window = searchWindow(plan, input.asOf, started);
+  const [embedding] = await deps.embedder.embed([plan.searchText]);
+  if (embedding === undefined) throw new Error('embedder returned no vector');
+  const retrieval = await deps.scopedStore.withScope(scope, (tx) =>
+    retrieve(tx, plan, window, embedding, scope.personId),
+  );
+  return { window, retrieval, items: buildItems(retrieval) };
+}
+
 /** Like ingest: only workspace members (people who can log in) may ask. */
-async function findMember(deps: ReadDeps, scope: Scope): Promise<Person> {
+export async function findMember(deps: ReadDeps, scope: Scope): Promise<Person> {
   const person = await deps.scopedStore.withScope(scope, (tx) => tx.findPerson(scope.personId));
   if (person === null || person.userId === null) {
     throw new EaraError('forbidden', 'only workspace members can ask');

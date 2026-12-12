@@ -1,7 +1,7 @@
 import { createApp } from '@api/app.ts';
 import { EaraError } from '@eara/core';
+import { testAuth } from '@support/mocks/auth.ts';
 import { describe, expect, it } from 'vitest';
-import { testAuth } from '../support/auth.ts';
 
 describe('GET /health', () => {
   it('reports ok when the database answers', async () => {
@@ -10,6 +10,8 @@ describe('GET /health', () => {
       auth: testAuth(),
       write: null,
       read: null,
+      channels: null,
+      meetings: null,
     });
     const response = await app.request('/health');
     expect(response.status).toBe(200);
@@ -24,6 +26,8 @@ describe('GET /health', () => {
       auth: testAuth(),
       write: null,
       read: null,
+      channels: null,
+      meetings: null,
     });
     const response = await app.request('/health');
     expect(response.status).toBe(503);
@@ -38,6 +42,8 @@ describe('error mapping', () => {
       auth: testAuth(),
       write: null,
       read: null,
+      channels: null,
+      meetings: null,
     });
     app.get('/typed', () => {
       throw new EaraError('not_found', 'Thread not found');

@@ -12,11 +12,6 @@
       "development": "./src/ports/stores/system-store.ts",
       "types": "./src/ports/stores/system-store.ts",
       "default": "./dist/ports/stores/system-store.js"
-    },
-    "./testing": {
-      "development": "./src/testing/index.ts",
-      "types": "./src/testing/index.ts",
-      "default": "./dist/testing/index.js"
     }
   },
   "scripts": {

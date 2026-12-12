@@ -17,6 +17,10 @@ export interface RecordHits {
   text: readonly MemoryRecord[];
   /** Records linked to an entity the planner named. */
   entity: readonly MemoryRecord[];
+  /** Records said or held by a person the question is about. */
+  people: readonly MemoryRecord[];
+  /** Records from a conversation the question names. */
+  conversation: readonly MemoryRecord[];
 }
 
 export interface RankedRecords {
@@ -27,7 +31,8 @@ export interface RankedRecords {
 
 /**
  * Fuses the searches with RRF. The boosts are extra ranked lists: records linked to
- * a planned entity, of a planned kind, or from the planned period. A record found
+ * a planned entity, by a person or from a conversation the question names, of a
+ * planned kind, or from the planned period. A record found
  * by several lists rises; one found by a boost alone can still make the cut.
  */
 export function rankRecords(
@@ -36,7 +41,14 @@ export function rankRecords(
   window: SearchWindow,
 ): RankedRecords {
   const byId = new Map<string, MemoryRecord>();
-  for (const record of [...hits.vector.map((hit) => hit.record), ...hits.text, ...hits.entity]) {
+  const all = [
+    ...hits.vector.map((hit) => hit.record),
+    ...hits.text,
+    ...hits.entity,
+    ...hits.people,
+    ...hits.conversation,
+  ];
+  for (const record of all) {
     if (!byId.has(record.id)) byId.set(record.id, record);
   }
   const candidates = [...byId.values()];
@@ -46,6 +58,8 @@ export function rankRecords(
     hits.vector.map((hit) => hit.record.id),
     hits.text.map((record) => record.id),
     hits.entity.map((record) => record.id),
+    hits.people.map((record) => record.id),
+    hits.conversation.map((record) => record.id),
     plan.kinds.length === 0
       ? []
       : candidates.filter((record) => plan.kinds.includes(record.kind)).map((r) => r.id),

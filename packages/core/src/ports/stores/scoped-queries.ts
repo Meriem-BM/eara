@@ -38,6 +38,21 @@ export interface EntityNameQuery {
   limit: number;
 }
 
+export interface PeopleQuery {
+  /** Names as people say them: a full name, or a first name matching the start of one. */
+  names: readonly string[];
+  personIds: readonly string[];
+  asOf: AsOf;
+  limit: number;
+}
+
+export interface ThreadTitleQuery {
+  /** Words or phrases a thread title contains ("kickoff", "sales sync"), any case. */
+  titles: readonly string[];
+  asOf: AsOf;
+  limit: number;
+}
+
 export interface ScoredRecord {
   record: MemoryRecord;
   /** Cosine similarity to the query embedding. */
@@ -58,6 +73,27 @@ export interface RecordListQuery {
 }
 
 /** A visible source of a visible record, with its episode. */
+/** Someone in a call, as the meeting platform names them. */
+export interface MeetingParticipant {
+  name: string;
+  email: string | null;
+}
+
+/** What a meeting is likely to touch: its series, its people's open commitments, its topics. */
+export interface MeetingRecordsQuery {
+  seriesKey: string | null;
+  /** Open commitments held by these people. */
+  holderIds: readonly string[];
+  /** Entities with one of these names (canonical or alias), case-insensitive. */
+  entityNames: readonly string[];
+  limit: number;
+}
+
+export interface RecordWithEmbedding {
+  record: MemoryRecord;
+  embedding: Float32Array;
+}
+
 export interface SourceWithEpisode {
   recordId: string;
   quote: string | null;

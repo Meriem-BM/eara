@@ -1,8 +1,8 @@
 import type { Episode, MemoryRecord, RecordEdge, Thread } from '@eara/core';
-import { testUuid } from '@eara/core/testing';
 import { checkAnswer, NOTHING_YET } from '@memory/retrieval/answer/citations.ts';
 import { buildItems } from '@memory/retrieval/answer/items.ts';
 import type { Retrieval } from '@memory/retrieval/search/retrieve.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 
 // Item text and citation checks on a hand-built retrieval, for the cases the

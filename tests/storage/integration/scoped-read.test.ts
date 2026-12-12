@@ -1,14 +1,12 @@
 import type { Scope, ScopedTx } from '@eara/core';
-import { createDatabase, type Database } from '@storage/db.ts';
-import { runInScope } from '@storage/scope.ts';
-import { createPgScopedStore } from '@storage/scoped-store.ts';
-import { nearestEpisodesFor } from '@storage/scoped-tx/episodes.ts';
-import { pgScopedTx } from '@storage/scoped-tx/index.ts';
-import { nearestRecordsFor } from '@storage/scoped-tx/record-search.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { runInScope } from '@storage/connection/scope.ts';
+import { createPgScopedStore } from '@storage/scoped/store.ts';
+import { nearestEpisodesFor } from '@storage/scoped/tx/episodes.ts';
+import { pgScopedTx } from '@storage/scoped/tx/index.ts';
+import { nearestRecordsFor } from '@storage/scoped/tx/record-search.ts';
 import { createPgSystemStore } from '@storage/system.ts';
-import { sql } from 'kysely';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { withAdmin } from '../support/fixtures.ts';
+import { testEnv, withAdmin } from '@support/db.ts';
 import {
   at,
   id,
@@ -19,13 +17,13 @@ import {
   seededRandom,
   seedSystemFixtures,
   sys,
-  TestEnv,
   vector,
-} from '../support/system-fixtures.ts';
+} from '@support/fixtures/storage.ts';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // The read side of the asker's scope runs as app_user: these are RLS tests. Never
-// skip, never delete. The same rules are checked on the in-memory fake in
-// tests/core/unit/testing/in-memory/scoped-read.test.ts.
+// skip, never delete.
 
 let app: Database;
 let worker: Database;
@@ -55,7 +53,7 @@ const r = {
 async function seedLaunchMovedPrivately() {
   await createPgSystemStore(worker).withSystemScope(sys.workspace, async (tx) => {
     await tx.insertThread(newThread(r.sharedThread, sys.sharedSet));
-    await tx.insertThread(newThread(r.privateThread, sys.privateSet));
+    await tx.insertThread({ ...newThread(r.privateThread, sys.privateSet), title: 'Sara 1:1' });
     await tx.insertEpisodes([
       newEpisode(r.sharedEpisode, r.sharedThread, sys.sharedSet, 'Sara: we launch on December 15.'),
       {
@@ -116,8 +114,8 @@ async function seedLaunchMovedPrivately() {
 }
 
 beforeAll(async () => {
-  app = createDatabase(TestEnv.DATABASE_URL, { maxConnections: 2 });
-  worker = createDatabase(TestEnv.DATABASE_WORKER_URL, { maxConnections: 2 });
+  app = createDatabase(testEnv.DATABASE_URL, { maxConnections: 2 });
+  worker = createDatabase(testEnv.DATABASE_WORKER_URL, { maxConnections: 2 });
 });
 
 beforeEach(async () => {
@@ -231,6 +229,39 @@ describe('ScopedTx record search: current for the asker', () => {
     expect(await read(asLina, byName(['fw']))).toEqual([r.v1]);
     expect(await read(asSara, byName(['FW']))).toEqual([r.v2]);
     expect(await read(outsiderInFernway, byName(['fernway']))).toEqual([]);
+  });
+
+  it('finds records said or held by people, by name or id, only where the asker can see them', async () => {
+    const byPeople =
+      (names: string[], personIds: string[] = []) =>
+      (tx: ScopedTx) =>
+        tx
+          .findRecordsByPeople({ names, personIds, asOf: null, limit: 10 })
+          .then((records) => records.map((record) => record.id));
+    // A first name matches the full name; Sara's current view is v2, Lina's is v1.
+    expect(await read(asSara, byPeople(['sara']))).toEqual([r.v2]);
+    expect(await read(asLina, byPeople(['Sara']))).toEqual([r.v1]);
+    expect(await read(asLina, byPeople(['Sara Lindqvist']))).toEqual([r.v1]);
+    expect(await read(asLina, byPeople([], [sys.sara]))).toEqual([r.v1]);
+    // Part of a word, a wildcard or someone else's name finds nothing.
+    expect(await read(asLina, byPeople(['Sar']))).toEqual([]);
+    expect(await read(asLina, byPeople(['%']))).toEqual([]);
+    expect(await read(asLina, byPeople(['Lina']))).toEqual([]);
+    expect(await read(outsiderInFernway, byPeople(['Sara']))).toEqual([]);
+  });
+
+  it('finds records from conversations whose title has these words, only visible ones', async () => {
+    const byTitle = (titles: string[]) => (tx: ScopedTx) =>
+      tx
+        .findRecordsByThreadTitles({ titles, asOf: null, limit: 10 })
+        .then((records) => records.map((record) => record.id));
+    expect(await read(asLina, byTitle(['WEEKLY']))).toEqual([r.v1]);
+    expect(await read(asSara, byTitle(['1:1']))).toEqual([r.v2]);
+    // Lina wasn't in the 1:1: its title finds nothing for her.
+    expect(await read(asLina, byTitle(['1:1']))).toEqual([]);
+    expect(await read(asLina, byTitle(['%']))).toEqual([]);
+    expect(await read(asLina, byTitle([]))).toEqual([]);
+    expect(await read(outsiderInFernway, byTitle(['weekly']))).toEqual([]);
   });
 
   it('lists records for GET /records, with history only from visible versions', async () => {
@@ -385,13 +416,13 @@ async function seedFiller(count: number, embedding: () => Float32Array) {
 }
 
 describe('ScopedTx vector searches use the HNSW indexes', () => {
-  type ScopedTransaction = Parameters<Parameters<typeof runInScope>[2]>[0];
+  type Tx = Parameters<Parameters<typeof runInScope>[2]>[0];
   type Explainable = { explain: () => Promise<Record<string, unknown>[]> };
 
   // Seq scans and sorts off: only an index yielding rows in distance order can serve
   // the query, whatever statistics other test files left. (Text search can't use
   // its GIN index under RLS: see src/text-search.ts.)
-  const planFor = (query: (trx: ScopedTransaction) => Explainable) =>
+  const planFor = (query: (trx: Tx) => Explainable) =>
     runInScope(app, asLina, async (trx) => {
       await sql`SET LOCAL enable_seqscan = off`.execute(trx);
       await sql`SET LOCAL enable_sort = off`.execute(trx);

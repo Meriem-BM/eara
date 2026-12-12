@@ -2,6 +2,7 @@ import type { QueryPlanner } from '@eara/core';
 import type { LanguageModel } from 'ai';
 import { callStructured } from '../../runtime/structured-call.ts';
 import type { Telemetry } from '../../runtime/telemetry.ts';
+import { taskVersion } from '../../runtime/version.ts';
 import { PlanWire, toQueryPlan } from './schema.ts';
 
 export interface PlannerOptions {
@@ -11,11 +12,13 @@ export interface PlannerOptions {
   promptVersion: number;
   timeoutMs: number;
   telemetry: Telemetry;
+  /** Live voice: no thinking, no retries; a plan late enough to retry is too late to use. */
+  live?: boolean;
 }
 
 export function createPlanner(options: PlannerOptions): QueryPlanner {
   return {
-    version: `plan@v${options.promptVersion}/${options.modelRef}`,
+    version: taskVersion('plan', options.promptVersion, options.prompt, options.modelRef),
     plan: async (question, now) => {
       const wire = await callStructured({
         task: 'plan',
@@ -26,6 +29,7 @@ export function createPlanner(options: PlannerOptions): QueryPlanner {
         schema: PlanWire,
         timeoutMs: options.timeoutMs,
         telemetry: options.telemetry,
+        ...(options.live === true ? { retries: 0, reasoningEffort: 'none' as const } : {}),
       });
       return toQueryPlan(wire, question);
     },

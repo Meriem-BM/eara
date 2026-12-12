@@ -1,16 +1,18 @@
-import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
+import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { NOT_DECIDED, NOTHING_YET } from '@memory/retrieval/answer/citations.ts';
 import { ask } from '@memory/retrieval/ask.ts';
-import { describe, expect, it } from 'vitest';
-import { removeLogin } from '../../support/database.ts';
+import { meeting, said } from '@support/fixtures/conversations.ts';
+import { LINA, OMAR, SARA } from '@support/fixtures/people.ts';
 import {
   citing,
   launchMovedWithoutLina,
-  plan,
   type ReadHarness,
   readHarness,
-} from '../../support/read-harness.ts';
-import { LINA, meeting, OMAR, people, SARA, said, scopeOf } from '../../support/write-harness.ts';
+} from '@support/harnesses/read.ts';
+import { removeLogin } from '@support/harnesses/workspace.ts';
+import { people, scopeOf } from '@support/harnesses/write.ts';
+import { plan } from '@support/mocks/models.ts';
+import { describe, expect, it } from 'vitest';
 
 const question = { question: 'When do we launch?' };
 
@@ -58,6 +60,48 @@ describe('ask', () => {
     expect(shown).not.toMatch(/January|moved|Omar|replaced|Earlier version/i);
   });
 
+  it('ranks first the records of the person asked about ("me" is the asker), or of the meeting named', async () => {
+    const h = await readHarness();
+    const sara = said({
+      kind: 'commitment',
+      quote: 'I will send the budget.',
+      speaker: 'Sara Lindqvist',
+      heldBy: 'Sara Lindqvist',
+    });
+    const lina = said({
+      kind: 'commitment',
+      quote: 'I will send the designs.',
+      speaker: 'Lina Haddad',
+      heldBy: 'Lina Haddad',
+    });
+    h.extracts(sara, lina);
+    await ingestTranscript(
+      h.deps,
+      scopeOf(people.sara),
+      meeting('weekly-11-12', [SARA, LINA], [['Sara Lindqvist', 'I will send the budget.']]),
+    );
+    await ingestTranscript(h.deps, scopeOf(people.sara), {
+      ...meeting('kickoff', [SARA, LINA], [['Lina Haddad', 'I will send the designs.']]),
+      title: 'Fernway kickoff',
+    });
+    h.answers(citing('', ''));
+    const firstShown = async (asker: typeof people.sara, overrides: Parameters<typeof plan>[1]) => {
+      h.plans(() => plan('send', overrides));
+      await ask(h.readDeps, scopeOf(asker), { question: 'What will I send?' }, 'api');
+      return h.answererCalls.at(-1)?.items[0]?.text ?? '';
+    };
+
+    expect(await firstShown(people.sara, { people: ['me'] })).toContain('send the budget');
+    expect(await firstShown(people.lina, { people: ['me'] })).toContain('send the designs');
+    expect(await firstShown(people.sara, { people: ['Lina'] })).toContain('send the designs');
+    expect(await firstShown(people.lina, { conversations: ['weekly'] })).toContain(
+      'send the budget',
+    );
+    expect(await firstShown(people.sara, { conversations: ['kickoff'] })).toContain(
+      'send the designs',
+    );
+  });
+
   it('with asOf, answers from what was decided then', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);
@@ -73,6 +117,7 @@ describe('ask', () => {
 
     expect(h.shown()).toContain('December 15');
     expect(h.shown()).not.toContain('January 20');
+    expect(h.answererCalls[0]?.asOf).toEqual(new Date('2026-11-15T00:00:00Z'));
   });
 
   it('abstains without calling the answerer when nothing visible matches, and logs it', async () => {
@@ -158,7 +203,7 @@ describe('ask', () => {
     const h = await readHarness();
     const dates = ['December 1', 'December 15', 'January 20', 'February 3'];
     h.extractsRaw((input) => [
-      said({ quote: input.episodeText.split(': ')[1] ?? '', speaker: 'Sara Lindqvist' }),
+      said({ quote: input.episode[0]?.text ?? '', speaker: 'Sara Lindqvist' }),
     ]);
     h.resolves((input) => {
       const target = input.existing[0];

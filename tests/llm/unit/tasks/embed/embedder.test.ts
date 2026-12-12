@@ -1,7 +1,7 @@
 import { EaraError } from '@eara/core';
 import { createEmbedder } from '@llm/tasks/embed/embedder.ts';
+import { captureLogs, embeddingModel } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
-import { captureLogs, embeddingModel } from '../../../support/mock-models.ts';
 
 const embedderWith = (model: ReturnType<typeof embeddingModel>, logs = captureLogs()) =>
   createEmbedder({

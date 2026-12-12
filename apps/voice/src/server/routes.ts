@@ -1,0 +1,146 @@
+import { readFileSync } from 'node:fs';
+import { createServer, type IncomingMessage } from 'node:http';
+import { type MeetingSession, verifyMeetingSession } from '@eara/channels';
+import { WebSocket, WebSocketServer } from 'ws';
+import { z } from 'zod';
+import type { PageLink, PageMessage } from '../session/meeting.ts';
+
+// The bot opens GET /page as its camera; the page opens /page as a WebSocket; Recall
+// streams its events to /recall. All three carry the signed meeting session: the only
+// way in, and the only source of whose meeting it is.
+
+export interface MeetingHandle {
+  page(link: PageLink): {
+    audio(pcm: Uint8Array): void;
+    message(message: PageMessage): void;
+    closed(): void;
+  };
+  recall(json: unknown): void;
+  close(): void;
+}
+
+export interface VoiceServerOptions {
+  port: number;
+  sessionSecret: string;
+  now: () => Date;
+  openMeeting(session: MeetingSession): MeetingHandle;
+}
+
+const PAGE = readFileSync(new URL('../page/index.html', import.meta.url), 'utf8');
+
+const PageMessageWire = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('playback'), event: z.enum(['started', 'ended', 'stopped']) }),
+  z.object({ kind: z.literal('talkedOver'), voicedMs: z.number().nonnegative() }),
+]);
+
+export async function startVoiceServer(options: VoiceServerOptions) {
+  const meetings = new Map<string, { handle: MeetingHandle; sockets: number }>();
+
+  const sessionOf = (request: IncomingMessage) => {
+    const url = new URL(request.url ?? '/', 'http://voice');
+    const token = url.searchParams.get('session') ?? '';
+    const session = verifyMeetingSession(token, options.sessionSecret, options.now());
+    return { path: url.pathname, token, session };
+  };
+
+  const server = createServer((request, response) => {
+    const { path, session } = sessionOf(request);
+    if (request.method !== 'GET' || path !== '/page') {
+      response.writeHead(404).end();
+      return;
+    }
+    if (session === null) {
+      response.writeHead(401).end();
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
+  });
+
+  const sockets = new WebSocketServer({ noServer: true });
+  server.on('upgrade', (request, socket, head) => {
+    const { path, token, session } = sessionOf(request);
+    if (session === null || (path !== '/page' && path !== '/recall')) {
+      socket.end(`HTTP/1.1 ${session === null ? '401 Unauthorized' : '404 Not Found'}\r\n\r\n`);
+      return;
+    }
+    sockets.handleUpgrade(request, socket, head, (ws) => {
+      const meeting = meetingFor(token, session);
+      if (path === '/page') attachPage(ws, meeting.handle);
+      else attachRecall(ws, meeting.handle);
+      ws.on('close', () => release(token));
+    });
+  });
+
+  function meetingFor(token: string, session: MeetingSession) {
+    let meeting = meetings.get(token);
+    if (meeting === undefined) {
+      meeting = { handle: options.openMeeting(session), sockets: 0 };
+      meetings.set(token, meeting);
+    }
+    meeting.sockets += 1;
+    return meeting;
+  }
+
+  /** The meeting ends when the bot's page and its event stream are both gone. */
+  function release(token: string) {
+    const meeting = meetings.get(token);
+    if (meeting === undefined) return;
+    meeting.sockets -= 1;
+    if (meeting.sockets > 0) return;
+    meeting.handle.close();
+    meetings.delete(token);
+  }
+
+  function attachPage(ws: WebSocket, meeting: MeetingHandle) {
+    const page = meeting.page({
+      audio: (pcm) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(pcm);
+      },
+      send: (message) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+      },
+    });
+    ws.on('message', (data, isBinary) => {
+      const bytes = toBytes(data);
+      if (isBinary) {
+        page.audio(bytes);
+        return;
+      }
+      const message = PageMessageWire.safeParse(parseJson(bytes));
+      if (message.success) page.message(message.data);
+    });
+    ws.on('close', () => page.closed());
+  }
+
+  function attachRecall(ws: WebSocket, meeting: MeetingHandle) {
+    ws.on('message', (data) => meeting.recall(parseJson(toBytes(data))));
+  }
+
+  await new Promise<void>((resolve) => server.listen(options.port, resolve));
+  const address = server.address();
+  return {
+    port: typeof address === 'object' && address !== null ? address.port : options.port,
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const meeting of meetings.values()) meeting.handle.close();
+        meetings.clear();
+        for (const client of sockets.clients) client.terminate();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+const toBytes = (data: WebSocket.RawData): Uint8Array =>
+  Buffer.isBuffer(data)
+    ? new Uint8Array(data)
+    : Array.isArray(data)
+      ? new Uint8Array(Buffer.concat(data))
+      : new Uint8Array(data);
+
+function parseJson(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(Buffer.from(bytes).toString('utf8'));
+  } catch {
+    return null;
+  }
+}

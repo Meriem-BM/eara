@@ -1,10 +1,8 @@
-import { createDatabase, type Database } from '@storage/db.ts';
-import { runInSystemScope } from '@storage/scope.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { runInSystemScope } from '@storage/connection/scope.ts';
+import { nearestCurrentRecords } from '@storage/system/tx/records.ts';
 import { createPgSystemStore } from '@storage/system.ts';
-import { nearestCurrentRecords } from '@storage/system-tx/records.ts';
-import { sql } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withAdmin } from '../support/fixtures.ts';
+import { testEnv, withAdmin } from '@support/db.ts';
 import {
   at,
   id,
@@ -15,16 +13,17 @@ import {
   seededRandom,
   seedSystemFixtures,
   sys,
-  TestEnv,
   vector,
-} from '../support/system-fixtures.ts';
+} from '@support/fixtures/storage.ts';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 let worker: Database;
 const store = () => createPgSystemStore(worker);
 
 beforeAll(async () => {
   await seedSystemFixtures();
-  worker = createDatabase(TestEnv.DATABASE_WORKER_URL, { maxConnections: 2 });
+  worker = createDatabase(testEnv.DATABASE_WORKER_URL, { maxConnections: 2 });
 });
 
 afterAll(async () => {

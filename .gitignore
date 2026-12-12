@@ -7,6 +7,11 @@ coverage/
 !.env.example
 evals/results/*
 !evals/results/baselines/
+# Answers written for hand grading (pnpm evals:review); a graded one worth keeping goes in evals/results/baselines/
+evals/review/*.json
 # Ingested fixture snapshots (evals/src/runner/cache.ts)
 evals/.cache/
 .DS_Store
+.superpowers/
+# Design notes and plans for AI agents, never committed
+docs/superpowers/

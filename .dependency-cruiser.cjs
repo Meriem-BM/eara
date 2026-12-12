@@ -9,6 +9,7 @@ const CORE = '^packages/core/';
 const MEMORY = '^packages/memory/';
 const STORAGE = '^packages/storage/';
 const LLM = '^packages/llm/';
+const CHANNELS = '^packages/channels/';
 const APPS = '^apps/';
 const TESTS = '^tests/';
 const NPM = 'node_modules/';
@@ -30,7 +31,7 @@ module.exports = {
       name: 'core-imports-nothing-internal',
       severity: 'error',
       from: { path: CORE },
-      to: { path: [MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
     },
     {
       name: 'core-only-zod',
@@ -52,7 +53,7 @@ module.exports = {
       name: 'memory-only-core',
       severity: 'error',
       from: { path: MEMORY },
-      to: { path: [STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
     },
     {
       name: 'memory-no-vendor',
@@ -67,7 +68,7 @@ module.exports = {
       name: 'storage-no-memory-llm-apps',
       severity: 'error',
       from: { path: STORAGE },
-      to: { path: [MEMORY, LLM, APPS] },
+      to: { path: [MEMORY, LLM, CHANNELS, APPS] },
     },
     {
       name: 'storage-only-kysely-pg',
@@ -81,13 +82,29 @@ module.exports = {
       name: 'llm-no-memory-storage-apps',
       severity: 'error',
       from: { path: LLM },
-      to: { path: [MEMORY, STORAGE, APPS] },
+      to: { path: [MEMORY, STORAGE, CHANNELS, APPS] },
     },
     {
       name: 'llm-no-db-drivers',
       severity: 'error',
       from: { path: LLM },
-      to: npmExcept('ai', '@ai-sdk/[^/]+', 'zod'),
+      // ws: Deepgram's live speech (Flux, Aura-2) has no AI SDK provider; ws is its transport.
+      to: npmExcept('ai', '@ai-sdk/[^/]+', 'zod', 'ws'),
+    },
+
+    // ---- channels: core, and the parsers adapters need -----------------------
+    {
+      name: 'channels-only-core',
+      comment: 'Channel adapters turn a source into core types; memory, storage and llm stay out.',
+      severity: 'error',
+      from: { path: CHANNELS },
+      to: { path: [MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
+    },
+    {
+      name: 'channels-only-parsers',
+      severity: 'error',
+      from: { path: CHANNELS },
+      to: npmExcept('zod', 'mailparser'),
     },
 
     // ---- apps: not each other ----------------------------------------------
@@ -110,7 +127,6 @@ module.exports = {
         pathNot: [
           '^packages/$2/',
           '^packages/[^/]+/src/index\\.ts$',
-          '^packages/core/src/testing/index\\.ts$',
           '^packages/core/src/ports/stores/system-store\\.ts$',
           '^packages/storage/src/system\\.ts$',
         ],
@@ -153,13 +169,6 @@ module.exports = {
         ],
       },
       to: { path: '^packages/storage/src/system\\.ts$' },
-    },
-    {
-      name: 'testing-fakes-only-in-tests',
-      comment: 'core/testing is for tests and evals, never for production code.',
-      severity: 'error',
-      from: { pathNot: [TESTS, '^packages/core/src/testing/'] },
-      to: { path: '^packages/core/src/testing/' },
     },
 
     // ---- tests -------------------------------------------------------------

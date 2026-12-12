@@ -13,9 +13,14 @@
       "@memory/*": ["../packages/memory/src/*"],
       "@storage/*": ["../packages/storage/src/*"],
       "@llm/*": ["../packages/llm/src/*"],
+      "@channels/*": ["../packages/channels/src/*"],
+      "@worker/*": ["../apps/worker/src/*"],
+      "@voice/*": ["../apps/voice/src/*"],
       "@api/*": ["../apps/api/src/*"],
       "@evals/*": ["../evals/src/*"],
-      "@db/*": ["../db/*"]
+      "@db/*": ["../db/*"],
+      // Shared test helpers: tests/support (mocks, fixtures, harnesses, the database).
+      "@support/*": ["./support/*"]
     }
   },
   "include": ["**/*.ts"],

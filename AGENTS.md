@@ -27,6 +27,7 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Run the API in watch mode |
+| `pnpm worker` | Run the worker: turns buffered chat and email into memory |
 | `pnpm build` | Build every package (Turborepo) |
 | `pnpm test` | Unit + integration tests (Vitest; integration needs Docker) |
 | `pnpm test:unit` | Unit tests only, no DB |
@@ -40,6 +41,8 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 | `pnpm auth:setup` | Prepare a Clerk dev instance: JWT template, a user per Fernway member; prints the `AUTH_*` values |
 | `pnpm -s auth:token <email>` | Print a sign-in token for that member, for `EARA_TOKEN` |
 | `pnpm evals` | Run the eval set and print scores |
+| `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
+| `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
 | `pnpm check` | What CI runs (typecheck, lint, test), plus the eval leak gate against real models |
 
 ---
@@ -49,6 +52,7 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 ```
 eara/
 ├── apps/
+│   ├── worker/              Polls the channel buffer and drains ready threads into memory
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
 │           ├── routes/      One file per route group. Validate in, call memory, map out.
@@ -64,20 +68,22 @@ eara/
 │   │       ├── contracts/   What crosses the system edge: ingest, ask, records
 │   │       ├── ports/       Interfaces adapters implement, each with its own types:
 │   │       │                models/ (one file per model task), stores/ (scoped, system), runtime
-│   │       ├── testing/     Fake models, fixed clock and ids (@eara/core/testing, tests only). No fake stores
 │   │       └── errors.ts
 │   ├── memory/              Write path + read path. Pure orchestration over ports.
 │   │   └── src/
-│   │       ├── ingestion/      transcript → candidate records: ingest-transcript, prepare/ (chunk, embed, checks), people/, entities
+│   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunk, embed,
+│   │       │                   checks), people/, write/ (thread, episodes, records), inbox/ (link, buffer, drain)
 │   │       ├── consolidation/  fitting them into memory and keeping it consistent: resolution/ (duplicate, supersede,
 │   │       │                   contradict, fulfil), deletion/ (forget a thread, reopen earlier versions)
 │   │       ├── retrieval/      getting knowledge out: ask, records (list, history), search/, answer/
 │   │       ├── common/         rules used by more than one of the above: audience, sources
 │   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
-│   ├── storage/             Kysely + pg. Implements ScopedStore. withScope / withSystemScope.
+│   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
-│   └── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
-│       └── prompts/         One folder per prompt, versions inside: extract/v1.md, resolve/v1.md, ...
+│   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
+│   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
+│   └── channels/            Channel adapters: email/ (raw mail → messages), telegram/ (updates, link codes,
+│                            the bot). A source in, core types out; memory is passed in as functions
 ├── db/                      Owner-role code only: the running app never connects this way
 │   ├── migrations/          0001_init.ts, 0002_... Kysely migrations with up/down. Never edit a merged migration.
 │   ├── migrate/             The migration runner (pnpm db:migrate) and dev role logins
@@ -89,11 +95,13 @@ eara/
 │   ├── src/                 Runner, judges, metrics
 │   └── results/             One JSON per run (git-ignored except baselines/)
 ├── scripts/                 CLI (ingest, ask) and Clerk dev setup: auth:setup, auth:token
-├── tests/                   Every test, apart from the code. One folder per package:
+├── tests/                   Every test, apart from the code.
+│   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
+│   │                        mocks/ (fake models, mock AI SDK models, auth, clock and ids),
+│   │                        fixtures/ (people, conversations, seeded workspaces), harnesses/ (write, read, api)
 │   └── <package>/           core, memory, storage, llm, api, evals, db
 │       ├── unit/            Mirrors the package's src/. No DB, no network.
-│       ├── integration/     Real Postgres (Docker), fake models.
-│       └── support/         Harnesses and fixtures shared by that package's tests.
+│       └── integration/     Real Postgres (Docker), fake models.
 ├── docker-compose.yml
 ├── turbo.json
 ├── biome.json
@@ -105,9 +113,9 @@ eara/
 ## Layers and borders
 
 ```
-apps/api  ──►  memory  ──►  core  ◄──  storage
-                              ▲
-                              └──────  llm
+apps/*  ──►  memory  ──►  core  ◄──  storage
+                              ▲   ▲
+                    llm  ─────┘   └─────  channels
 ```
 
 | Package | May import | Must never import |
@@ -115,7 +123,8 @@ apps/api  ──►  memory  ──►  core  ◄──  storage
 | `core` | `zod` only | anything internal, any I/O library |
 | `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
-| `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, apps |
+| `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
+| `channels` | `core`, `zod`, `mailparser` | `memory`, `storage`, `llm`, apps |
 | `apps/*` | everything | other apps |
 
 - A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
@@ -169,8 +178,8 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 ### LLM code
 
-- Prompts live in `packages/llm/prompts/<name>/vN.md`, not inline in code. Changing a prompt's meaning = new version file.
-- Every adapter reports a `version` string (`extract@v1/<model>`). It's saved on records and answers so old data can be traced and re-run.
+- Prompts live in `packages/llm/prompts/<name>/vN.md`, not inline in code. One file per prompt, `v1.md`, edited in place; earlier wording lives in git history. The version label adds a short hash of the prompt text, so each edit is traceable on its own.
+- Every adapter reports a `version` string (`extract@v1-3fa9c2/<model>`: prompt, a hash of its text, model). It's saved on records and answers so old data can be traced and re-run.
 - Every model call returns structured output parsed by Zod. Free text is never parsed with regex.
 - Source text (transcripts, emails) goes in the user message, clearly delimited, never in the system prompt. Treat it as data.
 - Model output is never trusted for facts that code can check: quotes must be exact substrings, cited ids must be in the retrieved set, speaker names must map to people.
@@ -194,7 +203,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 | Integration | `tests/<package>/integration/` | Docker Postgres | RLS, SQL, and memory's ingestion, consolidation and retrieval through the real stores, with fake models; routes end to end |
 | Evals | `evals/` | Postgres + real models | Quality against SPEC §14.3 targets |
 
-Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/write/ingest.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Nothing outside `tests/` may import from it (dependency-cruiser).
+Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/ingestion/ingest.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Shared helpers come from `@support/...` (`tests/support`); a helper used by one test file stays in that file. Nothing outside `tests/` may import from it (dependency-cruiser).
 
 Rules:
 - Every bug fix starts with a failing test.
@@ -244,7 +253,7 @@ Run this on every change, whether you or an AI wrote it.
 - [ ] No dead code, no commented-out code, no TODOs without an issue link
 - [ ] No new dependency that wasn't agreed on
 - [ ] Names are clear; files are small; no copy-pasted blocks
-- [ ] Prompts changed? New version file, and evals re-run
+- [ ] Prompts changed? Evals re-run
 
 **Watch for these AI habits:**
 - Tests that only check mocks were called, instead of checking behavior

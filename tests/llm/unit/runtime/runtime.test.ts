@@ -39,6 +39,24 @@ describe('readLlmEnv', () => {
   });
 });
 
+describe('readLlmEnv with .env.example values', () => {
+  it('treats an empty optional setting as not set, as the example file leaves them', () => {
+    const parsed = readLlmEnv({
+      ...env,
+      MODEL_JUDGE: '',
+      MODEL_JUDGE_RECALL: '',
+      JUDGE_TEMPERATURE: '',
+    });
+    expect(parsed.MODEL_JUDGE).toBeUndefined();
+    expect(parsed.MODEL_JUDGE_RECALL).toBeUndefined();
+    expect(parsed.JUDGE_TEMPERATURE).toBeUndefined();
+  });
+
+  it('still rejects an empty required setting', () => {
+    expect(() => readLlmEnv({ ...env, MODEL_ANSWER: '' })).toThrow(/MODEL_ANSWER/);
+  });
+});
+
 describe('costUsd', () => {
   const prices = {
     'openai:model-a': { inputPerMillion: 2, cachedInputPerMillion: 0.1, outputPerMillion: 8 },
@@ -93,10 +111,10 @@ describe('createModels', () => {
       answerer: models.answerer.version,
     }).toEqual({
       embedder: 'embed/openai:embed-c@768',
-      extractor: 'extract@v1/openai:model-a',
-      resolver: 'resolve@v1/openai:model-b',
-      planner: 'plan@v1/openai:model-d',
-      answerer: 'answer@v1/openai:model-e',
+      extractor: expect.stringMatching(/^extract@v1-[0-9a-f]{6}\/openai:model-a$/),
+      resolver: expect.stringMatching(/^resolve@v1-[0-9a-f]{6}\/openai:model-b$/),
+      planner: expect.stringMatching(/^plan@v1-[0-9a-f]{6}\/openai:model-d$/),
+      answerer: expect.stringMatching(/^answer@v1-[0-9a-f]{6}\/openai:model-e$/),
     });
   });
 });

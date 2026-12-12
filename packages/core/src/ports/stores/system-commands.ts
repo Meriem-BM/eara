@@ -1,3 +1,4 @@
+import type { InboundMessage } from '../../contracts/conversation.ts';
 import type { IdentityKind, Person } from '../../domain/conversation/people.ts';
 import type { ChannelKind, EpisodeMeta } from '../../domain/conversation/threads.ts';
 import type { EdgeKind } from '../../domain/memory/edges.ts';
@@ -27,6 +28,38 @@ export interface NewContact {
   identities: readonly NewIdentity[];
   createdAt: Date;
 }
+
+export interface NewPersonIdentity extends NewIdentity {
+  personId: string;
+}
+
+/** A chat or an address linked to a workspace by a member. */
+export interface NewConnection {
+  id: string;
+  channel: ChannelKind;
+  externalRef: string;
+  ownerId: string;
+  createdAt: Date;
+}
+
+export interface NewInboundRow {
+  id: string;
+  connectionId: string;
+  channel: ChannelKind;
+  threadExternalId: string;
+  messageExternalId: string;
+  payload: InboundMessage;
+  receivedAt: Date;
+}
+
+/** A buffered message claimed for processing. */
+export interface InboundRow {
+  id: string;
+  payload: InboundMessage;
+  attempts: number;
+}
+
+export type InboundOutcome = 'processed' | 'retry' | 'failed';
 
 /** A person found for an identity or display-name lookup, with the value that matched. */
 export interface PersonMatch {

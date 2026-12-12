@@ -1,7 +1,8 @@
 import { deleteThread } from '@memory/consolidation/deletion/delete-thread.ts';
-import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
+import { ingestTranscript } from '@memory/ingestion/ingest.ts';
+import { meeting, said } from '@support/fixtures/conversations.ts';
+import { people, scopeOf, writeHarness } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';
-import { meeting, people, said, scopeOf, writeHarness } from '../../../support/write-harness.ts';
 
 const SARA = { name: 'Sara Lindqvist' };
 const LINA = { name: 'Lina Haddad' };

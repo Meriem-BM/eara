@@ -20,6 +20,8 @@ const SEARCH_LIMIT = 30;
 const WALK_KINDS: readonly EdgeKind[] = ['supersedes', 'contradicts', 'refines', 'fulfills'];
 const WALK_HOPS = 2;
 const HISTORY_VERSIONS = 3;
+/** How the planner refers to the asker ("I", "my", "our"). */
+const ASKER = 'me';
 /** Below this many relevant records, also search the transcripts. */
 const MIN_RELEVANT_RECORDS = 3;
 const TOP_EPISODES = 8;
@@ -44,6 +46,7 @@ export async function retrieve(
   plan: QueryPlan,
   window: SearchWindow,
   embedding: Float32Array,
+  askerId: string,
 ): Promise<Retrieval> {
   const { asOf } = window;
   const query = { asOf, limit: SEARCH_LIMIT };
@@ -51,6 +54,12 @@ export async function retrieve(
     vector: await tx.searchRecordsByVector({ ...query, embedding }),
     text: await tx.searchRecordsByText({ ...query, text: plan.searchText }),
     entity: await tx.findRecordsByEntityNames({ ...query, names: plan.entities }),
+    people: await tx.findRecordsByPeople({
+      ...query,
+      names: plan.people.filter((name) => name.toLowerCase() !== ASKER),
+      personIds: plan.people.some((name) => name.toLowerCase() === ASKER) ? [askerId] : [],
+    }),
+    conversation: await tx.findRecordsByThreadTitles({ ...query, titles: plan.conversations }),
   };
   const { top, relevantIds } = rankRecords(hits, plan, window);
 

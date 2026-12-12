@@ -1,9 +1,10 @@
-import { testUuid } from '@eara/core/testing';
-import { createDatabase, type Database } from '@storage/db.ts';
-import { createPgMemberDirectory } from '@storage/members.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { createPgMemberDirectory } from '@storage/directories/members.ts';
+import { testEnv, withAdmin } from '@support/db.ts';
+import { ids, removeFixtures, seedFixtures } from '@support/fixtures/rls.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ids, removeFixtures, seedFixtures, TestEnv, withAdmin } from '../support/fixtures.ts';
 
 const mergedUser = testUuid(9003);
 const mergedPerson = testUuid(9204);
@@ -24,8 +25,8 @@ beforeAll(async () => {
       [mergedPerson, ids.workspace, mergedUser, ids.sara],
     );
   });
-  app = createDatabase(TestEnv.DATABASE_URL);
-  worker = createDatabase(TestEnv.DATABASE_WORKER_URL);
+  app = createDatabase(testEnv.DATABASE_URL);
+  worker = createDatabase(testEnv.DATABASE_WORKER_URL);
 });
 
 afterAll(async () => {

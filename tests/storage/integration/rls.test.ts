@@ -1,8 +1,9 @@
-import { createDatabase, type Database } from '@storage/db.ts';
-import { runInScope, runInSystemScope, type ScopedTransaction } from '@storage/scope.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { runInScope, runInSystemScope, type Tx } from '@storage/connection/scope.ts';
+import { testEnv } from '@support/db.ts';
+import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ids, removeFixtures, scopes, seedFixtures, TestEnv } from '../support/fixtures.ts';
 
 // These tests are the proof that one person can't see another's data.
 // Never skip, never mark flaky, never delete (AGENTS.md).
@@ -14,8 +15,8 @@ let worker: Database;
 
 beforeAll(async () => {
   await seedFixtures();
-  app = createDatabase(TestEnv.DATABASE_URL, { maxConnections: 1 });
-  worker = createDatabase(TestEnv.DATABASE_WORKER_URL, { maxConnections: 1 });
+  app = createDatabase(testEnv.DATABASE_URL, { maxConnections: 1 });
+  worker = createDatabase(testEnv.DATABASE_WORKER_URL, { maxConnections: 1 });
 });
 
 afterAll(async () => {
@@ -44,14 +45,14 @@ const USER_DATA_TABLES = [
   'open_contradictions',
 ] as const;
 
-async function countRows(db: Database | ScopedTransaction, table: string): Promise<number> {
+async function countRows(db: Database | Tx, table: string): Promise<number> {
   const result = await sql<{
     n: number;
   }>`SELECT count(*)::int AS n FROM ${sql.table(table)}`.execute(db);
   return result.rows[0]?.n ?? -1;
 }
 
-const recordIds = async (trx: ScopedTransaction) =>
+const recordIds = async (trx: Tx) =>
   (await trx.selectFrom('records').select('id').orderBy('id').execute()).map((row) => row.id);
 
 describe('no scope', () => {
@@ -149,6 +150,34 @@ describe('person scope', () => {
         expect(await countRows(trx, 'threads')).toBe(0);
       });
     }
+  });
+});
+
+describe('room scope', () => {
+  const room = (personId: string, listenerIds: string[]) => ({
+    workspaceId: ids.workspace,
+    personId,
+    listenerIds,
+  });
+  const episodeIds = async (trx: Tx) =>
+    (await trx.selectFrom('episodes').select('id').orderBy('id').execute()).map((r) => r.id);
+
+  it('shows Sara, with Lina listening, only what Lina may see too', async () => {
+    await runInScope(app, room(ids.sara, [ids.sara, ids.lina]), async (trx) => {
+      expect(await recordIds(trx)).toEqual([ids.sharedRecord]);
+      expect(await episodeIds(trx)).toEqual([ids.sharedEpisode]);
+    });
+  });
+
+  it('never shows more than the asker sees alone', async () => {
+    expect(await runInScope(app, room(ids.lina, [ids.lina, ids.sara]), recordIds)).toEqual([
+      ids.sharedRecord,
+    ]);
+  });
+
+  it('shows nothing when a listener is in no audience', async () => {
+    const seen = await runInScope(app, room(ids.sara, [ids.sara, ids.outsider]), recordIds);
+    expect(seen).toEqual([]);
   });
 });
 

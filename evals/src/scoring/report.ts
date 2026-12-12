@@ -1,12 +1,33 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { QueryPlan } from '@eara/core';
 import type { ModelCallLog } from '@eara/llm';
 import type { RunOutput } from '../runner/run.ts';
-import { isCorrect, leaksIn, type Metric, type QuestionRun } from './metrics.ts';
+import { isCorrect, leaksIn, type Metric, type QuestionRun, scoresOf } from './metrics.ts';
 
 // The fixtures are invented, so printing answers and retrieved items here is fine:
 // it's what makes a failing question debuggable. Never point this at real data.
+
+/** The search plan in one line, only the parts that are set: what a search miss is debugged from. */
+export function describePlan(plan: QueryPlan | null): string {
+  if (plan === null) return 'none';
+  const list = (label: string, values: readonly string[]) =>
+    values.length === 0 ? [] : [`${label} ${values.join(', ')}`];
+  const { asOf, from, to } = plan.timeRef;
+  return [
+    `search "${plan.searchText}"`,
+    ...list('entities', plan.entities),
+    ...list('people', plan.people),
+    ...list('conversations', plan.conversations),
+    ...list('kinds', plan.kinds),
+    ...(asOf === undefined ? [] : [`as of ${asOf}`]),
+    ...(from === undefined ? [] : [`from ${from}`]),
+    ...(to === undefined ? [] : [`to ${to}`]),
+    ...(plan.wantsHistory ? ['history'] : []),
+    ...(plan.wantsWording ? ['wording'] : []),
+  ].join(' · ');
+}
 
 export interface Usage {
   calls: number;
@@ -26,6 +47,14 @@ function usageOf(calls: readonly ModelCallLog[]): Usage {
       costUsd: sum.costUsd + (call.costUsd ?? 0),
     }),
     { calls: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, costUsd: 0 },
+  );
+}
+
+/** Per model task (extract, resolve, answer, ...): where the money goes. */
+export function usageByTask(calls: readonly ModelCallLog[]): Record<string, Usage> {
+  const tasks = [...new Set(calls.map((call) => call.task))];
+  return Object.fromEntries(
+    tasks.map((task) => [task, usageOf(calls.filter((call) => call.task === task))]),
   );
 }
 
@@ -54,6 +83,12 @@ export function printReport(output: RunOutput, table: readonly Metric[]): void {
       `${phase.padEnd(7)} ${usage.calls} calls, ${usage.inputTokens} in (${usage.cachedInputTokens} cached) / ${usage.outputTokens} out tokens, $${usage.costUsd.toFixed(4)}`,
     );
   }
+  const allCalls = Object.values(output.modelCalls).flat();
+  for (const [task, usage] of Object.entries(usageByTask(allCalls))) {
+    console.log(
+      `  ${task.padEnd(13)} ${usage.calls} calls, ${usage.inputTokens} in (${usage.cachedInputTokens} cached) / ${usage.outputTokens} out, $${usage.costUsd.toFixed(4)}`,
+    );
+  }
   if (output.runs.length > 0) {
     const perQuestion = usageOf(output.modelCalls.ask).costUsd / output.runs.length;
     console.log(`ask cost per question: $${perQuestion.toFixed(5)}`);
@@ -76,7 +111,18 @@ function printFailure(run: QuestionRun): void {
   );
   console.log(`  got${run.abstained ? ' (abstained)' : ''}: ${run.answer}`);
   if (run.judged) {
-    console.log(`  judge: ${run.judged.correct ? 'correct' : 'wrong'}: ${run.judged.reason}`);
+    console.log(
+      `  judge: ${run.judged.correct.verdict ? 'correct' : 'wrong'}: ${run.judged.correct.reason}`,
+    );
+  }
+  for (const claim of run.judged?.faithful.unsupported ?? []) {
+    console.log(`  unsupported: ${claim}`);
+  }
+  console.log(`  plan: ${describePlan(run.plan)}`);
+  const scores = scoresOf(run);
+  if (scores !== null) {
+    const rank = scores.reciprocalRank === 0 ? 'none' : String(1 / scores.reciprocalRank);
+    console.log(`  recall@10 ${(scores.recall[10] * 100).toFixed(0)}%, first relevant at ${rank}`);
   }
   for (const leak of leaksIn(run)) console.log(`  LEAK: ${leak}`);
   console.log(`  cited: ${run.citedMeetings.join(', ') || 'nothing'}`);
@@ -113,8 +159,17 @@ export function saveResults(
     attended: [...run.attended],
     correct: isCorrect(run),
     leaks: leaksIn(run),
+    retrieval: scoresOf(run),
   }));
-  const body = { versions, metrics: table, usage, recall: output.recall, runs };
+  const byTask = usageByTask(Object.values(output.modelCalls).flat());
+  const body = {
+    versions,
+    metrics: table,
+    usage,
+    usageByTask: byTask,
+    recall: output.recall,
+    runs,
+  };
   writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
   return file;
 }
