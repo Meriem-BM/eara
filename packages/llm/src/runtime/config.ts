@@ -15,6 +15,12 @@ const LlmEnv = z.object({
   MODEL_PLAN: ModelRef,
   MODEL_ANSWER: ModelRef,
   MODEL_EMBED: ModelRef,
+  /** Live meetings: the speak-up check, run often, so a cheap model. Defaults to MODEL_RESOLVE. */
+  MODEL_CHECK: optional(ModelRef),
+  /** Live meetings: spoken answers and "was that for Eara?". Fast first word matters most. Defaults to MODEL_CHECK, then MODEL_RESOLVE. */
+  MODEL_VOICE: optional(ModelRef),
+  /** Live voice calls give up after this: a late answer is too late to say. */
+  VOICE_TIMEOUT_MS: z.coerce.number().int().positive().default(8_000),
   /** Evals only: the judge. Defaults to MODEL_ANSWER. */
   MODEL_JUDGE: optional(ModelRef),
   /** Evals only: matches hand labels to records, once per ingest. Defaults to the judge. */

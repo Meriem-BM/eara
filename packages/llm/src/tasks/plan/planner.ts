@@ -12,6 +12,8 @@ export interface PlannerOptions {
   promptVersion: number;
   timeoutMs: number;
   telemetry: Telemetry;
+  /** Live voice: no thinking, no retries; a plan late enough to retry is too late to use. */
+  live?: boolean;
 }
 
 export function createPlanner(options: PlannerOptions): QueryPlanner {
@@ -27,6 +29,7 @@ export function createPlanner(options: PlannerOptions): QueryPlanner {
         schema: PlanWire,
         timeoutMs: options.timeoutMs,
         telemetry: options.telemetry,
+        ...(options.live === true ? { retries: 0, reasoningEffort: 'none' as const } : {}),
       });
       return toQueryPlan(wire, question);
     },

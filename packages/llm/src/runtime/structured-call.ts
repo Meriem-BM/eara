@@ -17,6 +17,8 @@ export interface StructuredCall<S extends z.ZodType> extends RetryOptions {
   telemetry: Telemetry;
   /** Left to the provider's default when unset. */
   temperature?: number;
+  /** Left to the model's default when unset. Live voice sets 'none': thinking costs the moment. */
+  reasoningEffort?: 'none' | 'low';
 }
 
 /** The one place a language model is called. Output is schema-checked by the SDK and again here. */
@@ -33,6 +35,9 @@ export async function callStructured<S extends z.ZodType>(
         prompt: call.userMessage,
         output: Output.object({ schema: call.schema, name: call.task }),
         ...(call.temperature === undefined ? {} : { temperature: call.temperature }),
+        ...(call.reasoningEffort === undefined
+          ? {}
+          : { providerOptions: { openai: { reasoningEffort: call.reasoningEffort } } }),
         maxRetries: 0,
         abortSignal,
       }),
