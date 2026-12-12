@@ -34,5 +34,13 @@ export function loadFixtures(dir = DIR): Fixtures {
       z.array(Label).parse(readJson(join(dir, 'labels', `${meeting.externalId}.json`))),
     ]),
   );
-  return { meetings, labels, questions: loadQuestions(join(dir, 'questions.json')) };
+  const questions = loadQuestions(join(dir, 'questions.json'));
+  const labelIds = new Set([...labels.values()].flat().map((label) => label.id));
+  for (const question of questions) {
+    for (const id of question.expected.evidence) {
+      if (!labelIds.has(id))
+        throw new Error(`question ${question.id}: unknown evidence label ${id}`);
+    }
+  }
+  return { meetings, labels, questions };
 }

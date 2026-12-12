@@ -10,7 +10,7 @@ import { wireEval } from '../wiring.ts';
 
 // `pnpm evals`: the eval set against real models. Exits non-zero when any
 // target is missed (or, with --gate baseline, on a leak or a big drop).
-//   --only <ids or tags>  comma-separated; runs just those questions (no recall)
+//   --only <ids or tags>  comma-separated; runs just those questions (no new label judging)
 //   --fresh               ingest again even if a snapshot for the same inputs exists
 //   --gate baseline       full runs: fail only on a leak or a big drop vs the committed
 //                         baseline (default: fail on any missed target)
@@ -40,7 +40,8 @@ try {
   );
   const output = await runEval(wiring, fixtures, {
     questions,
-    // Recall grades the whole ingest; skip it when iterating on a few questions.
+    // Matching labels to records judges the whole ingest; skip it when iterating on a
+    // few questions (a map cached for this ingest is still used).
     recall: only.length === 0,
     grade: true,
     freshIngest: values.fresh,
@@ -48,7 +49,14 @@ try {
   });
   const table = metrics(output.runs, output.recall);
   printReport(output, table);
-  const file = saveResults(output, table, { ...wiring.versions, judge: wiring.judge.version });
+  if (output.evidenceSkipped) {
+    console.log('retrieval metrics skipped: no evidence map for this ingest (run without --only)');
+  }
+  const file = saveResults(output, table, {
+    ...wiring.versions,
+    judge: wiring.judge.version,
+    judgeRecall: wiring.judge.recallVersion,
+  });
   console.log(`\nresults: ${file}`);
   if (values.gate === 'baseline') {
     const baseline = loadBaseline();

@@ -21,6 +21,8 @@
     "db:seed": "pnpm --filter @eara/db run seed",
     "evals": "pnpm --filter @eara/evals run evals",
     "evals:leak": "pnpm --filter @eara/evals run leak-gate",
+    "evals:review": "pnpm --filter @eara/evals run review",
+    "evals:agreement": "pnpm --filter @eara/evals run agreement",
     "cli": "pnpm --filter @eara/scripts run cli",
     "auth:setup": "pnpm --filter @eara/scripts run auth:setup",
     "auth:token": "pnpm --silent --filter @eara/scripts run auth:token",

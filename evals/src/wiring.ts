@@ -1,4 +1,4 @@
-import type { AnswerInput, RetrievedItem } from '@eara/core';
+import type { AnswerInput, QueryPlan, RetrievedItem } from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
 import {
   createEvalJudge,
@@ -44,6 +44,8 @@ export interface EvalWiring {
   adminUrl: string;
   /** The items the answerer saw in the last ask; empty when it wasn't called. */
   takeShownItems(): RetrievedItem[];
+  /** The plan of the last ask; null when the planner wasn't called. */
+  takePlan(): QueryPlan | null;
   /** Model calls since the last take. */
   takeModelCalls(): ModelCallLog[];
   close(): Promise<void>;
@@ -69,6 +71,14 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     },
   };
   let shown: RetrievedItem[] = [];
+  let lastPlan: QueryPlan | null = null;
+  const planner = {
+    version: models.planner.version,
+    plan: async (question: string, now: Date) => {
+      lastPlan = await models.planner.plan(question, now);
+      return lastPlan;
+    },
+  };
   const answerer = {
     version: models.answerer.version,
     answer: (input: AnswerInput) => {
@@ -95,7 +105,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     read: createMemoryReader({
       scopedStore,
       embedder: models.embedder,
-      planner: models.planner,
+      planner,
       answerer,
       clock,
       ids,
@@ -114,6 +124,11 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
       const items = shown;
       shown = [];
       return items;
+    },
+    takePlan: () => {
+      const taken = lastPlan;
+      lastPlan = null;
+      return taken;
     },
     takeModelCalls: () => {
       const taken = calls;

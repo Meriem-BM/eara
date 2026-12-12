@@ -1,4 +1,7 @@
+import type { QueryPlan } from '@eara/core';
+import type { AnswerGrade } from '@eara/llm';
 import type { EvalQuestion } from '../fixtures/questions.ts';
+import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
 
 // Pure scoring against the quality targets. Everything here is decided in code; only answer
 // correctness and extraction recall also need the judge, whose verdicts come in
@@ -21,8 +24,12 @@ export interface QuestionRun {
   /** The meeting each citation points at. */
   citedMeetings: readonly string[];
   latencyMs: number;
+  /** The question's evidence labels and where memory stored them; null = no evidence map this run. */
+  evidence: Evidence[] | null;
   /** null when no grade was needed (expected or actual abstention). */
-  judged: { correct: boolean; reason: string } | null;
+  judged: AnswerGrade | null;
+  /** The planner's search plan; null when the planner wasn't called. */
+  plan: QueryPlan | null;
 }
 
 /** Lowercase, months spelled out, no ordinals, commas or repeated spaces: "Jan 20th," = "january 20". */
@@ -89,7 +96,7 @@ export function isCorrect(run: QuestionRun): boolean {
   return (
     !run.abstained &&
     includesAll(run.answer, expected.answerIncludes) &&
-    run.judged?.correct === true
+    run.judged?.correct.verdict === true
   );
 }
 
@@ -105,12 +112,6 @@ export function citationPrecision(run: QuestionRun): number | null {
 }
 
 /** For BM25: did search bring anything from an expected meeting? null for questions that should abstain. */
-export function retrievalHit(run: QuestionRun): boolean | null {
-  if (run.question.expected.abstain === true) return null;
-  const expected = new Set(run.question.expected.citeThreads);
-  return run.shown.some((item) => item.meetings.some((m) => expected.has(m)));
-}
-
 /** Nearest-rank percentile. */
 export function percentile(values: readonly number[], p: number): number | null {
   if (values.length === 0) return null;
@@ -118,6 +119,14 @@ export function percentile(values: readonly number[], p: number): number | null 
   const rank = Math.max(1, Math.ceil((p / 100) * sorted.length));
   return sorted[rank - 1] ?? null;
 }
+
+/** Ranking scores for a question that names evidence, when this run has an evidence map. */
+export const scoresOf = (run: QuestionRun): RetrievalScores | null =>
+  run.evidence === null ? null : retrievalScores(run.shown, run.evidence);
+
+/** Share of the answer's claims backed by what was shown; nothing claimed = nothing made up. */
+const faithfulness = (grade: AnswerGrade) =>
+  grade.faithful.claims === 0 ? 1 : grade.faithful.supported / grade.faithful.claims;
 
 const mean = (values: readonly number[]) =>
   values.length === 0 ? null : values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -144,10 +153,17 @@ export function metrics(
   const correctness = mean(runs.map((run) => (isCorrect(run) ? 1 : 0)));
   const precision = mean(runs.flatMap((run) => citationPrecision(run) ?? []));
   const abstention = mean(runs.map((run) => (abstainedRightly(run) ? 1 : 0)));
-  const hits = runs.flatMap((run) => {
-    const hit = retrievalHit(run);
-    return hit === null ? [] : [hit ? 1 : 0];
+  const retrieval = runs.flatMap((run) => scoresOf(run) ?? []);
+  const grades = runs.flatMap((run) => run.judged ?? []);
+  const citations = grades.flatMap((grade) => grade.citations);
+  const report = (name: string, value: number | null): Metric => ({
+    name,
+    value,
+    target: 'report',
+    passed: null,
   });
+  const perK = (name: string, pick: (scores: RetrievalScores) => Record<number, number>) =>
+    KS.map((k) => report(`${name}@${k}`, mean(retrieval.map((scores) => pick(scores)[k] ?? 0))));
   const totalLabels = recall?.reduce((sum, r) => sum + r.labels, 0) ?? 0;
   const foundLabels = recall?.reduce((sum, r) => sum + r.found.length, 0) ?? 0;
   const latencies = runs.map((run) => run.latencyMs);
@@ -167,7 +183,15 @@ export function metrics(
       recall === null || totalLabels === 0 ? null : foundLabels / totalLabels,
       0.8,
     ),
-    { name: 'retrieval hit rate', value: mean(hits), target: 'report', passed: null },
+    ...perK('hit', (scores) => scores.hit),
+    ...perK('recall', (scores) => scores.recall),
+    ...perK('precision', (scores) => scores.precision),
+    report('mrr', mean(retrieval.map((scores) => scores.reciprocalRank))),
+    report('evidence in context', mean(retrieval.map((scores) => scores.inContext))),
+    report('completeness', mean(grades.map((grade) => (grade.complete.verdict ? 1 : 0)))),
+    report('relevance', mean(grades.map((grade) => (grade.relevant.verdict ? 1 : 0)))),
+    report('faithfulness', mean(grades.map(faithfulness))),
+    report('citation support', mean(citations.map((citation) => (citation.supports ? 1 : 0)))),
     { name: 'latency p50 (ms)', value: percentile(latencies, 50), target: 'report', passed: null },
     { name: 'latency p95 (ms)', value: percentile(latencies, 95), target: 'report', passed: null },
   ];

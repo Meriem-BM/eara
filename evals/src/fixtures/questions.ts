@@ -15,6 +15,8 @@ export const EvalQuestion = z
       answerIncludes: z.array(z.string()),
       /** Meeting external ids the citations may point at. */
       citeThreads: z.array(z.string()),
+      /** Hand-label ids (labels/<meeting>.json) holding the facts a good answer needs. */
+      evidence: z.array(z.string().min(1)),
       /** 'either': abstaining is right, and so is an answer that says nothing was decided. */
       abstain: z.union([z.boolean(), z.literal('either')]),
       /** What a correct answer says; the judge grades against it. */
@@ -27,6 +29,10 @@ export const EvalQuestion = z
   .refine((q) => q.expected.abstain === true || q.expected.reference !== undefined, {
     message: 'an answerable question needs a reference answer',
     path: ['expected', 'reference'],
+  })
+  .refine((q) => q.expected.abstain !== true || q.expected.evidence.length === 0, {
+    message: 'a question that must abstain has no evidence',
+    path: ['expected', 'evidence'],
   });
 export type EvalQuestion = z.infer<typeof EvalQuestion>;
 

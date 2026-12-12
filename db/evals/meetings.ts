@@ -12,7 +12,9 @@ export interface MeetingIndex {
   /** thread id → external id */
   threadMeeting: Map<string, string>;
   /** external id → every record version sourced from that meeting */
-  recordsByMeeting: Map<string, Array<{ kind: string; content: string }>>;
+  recordsByMeeting: Map<string, Array<{ id: string; kind: string; content: string }>>;
+  /** record id → ids of the episodes it was extracted from */
+  recordEpisodes: Map<string, string[]>;
 }
 
 export async function indexMeetings(adminUrl: string, workspaceId: string): Promise<MeetingIndex> {
@@ -43,18 +45,35 @@ export async function indexMeetings(adminUrl: string, workspaceId: string): Prom
       sourceMeetings.set(id, meetings);
     };
     for (const row of episodes.rows) add(row.id, row.external_id);
-    const recordsByMeeting = new Map<string, Array<{ kind: string; content: string }>>();
+    const sources = await sql<{ record_id: string; episode_id: string }>`
+      SELECT rs.record_id, rs.episode_id FROM record_sources rs
+      JOIN records r ON r.id = rs.record_id
+      WHERE r.workspace_id = ${workspaceId}
+      ORDER BY rs.record_id, rs.episode_id`.execute(db);
+    const recordEpisodes = new Map<string, string[]>();
+    for (const row of sources.rows) {
+      recordEpisodes.set(row.record_id, [
+        ...(recordEpisodes.get(row.record_id) ?? []),
+        row.episode_id,
+      ]);
+    }
+
+    const recordsByMeeting = new Map<
+      string,
+      Array<{ id: string; kind: string; content: string }>
+    >();
     for (const row of records.rows) {
       add(row.id, row.external_id);
       // Recall counts every version: a fact extracted and later superseded was still found.
       const list = recordsByMeeting.get(row.external_id) ?? [];
-      list.push({ kind: row.kind, content: row.content });
+      list.push({ id: row.id, kind: row.kind, content: row.content });
       recordsByMeeting.set(row.external_id, list);
     }
     return {
       sourceMeetings,
       threadMeeting: new Map(threads.rows.map((row) => [row.id, row.external_id])),
       recordsByMeeting,
+      recordEpisodes,
     };
   });
 }
