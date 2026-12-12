@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@eara/api",
     "worker": "pnpm --filter @eara/worker dev",
+    "voice": "pnpm --filter @eara/voice dev",
     "build": "turbo run build",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
