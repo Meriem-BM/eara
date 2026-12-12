@@ -1,8 +1,8 @@
 import { createApp } from '@api/app.ts';
 import { EaraError, type TranscriptInput } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
+import { signedIn, signToken, strangerKey, testAuth } from '@support/mocks/auth.ts';
 import { describe, expect, it } from 'vitest';
-import { signedIn, signToken, strangerKey, testAuth } from '../support/auth.ts';
 
 // What the API does before memory is reached: sign-in and input checks. Memory
 // itself is behind a stub that knows no threads; the routes end to end run

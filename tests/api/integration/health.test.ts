@@ -1,8 +1,8 @@
 import { createApp } from '@api/app.ts';
 import { createDatabase, pingDatabase } from '@eara/storage';
+import { testAuth } from '@support/mocks/auth.ts';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { testAuth } from '../support/auth.ts';
 
 const { DATABASE_URL } = z.object({ DATABASE_URL: z.url() }).parse(process.env);
 

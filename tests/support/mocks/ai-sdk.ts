@@ -24,6 +24,24 @@ export function replyingModel(text: string) {
 
 export const replyingJson = (value: unknown) => replyingModel(JSON.stringify(value));
 
+/** A language model giving these JSON replies in turn, the last one from then on. */
+export function replyingJsonInTurn(...values: unknown[]) {
+  let call = 0;
+  return new MockLanguageModelV4({
+    modelId: 'mock-model',
+    doGenerate: async () => {
+      const value = values[Math.min(call, values.length - 1)];
+      call += 1;
+      return {
+        content: [{ type: 'text', text: JSON.stringify(value) }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: usage(120, 30),
+        warnings: [],
+      };
+    },
+  });
+}
+
 /**
  * An embedding model returning vectors of the given size, each filled with its
  * input's length (so tests can tell which vector belongs to which text), plus

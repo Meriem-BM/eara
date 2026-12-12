@@ -1,3 +1,6 @@
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadFernwayPeople } from '@eara/db/seed';
 import { loadFixtures } from '@evals/fixtures/load.ts';
 import { isLeakQuestion } from '@evals/fixtures/questions.ts';
@@ -74,5 +77,31 @@ describe('Fernway fixtures', () => {
       const text = meeting.turns.map((turn) => turn.text).join('\n');
       expect(text, meeting.externalId).not.toMatch(/lead the payments rework|hiring freeze/i);
     }
+  });
+
+  it('every answerable question names at least one evidence label, and every label exists', () => {
+    const labelIds = new Set([...fixtures.labels.values()].flat().map((label) => label.id));
+    for (const question of fixtures.questions.filter((q) => q.expected.abstain !== true)) {
+      expect(question.expected.evidence.length, question.id).toBeGreaterThan(0);
+      for (const id of question.expected.evidence) expect(labelIds, question.id).toContain(id);
+    }
+  });
+
+  it('questions that must abstain name no evidence', () => {
+    for (const question of fixtures.questions.filter((q) => q.expected.abstain === true)) {
+      expect(question.expected.evidence, question.id).toEqual([]);
+    }
+  });
+
+  it('rejects a question naming a label that does not exist', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eara-fixtures-'));
+    cpSync(join(import.meta.dirname, '../../../../evals/fixtures/fernway'), dir, {
+      recursive: true,
+    });
+    const file = join(dir, 'questions.json');
+    const questions = JSON.parse(readFileSync(file, 'utf8'));
+    questions[0].expected.evidence = ['m9-99'];
+    writeFileSync(file, JSON.stringify(questions));
+    expect(() => loadFixtures(dir)).toThrow(/unknown evidence label m9-99/);
   });
 });

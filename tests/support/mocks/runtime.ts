@@ -1,4 +1,6 @@
-import type { Clock, Ids } from '../ports/runtime.ts';
+import type { Clock, Ids } from '@eara/core';
+
+// A clock and ids tests control, so every run produces the same rows.
 
 export interface FixedClock extends Clock {
   set(date: Date): void;

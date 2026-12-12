@@ -1,8 +1,10 @@
 import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
 import { listRecords, recordHistory } from '@memory/retrieval/records.ts';
+import { meeting, said } from '@support/fixtures/conversations.ts';
+import { LINA, SARA } from '@support/fixtures/people.ts';
+import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
+import { people, scopeOf } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';
-import { launchMovedWithoutLina, readHarness } from '../../support/read-harness.ts';
-import { LINA, meeting, people, SARA, said, scopeOf } from '../../support/write-harness.ts';
 
 const all = { kind: null, entityName: null, includeHistory: true };
 

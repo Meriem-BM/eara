@@ -1,11 +1,13 @@
 import { createPlanner } from '@llm/tasks/plan/planner.ts';
+import { captureLogs, replyingJson } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
-import { captureLogs, replyingJson } from '../../../support/mock-models.ts';
 
 const now = new Date('2026-12-08T10:00:00Z');
 const reply = {
   searchText: 'launch date Fernway',
   entities: ['Fernway', ' '],
+  people: ['Omar', 'me', ''],
+  conversations: [' kickoff '],
   kinds: ['decision'],
   timeRef: { asOf: null, from: '2026-11-30T00:00:00Z', to: 'last week' },
   wantsHistory: true,
@@ -32,6 +34,8 @@ describe('createPlanner', () => {
     expect(await planner.plan('When did we move the Fernway launch?', now)).toEqual({
       searchText: 'launch date Fernway',
       entities: ['Fernway'],
+      people: ['Omar', 'me'],
+      conversations: ['kickoff'],
       kinds: ['decision'],
       timeRef: { from: '2026-11-30T00:00:00Z' },
       wantsHistory: true,
@@ -51,7 +55,7 @@ describe('createPlanner', () => {
     expect(JSON.stringify(system)).not.toContain('When do we launch');
     expect(JSON.stringify(user)).toContain('<question>');
     expect(JSON.stringify(user)).toContain('Now: 2026-12-08T10:00:00.000Z');
-    expect(planner.version).toBe('plan@v1/openai:mock-model');
+    expect(planner.version).toMatch(/^plan@v1-[0-9a-f]{6}\/openai:mock-model$/);
     expect(JSON.stringify(logs.entries)).not.toContain('launch');
   });
 

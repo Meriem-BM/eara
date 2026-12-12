@@ -8,52 +8,37 @@ import type {
   ResolveOutput,
   TranscriptInput,
 } from '@eara/core';
+import { createMemoryReader, createMemoryWriter } from '@eara/memory';
+import { createPgMemberDirectory, createPgScopedStore, pingDatabase } from '@eara/storage';
+import { createPgSystemStore } from '@eara/storage/system';
+import { expect } from 'vitest';
+import { z } from 'zod';
+import { openDatabases } from '../db.ts';
+import { signedIn, testAuth } from '../mocks/auth.ts';
 import {
   fakeAnswerer,
   fakeEmbedder,
   fakeExtractor,
   fakeQueryPlanner,
   fakeResolver,
-  fixedClock,
-  sequentialIds,
-  testUuid,
-} from '@eara/core/testing';
-import { createMemoryReader, createMemoryWriter } from '@eara/memory';
-import {
-  createDatabase,
-  createPgMemberDirectory,
-  createPgScopedStore,
-  pingDatabase,
-} from '@eara/storage';
-import { createPgSystemStore } from '@eara/storage/system';
-import { expect } from 'vitest';
-import { z } from 'zod';
-import { signedIn, testAuth } from './auth.ts';
+  plan,
+} from '../mocks/models.ts';
+import { fixedClock, sequentialIds, testUuid } from '../mocks/runtime.ts';
 
 // Shared by the end-to-end tests: HTTP → memory → Postgres as app_user and
 // memory_worker, with RLS on. Only the models are fakes, set per test.
-
-const env = z
-  .object({ DATABASE_ADMIN_URL: z.url(), DATABASE_URL: z.url(), DATABASE_WORKER_URL: z.url() })
-  .parse(process.env);
 
 export const id = testUuid;
 export const W = id(0x4000_0);
 const users = { sara: id(0x4000_1), lina: id(0x4000_2) };
 export const people = { sara: id(0x4001_1), lina: id(0x4001_2) };
 
-export const admin = createDatabase(env.DATABASE_ADMIN_URL, { maxConnections: 1 });
-const appDb = createDatabase(env.DATABASE_URL, { maxConnections: 2 });
-const workerDb = createDatabase(env.DATABASE_WORKER_URL, { maxConnections: 2 });
+const databases = openDatabases();
+export const admin = databases.owner;
+const appDb = databases.app;
+const workerDb = databases.worker;
 
-const defaultPlan = (question: string): QueryPlan => ({
-  searchText: question,
-  entities: [],
-  kinds: [],
-  timeRef: {},
-  wantsHistory: false,
-  wantsWording: false,
-});
+const defaultPlan = (question: string): QueryPlan => plan(question);
 const abstain = (): AnswerOutput => ({ answer: '', abstained: true, citations: [] });
 
 export const models = {
@@ -85,7 +70,9 @@ export function app() {
       systemStore: createPgSystemStore(workerDb),
       embedder,
       extractor: fakeExtractor((input) => ({
-        records: models.extracted.filter((record) => input.episodeText.includes(record.quote)),
+        records: models.extracted.filter((record) =>
+          input.episode.some((line) => line.text.includes(record.quote)),
+        ),
       })),
       resolver: fakeResolver((input) => models.resolve(input)),
       clock,
@@ -123,29 +110,6 @@ export async function ingest(api: Api, as: string, transcript: TranscriptInput) 
     .loose()
     .parse(await response.json());
 }
-
-export const meeting = (
-  externalId: string,
-  attendees: string[],
-  text: string,
-  startedAt: string,
-): TranscriptInput => ({
-  externalId,
-  title: 'Fernway weekly',
-  startedAt,
-  attendees: attendees.map((name) => ({ name })),
-  turns: [{ speaker: 'Sara Lindqvist', startMs: 0, endMs: 10_000, text }],
-});
-
-export const said = (quote: string): ExtractedRecord => ({
-  kind: 'decision',
-  content: quote,
-  quote,
-  speaker: 'Sara Lindqvist',
-  heldBy: 'group',
-  entities: [{ name: 'Launch', kind: 'project' }],
-  confidence: 0.9,
-});
 
 export async function removeWorkspace() {
   await admin.deleteFrom('workspaces').where('id', '=', W).execute();
@@ -190,5 +154,5 @@ export async function seedWorkspace() {
 
 export async function closeDatabases() {
   await removeWorkspace();
-  await Promise.all([admin.destroy(), appDb.destroy(), workerDb.destroy()]);
+  await databases.close();
 }

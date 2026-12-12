@@ -1,6 +1,6 @@
 import { inPeriod, searchWindow } from '@memory/retrieval/search/window.ts';
+import { plan } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
-import { plan } from '../../../support/read-harness.ts';
 
 const now = new Date('2026-12-08T10:00:00Z');
 

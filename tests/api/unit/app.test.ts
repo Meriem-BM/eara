@@ -1,7 +1,7 @@
 import { createApp } from '@api/app.ts';
 import { EaraError } from '@eara/core';
+import { testAuth } from '@support/mocks/auth.ts';
 import { describe, expect, it } from 'vitest';
-import { testAuth } from '../support/auth.ts';
 
 describe('GET /health', () => {
   it('reports ok when the database answers', async () => {

@@ -1,10 +1,10 @@
 import { MAX_RETRIES } from '@llm/runtime/retry.ts';
 import { callStructured } from '@llm/runtime/structured-call.ts';
+import { captureLogs } from '@support/mocks/ai-sdk.ts';
 import { APICallError } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { captureLogs } from '../../support/mock-models.ts';
 
 const Schema = z.object({ ok: z.boolean() });
 

@@ -49,4 +49,20 @@ describe('compareWithBaseline', () => {
     const current = [metric('leaks', 0), metric('latency p50 (ms)', 60_000, null)];
     expect(compareWithBaseline(current, baseline).failures).toEqual([]);
   });
+
+  it('compares against a baseline written before the new rows existed', () => {
+    const current = [
+      metric('leaks', 0),
+      metric('answer correctness', 0.9),
+      metric('mrr', 0.4, null),
+      metric('faithfulness', 0.2, null),
+    ];
+    const result = compareWithBaseline(current, baseline);
+    expect(result.failures).toEqual([]);
+    expect(result.rows.find((row) => row.name === 'mrr')).toEqual({
+      name: 'mrr',
+      baseline: null,
+      current: 0.4,
+    });
+  });
 });

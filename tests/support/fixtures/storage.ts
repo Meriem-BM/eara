@@ -1,6 +1,6 @@
 import type { NewEpisode, NewRecord } from '@eara/core';
-import { testUuid } from '@eara/core/testing';
-import { TestEnv, withAdmin } from './fixtures.ts';
+import { withAdmin } from '../db.ts';
+import { testUuid } from '../mocks/runtime.ts';
 
 // Workspace for the SystemTx / ScopedTx adapter tests. Ids differ from rls.test.ts,
 // so the files can never step on each other's rows.
@@ -19,7 +19,7 @@ export const sys = {
   sharedSet: id(7302),
 } as const;
 
-export { id, TestEnv };
+export { id };
 
 export const at = new Date('2026-11-12T13:00:00Z');
 

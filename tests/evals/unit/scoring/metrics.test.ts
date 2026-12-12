@@ -1,3 +1,4 @@
+import type { AnswerGrade } from '@eara/llm';
 import type { EvalQuestion } from '@evals/fixtures/questions.ts';
 import {
   abstainedRightly,
@@ -9,7 +10,6 @@ import {
   normalizeForMatch,
   percentile,
   type QuestionRun,
-  retrievalHit,
 } from '@evals/scoring/metrics.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -20,11 +20,21 @@ const question = (expected: Partial<EvalQuestion['expected']> = {}): EvalQuestio
   expected: {
     answerIncludes: [],
     citeThreads: ['m3'],
+    evidence: [],
     abstain: false,
     reference: 'Omar.',
     ...expected,
   },
   tags: ['current'],
+});
+
+/** A grade with every verdict true, except `correct` when given. */
+const graded = (correct = true, reason = 'same date'): AnswerGrade => ({
+  correct: { verdict: correct, reason },
+  complete: { verdict: true, reason: 'all key facts' },
+  relevant: { verdict: true, reason: 'on topic' },
+  faithful: { supported: 1, claims: 1, unsupported: [] },
+  citations: [],
 });
 
 const run = (overrides: Partial<QuestionRun> = {}): QuestionRun => ({
@@ -35,7 +45,9 @@ const run = (overrides: Partial<QuestionRun> = {}): QuestionRun => ({
   shown: [{ id: 'r1', type: 'record', meetings: ['m3'], firstLine: 'Decision: launch Jan 20' }],
   citedMeetings: ['m3'],
   latencyMs: 1000,
-  judged: { correct: true, reason: 'same date' },
+  evidence: null,
+  judged: graded(),
+  plan: null,
   ...overrides,
 });
 
@@ -90,9 +102,7 @@ describe('isCorrect', () => {
     const q = question({ answerIncludes: ['January 20'] });
     expect(isCorrect(run({ question: q }))).toBe(true);
     expect(isCorrect(run({ question: q, answer: 'It is December 15.' }))).toBe(false);
-    expect(isCorrect(run({ question: q, judged: { correct: false, reason: 'outdated' } }))).toBe(
-      false,
-    );
+    expect(isCorrect(run({ question: q, judged: graded(false, 'outdated') }))).toBe(false);
     expect(isCorrect(run({ question: q, abstained: true, judged: null }))).toBe(false);
   });
 
@@ -109,27 +119,20 @@ describe("abstain: 'either' (undecided questions)", () => {
   it('accepts an abstention, or an answer the judge finds correct, and nothing else', () => {
     expect(isCorrect(run({ question: undecided, abstained: true, judged: null }))).toBe(true);
     expect(isCorrect(run({ question: undecided }))).toBe(true);
-    const wrong = { correct: false, reason: 'claims a decision' };
+    const wrong = graded(false, 'claims a decision');
     expect(isCorrect(run({ question: undecided, judged: wrong }))).toBe(false);
   });
 
-  it('never counts as an abstention mistake, and still checks retrieval', () => {
+  it('never counts as an abstention mistake', () => {
     expect(abstainedRightly(run({ question: undecided }))).toBe(true);
     expect(abstainedRightly(run({ question: undecided, abstained: true }))).toBe(true);
-    expect(retrievalHit(run({ question: undecided }))).toBe(true);
   });
 });
 
-describe('citationPrecision and retrievalHit', () => {
+describe('citationPrecision', () => {
   it('is the share of cited meetings that were expected', () => {
     expect(citationPrecision(run({ citedMeetings: ['m3', 'm1'] }))).toBe(0.5);
     expect(citationPrecision(run({ citedMeetings: [] }))).toBeNull();
-  });
-
-  it('hits when any shown item comes from an expected meeting, and skips abstain questions', () => {
-    expect(retrievalHit(run())).toBe(true);
-    expect(retrievalHit(run({ shown: [] }))).toBe(false);
-    expect(retrievalHit(run({ question: question({ abstain: true }) }))).toBeNull();
   });
 });
 
@@ -163,5 +166,50 @@ describe('metrics', () => {
       value: null,
       passed: null,
     });
+  });
+
+  const byName = (table: ReturnType<typeof metrics>, name: string) =>
+    table.find((metric) => metric.name === name);
+
+  it('reports the new rows without gating them', () => {
+    const evidence = [{ label: 'A', recordIds: ['r1'], episodeIds: [] }];
+    const halfFaithful = graded();
+    halfFaithful.faithful = { supported: 1, claims: 2, unsupported: ['made up'] };
+    halfFaithful.citations = [
+      { index: 0, supports: true },
+      { index: 1, supports: false },
+    ];
+    const table = metrics(
+      [
+        run({ evidence, judged: halfFaithful }),
+        run({
+          evidence,
+          shown: [
+            { id: 'x', type: 'record', meetings: ['m3'], firstLine: '' },
+            { id: 'r1', type: 'record', meetings: ['m3'], firstLine: '' },
+          ],
+        }),
+      ],
+      null,
+    );
+    expect(byName(table, 'mrr')).toMatchObject({ value: 0.75, passed: null, target: 'report' });
+    expect(byName(table, 'hit@1')?.value).toBe(0.5);
+    expect(byName(table, 'recall@3')?.value).toBe(1);
+    expect(byName(table, 'faithfulness')).toMatchObject({ value: 0.75, passed: null });
+    expect(byName(table, 'citation support')).toMatchObject({ value: 0.5, passed: null });
+    expect(byName(table, 'completeness')?.value).toBe(1);
+    expect(byName(table, 'relevance')?.value).toBe(1);
+    expect(byName(table, 'retrieval hit rate')).toBeUndefined();
+  });
+
+  it('treats an answer with no claims as fully faithful', () => {
+    const noClaims = graded();
+    noClaims.faithful = { supported: 0, claims: 0, unsupported: [] };
+    expect(byName(metrics([run({ judged: noClaims })], null), 'faithfulness')?.value).toBe(1);
+  });
+
+  it('leaves a retrieval row null when no question has evidence', () => {
+    expect(byName(metrics([run()], null), 'recall@10')).toMatchObject({ value: null });
+    expect(byName(metrics([run()], null), 'citation support')).toMatchObject({ value: null });
   });
 });

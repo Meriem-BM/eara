@@ -1,7 +1,7 @@
 import type { MemoryRecord, ResolveInput } from '@eara/core';
 import { createResolver } from '@llm/tasks/resolve/resolver.ts';
+import { captureLogs, replyingJson } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
-import { captureLogs, replyingJson } from '../../../support/mock-models.ts';
 
 const existing: MemoryRecord = {
   id: '00000000-0000-4000-8000-00000000000a',
@@ -48,13 +48,20 @@ const resolverReplying = (reply: unknown) => {
   return { model, resolver };
 };
 
+const other: MemoryRecord = {
+  ...existing,
+  id: '00000000-0000-4000-8000-00000000000b',
+  content: 'Keep 2026-12-01 as the tentative date.',
+};
+const twoExisting: ResolveInput = { ...input, existing: [existing, other] };
+
 describe('createResolver', () => {
-  it('returns a link to an existing record', async () => {
+  it('maps the numbered record it links to back to its id', async () => {
     const { resolver } = resolverReplying({
-      result: 'supersedes',
-      targetId: existing.id,
-      alsoReplaces: [],
       reason: 'moved',
+      result: 'supersedes',
+      target: 1,
+      alsoReplaces: [],
     });
     expect(await resolver.classify(input)).toEqual({
       result: 'supersedes',
@@ -64,35 +71,34 @@ describe('createResolver', () => {
     });
   });
 
-  it('keeps the usable alsoReplaces ids of a supersedes, and drops them on any other result', async () => {
-    const other = '00000000-0000-4000-8000-00000000000b';
+  it('keeps the known alsoReplaces of a supersedes, and drops them on any other result', async () => {
     const { resolver } = resolverReplying({
-      result: 'supersedes',
-      targetId: existing.id,
-      alsoReplaces: [other, 'record-2'],
       reason: 'moved',
+      result: 'supersedes',
+      target: 1,
+      alsoReplaces: [2, 1, 9],
     });
-    expect(await resolver.classify(input)).toMatchObject({ alsoReplaces: [other] });
+    expect(await resolver.classify(twoExisting)).toMatchObject({ alsoReplaces: [other.id] });
     const linked = resolverReplying({
-      result: 'refines',
-      targetId: existing.id,
-      alsoReplaces: [other],
       reason: 'detail',
+      result: 'refines',
+      target: 1,
+      alsoReplaces: [2],
     });
-    expect(await linked.resolver.classify(input)).toEqual({
+    expect(await linked.resolver.classify(twoExisting)).toEqual({
       result: 'refines',
       targetId: existing.id,
       reason: 'detail',
     });
   });
 
-  it('treats a link without a usable id as new', async () => {
-    for (const targetId of [null, 'record-1']) {
+  it('treats a link without a known record number as new', async () => {
+    for (const target of [null, 0, 2, 1.5]) {
       const { resolver } = resolverReplying({
-        result: 'duplicate',
-        targetId,
-        alsoReplaces: [],
         reason: 'same',
+        result: 'duplicate',
+        target,
+        alsoReplaces: [],
       });
       expect(await resolver.classify(input)).toEqual({ result: 'new', reason: 'same' });
     }
@@ -100,24 +106,25 @@ describe('createResolver', () => {
 
   it('ignores a target id given with new', async () => {
     const { resolver } = resolverReplying({
-      result: 'new',
-      targetId: existing.id,
-      alsoReplaces: [],
       reason: 'different',
+      result: 'new',
+      target: 1,
+      alsoReplaces: [],
     });
     expect(await resolver.classify(input)).toEqual({ result: 'new', reason: 'different' });
   });
 
-  it('shows the model record ids and content, but no workspace or audience ids', async () => {
+  it('shows the model numbered records in compact JSON, with no ids of any kind', async () => {
     const { model, resolver } = resolverReplying({
-      result: 'new',
-      targetId: null,
-      alsoReplaces: [],
       reason: '',
+      result: 'new',
+      target: null,
+      alsoReplaces: [],
     });
     await resolver.classify(input);
     const sent = JSON.stringify(model.doGenerateCalls[0]?.prompt);
-    expect(sent).toContain(existing.id);
+    expect(sent).toContain('{\\"record\\":1,\\"kind\\":\\"decision\\"');
+    expect(sent).not.toContain(existing.id);
     expect(sent).toContain('The launch is on 2026-12-01.');
     expect(sent).not.toContain(existing.workspaceId);
     expect(sent).not.toContain(existing.audienceSetId);

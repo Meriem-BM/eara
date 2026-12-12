@@ -1,14 +1,7 @@
-import { testUuid } from '@eara/core/testing';
-import pg from 'pg';
-import { z } from 'zod';
+import { withAdmin } from '../db.ts';
+import { testUuid } from '../mocks/runtime.ts';
 
-export const TestEnv = z
-  .object({
-    DATABASE_ADMIN_URL: z.url(),
-    DATABASE_URL: z.url(),
-    DATABASE_WORKER_URL: z.url(),
-  })
-  .parse(process.env);
+// The workspace the RLS tests read: seeded as the owner, so tests start from known rows.
 
 const id = testUuid;
 
@@ -47,16 +40,6 @@ export const scopes = {
   outsiderInFernway: { workspaceId: ids.workspace, personId: ids.outsider },
   saraInOtherWorkspace: { workspaceId: ids.otherWorkspace, personId: ids.sara },
 } as const;
-
-export async function withAdmin<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: TestEnv.DATABASE_ADMIN_URL });
-  await client.connect();
-  try {
-    return await fn(client);
-  } finally {
-    await client.end();
-  }
-}
 
 export async function removeFixtures(): Promise<void> {
   await withAdmin(async (client) => {

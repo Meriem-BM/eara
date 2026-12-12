@@ -110,7 +110,6 @@ module.exports = {
         pathNot: [
           '^packages/$2/',
           '^packages/[^/]+/src/index\\.ts$',
-          '^packages/core/src/testing/index\\.ts$',
           '^packages/core/src/ports/stores/system-store\\.ts$',
           '^packages/storage/src/system\\.ts$',
         ],
@@ -153,13 +152,6 @@ module.exports = {
         ],
       },
       to: { path: '^packages/storage/src/system\\.ts$' },
-    },
-    {
-      name: 'testing-fakes-only-in-tests',
-      comment: 'core/testing is for tests and evals, never for production code.',
-      severity: 'error',
-      from: { pathNot: [TESTS, '^packages/core/src/testing/'] },
-      to: { path: '^packages/core/src/testing/' },
     },
 
     // ---- tests -------------------------------------------------------------

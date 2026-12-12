@@ -1,20 +1,15 @@
 import { deleteThread } from '@memory/consolidation/deletion/delete-thread.ts';
 import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
-import { describe, expect, it } from 'vitest';
 import {
-  LINA,
   launchDecision,
   launchMeeting,
   meeting,
   meetingAWeekLater,
-  OMAR,
-  people,
-  SARA,
   said,
-  scopeOf,
-  type WriteHarness,
-  writeHarness,
-} from '../../../support/write-harness.ts';
+} from '@support/fixtures/conversations.ts';
+import { LINA, OMAR, SARA } from '@support/fixtures/people.ts';
+import { people, scopeOf, type WriteHarness, writeHarness } from '@support/harnesses/write.ts';
+import { describe, expect, it } from 'vitest';
 
 // End to end through ingestTranscript: what decide.test can't show on its own, which
 // is who ends up seeing what after a change, a late meeting, a fulfilment or a duplicate.

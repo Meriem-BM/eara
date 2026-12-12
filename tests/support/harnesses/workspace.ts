@@ -1,5 +1,5 @@
 import type { EntityKind, Person } from '@eara/core';
-import { createDatabase, createPgScopedStore } from '@eara/storage';
+import { createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
 import {
   ENTITY_COLUMNS,
@@ -14,26 +14,20 @@ import {
   toThread,
 } from '@storage/mappers.ts';
 import { afterAll } from 'vitest';
-import { z } from 'zod';
+import { openDatabases } from '../db.ts';
 
 // The memory tests run on the real database: app_user and memory_worker through
 // the storage adapters, with RLS on. The owner connection only seeds a workspace
 // and reads everything back for assertions.
 
-const env = z
-  .object({ DATABASE_ADMIN_URL: z.url(), DATABASE_URL: z.url(), DATABASE_WORKER_URL: z.url() })
-  .parse(process.env);
-
-const owner = createDatabase(env.DATABASE_ADMIN_URL, { maxConnections: 1 });
-const app = createDatabase(env.DATABASE_URL, { maxConnections: 2 });
-const worker = createDatabase(env.DATABASE_WORKER_URL, { maxConnections: 2 });
+const { owner, app, worker, close } = openDatabases();
 
 export const stores = {
   scopedStore: createPgScopedStore(app),
   systemStore: createPgSystemStore(worker),
 };
 
-afterAll(() => Promise.all([owner.destroy(), app.destroy(), worker.destroy()]));
+afterAll(close);
 
 export interface SeedMember {
   id: string;

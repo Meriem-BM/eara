@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { meeting, said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
   admin,
@@ -6,13 +6,12 @@ import {
   closeDatabases,
   headers,
   ingest,
-  meeting,
   models,
   people,
-  said,
   seedWorkspace,
   W,
-} from '../support/e2e-harness.ts';
+} from '@support/harnesses/api.ts';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // The whole write path, end to end: HTTP → memory → Postgres as app_user and
 // memory_worker, with RLS on. Only the models are fakes. Never skip these.
@@ -20,18 +19,24 @@ import {
 const del = async (api: Api, as: string, threadId: string) =>
   api.request(`/threads/${threadId}`, { method: 'DELETE', headers: await headers(as) });
 
-const BOTH = ['Sara Lindqvist', 'Lina Haddad'];
-const shared = meeting('weekly-11-12', BOTH, 'We launch on December 1.', '2026-11-12T13:00:00Z');
+const BOTH = [{ name: 'Sara Lindqvist' }, { name: 'Lina Haddad' }];
+const SARA_ONLY = [{ name: 'Sara Lindqvist' }];
+const shared = meeting(
+  'weekly-11-12',
+  BOTH,
+  [['Sara Lindqvist', 'We launch on December 1.']],
+  '2026-11-12T13:00:00Z',
+);
 const nextWeek = meeting(
   'weekly-11-19',
   BOTH,
-  'We moved the launch to January 20.',
+  [['Sara Lindqvist', 'We moved the launch to January 20.']],
   '2026-11-19T13:00:00Z',
 );
 const oneOnOne = meeting(
   'sara-solo',
-  ['Sara Lindqvist'],
-  'We launch on December 1.',
+  SARA_ONLY,
+  [['Sara Lindqvist', 'We launch on December 1.']],
   '2026-11-20T09:00:00Z',
 );
 
@@ -55,7 +60,10 @@ const members = async (setId: string | undefined) =>
 
 beforeEach(async () => {
   await seedWorkspace();
-  models.extracted = [said('We launch on December 1.'), said('We moved the launch to January 20.')];
+  models.extracted = [
+    said({ quote: 'We launch on December 1.', speaker: 'Sara Lindqvist' }),
+    said({ quote: 'We moved the launch to January 20.', speaker: 'Sara Lindqvist' }),
+  ];
 });
 afterAll(closeDatabases);
 

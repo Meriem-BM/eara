@@ -1,23 +1,15 @@
 import type { AnswerInput, AnswerOutput, QueryPlan, RetrievedItem } from '@eara/core';
-import { fakeAnswerer, fakeQueryPlanner } from '@eara/core/testing';
 import type { ReadDeps } from '@memory/deps.ts';
 import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
-import { LINA, meeting, OMAR, people, SARA, said, scopeOf, writeHarness } from './write-harness.ts';
+import { meeting, said } from '../fixtures/conversations.ts';
+import { LINA, OMAR, SARA } from '../fixtures/people.ts';
+import { fakeAnswerer, fakeQueryPlanner, plan } from '../mocks/models.ts';
+import { people, scopeOf, writeHarness } from './write.ts';
 
 // Shared setup for the read-path tests: memory is written through the real write
 // path (ingestTranscript on Postgres), then read back. The planner and
 // answerer are fakes whose answers each test sets; the answerer's inputs are kept,
 // so tests can check what the model was (and wasn't) shown.
-
-export const plan = (searchText: string, overrides: Partial<QueryPlan> = {}): QueryPlan => ({
-  searchText,
-  entities: [],
-  kinds: [],
-  timeRef: {},
-  wantsHistory: false,
-  wantsWording: false,
-  ...overrides,
-});
 
 /** An answer citing `quote` from the first item whose text contains it (or nothing). */
 export function citing(answer: string, ...quotes: string[]) {
