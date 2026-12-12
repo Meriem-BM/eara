@@ -17,6 +17,7 @@ export default defineConfig({
       '@llm/': from('./packages/llm/src/'),
       '@channels/': from('./packages/channels/src/'),
       '@worker/': from('./apps/worker/src/'),
+      '@voice/': from('./apps/voice/src/'),
       '@api/': from('./apps/api/src/'),
       '@evals/': from('./evals/src/'),
       '@db/': from('./db/'),
