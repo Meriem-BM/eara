@@ -176,6 +176,20 @@ export interface Identities {
   workspace_id: string;
 }
 
+export interface InboundMessages {
+  attempts: Generated<number>;
+  channel: ChannelKind;
+  connection_id: string;
+  id: string;
+  message_external_id: string;
+  payload: Json;
+  processed_at: Timestamp | null;
+  received_at: Generated<Timestamp>;
+  status: Generated<string>;
+  thread_external_id: string;
+  workspace_id: string;
+}
+
 export interface OpenContradictions {
   from_id: string | null;
   newer: string | null;
@@ -280,6 +294,7 @@ export interface DB {
   entity_aliases: EntityAliases;
   episodes: Episodes;
   identities: Identities;
+  inbound_messages: InboundMessages;
   open_contradictions: OpenContradictions;
   people: People;
   record_edges: RecordEdges;
