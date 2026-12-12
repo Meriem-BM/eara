@@ -27,6 +27,7 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Run the API in watch mode |
+| `pnpm worker` | Run the worker: turns buffered chat and email into memory |
 | `pnpm build` | Build every package (Turborepo) |
 | `pnpm test` | Unit + integration tests (Vitest; integration needs Docker) |
 | `pnpm test:unit` | Unit tests only, no DB |
@@ -51,6 +52,7 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 ```
 eara/
 ├── apps/
+│   ├── worker/              Polls the channel buffer and drains ready threads into memory
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
 │           ├── routes/      One file per route group. Validate in, call memory, map out.
@@ -69,16 +71,19 @@ eara/
 │   │       └── errors.ts
 │   ├── memory/              Write path + read path. Pure orchestration over ports.
 │   │   └── src/
-│   │       ├── ingestion/      transcript → candidate records: ingest-transcript, prepare/ (chunk, embed, checks), people/, entities
+│   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunk, embed,
+│   │       │                   checks), people/, write/ (thread, episodes, records), inbox/ (link, buffer, drain)
 │   │       ├── consolidation/  fitting them into memory and keeping it consistent: resolution/ (duplicate, supersede,
 │   │       │                   contradict, fulfil), deletion/ (forget a thread, reopen earlier versions)
 │   │       ├── retrieval/      getting knowledge out: ask, records (list, history), search/, answer/
 │   │       ├── common/         rules used by more than one of the above: audience, sources
 │   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
-│   ├── storage/             Kysely + pg. Implements ScopedStore. withScope / withSystemScope.
+│   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
-│   └── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
-│       └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
+│   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
+│   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
+│   └── channels/            Channel adapters: email/ (raw mail → messages), telegram/ (updates, link codes,
+│                            the bot). A source in, core types out; memory is passed in as functions
 ├── db/                      Owner-role code only: the running app never connects this way
 │   ├── migrations/          0001_init.ts, 0002_... Kysely migrations with up/down. Never edit a merged migration.
 │   ├── migrate/             The migration runner (pnpm db:migrate) and dev role logins
@@ -108,9 +113,9 @@ eara/
 ## Layers and borders
 
 ```
-apps/api  ──►  memory  ──►  core  ◄──  storage
-                              ▲
-                              └──────  llm
+apps/*  ──►  memory  ──►  core  ◄──  storage
+                              ▲   ▲
+                    llm  ─────┘   └─────  channels
 ```
 
 | Package | May import | Must never import |
@@ -118,7 +123,8 @@ apps/api  ──►  memory  ──►  core  ◄──  storage
 | `core` | `zod` only | anything internal, any I/O library |
 | `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
-| `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, apps |
+| `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
+| `channels` | `core`, `zod`, `mailparser` | `memory`, `storage`, `llm`, apps |
 | `apps/*` | everything | other apps |
 
 - A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
@@ -197,7 +203,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 | Integration | `tests/<package>/integration/` | Docker Postgres | RLS, SQL, and memory's ingestion, consolidation and retrieval through the real stores, with fake models; routes end to end |
 | Evals | `evals/` | Postgres + real models | Quality against SPEC §14.3 targets |
 
-Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/ingestion/ingest-transcript.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Shared helpers come from `@support/...` (`tests/support`); a helper used by one test file stays in that file. Nothing outside `tests/` may import from it (dependency-cruiser).
+Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/ingestion/ingest.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Shared helpers come from `@support/...` (`tests/support`); a helper used by one test file stays in that file. Nothing outside `tests/` may import from it (dependency-cruiser).
 
 Rules:
 - Every bug fix starts with a failing test.
