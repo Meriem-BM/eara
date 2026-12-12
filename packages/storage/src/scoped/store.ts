@@ -1,7 +1,7 @@
 import type { Scope, ScopedStore, ScopedTx } from '@eara/core';
-import type { Database } from './db.ts';
-import { runInScope } from './scope.ts';
-import { pgScopedTx } from './scoped-tx/index.ts';
+import type { Database } from '../connection/db.ts';
+import { runInScope } from '../connection/scope.ts';
+import { pgScopedTx } from './tx/index.ts';
 
 /** ScopedStore over the app_user connection. */
 export function createPgScopedStore(db: Database): ScopedStore {

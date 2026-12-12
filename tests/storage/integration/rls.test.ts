@@ -1,5 +1,5 @@
-import { createDatabase, type Database } from '@storage/db.ts';
-import { runInScope, runInSystemScope, type ScopedTransaction } from '@storage/scope.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { runInScope, runInSystemScope, type Tx } from '@storage/connection/scope.ts';
 import { testEnv } from '@support/db.ts';
 import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { sql } from 'kysely';
@@ -45,14 +45,14 @@ const USER_DATA_TABLES = [
   'open_contradictions',
 ] as const;
 
-async function countRows(db: Database | ScopedTransaction, table: string): Promise<number> {
+async function countRows(db: Database | Tx, table: string): Promise<number> {
   const result = await sql<{
     n: number;
   }>`SELECT count(*)::int AS n FROM ${sql.table(table)}`.execute(db);
   return result.rows[0]?.n ?? -1;
 }
 
-const recordIds = async (trx: ScopedTransaction) =>
+const recordIds = async (trx: Tx) =>
   (await trx.selectFrom('records').select('id').orderBy('id').execute()).map((row) => row.id);
 
 describe('no scope', () => {

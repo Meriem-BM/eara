@@ -1,10 +1,10 @@
 import type { Scope, ScopedTx } from '@eara/core';
-import { createDatabase, type Database } from '@storage/db.ts';
-import { runInScope } from '@storage/scope.ts';
-import { createPgScopedStore } from '@storage/scoped-store.ts';
-import { nearestEpisodesFor } from '@storage/scoped-tx/episodes.ts';
-import { pgScopedTx } from '@storage/scoped-tx/index.ts';
-import { nearestRecordsFor } from '@storage/scoped-tx/record-search.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { runInScope } from '@storage/connection/scope.ts';
+import { createPgScopedStore } from '@storage/scoped/store.ts';
+import { nearestEpisodesFor } from '@storage/scoped/tx/episodes.ts';
+import { pgScopedTx } from '@storage/scoped/tx/index.ts';
+import { nearestRecordsFor } from '@storage/scoped/tx/record-search.ts';
 import { createPgSystemStore } from '@storage/system.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import {
@@ -416,13 +416,13 @@ async function seedFiller(count: number, embedding: () => Float32Array) {
 }
 
 describe('ScopedTx vector searches use the HNSW indexes', () => {
-  type ScopedTransaction = Parameters<Parameters<typeof runInScope>[2]>[0];
+  type Tx = Parameters<Parameters<typeof runInScope>[2]>[0];
   type Explainable = { explain: () => Promise<Record<string, unknown>[]> };
 
   // Seq scans and sorts off: only an index yielding rows in distance order can serve
   // the query, whatever statistics other test files left. (Text search can't use
   // its GIN index under RLS: see src/text-search.ts.)
-  const planFor = (query: (trx: ScopedTransaction) => Explainable) =>
+  const planFor = (query: (trx: Tx) => Explainable) =>
     runInScope(app, asLina, async (trx) => {
       await sql`SET LOCAL enable_seqscan = off`.execute(trx);
       await sql`SET LOCAL enable_sort = off`.execute(trx);

@@ -1,8 +1,8 @@
 import type { AsOf, ScopedTx } from '@eara/core';
-import { EPISODE_COLUMNS, toEpisode } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
-import { matchesText, textRank } from '../text-search.ts';
-import { cosineDistance, cosineSimilarity, enableIterativeScan } from '../vectors.ts';
+import { EPISODE_COLUMNS, toEpisode } from '../../common/rows.ts';
+import { matchesText, textRank } from '../../common/text-search.ts';
+import { cosineDistance, cosineSimilarity, enableIterativeScan } from '../../common/vectors.ts';
+import type { Tx } from '../../connection/scope.ts';
 
 type EpisodeMethods = Pick<ScopedTx, 'searchEpisodesByVector' | 'searchEpisodesByText'>;
 
@@ -11,7 +11,7 @@ type EpisodeMethods = Pick<ScopedTx, 'searchEpisodesByVector' | 'searchEpisodesB
  * then. `deleted_at IS NULL` is repeated from the policy so the partial HNSW index
  * on episodes can serve the vector search.
  */
-const liveEpisodes = (trx: ScopedTransaction, workspaceId: string, asOf: AsOf) => {
+const liveEpisodes = (trx: Tx, workspaceId: string, asOf: AsOf) => {
   const query = trx
     .selectFrom('episodes as e')
     .select(EPISODE_COLUMNS.map((column) => `e.${column}` as const))
@@ -21,7 +21,7 @@ const liveEpisodes = (trx: ScopedTransaction, workspaceId: string, asOf: AsOf) =
 };
 
 export const nearestEpisodesFor = (
-  trx: ScopedTransaction,
+  trx: Tx,
   workspaceId: string,
   embedding: Float32Array,
   asOf: AsOf,
@@ -33,7 +33,7 @@ export const nearestEpisodesFor = (
     .limit(limit);
 
 const textMatchingEpisodesFor = (
-  trx: ScopedTransaction,
+  trx: Tx,
   workspaceId: string,
   text: string,
   asOf: AsOf,
@@ -45,7 +45,7 @@ const textMatchingEpisodesFor = (
     .orderBy('e.id')
     .limit(limit);
 
-export function episodeMethods(trx: ScopedTransaction, workspaceId: string): EpisodeMethods {
+export function episodeMethods(trx: Tx, workspaceId: string): EpisodeMethods {
   return {
     searchEpisodesByVector: async ({ embedding, asOf, limit }) => {
       await enableIterativeScan().execute(trx);

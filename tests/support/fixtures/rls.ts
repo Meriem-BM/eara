@@ -31,6 +31,11 @@ export const ids = {
   sharedEntity: id(9702),
   saraAnswer: id(9801),
   chain: id(9901),
+  connection: id(9951),
+  otherConnection: id(9952),
+  retiredConnection: id(9953),
+  inbound: id(9961),
+  otherInbound: id(9962),
 } as const;
 
 export const scopes = {
@@ -196,6 +201,41 @@ export async function seedFixtures(): Promise<void> {
       `INSERT INTO answers (id, workspace_id, asker_id, surface, question, answer, model)
        VALUES ($1, $2, $3, 'api', 'Who leads payments?', 'Omar.', 'answer@test')`,
       [ids.saraAnswer, ids.workspace, ids.sara],
+    );
+    // A Telegram chat linked to each workspace, a retired link, and one buffered message each.
+    await q(
+      `INSERT INTO connections (id, workspace_id, channel, owner_id, external_ref, status) VALUES
+        ($1, $4, 'telegram', $5, 'chat-sara', 'active'),
+        ($2, $6, 'telegram', $7, 'chat-other', 'active'),
+        ($3, $4, 'telegram', $5, 'chat-old', 'replaced')`,
+      [
+        ids.connection,
+        ids.otherConnection,
+        ids.retiredConnection,
+        ids.workspace,
+        ids.sara,
+        ids.otherWorkspace,
+        ids.outsider,
+      ],
+    );
+    await q(
+      `INSERT INTO identities (workspace_id, person_id, kind, value) VALUES
+        ($1, $2, 'telegram', '1001'), ($1, $3, 'telegram', '1002')`,
+      [ids.workspace, ids.sara, ids.lina],
+    );
+    await q(
+      `INSERT INTO inbound_messages
+         (id, workspace_id, connection_id, channel, thread_external_id, message_external_id, payload)
+       VALUES ($1, $3, $4, 'telegram', 'chat-sara', 'chat-sara:1', '{}'),
+              ($2, $5, $6, 'telegram', 'chat-other', 'chat-other:1', '{}')`,
+      [
+        ids.inbound,
+        ids.otherInbound,
+        ids.workspace,
+        ids.connection,
+        ids.otherWorkspace,
+        ids.otherConnection,
+      ],
     );
     await client.query('COMMIT');
   });

@@ -1,6 +1,6 @@
 import type { MemberDirectory } from '@eara/core';
 import { sql } from 'kysely';
-import type { Database } from './db.ts';
+import type { Database } from '../connection/db.ts';
 
 /**
  * MemberDirectory over the app_user connection. app_user can't read users, so this

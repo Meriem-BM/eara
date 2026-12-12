@@ -1,8 +1,8 @@
 import type { AsOf } from '@eara/core';
-import { RECORD_COLUMNS } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
+import { RECORD_COLUMNS } from '../../common/rows.ts';
+import type { Tx } from '../../connection/scope.ts';
 
-export const liveRecordsFor = (trx: ScopedTransaction, workspaceId: string) =>
+export const liveRecordsFor = (trx: Tx, workspaceId: string) =>
   trx
     .selectFrom('records as r')
     .select(RECORD_COLUMNS.map((column) => `r.${column}` as const))
@@ -10,7 +10,7 @@ export const liveRecordsFor = (trx: ScopedTransaction, workspaceId: string) =>
     .where('r.retracted_at', 'is', null);
 
 // RLS must hide replacements the asker cannot see, even if they set valid_to.
-export const currentRecordsFor = (trx: ScopedTransaction, workspaceId: string, asOf: AsOf) => {
+export const currentRecordsFor = (trx: Tx, workspaceId: string, asOf: AsOf) => {
   const inView = liveRecordsFor(trx, workspaceId);
   const bounded =
     asOf === null

@@ -1,12 +1,12 @@
 import type { Scope, ScopedTx } from '@eara/core';
-import { PERSON_COLUMNS, THREAD_COLUMNS, toPerson, toThread } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
+import { PERSON_COLUMNS, THREAD_COLUMNS, toPerson, toThread } from '../../common/rows.ts';
+import type { Tx } from '../../connection/scope.ts';
 import { episodeMethods } from './episodes.ts';
 import { recordGraphMethods } from './record-graph.ts';
 import { recordSearchMethods } from './record-search.ts';
 
 /** ScopedTx over an app_user transaction: RLS filters every query to what the asker may see. */
-export function pgScopedTx(trx: ScopedTransaction, scope: Scope): ScopedTx {
+export function pgScopedTx(trx: Tx, scope: Scope): ScopedTx {
   const { workspaceId } = scope;
   const people = () =>
     trx.selectFrom('people').select(PERSON_COLUMNS).where('workspace_id', '=', workspaceId);

@@ -1,7 +1,7 @@
-import { createDatabase, type Database } from '@storage/db.ts';
-import { runInSystemScope } from '@storage/scope.ts';
+import { createDatabase, type Database } from '@storage/connection/db.ts';
+import { runInSystemScope } from '@storage/connection/scope.ts';
+import { nearestCurrentRecords } from '@storage/system/tx/records.ts';
 import { createPgSystemStore } from '@storage/system.ts';
-import { nearestCurrentRecords } from '@storage/system-tx/records.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import {
   at,

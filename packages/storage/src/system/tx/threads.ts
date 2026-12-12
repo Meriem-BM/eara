@@ -1,7 +1,7 @@
 import type { SystemTx } from '@eara/core/system-store';
-import { EPISODE_COLUMNS, THREAD_COLUMNS, toEpisode, toThread } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
-import { halfvec } from '../vectors.ts';
+import { EPISODE_COLUMNS, THREAD_COLUMNS, toEpisode, toThread } from '../../common/rows.ts';
+import { halfvec } from '../../common/vectors.ts';
+import type { Tx } from '../../connection/scope.ts';
 
 type ThreadMethods = Pick<
   SystemTx,
@@ -10,9 +10,11 @@ type ThreadMethods = Pick<
   | 'insertThread'
   | 'insertEpisodes'
   | 'softDeleteThreadEpisodes'
+  | 'findLastEpisode'
+  | 'setThreadAudience'
 >;
 
-export function threadMethods(trx: ScopedTransaction, workspaceId: string): ThreadMethods {
+export function threadMethods(trx: Tx, workspaceId: string): ThreadMethods {
   return {
     findThreadByExternalId: async (channel, externalId) => {
       const row = await trx
@@ -51,6 +53,29 @@ export function threadMethods(trx: ScopedTransaction, workspaceId: string): Thre
         .returning(THREAD_COLUMNS)
         .executeTakeFirstOrThrow();
       return toThread(row);
+    },
+
+    findLastEpisode: async (threadId) => {
+      const row = await trx
+        .selectFrom('episodes')
+        .select(EPISODE_COLUMNS)
+        .where('workspace_id', '=', workspaceId)
+        .where('thread_id', '=', threadId)
+        .where('deleted_at', 'is', null)
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return row === undefined ? null : toEpisode(row);
+    },
+
+    setThreadAudience: async (threadId, audienceSetId) => {
+      await trx
+        .updateTable('threads')
+        .set({ audience_set_id: audienceSetId })
+        .where('workspace_id', '=', workspaceId)
+        .where('id', '=', threadId)
+        .execute();
     },
 
     insertEpisodes: async (episodes) => {

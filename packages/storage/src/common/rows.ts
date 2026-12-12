@@ -8,7 +8,7 @@ import {
   type Thread,
 } from '@eara/core';
 import type { Selectable } from 'kysely';
-import type { Entities, Episodes, People, Records, Threads } from './generated/db.ts';
+import type { Entities, Episodes, People, Records, Threads } from '../generated/db.ts';
 
 // Generated row types are trusted; the JSON columns and the free-text `role`
 // column are not described by them, so those are parsed with Zod.

@@ -1,6 +1,6 @@
 import type { ScopedTx } from '@eara/core';
-import { EPISODE_COLUMNS, toEpisode, toRecord } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
+import { EPISODE_COLUMNS, toEpisode, toRecord } from '../../common/rows.ts';
+import type { Tx } from '../../connection/scope.ts';
 import { currentRecordsFor, liveRecordsFor } from './record-visibility.ts';
 
 type GraphMethods = Pick<
@@ -8,7 +8,7 @@ type GraphMethods = Pick<
   'getRecords' | 'filterCurrent' | 'listEdges' | 'listChainVersions' | 'listRecordSources'
 >;
 
-export function recordGraphMethods(trx: ScopedTransaction, workspaceId: string): GraphMethods {
+export function recordGraphMethods(trx: Tx, workspaceId: string): GraphMethods {
   const liveRecords = () => liveRecordsFor(trx, workspaceId);
 
   return {

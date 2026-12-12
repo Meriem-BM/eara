@@ -1,7 +1,7 @@
 import type { SourceLocation } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
-import { expectOneRow, RECORD_COLUMNS, toRecord } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
+import { expectOneRow, RECORD_COLUMNS, toRecord } from '../../common/rows.ts';
+import type { Tx } from '../../connection/scope.ts';
 
 type DeletionMethods = Pick<
   SystemTx,
@@ -12,7 +12,7 @@ type DeletionMethods = Pick<
   | 'reopenRecord'
 >;
 
-export function deletionMethods(trx: ScopedTransaction, workspaceId: string): DeletionMethods {
+export function deletionMethods(trx: Tx, workspaceId: string): DeletionMethods {
   return {
     listRecordsSourcedFromThread: async (threadId) => {
       const touched = trx

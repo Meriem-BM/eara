@@ -1,10 +1,12 @@
 import type { SystemTx } from '@eara/core/system-store';
 import { sql } from 'kysely';
-import { PERSON_COLUMNS, toPerson } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
+import { PERSON_COLUMNS, toPerson } from '../../common/rows.ts';
+import type { Tx } from '../../connection/scope.ts';
 
 type PeopleMethods = Pick<
   SystemTx,
+  | 'addIdentity'
+  | 'findHandles'
   | 'findPeopleByIdentity'
   | 'findPeopleByDisplayName'
   | 'createContact'
@@ -12,8 +14,47 @@ type PeopleMethods = Pick<
   | 'listAudienceMembers'
 >;
 
-export function peopleMethods(trx: ScopedTransaction, workspaceId: string): PeopleMethods {
+export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
   return {
+    addIdentity: async (identity) => {
+      await trx
+        .insertInto('identities')
+        .values({
+          workspace_id: workspaceId,
+          person_id: identity.personId,
+          kind: identity.kind,
+          value: identity.value,
+          confidence: identity.confidence,
+        })
+        // A contact's handle becomes the member's once they link it; another member's stays theirs.
+        .onConflict((conflict) =>
+          conflict
+            .columns(['workspace_id', 'kind', 'value'])
+            .doUpdateSet((eb) => ({
+              person_id: eb.ref('excluded.person_id'),
+              confidence: eb.ref('excluded.confidence'),
+            }))
+            .where((eb) =>
+              eb(
+                'identities.person_id',
+                'in',
+                eb.selectFrom('people').select('id').where('user_id', 'is', null),
+              ),
+            ),
+        )
+        .execute();
+    },
+
+    findHandles: async (personId, kind) => {
+      const rows = await trx
+        .selectFrom('identities')
+        .select('value')
+        .where('workspace_id', '=', workspaceId)
+        .where('person_id', '=', personId)
+        .where('kind', '=', kind)
+        .execute();
+      return rows.map((row) => row.value);
+    },
     findPeopleByIdentity: async (kind, values) => {
       if (values.length === 0) return [];
       const rows = await trx

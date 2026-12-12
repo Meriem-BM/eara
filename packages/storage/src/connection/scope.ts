@@ -1,20 +1,17 @@
 import type { Scope } from '@eara/core';
 import { sql, type Transaction } from 'kysely';
+import type { DB } from '../generated/db.ts';
 import type { Database } from './db.ts';
-import type { DB } from './generated/db.ts';
 
-export type ScopedTransaction = Transaction<DB>;
+/** A transaction with its scope set: an asker's (app_user) or a workspace's (memory_worker). */
+export type Tx = Transaction<DB>;
 
 /**
  * Runs `fn` in a transaction where RLS sees `scope`. The settings are
  * transaction-local (set_config(..., true) = SET LOCAL), so they vanish at
  * COMMIT/ROLLBACK and can never leak to the next user of a pooled connection.
  */
-export function runInScope<T>(
-  db: Database,
-  scope: Scope,
-  fn: (trx: ScopedTransaction) => Promise<T>,
-): Promise<T> {
+export function runInScope<T>(db: Database, scope: Scope, fn: (trx: Tx) => Promise<T>): Promise<T> {
   return db.transaction().execute(async (trx) => {
     await sql`SELECT set_config('app.workspace_id', ${scope.workspaceId}, true),
                      set_config('app.person_id', ${scope.personId}, true)`.execute(trx);
@@ -29,7 +26,7 @@ export function runInScope<T>(
 export function runInSystemScope<T>(
   db: Database,
   workspaceId: string,
-  fn: (trx: ScopedTransaction) => Promise<T>,
+  fn: (trx: Tx) => Promise<T>,
 ): Promise<T> {
   return db.transaction().execute(async (trx) => {
     await sql`SELECT set_config('app.workspace_id', ${workspaceId}, true)`.execute(trx);

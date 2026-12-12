@@ -1,15 +1,15 @@
 import type { SystemTx } from '@eara/core/system-store';
 import { sql } from 'kysely';
-import { ENTITY_COLUMNS, toEntity } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
-import { cosineSimilarity, halfvec } from '../vectors.ts';
+import { ENTITY_COLUMNS, toEntity } from '../../common/rows.ts';
+import { cosineSimilarity, halfvec } from '../../common/vectors.ts';
+import type { Tx } from '../../connection/scope.ts';
 
 type EntityMethods = Pick<
   SystemTx,
   'findEntitiesByName' | 'findMostSimilarEntity' | 'createEntity'
 >;
 
-export function entityMethods(trx: ScopedTransaction, workspaceId: string): EntityMethods {
+export function entityMethods(trx: Tx, workspaceId: string): EntityMethods {
   return {
     findEntitiesByName: async (names) => {
       if (names.length === 0) return [];

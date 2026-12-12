@@ -1,9 +1,14 @@
 import type { MemoryRecord } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import { sql } from 'kysely';
-import { expectOneRow, RECORD_COLUMNS, toRecord } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
-import { cosineDistance, cosineSimilarity, enableIterativeScan, halfvec } from '../vectors.ts';
+import { expectOneRow, RECORD_COLUMNS, toRecord } from '../../common/rows.ts';
+import {
+  cosineDistance,
+  cosineSimilarity,
+  enableIterativeScan,
+  halfvec,
+} from '../../common/vectors.ts';
+import type { Tx } from '../../connection/scope.ts';
 
 type RecordMethods = Pick<
   SystemTx,
@@ -17,7 +22,7 @@ type RecordMethods = Pick<
   | 'setRecordAudience'
 >;
 
-const currentRecords = (trx: ScopedTransaction, workspaceId: string) =>
+const currentRecords = (trx: Tx, workspaceId: string) =>
   trx
     .selectFrom('records as r')
     .select(RECORD_COLUMNS.map((column) => `r.${column}` as const))
@@ -45,7 +50,7 @@ const currentRecords = (trx: ScopedTransaction, workspaceId: string) =>
  * (tests/storage/integration/system-tx.test.ts checks this with EXPLAIN). Callers enable iterative scans.
  */
 export const nearestCurrentRecords = (
-  trx: ScopedTransaction,
+  trx: Tx,
   workspaceId: string,
   embedding: Float32Array,
   limit: number,
@@ -55,7 +60,7 @@ export const nearestCurrentRecords = (
     .orderBy(cosineDistance('r.embedding', embedding))
     .limit(limit);
 
-export function recordMethods(trx: ScopedTransaction, workspaceId: string): RecordMethods {
+export function recordMethods(trx: Tx, workspaceId: string): RecordMethods {
   return {
     // Two queries, merged: the nearest current records (ordered by distance so the
     // HNSW index serves it), and current records sharing an entity with the candidate.

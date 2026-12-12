@@ -1,10 +1,10 @@
 import type { AsOf, ScopedTx } from '@eara/core';
 import type { ExpressionBuilder } from 'kysely';
-import type { DB, Records } from '../generated/db.ts';
-import { toRecord } from '../mappers.ts';
-import type { ScopedTransaction } from '../scope.ts';
-import { matchesText, textRank } from '../text-search.ts';
-import { cosineDistance, cosineSimilarity, enableIterativeScan } from '../vectors.ts';
+import { toRecord } from '../../common/rows.ts';
+import { matchesText, textRank } from '../../common/text-search.ts';
+import { cosineDistance, cosineSimilarity, enableIterativeScan } from '../../common/vectors.ts';
+import type { Tx } from '../../connection/scope.ts';
+import type { DB, Records } from '../../generated/db.ts';
 import { currentRecordsFor, liveRecordsFor } from './record-visibility.ts';
 
 type SearchMethods = Pick<
@@ -90,7 +90,7 @@ const fromThreadTitled = (eb: RecordsExpression, titles: readonly string[]) =>
 
 /** Ordered by distance with `retracted_at IS NULL`, so records_vec_current can serve it. */
 export const nearestRecordsFor = (
-  trx: ScopedTransaction,
+  trx: Tx,
   workspaceId: string,
   embedding: Float32Array,
   asOf: AsOf,
@@ -102,7 +102,7 @@ export const nearestRecordsFor = (
     .limit(limit);
 
 const textMatchingRecordsFor = (
-  trx: ScopedTransaction,
+  trx: Tx,
   workspaceId: string,
   text: string,
   asOf: AsOf,
@@ -114,7 +114,7 @@ const textMatchingRecordsFor = (
     .orderBy('r.id')
     .limit(limit);
 
-export function recordSearchMethods(trx: ScopedTransaction, workspaceId: string): SearchMethods {
+export function recordSearchMethods(trx: Tx, workspaceId: string): SearchMethods {
   return {
     searchRecordsByVector: async ({ embedding, asOf, limit }) => {
       await enableIterativeScan().execute(trx);

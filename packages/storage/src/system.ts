@@ -1,7 +1,9 @@
 import type { SystemStore, SystemTx } from '@eara/core/system-store';
-import type { Database } from './db.ts';
-import { runInSystemScope } from './scope.ts';
-import { pgSystemTx } from './system-tx/index.ts';
+import type { Database } from './connection/db.ts';
+import { runInSystemScope } from './connection/scope.ts';
+import { pgSystemTx } from './system/tx/index.ts';
+
+export { createPgInboundQueue } from './system/inbound-queue.ts';
 
 /**
  * SystemStore over the memory_worker connection. Its own entry point
