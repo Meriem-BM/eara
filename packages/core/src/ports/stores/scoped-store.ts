@@ -7,8 +7,11 @@ import type {
   AsOf,
   EdgeQuery,
   EntityNameQuery,
+  MeetingParticipant,
+  MeetingRecordsQuery,
   PeopleQuery,
   RecordListQuery,
+  RecordWithEmbedding,
   ScoredEpisode,
   ScoredRecord,
   SourceWithEpisode,
@@ -77,6 +80,15 @@ export interface ScopedTx {
   searchEpisodesByVector(query: VectorQuery): Promise<ScoredEpisode[]>;
 
   searchEpisodesByText(query: TextQuery): Promise<Episode[]>;
+
+  /** Current records a meeting is likely to touch, newest (valid_from) first, with embeddings. */
+  loadMeetingRecords(query: MeetingRecordsQuery): Promise<RecordWithEmbedding[]>;
+
+  /**
+   * The person each meeting participant is, in order: email first, then a name only
+   * one person has (display name or a name heard in a meeting); otherwise null.
+   */
+  matchParticipants(participants: readonly MeetingParticipant[]): Promise<(string | null)[]>;
 
   /** The asker's own answer log; the only write an asker's scope may do. */
   insertAnswer(log: AnswerLog): Promise<void>;

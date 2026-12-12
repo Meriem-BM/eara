@@ -24,7 +24,9 @@ export {
   Handle,
   InboundMessage,
 } from './contracts/conversation.ts';
+export type { Findings } from './contracts/find.ts';
 export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
+export type { MeetingContext, MeetingContextInput, MeetingRecord } from './contracts/meeting.ts';
 export { RecordHistory, RecordView, SourceView } from './contracts/records.ts';
 
 // ---- domain --------------------------------------------------------------
@@ -48,7 +50,7 @@ export {
 
 // ---- errors --------------------------------------------------------------
 export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
-
+export type { AddressChecker, AddressCheckInput } from './ports/models/address-checker.ts';
 // ---- ports: models -------------------------------------------------------
 export {
   type Answerer,
@@ -56,6 +58,11 @@ export {
   AnswerOutput,
   RetrievedItem,
 } from './ports/models/answerer.ts';
+export type {
+  Contradiction,
+  ContradictionChecker,
+  ContradictionCheckInput,
+} from './ports/models/contradiction-checker.ts';
 export { EMBEDDING_DIMS, type Embedder } from './ports/models/embedder.ts';
 export {
   ConversationLine,
@@ -65,9 +72,16 @@ export {
   ExtractionOutput,
   type Extractor,
 } from './ports/models/extractor.ts';
+export type {
+  LiveTranscriber,
+  LiveTranscription,
+  Turn,
+  TurnEvent,
+} from './ports/models/live-transcriber.ts';
 export { QueryPlan, type QueryPlanner } from './ports/models/planner.ts';
 export { ResolveInput, ResolveOutput, type Resolver } from './ports/models/resolver.ts';
-
+export type { Speaker, SpeechStream } from './ports/models/speaker.ts';
+export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/voice-answerer.ts';
 // ---- ports: runtime and stores -------------------------------------------
 export type { Clock, Ids } from './ports/runtime.ts';
 export type {
@@ -82,8 +96,11 @@ export type {
   AsOf,
   EdgeQuery,
   EntityNameQuery,
+  MeetingParticipant,
+  MeetingRecordsQuery,
   PeopleQuery,
   RecordListQuery,
+  RecordWithEmbedding,
   ScoredEpisode,
   ScoredRecord,
   SourceWithEpisode,
