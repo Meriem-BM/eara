@@ -1,4 +1,9 @@
-import type { ExtractedRecord, TranscriptInput } from '@eara/core';
+import type {
+  ConversationInput,
+  ConversationParticipant,
+  ExtractedRecord,
+  TranscriptInput,
+} from '@eara/core';
 import { LINA, SARA } from './people.ts';
 
 // Conversations and the records a fake extractor "finds" in them.
@@ -57,3 +62,39 @@ export const meetingAWeekLater = (
   attendees: TranscriptInput['attendees'],
   lines: Array<[speaker: string, text: string]>,
 ) => meeting(externalId, attendees, lines, '2026-11-19T13:00:00Z');
+
+type Person = { name: string; telegram?: string; email?: string };
+
+/** A participant as a channel adapter gives it, with whichever handles are known. */
+export const participant = (person: Person): ConversationParticipant => ({
+  name: person.name,
+  handles: [
+    ...(person.email === undefined
+      ? []
+      : [{ kind: 'email' as const, value: person.email.toLowerCase() }]),
+    ...(person.telegram === undefined
+      ? []
+      : [{ kind: 'telegram' as const, value: person.telegram }]),
+  ],
+});
+
+/** A Telegram chat: each line is [sender, text, minutes after 09:00 on Dec 1]. */
+export function chat(
+  externalId: string,
+  audience: Person[],
+  lines: Array<[sender: Person, text: string, minute: number]>,
+  firstMessage = 1,
+): ConversationInput {
+  return {
+    channel: 'telegram',
+    externalId,
+    title: 'Notes to Eara',
+    audience: audience.map(participant),
+    messages: lines.map(([sender, text, minute], index) => ({
+      externalId: `${externalId}:${firstMessage + index}`,
+      sender: participant(sender),
+      at: new Date(Date.UTC(2026, 11, 1, 9, minute)).toISOString(),
+      text,
+    })),
+  };
+}

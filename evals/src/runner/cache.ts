@@ -28,7 +28,7 @@ export const INGEST_SOURCES = [
   'packages/core/src/ports/models/embedder.ts',
   'packages/core/src/ports/stores/system-store.ts',
   'packages/core/src/ports/stores/system-commands.ts',
-  'packages/storage/src/system-tx',
+  'packages/storage/src/system',
   'packages/llm/src/runtime/structured-call.ts',
   'packages/llm/src/runtime/retry.ts',
   'packages/llm/src/runtime/registry.ts',

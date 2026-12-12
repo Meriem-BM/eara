@@ -1,9 +1,10 @@
-import type { EntityKind, TranscriptInput } from '@eara/core';
+import type { ConversationLine, EntityKind } from '@eara/core';
 import { sha256Hex } from '../../common/hash.ts';
 import type { WriteDeps } from '../../deps.ts';
-import { collectParticipants, nameKey, type Participant } from '../people/collect.ts';
+import type { Batch } from '../batch.ts';
+import { nameKey, type Participant } from '../people/collect.ts';
 import { type CheckedRecord, checkExtraction } from './checks.ts';
-import { chunkTurns, type EpisodeChunk } from './chunk.ts';
+import { chunkLimitsFor, chunkTurns, type EpisodeChunk } from './chunk.ts';
 import { embedAll } from './embed.ts';
 import { buildEmbedText } from './embed-text.ts';
 import { linesOf } from './lines.ts';
@@ -28,7 +29,7 @@ export interface PreparedEntity {
   embedding: Float32Array;
 }
 
-export interface PreparedTranscript {
+export interface PreparedBatch {
   participants: Participant[];
   episodes: PreparedEpisode[];
   records: PreparedRecord[];
@@ -38,17 +39,19 @@ export interface PreparedTranscript {
 type Deps = Pick<WriteDeps, 'embedder' | 'extractor'>;
 
 /** Extract and embed before taking the workspace lock; resolution needs the locked state. */
-export async function prepareTranscript(
+export async function prepareBatch(
   deps: Deps,
-  transcript: TranscriptInput,
-): Promise<PreparedTranscript> {
-  const meetingStart = new Date(transcript.startedAt);
-  const participants = collectParticipants(transcript);
+  batch: Batch,
+  /** The thread's last stored episode, when the batch adds to a thread. */
+  previousEpisode: ConversationLine[],
+): Promise<PreparedBatch> {
+  const batchStart = batch.base;
+  const participants = batch.participants;
   const participantsByKey = new Map(
     participants.map((participant) => [nameKey(participant.name), participant]),
   );
 
-  const chunks = await uniqueChunks(chunkTurns(transcript.turns));
+  const chunks = await uniqueChunks(chunkTurns(batch.turns, chunkLimitsFor(batch.channel)));
   const episodeEmbeddings = await embedAll(
     deps.embedder,
     chunks.map(({ chunk }) => chunk.content),
@@ -56,15 +59,15 @@ export async function prepareTranscript(
 
   const previousChunk = (index: number) => {
     const previous = chunks[index - 1];
-    return previous === undefined ? [] : linesOf(previous.chunk, meetingStart);
+    return previous === undefined ? previousEpisode : linesOf(previous.chunk, batchStart);
   };
   const extractions = await Promise.all(
     chunks.map(({ chunk }, index) =>
       deps.extractor.extract({
-        channel: 'meeting',
-        title: transcript.title,
+        channel: batch.channel,
+        title: batch.title,
         participants: participants.map((participant) => participant.name),
-        episode: linesOf(chunk, meetingStart),
+        episode: linesOf(chunk, batchStart),
         previousEpisode: previousChunk(index),
       }),
     ),
@@ -75,7 +78,7 @@ export async function prepareTranscript(
     if (episode === undefined) return [];
     const { accepted } = checkExtraction(output.records, {
       chunk: episode.chunk,
-      meetingStart,
+      batchStart,
       personIdFor: (name) => (participantsByKey.has(nameKey(name)) ? nameKey(name) : undefined),
     });
     return accepted.map((record) => ({ record, episodeIndex }));
@@ -120,12 +123,19 @@ export async function prepareTranscript(
   };
 }
 
-/** Episodes are unique per (thread, content hash); a repeated chunk adds nothing, so it is skipped. */
+/**
+ * Episodes are unique per (thread, content hash); a repeated chunk adds nothing, so it
+ * is skipped. Messages with ids are hashed with them: "ok" today and "ok" tomorrow are
+ * two messages, while a meeting's repeated chunk is the same words twice.
+ */
 async function uniqueChunks(chunks: EpisodeChunk[]) {
   const seen = new Set<string>();
   const unique: Array<{ chunk: EpisodeChunk; contentHash: string }> = [];
   for (const chunk of chunks) {
-    const contentHash = await sha256Hex(chunk.content);
+    const messageIds = chunk.turns.flatMap((turn) => turn.messageId ?? []);
+    const contentHash = await sha256Hex(
+      messageIds.length === 0 ? chunk.content : `${chunk.content}\n${messageIds.join(',')}`,
+    );
     if (seen.has(contentHash)) continue;
     seen.add(contentHash);
     unique.push({ chunk, contentHash });

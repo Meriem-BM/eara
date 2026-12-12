@@ -1,7 +1,7 @@
 import type { SystemTx } from '@eara/core/system-store';
-import type { WriteDeps } from '../deps.ts';
-import { nameKey } from './people/collect.ts';
-import type { PreparedEntity } from './prepare/prepare.ts';
+import type { WriteDeps } from '../../deps.ts';
+import { nameKey } from '../people/collect.ts';
+import type { PreparedEntity } from '../prepare/prepare.ts';
 
 /** Names that point at the same entity above this similarity are merged into it. */
 const ENTITY_SIMILARITY = 0.85;

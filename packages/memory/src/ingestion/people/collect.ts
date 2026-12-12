@@ -1,10 +1,15 @@
-import type { TranscriptInput } from '@eara/core';
+import type { Handle, TranscriptInput } from '@eara/core';
 
-/** Someone who took part in a meeting, as the transcript names them. */
+/** Someone who took part in a conversation, as the source names them. */
 export interface Participant {
   name: string;
-  /** Normalised (trimmed, lowercased), when the attendee list gave one. */
-  email: string | null;
+  /** Normalised handles (lowercased email, Telegram user id). */
+  handles: Handle[];
+  /**
+   * A meeting's names come from the meeting tool, so a name seen before is a match.
+   * In chats and email anyone can type any name, so only a handle identifies them.
+   */
+  matchByName: boolean;
 }
 
 const normaliseEmail = (email: string): string => email.trim().toLowerCase();
@@ -21,15 +26,23 @@ export function collectParticipants(transcript: TranscriptInput): Participant[] 
   for (const attendee of transcript.attendees) {
     const key = nameKey(attendee.name);
     const existing = byName.get(key);
+    const email = attendee.email === undefined ? null : normaliseEmail(attendee.email);
     byName.set(key, {
       name: existing?.name ?? attendee.name.trim(),
-      email:
-        existing?.email ?? (attendee.email === undefined ? null : normaliseEmail(attendee.email)),
+      handles:
+        existing !== undefined && existing.handles.length > 0
+          ? existing.handles
+          : email === null
+            ? []
+            : [{ kind: 'email', value: email }],
+      matchByName: true,
     });
   }
   for (const turn of transcript.turns) {
     const key = nameKey(turn.speaker);
-    if (!byName.has(key)) byName.set(key, { name: turn.speaker.trim(), email: null });
+    if (!byName.has(key)) {
+      byName.set(key, { name: turn.speaker.trim(), handles: [], matchByName: true });
+    }
   }
   return [...byName.values()];
 }

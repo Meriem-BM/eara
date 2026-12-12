@@ -29,7 +29,7 @@ export interface ExtractionCheck {
 
 export interface ExtractionContext {
   chunk: EpisodeChunk;
-  meetingStart: Date;
+  batchStart: Date;
   /** Person id for a name as written in the transcript; undefined if unknown. */
   personIdFor: (name: string) => string | undefined;
 }
@@ -89,5 +89,5 @@ function checkRecord(
 /** When the quote was said: meeting start + the start of the turn containing it. */
 function quoteTime(context: ExtractionContext, charIndex: number): Date {
   const offsetMs = turnAt(context.chunk, charIndex)?.startMs ?? context.chunk.startMs;
-  return new Date(context.meetingStart.getTime() + offsetMs);
+  return new Date(context.batchStart.getTime() + offsetMs);
 }

@@ -1,6 +1,6 @@
 import type { AnswerInput, AnswerOutput, QueryPlan, RetrievedItem } from '@eara/core';
 import type { ReadDeps } from '@memory/deps.ts';
-import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
+import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { meeting, said } from '../fixtures/conversations.ts';
 import { LINA, OMAR, SARA } from '../fixtures/people.ts';
 import { fakeAnswerer, fakeQueryPlanner, plan } from '../mocks/models.ts';

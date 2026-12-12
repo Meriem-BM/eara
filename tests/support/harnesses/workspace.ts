@@ -1,4 +1,4 @@
-import type { EntityKind, Person } from '@eara/core';
+import type { EntityKind, IdentityKind, Person } from '@eara/core';
 import { createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
 import {
@@ -12,7 +12,7 @@ import {
   toPerson,
   toRecord,
   toThread,
-} from '@storage/mappers.ts';
+} from '@storage/common/rows.ts';
 import { afterAll } from 'vitest';
 import { openDatabases } from '../db.ts';
 
@@ -62,10 +62,15 @@ export async function resetWorkspace(workspaceId: string, members: readonly Seed
     .execute();
 }
 
-export async function addIdentity(workspaceId: string, personId: string, email: string) {
+export async function addIdentity(
+  workspaceId: string,
+  personId: string,
+  value: string,
+  kind: IdentityKind = 'email',
+) {
   await owner
     .insertInto('identities')
-    .values({ workspace_id: workspaceId, person_id: personId, kind: 'email', value: email })
+    .values({ workspace_id: workspaceId, person_id: personId, kind, value })
     .execute();
 }
 

@@ -1,0 +1,52 @@
+import type { ConversationInput, IngestResult, Scope, Thread, TranscriptInput } from '@eara/core';
+import type { SystemTx } from '@eara/core/system-store';
+import { assertMember } from '../common/member.ts';
+import type { WriteDeps } from '../deps.ts';
+import { type Batch, conversationBatch, transcriptBatch } from './batch.ts';
+import { linesOfEpisode } from './prepare/lines.ts';
+import { prepareBatch } from './prepare/prepare.ts';
+import { ingestResult, noOp } from './write/result.ts';
+import { writeBatch } from './write/write-batch.ts';
+
+export const ingestTranscript = (deps: WriteDeps, scope: Scope, transcript: TranscriptInput) =>
+  ingest(deps, scope, transcriptBatch(transcript));
+
+/** Callers send each message once: the channel buffer makes sure of it. */
+export const ingestConversation = (deps: WriteDeps, scope: Scope, input: ConversationInput) =>
+  ingest(deps, scope, conversationBatch(input));
+
+/**
+ * Prepares outside the workspace lock (the model calls are slow), then resolves and
+ * writes atomically under it. A batch added to a thread reads its last episode as
+ * context for the first new one.
+ */
+async function ingest(deps: WriteDeps, scope: Scope, batch: Batch): Promise<IngestResult> {
+  const started = deps.clock.now();
+  await assertMember(deps, scope);
+  const findThread = (tx: SystemTx) => tx.findThreadByExternalId(batch.channel, batch.externalId);
+  const seenWhole = (thread: Thread | null): thread is Thread =>
+    thread !== null && batch.arrives === 'whole';
+
+  const before = await deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
+    const thread = await findThread(tx);
+    const last =
+      thread === null || batch.arrives === 'whole' ? null : await tx.findLastEpisode(thread.id);
+    return { thread, context: last === null ? [] : linesOfEpisode(last) };
+  });
+  if (seenWhole(before.thread)) return noOp(deps, before.thread.id, started);
+  const prepared = await prepareBatch(deps, batch, before.context);
+
+  return deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
+    await tx.lockWorkspaceForWrite();
+    // Another ingest of the same thread may have committed while the models ran.
+    const thread = await findThread(tx);
+    if (seenWhole(thread)) return noOp(deps, thread.id, started);
+    const written = await writeBatch(tx, deps, {
+      batch,
+      prepared,
+      existing: thread,
+      broughtBy: batch.arrives === 'in-parts' ? scope.personId : null,
+    });
+    return ingestResult(deps, started, written.threadId, prepared.episodes.length, written.records);
+  });
+}

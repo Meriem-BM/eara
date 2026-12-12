@@ -1,5 +1,5 @@
 import { EaraError } from '@eara/core';
-import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
+import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { launchDecision, launchMeeting, meeting, said } from '@support/fixtures/conversations.ts';
 import { SARA } from '@support/fixtures/people.ts';
 import { addContacts, addEntity } from '@support/harnesses/workspace.ts';

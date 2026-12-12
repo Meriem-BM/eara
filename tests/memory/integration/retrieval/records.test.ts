@@ -1,4 +1,4 @@
-import { ingestTranscript } from '@memory/ingestion/ingest-transcript.ts';
+import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { listRecords, recordHistory } from '@memory/retrieval/records.ts';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import { LINA, SARA } from '@support/fixtures/people.ts';
