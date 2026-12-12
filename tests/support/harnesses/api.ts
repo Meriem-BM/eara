@@ -9,7 +9,12 @@ import type {
   TranscriptInput,
 } from '@eara/core';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
-import { createPgMemberDirectory, createPgScopedStore, pingDatabase } from '@eara/storage';
+import {
+  createPgConnectionDirectory,
+  createPgMemberDirectory,
+  createPgScopedStore,
+  pingDatabase,
+} from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
 import { expect } from 'vitest';
 import { z } from 'zod';
@@ -54,6 +59,21 @@ export const models = {
   },
 };
 
+/** Channel settings for tests, and the Telegram replies the app would have sent. */
+const sent: Array<{ chatId: string; text: string }> = [];
+const later: Array<Promise<void>> = [];
+export const channels = {
+  inboundSecret: 'inbound-secret-for-tests',
+  telegramSecret: 'telegram-secret-for-tests',
+  linkSecret: 'link-secret-for-tests-at-least-32-chars',
+  botUsername: 'EaraTestBot',
+  sent,
+  /** Waits for the work the app left for after its response (Telegram replies). */
+  settle: async () => {
+    await Promise.all(later.splice(0));
+  },
+};
+
 let idsStart = 0x5000_0;
 
 export function app() {
@@ -86,6 +106,28 @@ export function app() {
       clock,
       ids,
     }),
+    channels: {
+      connections: createPgConnectionDirectory(appDb),
+      linkSecret: channels.linkSecret,
+      clock,
+      runLater: (task) => {
+        later.push(task());
+      },
+      telegram: {
+        botUsername: channels.botUsername,
+        webhookSecret: channels.telegramSecret,
+        client: {
+          sendMessage: async (chatId, text) => {
+            sent.push({ chatId, text });
+          },
+        },
+      },
+      email: {
+        domain: 'in.eara.test',
+        inboundSecret: channels.inboundSecret,
+        authservId: 'mx.eara.test',
+      },
+    },
   });
 }
 export type Api = ReturnType<typeof app>;
@@ -120,6 +162,7 @@ export async function removeWorkspace() {
 export async function seedWorkspace() {
   await removeWorkspace();
   models.reset();
+  sent.length = 0;
   await admin
     .insertInto('users')
     .values([

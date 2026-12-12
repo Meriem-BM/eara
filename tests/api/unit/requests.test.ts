@@ -12,10 +12,15 @@ const workspaceId = '00000000-0000-4000-8000-0000000000a0';
 const sara = '00000000-0000-4000-8000-0000000000a1';
 const SARA_EMAIL = 'sara@example.test';
 
+const unreached = async (): Promise<never> => {
+  throw new Error('not reached by these tests');
+};
 const noThreads: MemoryWriter = {
-  ingestTranscript: async () => {
-    throw new Error('not reached by these tests');
-  },
+  ingestTranscript: unreached,
+  ingestConversation: unreached,
+  linkChannel: unreached,
+  bufferMessage: unreached,
+  drainThread: unreached,
   deleteThread: async () => {
     throw new EaraError('not_found', 'Thread not found');
   },
@@ -30,6 +35,7 @@ function testApp() {
     }),
     write: noThreads,
     read: null,
+    channels: null,
   });
 }
 

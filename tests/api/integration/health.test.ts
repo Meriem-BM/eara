@@ -16,6 +16,7 @@ describe('GET /health against Postgres', () => {
       auth: testAuth(),
       write: null,
       read: null,
+      channels: null,
     });
     const response = await app.request('/health');
     expect(response.status).toBe(200);
@@ -31,6 +32,7 @@ describe('GET /health against Postgres', () => {
       auth: testAuth(),
       write: null,
       read: null,
+      channels: null,
     });
     const response = await app.request('/health');
     expect(response.status).toBe(503);
