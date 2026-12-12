@@ -4,7 +4,7 @@ import { MemoryRecord } from '../../domain/memory/records.ts';
 import { ExtractedRecord } from './extractor.ts';
 
 // A new record against what memory already holds.
-// `version` (e.g. "extract@v1/<model>") is saved on what the adapter produces, so
+// `version` (e.g. "extract@v1-3fa9c2/<model>", the hash taken from the prompt text) is saved on what the adapter produces, so
 // old output can be traced and re-run.
 
 export const ResolveInput = z.object({

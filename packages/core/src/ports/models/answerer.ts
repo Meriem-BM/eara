@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // The retrieved items turned into a short answer with citations.
-// `version` (e.g. "extract@v1/<model>") is saved on what the adapter produces, so
+// `version` (e.g. "extract@v1-3fa9c2/<model>", the hash taken from the prompt text) is saved on what the adapter produces, so
 // old output can be traced and re-run.
 
 export const RetrievedItem = z.object({
@@ -15,6 +15,8 @@ export const AnswerInput = z.object({
   question: z.string().min(1),
   askerName: z.string().min(1),
   today: z.date(),
+  /** Set when the question asks how things stood at a past date. */
+  asOf: z.date().optional(),
   items: z.array(RetrievedItem),
 });
 export type AnswerInput = z.infer<typeof AnswerInput>;

@@ -32,7 +32,7 @@ export async function ask(
   if (embedding === undefined) throw new Error('embedder returned no vector');
 
   const retrieval = await deps.scopedStore.withScope(scope, (tx) =>
-    retrieve(tx, plan, window, embedding),
+    retrieve(tx, plan, window, embedding, scope.personId),
   );
   const items = buildItems(retrieval);
   // Nothing visible to go on: abstain without asking a model to make something up.
@@ -43,6 +43,7 @@ export async function ask(
           question: input.question,
           askerName: asker.displayName,
           today: started,
+          ...(window.asOf === null ? {} : { asOf: window.asOf }),
           items,
         });
   const checked = checkAnswer(output, items, retrieval);

@@ -223,11 +223,11 @@ Workers between sources: rebuild `state_snapshots` per subject and audience (a s
 
 Status: **Built** as `ask(scope, { question, asOf? }) → Answer`. In the agent loop (§9) this becomes the `search_memory` tool plus the receipts check.
 
-1. **Plan.** `{ searchText, entities[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`.
+1. **Plan.** `{ searchText, entities[], people[], conversations[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`. `people` are the names the question is about, `me` for the asker; `conversations` are title words of a meeting, email thread or chat it names ("the kickoff").
 2. **Record search** in the asker's scope (RLS filters):
    - Default: current records (`valid_to IS NULL AND retracted_at IS NULL`).
    - With `asOf`: `valid_from ≤ asOf < coalesce(valid_to, ∞)`, `recorded_at ≤ asOf`, not retracted before `asOf`.
-   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities; keep 12.
+   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities, said or held by planned people, from planned conversations, of planned kinds or in the planned period; keep 12.
 3. **Edge walk.** Up to 2 hops over `supersedes`, `contradicts`, `refines`, `fulfills`; with `wantsHistory`, the previous 3 versions of each chain.
 4. **Episode fallback.** Fewer than 3 relevant records, or a wording question ("what exactly did X say") → search episodes the same way (top 8).
 5. **Answer.** The answerer gets the question, the asker's name, today's date and the retrieved items with ids, and returns `{ answer, abstained, citations: [{ id, quote }] }`. Short (1–3 sentences), plain words, dates and names; says what changed when there's history; mentions unresolved contradictions; never uses an item it wasn't given.
@@ -436,7 +436,7 @@ A fake 6-person product team: Sara (PM, lead), Omar (engineer), Lina (designer),
 
 ### 14.2 Questions
 
-About 25, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, abstain }, tags }`, every tag at least 3 times: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided.
+About 30, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided.
 
 ### 14.3 Metrics and targets
 
@@ -447,8 +447,16 @@ About 25, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, cite
 | Citation precision | Cited threads ⊆ expected threads | ≥ 90% |
 | Abstention accuracy | Abstains exactly when expected | ≥ 90% |
 | Extraction recall | Hand-labeled records per meeting found | ≥ 80% |
+| Completeness | Judge: every key fact of the reference is in the answer | report until baselined |
+| Faithfulness | Judge: share of the answer's claims backed by what was shown | report until baselined |
+| Relevance | Judge: the answer addresses the question asked | report until baselined |
+| Citation support | Judge: each cited item backs the claim it is cited for | report until baselined |
+| Hit@K, Recall@K, Precision@K (K = 1, 3, 5, 10), MRR | Code: records shown, in rank order, against the records that express the question's evidence labels | report until baselined |
+| Evidence in context | Code: evidence labels with a record or source episode anywhere in what was shown | report until baselined |
 | Latency | `/ask` p50 / p95 | report |
 | Cost | $ per ingested meeting hour, $ per answer | report |
+
+Which records express each label is judged once per ingest and cached, so the ranking metrics are code and don't move between runs. The judge gets one call per answered question and sees what the answer model saw. To check the judge itself, `pnpm evals:review <results file>` writes up to 30 answers for a person to grade, and `pnpm evals:agreement <review file>` shows where the judge and the person disagree; a dimension with less than about 85% agreement gets a new rubric version.
 
 The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. Later: LongMemEval and LoCoMo to show we're competitive, multi-party benchmarks (GroupMemBench, EverMemBench) where we can lead, and a design-partner set with known answers, which matters most.
 

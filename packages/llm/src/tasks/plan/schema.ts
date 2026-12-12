@@ -5,6 +5,8 @@ import { z } from 'zod';
 export const PlanWire = z.object({
   searchText: z.string(),
   entities: z.array(z.string()),
+  people: z.array(z.string()),
+  conversations: z.array(z.string()),
   kinds: z.array(RecordKind),
   timeRef: z.object({
     asOf: z.string().nullable(),
@@ -17,6 +19,9 @@ export const PlanWire = z.object({
 export type PlanWire = z.infer<typeof PlanWire>;
 
 const IsoDateTime = QueryPlan.shape.timeRef.shape.from;
+
+const nonEmpty = (names: readonly string[]) =>
+  names.map((name) => name.trim()).filter((name) => name !== '');
 
 /**
  * A plan is only a search aid, so a bad part is dropped instead of failing the
@@ -31,7 +36,9 @@ export function toQueryPlan(wire: PlanWire, question: string): QueryPlan {
   }
   return QueryPlan.parse({
     searchText: wire.searchText.trim() === '' ? question : wire.searchText,
-    entities: wire.entities.map((name) => name.trim()).filter((name) => name !== ''),
+    entities: nonEmpty(wire.entities),
+    people: nonEmpty(wire.people),
+    conversations: nonEmpty(wire.conversations),
     kinds: wire.kinds,
     timeRef,
     wantsHistory: wire.wantsHistory,

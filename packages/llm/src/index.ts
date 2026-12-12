@@ -17,8 +17,10 @@ export type {
   AnswerGrade,
   AnswerToGrade,
   Judge,
+  LabelMatch,
   LabelToMatch,
   RecordToMatch,
+  Verdict,
 } from './tasks/judge/judge.ts';
 
 /** Prompt versions in use. Changing a prompt's meaning = a new file and a bump here. */
@@ -69,7 +71,11 @@ export async function createModels(
   };
 }
 
-/** The eval judge (MODEL_JUDGE, or MODEL_ANSWER when unset). Not part of the product. */
+/**
+ * The eval judge (MODEL_JUDGE, or MODEL_ANSWER when unset). Not part of the product.
+ * MODEL_JUDGE_RECALL, when set, matches labels to records: that runs once per ingest
+ * and is cached, so a stronger model there costs little.
+ */
 export async function createEvalJudge(
   env: LlmEnv,
   log: ModelCallLogger = logModelCallToConsole,
@@ -79,13 +85,19 @@ export async function createEvalJudge(
     loadPrompt('judge-answer', JUDGE_PROMPT_VERSION),
     loadPrompt('judge-recall', JUDGE_PROMPT_VERSION),
   ]);
+  const registry = createModelRegistry(env);
+  const recallRef = env.MODEL_JUDGE_RECALL;
   return createJudge({
-    model: createModelRegistry(env).languageModel(modelRef),
+    model: registry.languageModel(modelRef),
     modelRef,
+    ...(recallRef === undefined
+      ? {}
+      : { match: { model: registry.languageModel(recallRef), modelRef: recallRef } }),
     gradePrompt,
     matchPrompt,
     promptVersion: JUDGE_PROMPT_VERSION,
     timeoutMs: env.LLM_TIMEOUT_MS,
     telemetry: { log, prices: MODEL_PRICES },
+    ...(env.JUDGE_TEMPERATURE === undefined ? {} : { temperature: env.JUDGE_TEMPERATURE }),
   });
 }

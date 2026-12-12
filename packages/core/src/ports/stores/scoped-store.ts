@@ -7,11 +7,13 @@ import type {
   AsOf,
   EdgeQuery,
   EntityNameQuery,
+  PeopleQuery,
   RecordListQuery,
   ScoredEpisode,
   ScoredRecord,
   SourceWithEpisode,
   TextQuery,
+  ThreadTitleQuery,
   VectorQuery,
 } from './scoped-queries.ts';
 
@@ -46,6 +48,12 @@ export interface ScopedTx {
 
   /** Records linked to an entity with one of these names, newest (valid_from) first. */
   findRecordsByEntityNames(query: EntityNameQuery): Promise<MemoryRecord[]>;
+
+  /** Records said or held by these people, newest (valid_from) first. */
+  findRecordsByPeople(query: PeopleQuery): Promise<MemoryRecord[]>;
+
+  /** Records from threads whose title contains one of these, newest (valid_from) first. */
+  findRecordsByThreadTitles(query: ThreadTitleQuery): Promise<MemoryRecord[]>;
 
   /** Visible, non-retracted records by id; any version, but none recorded after `asOf`. */
   getRecords(recordIds: readonly string[], asOf: AsOf): Promise<MemoryRecord[]>;

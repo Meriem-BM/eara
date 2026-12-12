@@ -15,6 +15,8 @@ export interface StructuredCall<S extends z.ZodType> extends RetryOptions {
   /** The model-facing schema (an object, every field required). */
   schema: S;
   telemetry: Telemetry;
+  /** Left to the provider's default when unset. */
+  temperature?: number;
 }
 
 /** The one place a language model is called. Output is schema-checked by the SDK and again here. */
@@ -30,6 +32,7 @@ export async function callStructured<S extends z.ZodType>(
         system: call.system,
         prompt: call.userMessage,
         output: Output.object({ schema: call.schema, name: call.task }),
+        ...(call.temperature === undefined ? {} : { temperature: call.temperature }),
         maxRetries: 0,
         abortSignal,
       }),

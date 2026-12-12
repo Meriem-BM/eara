@@ -9,7 +9,12 @@ import { currentRecordsFor, liveRecordsFor } from './record-visibility.ts';
 
 type SearchMethods = Pick<
   ScopedTx,
-  'searchRecordsByVector' | 'searchRecordsByText' | 'findRecordsByEntityNames' | 'listRecords'
+  | 'searchRecordsByVector'
+  | 'searchRecordsByText'
+  | 'findRecordsByEntityNames'
+  | 'findRecordsByPeople'
+  | 'findRecordsByThreadTitles'
+  | 'listRecords'
 >;
 
 type RecordsExpression = ExpressionBuilder<DB & { r: Records }, 'r'>;
@@ -37,6 +42,51 @@ const mentionsEntityNamed = (eb: RecordsExpression, names: readonly string[]) =>
       ),
   );
 };
+
+/** A LIKE pattern that matches `text` literally: its own % and _ are not wildcards. */
+const literal = (text: string) => text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`);
+
+/** Said or held by one of these people, or by someone whose name is (or starts with) one of these names. */
+const byPeople = (
+  eb: RecordsExpression,
+  names: readonly string[],
+  personIds: readonly string[],
+) => {
+  const named = eb
+    .selectFrom('people as p')
+    .select('p.id')
+    .where((inner) =>
+      inner.or(
+        names.flatMap((name) => [
+          inner(inner.fn('lower', ['p.display_name']), '=', name.toLowerCase()),
+          inner(inner.fn('lower', ['p.display_name']), 'like', `${literal(name)} %`),
+        ]),
+      ),
+    );
+  const people = (column: 'r.asserted_by' | 'r.held_by') =>
+    personIds.length === 0
+      ? eb(column, 'in', named)
+      : eb.or([eb(column, 'in', named), eb(column, 'in', personIds)]);
+  return eb.or([people('r.asserted_by'), people('r.held_by')]);
+};
+
+/** From a thread whose title contains one of these phrases. */
+const fromThreadTitled = (eb: RecordsExpression, titles: readonly string[]) =>
+  eb.exists(
+    eb
+      .selectFrom('record_sources as rs')
+      .innerJoin('episodes as e', 'e.id', 'rs.episode_id')
+      .innerJoin('threads as t', 't.id', 'e.thread_id')
+      .select('rs.record_id')
+      .whereRef('rs.record_id', '=', 'r.id')
+      .where((inner) =>
+        inner.or(
+          titles.map((title) =>
+            inner(inner.fn('lower', ['t.title']), 'like', `%${literal(title)}%`),
+          ),
+        ),
+      ),
+  );
 
 /** Ordered by distance with `retracted_at IS NULL`, so records_vec_current can serve it. */
 export const nearestRecordsFor = (
@@ -84,6 +134,32 @@ export function recordSearchMethods(trx: ScopedTransaction, workspaceId: string)
       if (names.length === 0) return [];
       const rows = await currentRecordsFor(trx, workspaceId, asOf)
         .where((eb) => mentionsEntityNamed(eb, names))
+        .orderBy('r.valid_from', 'desc')
+        .orderBy('r.recorded_at', 'desc')
+        .orderBy('r.id')
+        .limit(limit)
+        .execute();
+      return rows.map(toRecord);
+    },
+
+    findRecordsByPeople: async ({ names, personIds, asOf, limit }) => {
+      const usable = names.map((name) => name.trim()).filter((name) => name !== '');
+      if (usable.length === 0 && personIds.length === 0) return [];
+      const rows = await currentRecordsFor(trx, workspaceId, asOf)
+        .where((eb) => byPeople(eb, usable, personIds))
+        .orderBy('r.valid_from', 'desc')
+        .orderBy('r.recorded_at', 'desc')
+        .orderBy('r.id')
+        .limit(limit)
+        .execute();
+      return rows.map(toRecord);
+    },
+
+    findRecordsByThreadTitles: async ({ titles, asOf, limit }) => {
+      const usable = titles.map((title) => title.trim()).filter((title) => title !== '');
+      if (usable.length === 0) return [];
+      const rows = await currentRecordsFor(trx, workspaceId, asOf)
+        .where((eb) => fromThreadTitled(eb, usable))
         .orderBy('r.valid_from', 'desc')
         .orderBy('r.recorded_at', 'desc')
         .orderBy('r.id')

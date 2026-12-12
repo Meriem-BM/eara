@@ -2,6 +2,7 @@ import type { QueryPlanner } from '@eara/core';
 import type { LanguageModel } from 'ai';
 import { callStructured } from '../../runtime/structured-call.ts';
 import type { Telemetry } from '../../runtime/telemetry.ts';
+import { taskVersion } from '../../runtime/version.ts';
 import { PlanWire, toQueryPlan } from './schema.ts';
 
 export interface PlannerOptions {
@@ -15,7 +16,7 @@ export interface PlannerOptions {
 
 export function createPlanner(options: PlannerOptions): QueryPlanner {
   return {
-    version: `plan@v${options.promptVersion}/${options.modelRef}`,
+    version: taskVersion('plan', options.promptVersion, options.prompt, options.modelRef),
     plan: async (question, now) => {
       const wire = await callStructured({
         task: 'plan',

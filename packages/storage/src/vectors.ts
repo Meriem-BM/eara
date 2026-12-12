@@ -4,7 +4,7 @@ import { toSql } from 'pgvector/kysely';
 /** A halfvec(768) parameter. The explicit cast lets Postgres pick the halfvec operators and indexes. */
 export const halfvec = (vector: Float32Array) => sql<string>`${toSql(Array.from(vector))}::halfvec`;
 
-/** Cosine similarity (1 - cosine distance), matching the in-memory fake. */
+/** Cosine similarity: 1 - cosine distance. */
 export const cosineSimilarity = (column: string, vector: Float32Array) =>
   sql<number>`1 - (${sql.ref(column)} <=> ${halfvec(vector)})`;
 

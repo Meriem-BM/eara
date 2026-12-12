@@ -6,6 +6,7 @@ import { type CheckedRecord, checkExtraction } from './checks.ts';
 import { chunkTurns, type EpisodeChunk } from './chunk.ts';
 import { embedAll } from './embed.ts';
 import { buildEmbedText } from './embed-text.ts';
+import { linesOf } from './lines.ts';
 
 export interface PreparedEpisode {
   chunk: EpisodeChunk;
@@ -53,14 +54,18 @@ export async function prepareTranscript(
     chunks.map(({ chunk }) => chunk.content),
   );
 
+  const previousChunk = (index: number) => {
+    const previous = chunks[index - 1];
+    return previous === undefined ? [] : linesOf(previous.chunk, meetingStart);
+  };
   const extractions = await Promise.all(
     chunks.map(({ chunk }, index) =>
       deps.extractor.extract({
-        episodeText: chunk.content,
-        previousEpisodeText: chunks[index - 1]?.chunk.content ?? null,
-        meetingTitle: transcript.title,
-        meetingDate: meetingStart,
-        attendees: participants.map((participant) => participant.name),
+        channel: 'meeting',
+        title: transcript.title,
+        participants: participants.map((participant) => participant.name),
+        episode: linesOf(chunk, meetingStart),
+        previousEpisode: previousChunk(index),
       }),
     ),
   );

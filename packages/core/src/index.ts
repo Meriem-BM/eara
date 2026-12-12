@@ -5,8 +5,8 @@
 //   ports/      interfaces adapters implement (storage, llm, runtime), each with its own types
 //
 // The system store is deliberately not exported here: import it from
-// '@eara/core/system-store' (only the memory write path may). Fakes for tests are in
-// '@eara/core/testing'.
+// '@eara/core/system-store' (only the memory write path may). Fakes for tests live in
+// tests/support/mocks, outside every package.
 
 // ---- contracts -----------------------------------------------------------
 export {
@@ -50,6 +50,7 @@ export {
 } from './ports/models/answerer.ts';
 export { EMBEDDING_DIMS, type Embedder } from './ports/models/embedder.ts';
 export {
+  ConversationLine,
   ExtractedEntity,
   ExtractedRecord,
   ExtractionInput,
@@ -67,11 +68,13 @@ export type {
   AsOf,
   EdgeQuery,
   EntityNameQuery,
+  PeopleQuery,
   RecordListQuery,
   ScoredEpisode,
   ScoredRecord,
   SourceWithEpisode,
   TextQuery,
+  ThreadTitleQuery,
   VectorQuery,
 } from './ports/stores/scoped-queries.ts';
 export type { ScopedStore, ScopedTx } from './ports/stores/scoped-store.ts';
