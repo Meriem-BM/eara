@@ -13,6 +13,8 @@
       "@memory/*": ["../packages/memory/src/*"],
       "@storage/*": ["../packages/storage/src/*"],
       "@llm/*": ["../packages/llm/src/*"],
+      "@channels/*": ["../packages/channels/src/*"],
+      "@worker/*": ["../apps/worker/src/*"],
       "@api/*": ["../apps/api/src/*"],
       "@evals/*": ["../evals/src/*"],
       "@db/*": ["../db/*"],
