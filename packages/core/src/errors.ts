@@ -6,6 +6,8 @@ export const ERROR_CODES = [
   'forbidden',
   'conflict',
   'model_output_invalid',
+  /** A channel (Telegram, email) could not be reached or refused what we sent. */
+  'channel_unavailable',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

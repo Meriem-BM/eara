@@ -16,6 +16,14 @@ export {
   Citation,
   CitationSource,
 } from './contracts/ask.ts';
+export {
+  ConversationChannel,
+  ConversationInput,
+  ConversationMessage,
+  ConversationParticipant,
+  Handle,
+  InboundMessage,
+} from './contracts/conversation.ts';
 export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
 export { RecordHistory, RecordView, SourceView } from './contracts/records.ts';
 
@@ -62,6 +70,12 @@ export { ResolveInput, ResolveOutput, type Resolver } from './ports/models/resol
 
 // ---- ports: runtime and stores -------------------------------------------
 export type { Clock, Ids } from './ports/runtime.ts';
+export type {
+  Connection,
+  ConnectionDirectory,
+  InboundQueue,
+  ReadyThread,
+} from './ports/stores/connections.ts';
 export type { MemberDirectory } from './ports/stores/members.ts';
 export type {
   AnswerLog,
@@ -81,12 +95,17 @@ export type { ScopedStore, ScopedTx } from './ports/stores/scoped-store.ts';
 export type {
   CandidateQuery,
   EntityMatch,
+  InboundOutcome,
+  InboundRow,
+  NewConnection,
   NewContact,
   NewDoneVersion,
   NewEdge,
   NewEntity,
   NewEpisode,
   NewIdentity,
+  NewInboundRow,
+  NewPersonIdentity,
   NewRecord,
   NewRecordSource,
   NewThread,
