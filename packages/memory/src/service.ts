@@ -4,8 +4,12 @@ import type {
   AskInput,
   Connection,
   ConversationInput,
+  Findings,
   InboundMessage,
   IngestResult,
+  MeetingContext,
+  MeetingContextInput,
+  MeetingParticipant,
   ReadyThread,
   RecordHistory,
   RecordView,
@@ -19,6 +23,8 @@ import { drainThread } from './ingestion/inbox/drain.ts';
 import { type LinkRequest, linkChannel } from './ingestion/inbox/link.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
 import { ask } from './retrieval/ask.ts';
+import { find } from './retrieval/find.ts';
+import { meetingContext } from './retrieval/meeting-context.ts';
 import { listRecords, type RecordListFilter, recordHistory } from './retrieval/records.ts';
 
 /** Remembering and forgetting conversations. */
@@ -38,8 +44,17 @@ export interface MemoryWriter {
 /** The reader has no system store, so every operation respects the asker's scope. */
 export interface MemoryReader {
   ask(scope: Scope, input: AskInput, surface: AnswerSurface): Promise<Answer>;
+  /** What ask would answer from, without writing the answer: for live voice. */
+  find(scope: Scope, input: AskInput): Promise<Findings>;
   listRecords(scope: Scope, filter: RecordListFilter): Promise<RecordView[]>;
   recordHistory(scope: Scope, recordId: string): Promise<RecordHistory>;
+  /** What a live meeting keeps at hand, read once when the bot joins (use a room scope). */
+  meetingContext(scope: Scope, input: MeetingContextInput): Promise<MeetingContext>;
+  /** Who each participant is (null when unknown or ambiguous), in the joiner's scope. */
+  matchParticipants(
+    scope: Scope,
+    participants: readonly MeetingParticipant[],
+  ): Promise<(string | null)[]>;
 }
 
 export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
@@ -56,7 +71,11 @@ export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
 export function createMemoryReader(deps: ReadDeps): MemoryReader {
   return {
     ask: (scope, input, surface) => ask(deps, scope, input, surface),
+    find: (scope, input) => find(deps, scope, input),
     listRecords: (scope, filter) => listRecords(deps, scope, filter),
     recordHistory: (scope, recordId) => recordHistory(deps, scope, recordId),
+    meetingContext: (scope, input) => meetingContext(deps, scope, input),
+    matchParticipants: (scope, participants) =>
+      deps.scopedStore.withScope(scope, (tx) => tx.matchParticipants(participants)),
   };
 }
