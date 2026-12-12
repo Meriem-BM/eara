@@ -14,10 +14,15 @@ export type Tx = Transaction<DB>;
 export function runInScope<T>(db: Database, scope: Scope, fn: (trx: Tx) => Promise<T>): Promise<T> {
   return db.transaction().execute(async (trx) => {
     await sql`SELECT set_config('app.workspace_id', ${scope.workspaceId}, true),
-                     set_config('app.person_id', ${scope.personId}, true)`.execute(trx);
+                     set_config('app.person_id', ${scope.personId}, true),
+                     set_config('app.listener_ids', ${listenerSetting(scope)}, true)`.execute(trx);
     return fn(trx);
   });
 }
+
+/** Postgres array text, or '' for none (which app_listener_ids() reads as null). */
+const listenerSetting = (scope: Scope): string =>
+  scope.listenerIds === undefined ? '' : `{${scope.listenerIds.join(',')}}`;
 
 /**
  * Same, for the memory_worker connection: one workspace, no person. The worker's

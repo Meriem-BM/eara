@@ -10,6 +10,20 @@ export {
   parseInboundEmail,
 } from './email/parse.ts';
 export { emailToInbound } from './email/to-inbound.ts';
+export { createRecallClient, type NewBot, type RecallClient } from './recall/client.ts';
+export { botIdOf, parseRecallEvent, type RoomEvent } from './recall/events.ts';
+export {
+  type MeetingSession,
+  signMeetingSession,
+  verifyMeetingSession,
+} from './recall/session.ts';
+export { type MeetingMeta, RecallTranscript, toTranscriptInput } from './recall/transcript.ts';
+export {
+  MeetingMetadata,
+  transcriptReady,
+  verifyRecallWebhook,
+  type WebhookHeaders,
+} from './recall/webhook.ts';
 export {
   createTelegramBot,
   formatAnswer,

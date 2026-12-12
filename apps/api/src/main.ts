@@ -1,4 +1,4 @@
-import { createTelegramClient } from '@eara/channels';
+import { createRecallClient, createTelegramClient } from '@eara/channels';
 import { isEaraError } from '@eara/core';
 import { createModels, readLlmEnv } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
@@ -68,6 +68,27 @@ const channels =
               },
       };
 
+const meetings =
+  env.RECALL_API_KEY === undefined ||
+  env.RECALL_REGION === undefined ||
+  env.RECALL_WEBHOOK_SECRET === undefined ||
+  env.VOICE_PAGE_URL === undefined ||
+  env.VOICE_REALTIME_URL === undefined ||
+  env.VOICE_SESSION_SECRET === undefined
+    ? null
+    : {
+        recall: createRecallClient({
+          apiKey: env.RECALL_API_KEY,
+          region: env.RECALL_REGION,
+          fetch,
+        }),
+        webhookSecret: env.RECALL_WEBHOOK_SECRET,
+        sessionSecret: env.VOICE_SESSION_SECRET,
+        voice: { pageUrl: env.VOICE_PAGE_URL, realtimeUrl: env.VOICE_REALTIME_URL },
+        clock,
+        runLater,
+      };
+
 const app = createApp({
   pingDatabase: () => pingDatabase(db),
   auth: {
@@ -96,6 +117,7 @@ const app = createApp({
     ids,
   }),
   channels,
+  meetings,
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

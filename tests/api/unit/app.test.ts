@@ -11,6 +11,7 @@ describe('GET /health', () => {
       write: null,
       read: null,
       channels: null,
+      meetings: null,
     });
     const response = await app.request('/health');
     expect(response.status).toBe(200);
@@ -26,6 +27,7 @@ describe('GET /health', () => {
       write: null,
       read: null,
       channels: null,
+      meetings: null,
     });
     const response = await app.request('/health');
     expect(response.status).toBe(503);
@@ -41,6 +43,7 @@ describe('error mapping', () => {
       write: null,
       read: null,
       channels: null,
+      meetings: null,
     });
     app.get('/typed', () => {
       throw new EaraError('not_found', 'Thread not found');

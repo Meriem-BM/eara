@@ -2,6 +2,8 @@ import type { Scope, ScopedTx } from '@eara/core';
 import { PERSON_COLUMNS, THREAD_COLUMNS, toPerson, toThread } from '../../common/rows.ts';
 import type { Tx } from '../../connection/scope.ts';
 import { episodeMethods } from './episodes.ts';
+import { meetingMethods } from './meeting-context.ts';
+import { participantMethods } from './participants.ts';
 import { recordGraphMethods } from './record-graph.ts';
 import { recordSearchMethods } from './record-search.ts';
 
@@ -18,6 +20,8 @@ export function pgScopedTx(trx: Tx, scope: Scope): ScopedTx {
     ...recordSearchMethods(trx, workspaceId),
     ...recordGraphMethods(trx, workspaceId),
     ...episodeMethods(trx, workspaceId),
+    ...meetingMethods(trx, workspaceId),
+    ...participantMethods(trx, workspaceId),
 
     findPerson: async (personId) => {
       const row = await people().where('id', '=', personId).executeTakeFirst();

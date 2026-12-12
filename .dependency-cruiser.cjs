@@ -88,7 +88,8 @@ module.exports = {
       name: 'llm-no-db-drivers',
       severity: 'error',
       from: { path: LLM },
-      to: npmExcept('ai', '@ai-sdk/[^/]+', 'zod'),
+      // ws: Deepgram's live speech (Flux, Aura-2) has no AI SDK provider; ws is its transport.
+      to: npmExcept('ai', '@ai-sdk/[^/]+', 'zod', 'ws'),
     },
 
     // ---- channels: core, and the parsers adapters need -----------------------

@@ -1,0 +1,116 @@
+import { createRecallClient } from '@channels/recall/client.ts';
+import { parseRecallEvent, toTranscriptInput } from '@eara/channels';
+import { describe, expect, it } from 'vitest';
+
+const participant = {
+  id: 7,
+  name: 'Sara Lindqvist',
+  is_host: true,
+  platform: 'google_meet',
+  email: null,
+};
+const words = (...items: Array<[string, number, number]>) =>
+  items.map(([text, start, end]) => ({
+    text,
+    start_timestamp: { relative: start },
+    end_timestamp: { relative: end },
+  }));
+const event = (name: string, data: Record<string, unknown>) => ({
+  event: name,
+  data: { data, bot: { id: 'bot-1', metadata: {} } },
+});
+
+describe('parseRecallEvent', () => {
+  it('reads a finished line with its speaker', () => {
+    const line = event('transcript.data', {
+      participant,
+      words: words(['Eara,', 12.5, 12.9], ['what', 13, 13.2], ['changed?', 13.3, 13.8]),
+    });
+    expect(parseRecallEvent(line)).toEqual({
+      kind: 'line',
+      participantId: '7',
+      speaker: 'Sara Lindqvist',
+      text: 'Eara, what changed?',
+      startSeconds: 12.5,
+      final: true,
+    });
+  });
+
+  it('reads when someone starts speaking', () => {
+    const speech = event('participant_events.speech_on', {
+      participant,
+      timestamp: { absolute: '2026-12-12T10:00:05Z', relative: 5 },
+      data: null,
+    });
+    expect(parseRecallEvent(speech)).toEqual({
+      kind: 'speech',
+      participantId: '7',
+      speaking: true,
+      at: new Date('2026-12-12T10:00:05Z'),
+    });
+  });
+
+  it('ignores events it has no use for', () => {
+    expect(parseRecallEvent(event('participant_events.webcam_on', { participant }))).toBeNull();
+    expect(parseRecallEvent({ unexpected: true })).toBeNull();
+  });
+});
+
+describe('toTranscriptInput', () => {
+  it('keys the meeting by bot id and times turns from the first word', () => {
+    const input = toTranscriptInput(
+      'bot-1',
+      {
+        title: 'Fernway weekly',
+        startedAt: new Date('2026-12-12T10:00:00Z'),
+        seriesKey: null,
+        invitees: [],
+      },
+      [
+        { participant, words: words(['Launch', 4, 4.4], ['moves.', 4.5, 5]) },
+        {
+          participant: { ...participant, id: 8, name: 'Lina Haddad' },
+          words: words(['Agreed.', 6, 6.5]),
+        },
+      ],
+    );
+    expect(input.externalId).toBe('bot-1');
+    expect(input.turns).toEqual([
+      { speaker: 'Sara Lindqvist', startMs: 0, endMs: 1000, text: 'Launch moves.' },
+      { speaker: 'Lina Haddad', startMs: 2000, endMs: 2500, text: 'Agreed.' },
+    ]);
+    expect(input.attendees.map((a) => a.name)).toEqual(['Sara Lindqvist', 'Lina Haddad']);
+  });
+});
+
+describe('creating a bot', () => {
+  it('asks for the 4-core page, participant events, an English live transcript, and leaving once everyone has gone', async () => {
+    const bodies: unknown[] = [];
+    const client = createRecallClient({
+      apiKey: 'key',
+      region: 'us-west-2',
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({ id: 'bot-1' }), { status: 201 });
+      },
+    });
+    await client.createBot({
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+      botName: 'Eara',
+      outputMediaUrl: 'https://voice.example/page?session=s',
+      realtimeUrl: 'wss://voice.example/recall?session=s',
+      metadata: {},
+    });
+    expect(bodies[0]).toMatchObject({
+      variant: { google_meet: 'web_4_core', zoom: 'web_4_core', microsoft_teams: 'web_4_core' },
+      automatic_leave: { everyone_left_timeout: { timeout: 30 } },
+      recording_config: {
+        participant_events: {},
+        // Recall refuses low latency without English named.
+        transcript: {
+          provider: { recallai_streaming: { mode: 'prioritize_low_latency', language_code: 'en' } },
+        },
+      },
+    });
+  });
+});

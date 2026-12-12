@@ -1,4 +1,5 @@
 import { createApp } from '@api/app.ts';
+import { createRecallClient } from '@eara/channels';
 import type {
   AnswerInput,
   AnswerOutput,
@@ -74,6 +75,50 @@ export const channels = {
   },
 };
 
+/** Recall, faked at fetch: the bots created, and the transcript it serves when asked. */
+const created: Array<Record<string, unknown> & { metadata?: Record<string, string> }> = [];
+export const meetings = {
+  webhookSecret: `whsec_${Buffer.from('recall-webhook-secret-for-tests').toString('base64')}`,
+  botId: 'bot-test-1',
+  created,
+};
+const recallFetch = async (url: string, init: RequestInit): Promise<Response> => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const path = new URL(url).pathname;
+  if (init.method === 'POST' && path === '/api/v1/bot/') {
+    created.push(JSON.parse(String(init.body)));
+    return json({ id: meetings.botId }, 201);
+  }
+  if (path === `/api/v1/bot/${meetings.botId}/`) {
+    return json({
+      id: meetings.botId,
+      recordings: [
+        {
+          media_shortcuts: {
+            transcript: { data: { download_url: 'https://files.recall.test/t.json' } },
+          },
+        },
+      ],
+    });
+  }
+  if (url === 'https://files.recall.test/t.json') {
+    return json([
+      {
+        participant: { id: 1, name: 'Sara Lindqvist', email: null },
+        words: [
+          {
+            text: 'Launch moves.',
+            start_timestamp: { relative: 3 },
+            end_timestamp: { relative: 4 },
+          },
+        ],
+      },
+    ]);
+  }
+  return json({}, 404);
+};
+
 let idsStart = 0x5000_0;
 
 export function app() {
@@ -128,6 +173,19 @@ export function app() {
         authservId: 'mx.eara.test',
       },
     },
+    meetings: {
+      recall: createRecallClient({ apiKey: 'recall-key', region: 'us-east-1', fetch: recallFetch }),
+      webhookSecret: meetings.webhookSecret,
+      sessionSecret: 'voice-session-secret-for-tests-32ch',
+      voice: {
+        pageUrl: 'https://voice.eara.test/page',
+        realtimeUrl: 'wss://voice.eara.test/recall',
+      },
+      clock,
+      runLater: (task) => {
+        later.push(task());
+      },
+    },
   });
 }
 export type Api = ReturnType<typeof app>;
@@ -163,6 +221,7 @@ export async function seedWorkspace() {
   await removeWorkspace();
   models.reset();
   sent.length = 0;
+  created.length = 0;
   await admin
     .insertInto('users')
     .values([

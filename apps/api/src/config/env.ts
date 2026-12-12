@@ -11,6 +11,14 @@ const TELEGRAM = [
   'TELEGRAM_WEBHOOK_SECRET',
 ] as const;
 const EMAIL = ['EMAIL_DOMAIN', 'EMAIL_INBOUND_SECRET', 'EMAIL_AUTHSERV_ID'] as const;
+const MEETINGS = [
+  'RECALL_API_KEY',
+  'RECALL_REGION',
+  'RECALL_WEBHOOK_SECRET',
+  'VOICE_PAGE_URL',
+  'VOICE_REALTIME_URL',
+  'VOICE_SESSION_SECRET',
+] as const;
 
 const ApiEnvFields = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -30,12 +38,22 @@ const ApiEnvFields = z.object({
   EMAIL_AUTHSERV_ID: optional(z.string().min(1)),
   /** Signs Telegram link codes. Needed once any channel is on. */
   CHANNEL_LINK_SECRET: optional(z.string().min(32)),
+  RECALL_API_KEY: optional(z.string().min(1)),
+  /** e.g. us-east-1, eu-central-1 */
+  RECALL_REGION: optional(z.string().regex(/^[a-z]+-[a-z]+-\d$/)),
+  /** The workspace secret from Recall's dashboard, "whsec_…". */
+  RECALL_WEBHOOK_SECRET: optional(z.string().startsWith('whsec_')),
+  /** The voice worker's page the bot opens, and its socket for live events. */
+  VOICE_PAGE_URL: optional(z.url({ protocol: /^https$/ })),
+  VOICE_REALTIME_URL: optional(z.url({ protocol: /^wss$/ })),
+  /** Signs the session the bot carries to the voice worker; the worker has the same one. */
+  VOICE_SESSION_SECRET: optional(z.string().min(32)),
 });
 
 const ApiEnv = ApiEnvFields.superRefine((env, ctx) => {
   const missing = (names: readonly (keyof typeof env)[]) =>
     names.filter((name) => env[name] === undefined);
-  for (const group of [TELEGRAM, EMAIL]) {
+  for (const group of [TELEGRAM, EMAIL, MEETINGS]) {
     const absent = missing(group);
     if (absent.length > 0 && absent.length < group.length) {
       for (const name of absent)
