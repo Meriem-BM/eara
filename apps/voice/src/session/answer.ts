@@ -28,7 +28,7 @@ export interface AnswerDeps {
   context(): Pick<VoiceAnswerInput, 'recent' | 'names'>;
   onAnswered(answer: { question: string; text: string; found: Found }): void;
   /** A search or an answer failed (a model timed out): logged, never fatal to the meeting. */
-  onFailed(step: 'answer'): void;
+  onFailed(step: 'answer', error: unknown): void;
 }
 
 /** Small talk: nothing to look up, so nothing to wait for. */
@@ -123,10 +123,10 @@ export function createAnswerFlow(deps: AnswerDeps) {
       : latest !== null && same(latest.question, question)
         ? latest
         : search(question);
-    run(generation, question, lookup).catch(() => {
+    run(generation, question, lookup).catch((error: unknown) => {
       if (generation.abort.signal.aborted || current !== generation) return;
       // Asked and then silence would be worse: say so, and the person can ask again.
-      deps.onFailed('answer');
+      deps.onFailed('answer', error);
       speak('answer', SORRY);
       current = null;
     });

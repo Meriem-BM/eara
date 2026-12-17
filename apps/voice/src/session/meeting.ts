@@ -67,7 +67,7 @@ export function openMeeting(deps: MeetingDeps) {
       stop: () => page?.send({ kind: 'stop' }),
     },
     context: () => ({ recent: room.recent(), names: room.keyterms() }),
-    onFailed: (step) => deps.log('model call failed', { step }),
+    onFailed: (step, error) => deps.log('model call failed', { step, ...errorKind(error) }),
     onAnswered: ({ text, found }) => {
       room.addLine({ speaker: deps.botName, text, at: new Date() });
       postSource(found);
@@ -143,9 +143,9 @@ export function openMeeting(deps: MeetingDeps) {
         recent,
         line: joined,
       });
-    } catch {
+    } catch (error) {
       // A failed check stays silent: the person can say the name again.
-      deps.log('address check failed');
+      deps.log('address check failed', errorKind(error));
       return;
     }
     deps.log('address checked', { addressed, ms: Date.now() - startedAt });
@@ -224,3 +224,10 @@ export type PageMessage =
   | { kind: 'talkedOver'; voicedMs: number };
 
 export type Meeting = ReturnType<typeof openMeeting>;
+
+/** What kind of failure, for the log: the error's name and code, never its message. */
+function errorKind(error: unknown): Record<string, string> {
+  if (!(error instanceof Error)) return { error: typeof error };
+  const code = 'code' in error && typeof error.code === 'string' ? { code: error.code } : {};
+  return { error: error.name, ...code };
+}
