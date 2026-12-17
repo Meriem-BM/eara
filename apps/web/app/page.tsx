@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
-import { currentMembership } from '../lib/membership.ts';
+import { currentMembership } from '@web/data/membership.ts';
 
-/** Signed in: straight to the company, or to setting one up. */
-export default async function Index() {
-  redirect((await currentMembership()) === null ? '/start' : '/home');
+export default async function RootPage() {
+  redirect((await currentMembership()) === null ? '/onboarding' : '/home');
 }

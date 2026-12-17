@@ -1,56 +1,54 @@
 import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { env } from './env.ts';
+import { ApiError } from './errors.ts';
 
-// The API, called from the server only (Server Components and Server Actions) with
-// the signed-in person's token. The browser never talks to the API.
-
-/** A refusal from the API, by its code: not_found, conflict, forbidden, ... */
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(`The API answered ${status} (${code})`);
-  }
-}
+// Called from the server only, with the signed-in person's token. The browser never
+// talks to the API.
 
 export interface Call {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
-  /** The company the call is about; left out before the person belongs to one. */
+  /** Left out before the person belongs to a company. */
   workspaceId?: string;
 }
 
 const ErrorBody = z.object({ error: z.object({ code: z.string() }) });
 
-async function send(path: string, call: Call): Promise<Response> {
-  const { getToken } = await auth();
-  const token = await getToken({ template: env.CLERK_JWT_TEMPLATE });
-  if (token === null) throw new ApiError(401, 'unauthenticated');
+/** Calls the API and parses its JSON answer with the schema. */
+export async function api<T>(schema: z.ZodType<T>, path: string, call: Call = {}): Promise<T> {
+  const response = await send(path, call);
+  return schema.parse(await response.json());
+}
+
+/** Calls the API for an answer with no body. */
+export async function apiNoContent(path: string, call: Call = {}): Promise<void> {
+  await send(path, call);
+}
+
+async function send(path: string, { method = 'GET', body, workspaceId }: Call): Promise<Response> {
+  const headers = new Headers({ authorization: `Bearer ${await signInToken()}` });
+  if (body !== undefined) headers.set('content-type', 'application/json');
+  if (workspaceId !== undefined) headers.set('x-workspace-id', workspaceId);
+
   const response = await fetch(new URL(path, env.EARA_API_URL), {
-    method: call.method ?? 'GET',
-    headers: {
-      authorization: `Bearer ${token}`,
-      ...(call.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(call.workspaceId === undefined ? {} : { 'x-workspace-id': call.workspaceId }),
-    },
-    ...(call.body === undefined ? {} : { body: JSON.stringify(call.body) }),
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     cache: 'no-store',
   });
-  if (!response.ok) {
-    const body = ErrorBody.safeParse(await response.json().catch(() => null));
-    throw new ApiError(response.status, body.success ? body.data.error.code : 'unknown');
-  }
+  if (!response.ok) throw await refusal(response);
   return response;
 }
 
-/** Calls the API and parses its JSON answer with the schema. */
-export async function api<T>(schema: z.ZodType<T>, path: string, call: Call = {}): Promise<T> {
-  return schema.parse(await (await send(path, call)).json());
+async function signInToken(): Promise<string> {
+  const { getToken } = await auth();
+  const token = await getToken({ template: env.CLERK_JWT_TEMPLATE });
+  if (token === null) throw new ApiError(401, 'unauthenticated');
+  return token;
 }
 
-/** Calls the API for an answer with no body (204). */
-export async function apiNoContent(path: string, call: Call = {}): Promise<void> {
-  await send(path, call);
+async function refusal(response: Response): Promise<ApiError> {
+  const body = ErrorBody.safeParse(await response.json().catch(() => null));
+  return new ApiError(response.status, body.success ? body.data.error.code : 'unknown');
 }

@@ -1,0 +1,61 @@
+/* Deep slate only: near-black is too heavy, white too bright, mid-grey washed out. Keep shapes in
+   step with the landing page by hand: the repos share no code. */
+@theme {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-canvas: #1d2027;
+  --color-surface: #262a32;
+  --color-surface-2: #2f343d;
+  --color-ink: #eeede8;
+  --color-ink-2: #d3d2cd;
+  --color-on-ink: #1d2027;
+  --color-muted: #a0a6b1;
+  --color-faint: #757c88;
+  --color-line: rgba(255, 255, 255, 0.07);
+  --color-track: rgba(255, 255, 255, 0.11);
+
+  /* deep tints for panels; the -ink colours are their text and icons */
+  --color-sky: #1c2638;
+  --color-sky-ink: #8fb4ff;
+  --color-mint: #1a2a24;
+  --color-mint-ink: #6fd49a;
+  --color-rose: #33212b;
+  --color-rose-ink: #f29bc2;
+  --color-telegram: #2aabee;
+
+  --radius-card: 24px;
+  --shadow-soft: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.35);
+  --shadow-btn: 0 6px 16px -6px rgba(0, 0, 0, 0.35);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-msg-in: msg-in 0.5s var(--ease-out) both;
+  --animate-rise: rise 0.6s var(--ease-out) both;
+  --animate-caret: caret 1s steps(1) infinite;
+
+  @keyframes msg-in {
+    0% {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes rise {
+    0% {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+}

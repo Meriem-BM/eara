@@ -1,30 +1,24 @@
 'use server';
 
-import { JoinBody, WorkspaceCreated } from '@eara/core';
 import { redirect } from 'next/navigation';
-import { api } from '../../../lib/api.ts';
-import { messageFor } from '../../../lib/messages.ts';
+import { JoinBody, WorkspaceCreated } from '@eara/core';
+import { type FormState, failed, textOf } from '@web/common/utils/form.ts';
+import { api } from '@web/lib/api.ts';
+import { messageFor } from '@web/lib/errors.ts';
 
-export interface JoinState {
-  error: string | null;
-}
+export async function join(_: FormState, form: FormData): Promise<FormState> {
+  const code = textOf(form, 'code');
+  const person = JoinBody.safeParse({ yourName: textOf(form, 'yourName') });
+  if (!person.success || code === '') return failed('Write your name first.');
 
-/** Joins the company behind the invite, then home. */
-export async function join(_: JoinState, form: FormData): Promise<JoinState> {
-  const code = String(form.get('code') ?? '');
-  const parsed = JoinBody.safeParse({ yourName: String(form.get('yourName') ?? '') });
-  if (!parsed.success || code === '') return { error: 'Write your name first.' };
   try {
     await api(WorkspaceCreated, `/join/${encodeURIComponent(code)}`, {
       method: 'POST',
-      body: parsed.data,
+      body: person.data,
     });
   } catch (error) {
-    return {
-      error: messageFor(error, {
-        not_found: 'This invite link has expired or was reset. Ask for a new one.',
-      }),
-    };
+    const expired = 'This invite link has expired or was reset. Ask for a new one.';
+    return failed(messageFor(error, { not_found: expired }));
   }
   redirect('/home');
 }

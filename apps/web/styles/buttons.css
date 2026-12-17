@@ -1,0 +1,69 @@
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    padding-inline: 24px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 16px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform 0.16s var(--ease-out),
+      background-color 0.16s,
+      color 0.16s,
+      box-shadow 0.16s,
+      opacity 0.16s;
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+    transform: none;
+  }
+  .btn-ink {
+    background: var(--color-ink);
+    color: var(--color-on-ink);
+    box-shadow: var(--shadow-btn);
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: #ffffff;
+  }
+  .btn-white {
+    background: var(--color-surface-2);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-soft);
+  }
+  .btn-white:hover:not(:disabled) {
+    background: #383d47;
+  }
+  .btn-line {
+    color: var(--color-ink-2);
+    box-shadow: inset 0 0 0 1px var(--color-track);
+  }
+  .btn-line:hover:not(:disabled) {
+    color: var(--color-ink);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .btn-quiet {
+    color: var(--color-muted);
+    padding-inline: 18px;
+  }
+  .btn-quiet:hover {
+    color: var(--color-ink);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .btn-telegram {
+    background: var(--color-telegram);
+    color: #fff;
+    box-shadow: var(--shadow-btn);
+  }
+  .btn-telegram:hover {
+    background: #1e9ad8;
+  }
+}

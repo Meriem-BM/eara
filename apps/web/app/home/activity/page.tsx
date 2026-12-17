@@ -1,12 +1,7 @@
-import { PageTitle } from '../../../components/dashboard/parts.tsx';
+import { Page } from '@web/components/ui/page.tsx';
 
-export default function Activity() {
+export default function ActivityPage() {
   return (
-    <div className="animate-rise">
-      <PageTitle
-        title="Activity"
-        lead="Your own conversations in full; the rest of the team as counts."
-      />
-    </div>
+    <Page title="Activity" lead="Your own conversations in full; the rest of the team as counts." />
   );
 }

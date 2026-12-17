@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const env = z
   .object({
     EARA_API_URL: z.url(),
-    /** The Clerk JWT template the API's tokens come from (`pnpm auth:setup` makes it). */
+    /** The Clerk JWT template the API's tokens come from (AGENTS.md, "Clerk setup"). */
     CLERK_JWT_TEMPLATE: z.string().min(1).default('eara'),
     /** This app's own address, for the invite links it shows. */
     NEXT_PUBLIC_APP_URL: z.url(),

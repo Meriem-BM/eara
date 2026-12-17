@@ -1,21 +1,20 @@
-import { auth, currentUser } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import { Onboarding } from '../../../components/onboarding.tsx';
-import { JoinForm } from './join-form.tsx';
+import { JoinForm } from '@web/components/join/form.tsx';
+import { Screen } from '@web/components/onboarding/screen.tsx';
+import { signedInName } from '@web/data/user.ts';
 
-export default async function Join({ params }: { params: Promise<{ code: string }> }) {
+export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const { userId } = await auth();
-  // Signed out: sign up (or in) first, then back here.
+  // Sign up (or in) first, then back here.
   if (userId === null) redirect(`/sign-up?redirect_url=${encodeURIComponent(`/join/${code}`)}`);
-  const user = await currentUser();
-  const yourName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
   return (
-    <Onboarding
+    <Screen
       title="Join your team on Eara"
       lead="Your team's AI employee remembers what you decide together, and answers your questions on Telegram."
     >
-      <JoinForm code={code} yourName={yourName} />
-    </Onboarding>
+      <JoinForm code={code} yourName={await signedInName()} />
+    </Screen>
   );
 }

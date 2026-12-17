@@ -2,9 +2,8 @@ import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata } from 'next';
 import { Figtree } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { clerkAppearance } from '../lib/clerk-appearance.ts';
-import './globals.css';
-import './clerk.css';
+import { clerkAppearance } from './clerk-appearance.ts';
+import '@web/styles/index.css';
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree', display: 'swap' });
 

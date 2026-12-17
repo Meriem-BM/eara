@@ -1,32 +1,23 @@
-import { AssistantView } from '@eara/core';
-import { PageTitle } from '../../../components/dashboard/parts.tsx';
-import { api } from '../../../lib/api.ts';
-import { requireMembership } from '../../../lib/membership.ts';
-import { SettingsForm } from './form.tsx';
+import { SettingsForm } from '@web/components/home/settings/form.tsx';
+import { Page } from '@web/components/ui/page.tsx';
+import { getAssistant } from '@web/data/assistant.ts';
+import { requireMembership } from '@web/data/membership.ts';
 
-export default async function Settings() {
+export default async function SettingsPage() {
   const { workspaceId } = await requireMembership();
-  const assistant = await api(AssistantView, '/assistant', { workspaceId });
-  const timezones = Intl.supportedValuesOf('timeZone');
-  // Keep the saved zone selectable even if this runtime spells it differently.
-  if (!timezones.includes(assistant.timezone)) timezones.unshift(assistant.timezone);
+  const assistant = await getAssistant(workspaceId);
   return (
-    <div className="animate-rise">
-      <PageTitle
-        title="Settings"
-        lead={`Who ${assistant.name} is, and how it works for ${assistant.company}.`}
-      />
-      <SettingsForm
-        canEdit={assistant.canEdit}
-        timezones={timezones}
-        values={{
-          name: assistant.name,
-          role: assistant.role,
-          language: assistant.languages[0] ?? 'en',
-          briefingHour: assistant.briefingHour,
-          timezone: assistant.timezone,
-        }}
-      />
-    </div>
+    <Page
+      title="Settings"
+      lead={`Who ${assistant.name} is, and how it works for ${assistant.company}.`}
+    >
+      <SettingsForm assistant={assistant} timezones={timezonesWith(assistant.timezone)} />
+    </Page>
   );
+}
+
+/** Every time zone, with the saved one even if this server spells it differently. */
+function timezonesWith(saved: string): string[] {
+  const known = Intl.supportedValuesOf('timeZone');
+  return known.includes(saved) ? known : [saved, ...known];
 }

@@ -1,0 +1,9 @@
+/* Clerk's styles sit below ours, so the classes in app/clerk-appearance.ts win. */
+@layer theme, base, clerk, components, utilities;
+@import "tailwindcss";
+@import "./theme.css";
+@import "./base.css";
+@import "./cards.css";
+@import "./buttons.css";
+@import "./inputs.css";
+@import "./clerk.css";
