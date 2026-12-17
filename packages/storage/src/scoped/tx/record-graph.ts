@@ -1,15 +1,58 @@
-import type { ScopedTx } from '@eara/core';
+import type { RecordEdge, ScopedTx } from '@eara/core';
 import { EPISODE_COLUMNS, toEpisode, toRecord } from '../../common/rows.ts';
 import type { Tx } from '../../connection/scope.ts';
 import { currentRecordsFor, liveRecordsFor } from './record-visibility.ts';
 
 type GraphMethods = Pick<
   ScopedTx,
-  'getRecords' | 'filterCurrent' | 'listEdges' | 'listChainVersions' | 'listRecordSources'
+  | 'getRecords'
+  | 'filterCurrent'
+  | 'listEdges'
+  | 'listOpenContradictions'
+  | 'listReplacedDecisions'
+  | 'listChainVersions'
+  | 'listRecordSources'
 >;
+
+const toEdge = (row: {
+  from_id: string;
+  to_id: string;
+  kind: RecordEdge['kind'];
+  created_by: string;
+  confidence: number;
+  resolved: boolean;
+  recorded_at: Date;
+}): RecordEdge => ({
+  fromId: row.from_id,
+  toId: row.to_id,
+  kind: row.kind,
+  createdBy: row.created_by,
+  confidence: row.confidence,
+  resolved: row.resolved,
+  recordedAt: row.recorded_at,
+});
 
 export function recordGraphMethods(trx: Tx, workspaceId: string): GraphMethods {
   const liveRecords = () => liveRecordsFor(trx, workspaceId);
+  const currentIds = () => currentRecordsFor(trx, workspaceId, null).clearSelect().select('r.id');
+  // RLS checks both endpoints; deleted endpoints must also be excluded.
+  const visibleEdges = () =>
+    trx
+      .selectFrom('record_edges as e')
+      .innerJoin('records as f', 'f.id', 'e.from_id')
+      .innerJoin('records as t', 't.id', 'e.to_id')
+      .select([
+        'e.from_id',
+        'e.to_id',
+        'e.kind',
+        'e.created_by',
+        'e.confidence',
+        'e.resolved',
+        'e.recorded_at',
+      ])
+      .where('f.workspace_id', '=', workspaceId)
+      .where('f.retracted_at', 'is', null)
+      .where('t.retracted_at', 'is', null);
 
   return {
     getRecords: async (recordIds, asOf) => {
@@ -30,41 +73,43 @@ export function recordGraphMethods(trx: Tx, workspaceId: string): GraphMethods {
       return rows.map((row) => row.id);
     },
 
-    // RLS checks both endpoints; deleted endpoints must also be excluded.
     listEdges: async ({ recordIds, kinds, asOf }) => {
       if (recordIds.length === 0 || kinds.length === 0) return [];
       const ids = [...recordIds];
-      const query = trx
-        .selectFrom('record_edges as e')
-        .innerJoin('records as f', 'f.id', 'e.from_id')
-        .innerJoin('records as t', 't.id', 'e.to_id')
-        .select([
-          'e.from_id',
-          'e.to_id',
-          'e.kind',
-          'e.created_by',
-          'e.confidence',
-          'e.resolved',
-          'e.recorded_at',
-        ])
-        .where('f.workspace_id', '=', workspaceId)
-        .where('f.retracted_at', 'is', null)
-        .where('t.retracted_at', 'is', null)
+      const query = visibleEdges()
         .where('e.kind', 'in', [...kinds])
         .where((eb) => eb.or([eb('e.from_id', 'in', ids), eb('e.to_id', 'in', ids)]));
       const rows = await (asOf === null
         ? query
         : query.where('e.recorded_at', '<=', asOf)
       ).execute();
-      return rows.map((row) => ({
-        fromId: row.from_id,
-        toId: row.to_id,
-        kind: row.kind,
-        createdBy: row.created_by,
-        confidence: row.confidence,
-        resolved: row.resolved,
-        recordedAt: row.recorded_at,
-      }));
+      return rows.map(toEdge);
+    },
+
+    listOpenContradictions: async (limit) => {
+      const rows = await visibleEdges()
+        .where('e.kind', '=', 'contradicts')
+        .where('e.resolved', '=', false)
+        .where('e.from_id', 'in', currentIds())
+        .where('e.to_id', 'in', currentIds())
+        .orderBy('e.recorded_at', 'desc')
+        .orderBy('e.from_id')
+        .limit(limit)
+        .execute();
+      return rows.map(toEdge);
+    },
+
+    listReplacedDecisions: async (since, limit) => {
+      const rows = await visibleEdges()
+        .where('e.kind', '=', 'supersedes')
+        .where('e.recorded_at', '>=', since)
+        .where('f.kind', '=', 'decision')
+        .where('e.from_id', 'in', currentIds())
+        .orderBy('e.recorded_at', 'desc')
+        .orderBy('e.from_id')
+        .limit(limit)
+        .execute();
+      return rows.map(toEdge);
     },
 
     listChainVersions: async (chainIds, asOf) => {

@@ -60,6 +60,7 @@ export {
 } from './contracts/onboarding.ts';
 export { Receipt } from './contracts/receipt.ts';
 export {
+  type BriefingFacts,
   ProjectState,
   RecordCounts,
   RecordHistory,

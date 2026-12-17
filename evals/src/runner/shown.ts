@@ -34,8 +34,8 @@ export function recordShown(reader: MemoryReader): {
         keepRecords(history.versions);
         return history;
       },
-      projectState: async (scope, projectName) => {
-        const state = await reader.projectState(scope, projectName);
+      projectState: async (scope, projectName, asOf) => {
+        const state = await reader.projectState(scope, projectName, asOf);
         keepRecords([...state.records, ...state.openCommitments]);
         return state;
       },

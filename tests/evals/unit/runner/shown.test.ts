@@ -40,6 +40,7 @@ const reader: MemoryReader = {
   search: async () => [receipt],
   cite: unused,
   projectState: unused,
+  briefingFacts: unused,
 };
 
 describe('recordShown', () => {

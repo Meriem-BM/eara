@@ -68,6 +68,12 @@ export interface ScopedTx {
   /** Visible edges of these kinds touching any of the records, at either end. */
   listEdges(query: EdgeQuery): Promise<RecordEdge[]>;
 
+  /** Unsettled contradictions between two records current for the asker, newest first. */
+  listOpenContradictions(limit: number): Promise<RecordEdge[]>;
+
+  /** What current decisions replaced since then (from the new one to the old), newest first. */
+  listReplacedDecisions(since: Date, limit: number): Promise<RecordEdge[]>;
+
   /** Every visible, non-retracted version of these chains (bounded by `asOf`), oldest first. */
   listChainVersions(chainIds: readonly string[], asOf: AsOf): Promise<MemoryRecord[]>;
 

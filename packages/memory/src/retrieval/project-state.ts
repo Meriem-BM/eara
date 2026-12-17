@@ -9,17 +9,19 @@ const isOpenCommitment = (record: MemoryRecord) =>
   record.kind === 'commitment' &&
   (record.commitmentState === 'open' || record.commitmentState === 'overdue');
 
-/** A project as it stands for the asker: its current records, open promises and open conflicts. */
+/** A project as it stands for the asker: its current records, open promises and open conflicts (at `asOf`). */
 export function projectState(
   deps: Pick<ReadDeps, 'scopedStore'>,
   scope: Scope,
   projectName: string,
+  asOf?: Date,
 ): Promise<ProjectState> {
   return deps.scopedStore.withScope(scope, async (tx) => {
     const records = await tx.listRecords({
       kind: null,
       entityName: projectName,
       includeHistory: false,
+      ...(asOf === undefined ? {} : { asOf }),
       limit: PROJECT_RECORD_LIMIT,
     });
     const byId = new Map(records.map((record) => [record.id, record]));
@@ -28,7 +30,7 @@ export function projectState(
     const edges = await tx.listEdges({
       recordIds: [...byId.keys()],
       kinds: ['contradicts'],
-      asOf: null,
+      asOf: asOf ?? null,
     });
     const contradictions = edges.flatMap((edge) => {
       const a = byId.get(edge.fromId);

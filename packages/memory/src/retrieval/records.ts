@@ -25,6 +25,8 @@ export interface RecordListFilter {
   /** Due on or before this day; records with no due date are left out. */
   dueBy?: Date;
   commitmentState?: CommitmentState;
+  /** As things stood then; now when left out. */
+  asOf?: Date;
 }
 
 type Deps = Pick<ReadDeps, 'scopedStore'>;

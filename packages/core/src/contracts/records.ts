@@ -48,6 +48,16 @@ export const RecordCounts = z.object({
 });
 export type RecordCounts = z.infer<typeof RecordCounts>;
 
+/** What a briefing is made of, as the person briefed can see it. */
+export interface BriefingFacts {
+  /** Open promises with a due day, up to the day asked about; late ones included. */
+  promises: RecordView[];
+  /** Decisions replaced since the time asked about, newest first. */
+  changes: { before: RecordView; after: RecordView }[];
+  /** Current records that contradict each other, unsettled, newest first. */
+  conflicts: { a: RecordView; b: RecordView }[];
+}
+
 /** A project as it stands for the asker: what's current, what's promised, what conflicts. */
 export const ProjectState = z.object({
   project: z.string(),

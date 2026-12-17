@@ -175,9 +175,11 @@ export function recordSearchMethods(trx: Tx, workspaceId: string): SearchMethods
 
     listRecords: async (query) => {
       const { kind, entityName, includeHistory, heldBy, dueBy, commitmentState, limit } = query;
+      const asOf = query.asOf ?? null;
       let named = includeHistory
         ? liveRecordsFor(trx, workspaceId)
-        : currentRecordsFor(trx, workspaceId, null);
+        : currentRecordsFor(trx, workspaceId, asOf);
+      if (includeHistory && asOf !== null) named = named.where('r.recorded_at', '<=', asOf);
       if (kind !== null) named = named.where('r.kind', '=', kind);
       if (entityName !== null) named = named.where((eb) => mentionsEntityNamed(eb, [entityName]));
       if (heldBy !== undefined) named = named.where((eb) => namesPerson(eb, 'r.held_by', heldBy));

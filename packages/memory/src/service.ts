@@ -2,6 +2,7 @@ import type {
   Answer,
   AnswerSurface,
   AskInput,
+  BriefingFacts,
   Citation,
   Connection,
   ConversationInput,
@@ -33,6 +34,7 @@ import { drainThread } from './ingestion/inbox/drain.ts';
 import { type LinkRequest, linkChannel } from './ingestion/inbox/link.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
 import { ask, findMember } from './retrieval/ask.ts';
+import { type BriefingQuery, briefingFacts } from './retrieval/briefing.ts';
 import { find } from './retrieval/find.ts';
 import { meetingContext } from './retrieval/meeting-context.ts';
 import { projectState } from './retrieval/project-state.ts';
@@ -82,8 +84,10 @@ export interface MemoryReader {
   search(scope: Scope, plan: QueryPlan, asOf?: Date): Promise<Receipt[]>;
   /** The cited quotes that check out, read again in this scope; the rest are dropped. */
   cite(scope: Scope, cited: readonly { receipt: Receipt; quote: string }[]): Promise<Citation[]>;
-  /** A project's current records, open commitments and unresolved contradictions. */
-  projectState(scope: Scope, projectName: string): Promise<ProjectState>;
+  /** A project's current records, open commitments and unresolved contradictions (at `asOf`). */
+  projectState(scope: Scope, projectName: string, asOf?: Date): Promise<ProjectState>;
+  /** Promises due, decisions replaced and open conflicts: what a daily briefing says. */
+  briefingFacts(scope: Scope, query: BriefingQuery): Promise<BriefingFacts>;
 }
 
 export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
@@ -112,6 +116,7 @@ export function createMemoryReader(deps: ReadDeps): MemoryReader {
     member: (scope) => findMember(deps, scope),
     search: (scope, plan, asOf) => searchReceipts(deps, scope, plan, asOf),
     cite: (scope, cited) => cite(deps, scope, cited),
-    projectState: (scope, projectName) => projectState(deps, scope, projectName),
+    projectState: (scope, projectName, asOf) => projectState(deps, scope, projectName, asOf),
+    briefingFacts: (scope, query) => briefingFacts(deps, scope, query),
   };
 }

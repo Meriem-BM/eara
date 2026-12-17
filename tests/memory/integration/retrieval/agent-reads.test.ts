@@ -170,4 +170,53 @@ describe('reads for the agent', () => {
     const counts = await createMemoryReader(h.readDeps).recordCounts(sara, new Date('2026-12-31'));
     expect(counts).toEqual({ current: 201, openCommitments: 201, lateCommitments: 0 });
   });
+
+  it('briefingFacts gives the promises due, decisions replaced and open conflicts the asker can see', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    await promisesMade(h);
+    const budget = 'The budget is 40k.';
+    const otherBudget = 'The budget is 35k.';
+    h.extracts(said({ quote: budget, speaker: SARA.name }));
+    await ingestTranscript(
+      h.deps,
+      sara,
+      meeting('budget-1', [SARA, OMAR], [[SARA.name, budget]], '2026-12-11T13:00:00Z'),
+    );
+    h.extracts(said({ quote: otherBudget, speaker: OMAR.name }));
+    h.resolves((input) => ({
+      result: 'contradicts',
+      targetId: input.existing.find((record) => record.content === budget)?.id ?? '',
+      reason: 'another number',
+    }));
+    await ingestTranscript(
+      h.deps,
+      sara,
+      meeting('budget-2', [SARA, OMAR], [[OMAR.name, otherBudget]], '2026-12-12T13:00:00Z'),
+    );
+    const reader = createMemoryReader(h.readDeps);
+    const query = { dueBy: new Date('2026-12-20T00:00:00Z'), changedSince: new Date(0) };
+
+    const forSara = await reader.briefingFacts(sara, query);
+    expect(forSara.promises.map((record) => record.content)).toEqual([
+      'Sara will send the contract.',
+    ]);
+    expect(forSara.changes.map(({ before, after }) => [before.content, after.content])).toEqual([
+      ['We launch on December 15.', MOVED],
+    ]);
+    expect(forSara.conflicts.map(({ a, b }) => [a.content, b.content])).toEqual([
+      [otherBudget, budget],
+    ]);
+    const later = await reader.briefingFacts(sara, {
+      ...query,
+      changedSince: new Date('2100-01-01T00:00:00Z'),
+    });
+    expect(later.changes).toEqual([]);
+    // Lina was in none of those meetings, and the launch she knows hasn't changed for her.
+    expect(await reader.briefingFacts(lina, query)).toEqual({
+      promises: [],
+      changes: [],
+      conflicts: [],
+    });
+  });
 });

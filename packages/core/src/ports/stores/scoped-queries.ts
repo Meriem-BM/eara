@@ -80,6 +80,8 @@ export interface RecordListQuery {
   /** Due on or before this day. Records without a due date are left out. */
   dueBy?: Date;
   commitmentState?: CommitmentState;
+  /** As things stood then; now when left out. */
+  asOf?: Date;
   limit: number;
 }
 
