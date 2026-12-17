@@ -18,6 +18,3 @@ evals/.cache/
 .superpowers/
 # Design notes and plans for AI agents, never committed
 docs/superpowers/
-
-# Local Recall meeting metadata
-apps/voice/spike/.last-meeting.json
