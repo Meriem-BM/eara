@@ -1,3 +1,4 @@
+import { type EnvSource, readEnv } from '@eara/config';
 import { z } from 'zod';
 
 const SpeechEnv = z.object({
@@ -7,12 +8,4 @@ const SpeechEnv = z.object({
 });
 export type SpeechEnv = z.infer<typeof SpeechEnv>;
 
-/** Parsed once at startup. Errors name the variables, never their values. */
-export function readSpeechEnv(source: Record<string, string | undefined>): SpeechEnv {
-  const parsed = SpeechEnv.safeParse(source);
-  if (!parsed.success) {
-    const names = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
-    throw new Error(`Missing or invalid env: ${names}`);
-  }
-  return parsed.data;
-}
+export const readSpeechEnv = (source: EnvSource): SpeechEnv => readEnv(SpeechEnv, source);

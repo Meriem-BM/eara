@@ -1,7 +1,7 @@
 import { readDbEnv } from '../common/env.ts';
 import { seedFernway, stableUuid } from './fernway.ts';
 
-// `pnpm db:seed`: the Fernway dev workspace. Prints the ids the CLI needs.
+// `pnpm db:seed`: the Fernway dev workspace. Prints their ids.
 // The evals use their own workspace, so they never touch this one.
 
 const env = readDbEnv();

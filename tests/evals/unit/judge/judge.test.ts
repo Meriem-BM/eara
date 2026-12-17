@@ -1,20 +1,28 @@
-import { type AnswerToGrade, createJudge } from '@llm/tasks/judge/judge.ts';
+import { type AnswerToGrade, createJudge } from '@evals/judge/judge.ts';
+import { promptedModel } from '@llm/runtime/prompted-model.ts';
 import { captureLogs, replyingJson, replyingJsonInTurn } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
+type MockModel = ReturnType<typeof replyingJson>;
+
+function judgeOn(
+  grader: MockModel,
+  { matcher = grader, temperature }: { matcher?: MockModel; temperature?: number } = {},
+) {
+  const on = (model: MockModel, task: string, prompt: string) =>
+    promptedModel(
+      { task, modelRef: `openai:${model.modelId}`, prompt, promptVersion: 2, temperature },
+      { model, timeoutMs: 5_000, telemetry: captureLogs().telemetry },
+    );
+  return createJudge({
+    grader: on(grader, 'judge-answer', 'GRADE PROMPT'),
+    matcher: on(matcher, 'judge-recall', 'MATCH PROMPT'),
+  });
+}
+
 const judgeReplying = (value: unknown, temperature?: number) => {
   const model = replyingJson(value);
-  const judge = createJudge({
-    model,
-    modelRef: 'openai:mock-model',
-    gradePrompt: 'GRADE PROMPT',
-    matchPrompt: 'MATCH PROMPT',
-    promptVersion: 2,
-    timeoutMs: 5_000,
-    telemetry: captureLogs().telemetry,
-    ...(temperature === undefined ? {} : { temperature }),
-  });
-  return { model, judge };
+  return { model, judge: judgeOn(model, temperature === undefined ? {} : { temperature }) };
 };
 
 const toGrade: AnswerToGrade = {
@@ -45,7 +53,7 @@ describe('createJudge: gradeAnswer', () => {
     expect(text).toContain('<citations>');
     expect(text).toContain('<shown>');
     expect(text).toContain('Decision: the launch moves to January 20.');
-    expect(judge.version).toMatch(/^judge@v2-[0-9a-f]{6}\/openai:mock-model$/);
+    expect(judge.version).toMatch(/^judge-answer@v2-[0-9a-f]{6}\/openai:mock-model$/);
   });
 
   it('rejects a grade claiming more supported claims than claims', async () => {
@@ -61,15 +69,7 @@ describe('createJudge: gradeAnswer', () => {
       { ...grade, faithful: { supported: 3, claims: 2, unsupported: [] } },
       grade,
     );
-    const judge = createJudge({
-      model,
-      modelRef: 'openai:mock-model',
-      gradePrompt: 'GRADE PROMPT',
-      matchPrompt: 'MATCH PROMPT',
-      promptVersion: 2,
-      timeoutMs: 5_000,
-      telemetry: captureLogs().telemetry,
-    });
+    const judge = judgeOn(model);
     expect(await judge.gradeAnswer(toGrade)).toEqual(grade);
     expect(model.doGenerateCalls).toHaveLength(2);
   });
@@ -120,34 +120,18 @@ describe('createJudge: matchLabels', () => {
     const user = JSON.stringify(model.doGenerateCalls[0]?.prompt[1]);
     expect(user).not.toContain('r-b');
     expect(user).toContain('\\"index\\": 1');
+    expect(judge.recallVersion).toMatch(/^judge-recall@v2-[0-9a-f]{6}\/openai:mock-model$/);
   });
 
-  it('matches labels with its own model when one is given, and names it in recallVersion', async () => {
+  it('matches labels with its own model', async () => {
     const grader = replyingJson(grade);
     const matcher = replyingJson({ matches: [{ labelId: 'm1-1', recordIndexes: [0] }] });
-    const judge = createJudge({
-      model: grader,
-      modelRef: 'openai:grader',
-      match: { model: matcher, modelRef: 'openai:matcher' },
-      gradePrompt: 'GRADE PROMPT',
-      matchPrompt: 'MATCH PROMPT',
-      promptVersion: 2,
-      timeoutMs: 5_000,
-      telemetry: captureLogs().telemetry,
-    });
+    const judge = judgeOn(grader, { matcher });
     await judge.matchLabels(
       [{ id: 'm1-1', kind: 'decision', description: 'Launch on December 15.' }],
       [{ id: 'r-a', kind: 'decision', content: 'The launch is on 2026-12-15.' }],
     );
     expect(matcher.doGenerateCalls).toHaveLength(1);
     expect(grader.doGenerateCalls).toHaveLength(0);
-    expect(judge.recallVersion).toMatch(/^judge-recall@v2-[0-9a-f]{6}\/openai:matcher$/);
-    expect(judge.version).toMatch(/^judge@v2-[0-9a-f]{6}\/openai:grader$/);
-  });
-
-  it('matches labels with the grading model by default', () => {
-    expect(judgeReplying(grade).judge.recallVersion).toMatch(
-      /^judge-recall@v2-[0-9a-f]{6}\/openai:mock-model$/,
-    );
   });
 });

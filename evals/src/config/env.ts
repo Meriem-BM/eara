@@ -1,0 +1,19 @@
+import { type EnvSource, readEnv } from '@eara/config';
+import { ModelRef } from '@eara/llm';
+import { z } from 'zod';
+
+const JudgeEnv = z.object({
+  MODEL_ANSWER: ModelRef,
+  /** Grades answers. Defaults to MODEL_ANSWER. */
+  MODEL_JUDGE: ModelRef.optional(),
+  /**
+   * Matches hand labels to records. Defaults to the judge. It runs once per ingest and
+   * is cached, so a stronger model here costs little.
+   */
+  MODEL_JUDGE_RECALL: ModelRef.optional(),
+  /** Set (e.g. 0) only when the judge model accepts a temperature. */
+  JUDGE_TEMPERATURE: z.coerce.number().min(0).max(2).optional(),
+});
+export type JudgeEnv = z.infer<typeof JudgeEnv>;
+
+export const readJudgeEnv = (source: EnvSource): JudgeEnv => readEnv(JudgeEnv, source);

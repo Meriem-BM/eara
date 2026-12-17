@@ -1,5 +1,5 @@
+import { withOwner } from '@eara/db/owner';
 import { type Kysely, type RawBuilder, sql } from 'kysely';
-import { withOwner } from '../common/owner.ts';
 
 // Saves and restores one workspace's rows, so the evals can skip re-ingesting the
 // fixtures (the paid part of a run) when nothing that shapes ingest has changed.

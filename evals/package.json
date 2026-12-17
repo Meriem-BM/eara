@@ -12,11 +12,13 @@
   },
   "dependencies": {
     "@eara/agent": "workspace:*",
+    "@eara/config": "workspace:*",
     "@eara/core": "workspace:*",
     "@eara/db": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
+    "kysely": "0.29.9",
     "zod": "4.6.7"
   }
 }

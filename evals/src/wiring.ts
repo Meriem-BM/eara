@@ -1,13 +1,7 @@
 import { createAgent } from '@eara/agent';
 import type { Answer, AnswerInput, AskInput, QueryPlan, RetrievedItem, Scope } from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
-import {
-  createEvalJudge,
-  createModels,
-  type Judge,
-  type ModelCallLog,
-  readLlmEnv,
-} from '@eara/llm';
+import { createModels, type ModelCallLog, readLlmEnv } from '@eara/llm';
 import {
   createMemoryReader,
   createMemoryWriter,
@@ -16,6 +10,9 @@ import {
 } from '@eara/memory';
 import { createAgentLog, createDatabase, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
+import { readJudgeEnv } from './config/env.ts';
+import { connectJudge } from './judge/connect.ts';
+import type { Judge } from './judge/judge.ts';
 import { recordShown } from './runner/shown.ts';
 
 // The evals' composition root, the only evals file allowed to wire the system store
@@ -71,7 +68,7 @@ export async function wireEval(
   };
   const [models, judge] = await Promise.all([
     createModels(llmEnv, logCall),
-    createEvalJudge(llmEnv, logCall),
+    connectJudge(readJudgeEnv(env), llmEnv, logCall),
   ]);
 
   let current = new Date();

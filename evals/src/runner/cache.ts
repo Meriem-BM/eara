@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import type { WorkspaceSnapshot } from '@eara/db/snapshot';
 import { z } from 'zod';
+import type { WorkspaceSnapshot } from '../database/snapshot.ts';
 import type { Fixtures } from '../fixtures/load.ts';
 
 // Ingesting the fixtures is two thirds of a run's cost, and its result only changes

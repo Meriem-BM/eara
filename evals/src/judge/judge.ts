@@ -1,13 +1,12 @@
 import { EaraError } from '@eara/core';
-import type { LanguageModel } from 'ai';
+import type { PromptedModel } from '@eara/llm';
 import { z } from 'zod';
-import { MAX_RETRIES } from '../../runtime/retry.ts';
-import { callStructured } from '../../runtime/structured-call.ts';
-import type { Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
 
-// The eval judge. Not used by the product: it grades answers against a
-// reference and matches extracted records to hand labels.
+// The judge: grades answers against a reference, and matches extracted records to
+// hand labels.
+
+/** A grade that doesn't add up is asked for again this many times. */
+const MAX_RETRIES = 2;
 
 export interface AnswerToGrade {
   question: string;
@@ -82,75 +81,19 @@ const MatchWire = z.object({
   matches: z.array(z.object({ labelId: z.string(), recordIndexes: z.array(z.number().int()) })),
 });
 
-export interface JudgeOptions {
-  model: LanguageModel;
-  modelRef: string;
-  /** A separate model for matching labels to records; the grading model when absent. */
-  match?: { model: LanguageModel; modelRef: string };
-  gradePrompt: string;
-  matchPrompt: string;
-  promptVersion: number;
-  timeoutMs: number;
-  /** Sent only when set: some models reject a temperature. */
-  temperature?: number;
-  telemetry: Telemetry;
-}
-
-export function createJudge(options: JudgeOptions): Judge {
-  const grader = { model: options.model, modelRef: options.modelRef };
-  const matcher = options.match ?? grader;
-  const callOnce = <S extends z.ZodType>(
-    target: { model: LanguageModel; modelRef: string },
-    task: string,
-    system: string,
-    userMessage: string,
-    schema: S,
-  ) =>
-    callStructured({
-      task,
-      model: target.model,
-      modelRef: target.modelRef,
-      system,
-      userMessage,
-      schema,
-      timeoutMs: options.timeoutMs,
-      telemetry: options.telemetry,
-      ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
-    });
-  // A judge's miscount (more supported claims than claims) is worth asking again: one
-  // bad grade must not cost a whole eval run. Bounded like every other retry.
-  const call = async <S extends z.ZodType>(
-    target: { model: LanguageModel; modelRef: string },
-    task: string,
-    system: string,
-    userMessage: string,
-    schema: S,
-  ): Promise<z.infer<S>> => {
-    for (let tries = 0; ; tries += 1) {
-      try {
-        return await callOnce(target, task, system, userMessage, schema);
-      } catch (error) {
-        const malformed = error instanceof EaraError && error.code === 'model_output_invalid';
-        if (!malformed || tries >= MAX_RETRIES) throw error;
-      }
-    }
-  };
+export function createJudge({
+  grader,
+  matcher,
+}: {
+  grader: PromptedModel;
+  /** Matches labels to records. */
+  matcher: PromptedModel;
+}): Judge {
   return {
-    version: taskVersion('judge', options.promptVersion, options.gradePrompt, grader.modelRef),
-    recallVersion: taskVersion(
-      'judge-recall',
-      options.promptVersion,
-      options.matchPrompt,
-      matcher.modelRef,
-    ),
+    version: grader.version,
+    recallVersion: matcher.version,
     gradeAnswer: async (input) => {
-      const grade = await call(
-        grader,
-        'judge-answer',
-        options.gradePrompt,
-        gradingMessage(input),
-        GradeWire,
-      );
+      const grade = await askAgain(grader, gradingMessage(input), GradeWire);
       const given = new Set(input.citations.map((citation) => citation.index));
       return {
         ...grade,
@@ -158,13 +101,7 @@ export function createJudge(options: JudgeOptions): Judge {
       };
     },
     matchLabels: async (labels, records) => {
-      const wire = await call(
-        matcher,
-        'judge-recall',
-        options.matchPrompt,
-        matchingMessage(labels, records),
-        MatchWire,
-      );
+      const wire = await askAgain(matcher, matchingMessage(labels, records), MatchWire);
       return labels.map((label) => {
         const indexes = wire.matches
           .filter((match) => match.labelId === label.id)
@@ -174,6 +111,22 @@ export function createJudge(options: JudgeOptions): Judge {
       });
     },
   };
+}
+
+/** A judge's miscount is worth asking again: one bad grade must not cost a whole run. */
+async function askAgain<S extends z.ZodType>(
+  model: PromptedModel,
+  message: string,
+  schema: S,
+): Promise<z.infer<S>> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return await model.ask(message, schema);
+    } catch (error) {
+      const malformed = error instanceof EaraError && error.code === 'model_output_invalid';
+      if (!malformed || tries >= MAX_RETRIES) throw error;
+    }
+  }
 }
 
 const gradingMessage = (input: AnswerToGrade) =>

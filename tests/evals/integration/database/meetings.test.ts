@@ -1,5 +1,5 @@
-import { indexMeetings } from '@eara/db/meetings';
 import { removeWorkspace, seedFernway, stableUuid } from '@eara/db/seed';
+import { indexMeetings } from '@evals/database/meetings.ts';
 import { ownerUrl, withOwner } from '@support/db.ts';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';

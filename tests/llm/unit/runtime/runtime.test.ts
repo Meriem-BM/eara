@@ -43,13 +43,13 @@ describe('readLlmEnv with .env.example values', () => {
   it('treats an empty optional setting as not set, as the example file leaves them', () => {
     const parsed = readLlmEnv({
       ...env,
-      MODEL_JUDGE: '',
-      MODEL_JUDGE_RECALL: '',
-      JUDGE_TEMPERATURE: '',
+      MODEL_AGENT: '',
+      MODEL_CHECK: '',
+      VOICE_TIMEOUT_MS: '',
     });
-    expect(parsed.MODEL_JUDGE).toBeUndefined();
-    expect(parsed.MODEL_JUDGE_RECALL).toBeUndefined();
-    expect(parsed.JUDGE_TEMPERATURE).toBeUndefined();
+    expect(parsed.MODEL_AGENT).toBeUndefined();
+    expect(parsed.MODEL_CHECK).toBeUndefined();
+    expect(parsed.VOICE_TIMEOUT_MS).toBe(8_000);
   });
 
   it('still rejects an empty required setting', () => {

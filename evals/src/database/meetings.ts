@@ -1,5 +1,5 @@
+import { withOwner } from '@eara/db/owner';
 import { sql } from 'kysely';
-import { withOwner } from '../common/owner.ts';
 
 // Owner-role lookups for the evals only: which meeting each record, episode and
 // thread came from. The evals need to see everything to judge whether an asker was
