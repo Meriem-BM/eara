@@ -1,17 +1,9 @@
-import { type Answering, answerQuestion } from '@eara/agent';
 import { EaraError, RecordKind } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { ScopeEnv } from '../auth/scope.ts';
-import { logInfo } from '../common/log.ts';
-import { parseJsonBody } from '../validation/body.ts';
-import { parseQuery } from '../validation/query.ts';
-
-const AskBody = z.object({
-  question: z.string().trim().min(1).max(2_000),
-  asOf: z.iso.datetime({ offset: true }).optional(),
-});
+import type { ScopeEnv } from '../../auth/scope.ts';
+import { parseQuery } from '../../validation/query.ts';
 
 const RecordsQuery = z.object({
   kind: RecordKind.optional(),
@@ -24,26 +16,9 @@ const CountsQuery = z.object({ today: z.iso.date() });
 
 const RecordId = z.uuid();
 
-/** POST /ask, GET /records, GET /records/counts, GET /records/:id/history. Validate → call memory → map. */
-export function readRoutes(memory: MemoryReader, answering: Answering): Hono<ScopeEnv> {
+/** GET /records, GET /records/counts, GET /records/:id/history. Validate → call memory → map. */
+export function recordRoutes(memory: MemoryReader): Hono<ScopeEnv> {
   return new Hono<ScopeEnv>()
-    .post('/ask', async (c) => {
-      const body = await parseJsonBody(c, AskBody);
-      const answer = await answerQuestion(answering, {
-        scope: c.get('scope'),
-        surface: 'chat',
-        origin: 'api',
-        channelRef: null,
-        question: body.question,
-        ...(body.asOf === undefined ? {} : { asOf: new Date(body.asOf) }),
-      });
-      logInfo('ask', {
-        abstained: answer.abstained,
-        citations: answer.citations.length,
-        latencyMs: answer.latencyMs,
-      });
-      return c.json(answer);
-    })
     .get('/records', async (c) => {
       const query = parseQuery(c, RecordsQuery);
       const records = await memory.listRecords(c.get('scope'), {

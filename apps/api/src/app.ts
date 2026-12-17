@@ -14,17 +14,20 @@ import { Hono } from 'hono';
 import { type AuthDeps, requireScope } from './auth/scope.ts';
 import { requireUser } from './auth/user.ts';
 import { handleError } from './common/errors.ts';
-import { assistantRoutes } from './routes/assistant.ts';
-import { type CalendarDeps, calendarRoutes } from './routes/calendar.ts';
-import { type ChannelDeps, channelLinks, channelWebhooks } from './routes/channels.ts';
+import { type ChannelDeps, channelLinks } from './routes/channels/channels.ts';
 import { type HealthDeps, healthRoutes } from './routes/health.ts';
-import { interviewRoutes } from './routes/interview.ts';
-import { inviteRoutes } from './routes/invite.ts';
-import { type MeetingDeps, meetingRoutes, meetingWebhook } from './routes/meetings.ts';
-import { readRoutes } from './routes/read.ts';
-import { teamRoutes } from './routes/team.ts';
-import { workspaceRoutes } from './routes/workspaces.ts';
-import { writeRoutes } from './routes/write.ts';
+import { type CalendarDeps, calendarRoutes } from './routes/meetings/calendar.ts';
+import { type MeetingDeps, meetingRoutes } from './routes/meetings/meetings.ts';
+import { askRoutes } from './routes/memory/ask.ts';
+import { recordRoutes } from './routes/memory/records.ts';
+import { threadRoutes } from './routes/memory/threads.ts';
+import { channelWebhooks } from './routes/webhooks/channels.ts';
+import { meetingWebhook } from './routes/webhooks/recall.ts';
+import { assistantRoutes } from './routes/workspace/assistant.ts';
+import { interviewRoutes } from './routes/workspace/interview.ts';
+import { inviteRoutes } from './routes/workspace/invite.ts';
+import { teamRoutes } from './routes/workspace/team.ts';
+import { workspaceRoutes } from './routes/workspace/workspaces.ts';
 
 export interface AppDeps extends HealthDeps {
   auth: AuthDeps;
@@ -76,12 +79,13 @@ export function createApp(deps: AppDeps): Hono {
   }
   if (deps.write !== null || deps.read !== null || deps.assistants !== null) {
     const scoped = new Hono().use(requireScope(deps.auth));
-    if (deps.write !== null) scoped.route('/', writeRoutes(deps.write));
+    if (deps.write !== null) scoped.route('/', threadRoutes(deps.write));
     if (deps.read !== null) {
       scoped.route(
         '/',
-        readRoutes(deps.read, { read: deps.read, agent: deps.agent, assistants: deps.assistants }),
+        askRoutes({ read: deps.read, agent: deps.agent, assistants: deps.assistants }),
       );
+      scoped.route('/', recordRoutes(deps.read));
     }
     if (deps.channels !== null && deps.write !== null) {
       scoped.route('/', channelLinks(deps.channels, deps.write));

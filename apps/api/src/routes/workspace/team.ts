@@ -1,6 +1,6 @@
 import type { TeamStore } from '@eara/core';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../auth/scope.ts';
+import type { ScopeEnv } from '../../auth/scope.ts';
 
 /** GET /members and GET /me/channels, for any member: the dashboard's Team and Channels. */
 export function teamRoutes(team: TeamStore): Hono<ScopeEnv> {

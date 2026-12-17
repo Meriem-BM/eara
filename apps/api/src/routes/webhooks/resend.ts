@@ -1,8 +1,8 @@
 import { receivedEmailId } from '@eara/channels';
 import type { Clock, JobQueue } from '@eara/core';
 import { Hono } from 'hono';
-import { logInfo } from '../common/log.ts';
-import { readSignedWebhook } from '../validation/webhook.ts';
+import { logInfo } from '../../common/log.ts';
+import { readSignedWebhook } from '../../validation/webhook.ts';
 
 export interface AssistantMailDeps {
   /** Resend's signing secret for this webhook ("whsec_…"). */

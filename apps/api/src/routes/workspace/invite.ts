@@ -1,7 +1,7 @@
 import { type Clock, EaraError, type InviteStore, type InviteView } from '@eara/core';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../auth/scope.ts';
-import { logInfo } from '../common/log.ts';
+import type { ScopeEnv } from '../../auth/scope.ts';
+import { logInfo } from '../../common/log.ts';
 
 /** GET /invite and POST /invite/reset: the workspace's invite link, for its owner only. */
 export function inviteRoutes(invites: InviteStore, clock: Clock): Hono<ScopeEnv> {

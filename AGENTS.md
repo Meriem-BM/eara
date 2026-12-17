@@ -62,11 +62,12 @@ eara/
 │   ├── worker/              Drains ready threads into memory; runs the jobs webhooks queue, with retries
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
-│           ├── routes/      One file per route group. Validate in, call memory, map out.
+│           ├── routes/      A folder per area (memory, workspace, channels, meetings,
+│           │                webhooks), one topic per file. Validate in, call memory, map out.
 │           ├── auth/        Sign-in: verify the provider's token, map its email to a member
 │           ├── config/      Env, parsed once at startup
 │           ├── validation/  Request bodies and query strings, parsed with Zod
-│           ├── common/      Logging and the error handler
+│           ├── common/      Logging, the error handler, comparing secrets
 │           └── main.ts      Composition root: builds store, llm adapters, memory service
 ├── packages/
 │   ├── core/                Shared types and interfaces. No I/O.

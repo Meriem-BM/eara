@@ -10,9 +10,9 @@ import {
   isEaraError,
 } from '@eara/core';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../auth/scope.ts';
-import { logInfo } from '../common/log.ts';
-import { parseJsonBody } from '../validation/body.ts';
+import type { ScopeEnv } from '../../auth/scope.ts';
+import { logInfo } from '../../common/log.ts';
+import { parseJsonBody } from '../../validation/body.ts';
 
 export interface CalendarDeps {
   accounts: CalendarAccountStore;

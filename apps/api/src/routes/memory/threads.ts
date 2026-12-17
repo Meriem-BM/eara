@@ -2,14 +2,14 @@ import { EaraError, TranscriptInput } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { ScopeEnv } from '../auth/scope.ts';
-import { logInfo } from '../common/log.ts';
-import { parseJsonBody } from '../validation/body.ts';
+import type { ScopeEnv } from '../../auth/scope.ts';
+import { logInfo } from '../../common/log.ts';
+import { parseJsonBody } from '../../validation/body.ts';
 
 const ThreadId = z.uuid();
 
 /** POST /ingest/transcript and DELETE /threads/:id. Validate → call memory → map. */
-export function writeRoutes(memory: MemoryWriter): Hono<ScopeEnv> {
+export function threadRoutes(memory: MemoryWriter): Hono<ScopeEnv> {
   return new Hono<ScopeEnv>()
     .post('/ingest/transcript', async (c) => {
       const transcript = await parseJsonBody(c, TranscriptInput);

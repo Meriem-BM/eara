@@ -10,9 +10,9 @@ import {
 } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
-import type { UserEnv } from '../auth/user.ts';
-import { logInfo } from '../common/log.ts';
-import { parseJsonBody } from '../validation/body.ts';
+import type { UserEnv } from '../../auth/user.ts';
+import { logInfo } from '../../common/log.ts';
+import { parseJsonBody } from '../../validation/body.ts';
 import { interviewRef } from './interview.ts';
 
 export interface WorkspaceDeps {

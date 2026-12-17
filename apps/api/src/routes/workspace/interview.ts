@@ -18,9 +18,9 @@ import {
 } from '@eara/core';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../auth/scope.ts';
-import { logInfo } from '../common/log.ts';
-import { parseJsonBody } from '../validation/body.ts';
+import type { ScopeEnv } from '../../auth/scope.ts';
+import { logInfo } from '../../common/log.ts';
+import { parseJsonBody } from '../../validation/body.ts';
 
 /** The interview's state, read and saved in the founder's scope: shared by Telegram and the web app. */
 export function interviewOf(assistants: AssistantStore) {
