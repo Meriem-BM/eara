@@ -1,93 +1,86 @@
 import { z } from 'zod';
 
-/** Empty means not set, as .env.example leaves them. */
-const optional = <T extends z.ZodType>(schema: T) =>
-  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+const text = z.string().min(1);
+const secret = (length: number) => z.string().min(length);
+const webhookSecret = z.string().startsWith('whsec_');
 
-// Each channel is on when all of its variables are set, and off when none are.
-// Only the webhook side: the worker holds the bot's token and sends the replies.
-const TELEGRAM = ['TELEGRAM_BOT_USERNAME', 'TELEGRAM_WEBHOOK_SECRET'] as const;
-const EMAIL = ['EMAIL_DOMAIN', 'EMAIL_INBOUND_SECRET', 'EMAIL_AUTHSERV_ID'] as const;
-const RESEND = ['RESEND_WEBHOOK_SECRET'] as const;
-const MEETINGS = [
-  'RECALL_API_KEY',
-  'RECALL_REGION',
-  'RECALL_WEBHOOK_SECRET',
-  'VOICE_PAGE_URL',
-  'VOICE_REALTIME_URL',
-  'VOICE_SESSION_SECRET',
-] as const;
-const CALENDAR = [
-  'GOOGLE_CLIENT_ID',
-  'GOOGLE_CLIENT_SECRET',
-  'GOOGLE_REDIRECT_URL',
-  'CALENDAR_TOKEN_KEY',
-] as const;
-
-/** 32 bytes, base64: the key that seals calendar tokens. */
-export const calendarKey = z
-  .string()
-  .refine((value) => Buffer.from(value, 'base64').length === 32, 'must be 32 bytes, base64');
-
-const ApiEnvFields = z.object({
+const Core = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(8787),
   DATABASE_URL: z.url(),
   DATABASE_WORKER_URL: z.url(),
-  // The identity provider that signs users in: its public keys, and the issuer and
-  // audience its tokens must name.
   AUTH_JWKS_URL: z.url(),
-  AUTH_ISSUER: z.string().min(1),
-  AUTH_AUDIENCE: z.string().min(1),
-  /** Who answers questions: ask's fixed pipeline, or the agent loop once its evals match. */
+  AUTH_ISSUER: text,
+  AUTH_AUDIENCE: text,
   ASK_ENGINE: z.enum(['pipeline', 'agent']).default('pipeline'),
-  TELEGRAM_BOT_USERNAME: optional(z.string().regex(/^\w+$/)),
-  TELEGRAM_WEBHOOK_SECRET: optional(z.string().min(16)),
-  EMAIL_DOMAIN: optional(z.string().min(1)),
-  EMAIL_INBOUND_SECRET: optional(z.string().min(16)),
-  EMAIL_AUTHSERV_ID: optional(z.string().min(1)),
-  /** The assistant's own address: the signing secret of Resend's webhook (the worker reads the mail). */
-  RESEND_WEBHOOK_SECRET: optional(z.string().startsWith('whsec_')),
-  /** Signs Telegram link codes. Needed once any channel is on. */
-  CHANNEL_LINK_SECRET: optional(z.string().min(32)),
-  RECALL_API_KEY: optional(z.string().min(1)),
-  /** e.g. us-east-1, eu-central-1 */
-  RECALL_REGION: optional(z.string().regex(/^[a-z]+-[a-z]+-\d$/)),
-  /** The workspace secret from Recall's dashboard, "whsec_…". */
-  RECALL_WEBHOOK_SECRET: optional(z.string().startsWith('whsec_')),
-  /** The voice worker's page the bot opens, and its socket for live events. */
-  VOICE_PAGE_URL: optional(z.url({ protocol: /^https$/ })),
-  VOICE_REALTIME_URL: optional(z.url({ protocol: /^wss$/ })),
-  /** Signs the session the bot carries to the voice worker; the worker has the same one. */
-  VOICE_SESSION_SECRET: optional(z.string().min(32)),
-  /** Members' Google Calendars (read-only): the OAuth client, and its redirect (the web app's callback page). */
-  GOOGLE_CLIENT_ID: optional(z.string().min(1)),
-  GOOGLE_CLIENT_SECRET: optional(z.string().min(1)),
-  GOOGLE_REDIRECT_URL: optional(z.url({ protocol: /^https?$/ })),
-  /** Seals calendar refresh tokens: 32 random bytes, base64. */
-  CALENDAR_TOKEN_KEY: optional(calendarKey),
+  CHANNEL_LINK_SECRET: secret(32).optional(),
 });
 
-const ApiEnv = ApiEnvFields.superRefine((env, ctx) => {
-  const missing = (names: readonly (keyof typeof env)[]) =>
-    names.filter((name) => env[name] === undefined);
-  for (const group of [TELEGRAM, EMAIL, RESEND, MEETINGS, CALENDAR]) {
-    const absent = missing(group);
-    if (absent.length > 0 && absent.length < group.length) {
-      for (const name of absent)
-        ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
-    }
-  }
-  const anyChannel = [...TELEGRAM, ...EMAIL, ...RESEND].some((name) => env[name] !== undefined);
-  if (anyChannel && env.CHANNEL_LINK_SECRET === undefined) {
-    ctx.addIssue({ code: 'custom', path: ['CHANNEL_LINK_SECRET'], message: 'required' });
-  }
+// Optional features: each is on when all of its variables are set, off when none are.
+
+const Telegram = z.object({
+  TELEGRAM_BOT_USERNAME: z.string().regex(/^\w+$/),
+  TELEGRAM_WEBHOOK_SECRET: secret(16),
 });
+
+const Email = z.object({
+  EMAIL_DOMAIN: text,
+  EMAIL_INBOUND_SECRET: secret(16),
+  EMAIL_AUTHSERV_ID: text,
+});
+
+const Resend = z.object({
+  RESEND_WEBHOOK_SECRET: webhookSecret,
+});
+
+const Meetings = z.object({
+  RECALL_API_KEY: text,
+  RECALL_REGION: z.string().regex(/^[a-z]+-[a-z]+-\d$/),
+  RECALL_WEBHOOK_SECRET: webhookSecret,
+  VOICE_PAGE_URL: z.url({ protocol: /^https$/ }),
+  VOICE_REALTIME_URL: z.url({ protocol: /^wss$/ }),
+  VOICE_SESSION_SECRET: secret(32),
+});
+
+const Calendar = z.object({
+  GOOGLE_CLIENT_ID: text,
+  GOOGLE_CLIENT_SECRET: text,
+  GOOGLE_REDIRECT_URL: z.url({ protocol: /^https?$/ }),
+  CALENDAR_TOKEN_KEY: z
+    .string()
+    .refine((value) => Buffer.from(value, 'base64').length === 32, 'must be 32 bytes, base64'),
+});
+
+const CHANNELS = [Telegram, Email, Resend];
+const FEATURES = [...CHANNELS, Meetings, Calendar];
+
+const ApiEnv = z
+  .object({
+    ...Core.shape,
+    ...Telegram.partial().shape,
+    ...Email.partial().shape,
+    ...Resend.partial().shape,
+    ...Meetings.partial().shape,
+    ...Calendar.partial().shape,
+  })
+  .superRefine((env, ctx) => {
+    const set = new Set(Object.keys(env));
+    const namesOf = (feature: z.ZodObject) => Object.keys(feature.shape);
+    const isOn = (feature: z.ZodObject) => namesOf(feature).some((name) => set.has(name));
+
+    const required = FEATURES.filter(isOn).flatMap(namesOf);
+    if (CHANNELS.some(isOn)) required.push('CHANNEL_LINK_SECRET');
+    for (const name of required.filter((name) => !set.has(name))) {
+      ctx.addIssue({ code: 'custom', path: [name], message: 'required' });
+    }
+  });
 export type ApiEnv = z.infer<typeof ApiEnv>;
 
 /** Parsed once at startup. Errors name the variables, never their values. */
 export function readApiEnv(source: NodeJS.ProcessEnv): ApiEnv {
-  const parsed = ApiEnv.safeParse(source);
+  // .env.example leaves unused variables empty: that means not set.
+  const filled = Object.entries(source).filter(([, value]) => value !== undefined && value !== '');
+  const parsed = ApiEnv.safeParse(Object.fromEntries(filled));
   if (!parsed.success) {
     const names = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
     throw new Error(`Missing or invalid env: ${names}`);
