@@ -119,6 +119,22 @@ describe('read tools', () => {
     expect((await call('list_commitments', {})).receipts).toEqual([]);
   });
 
+  it('list_commitments calls an open promise overdue from the day after it was due', async () => {
+    const h = await readHarness();
+    await promisesMade(h);
+    const { ctx, call } = await contextFor(h, people.sara);
+
+    ctx.now = new Date('2026-12-18T23:00:00Z');
+    expect((await call('list_commitments', { state: 'overdue' })).receipts).toEqual([]);
+    ctx.now = new Date('2026-12-19T01:00:00Z');
+    const late = await call('list_commitments', { state: 'overdue' });
+    expect(late.receipts).toHaveLength(1);
+    expect(texts(late)).toContain('Sara will send the contract.');
+    // Still only those due by the day asked about.
+    const earlier = await call('list_commitments', { state: 'overdue', dueBy: '2026-12-17' });
+    expect(earlier.receipts).toEqual([]);
+  });
+
   it('get_record_history shows the earlier date for a ref from this run, and refuses any other ref', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);

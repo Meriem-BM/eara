@@ -3,6 +3,30 @@ import { z } from 'zod';
 import { defineReadTool } from './kit.ts';
 import { recordReceipt } from './records.ts';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Overdue is worked out, not stored: still open, and due before today. "Today" is the
+ * UTC day the model was given, so the two never disagree.
+ */
+function dueAndState(
+  now: Date,
+  { dueBy, state }: { dueBy?: string | undefined; state?: CommitmentState | undefined },
+): { dueBy?: Date; commitmentState?: CommitmentState } {
+  const asked = dueBy === undefined ? undefined : new Date(`${dueBy}T00:00:00Z`);
+  if (state !== 'overdue') {
+    return {
+      ...(asked === undefined ? {} : { dueBy: asked }),
+      ...(state === undefined ? {} : { commitmentState: state }),
+    };
+  }
+  const yesterday = new Date(now.getTime() - DAY_MS);
+  return {
+    dueBy: asked === undefined || asked > yesterday ? yesterday : asked,
+    commitmentState: 'open',
+  };
+}
+
 export const listCommitments = defineReadTool({
   name: 'list_commitments',
   description:
@@ -11,7 +35,9 @@ export const listCommitments = defineReadTool({
     person: z.string().min(1).optional().describe('Who owes it: a name, or "me" for the asker.'),
     project: z.string().min(1).optional().describe('A project, client or product it is about.'),
     dueBy: z.iso.date().optional().describe('Due on or before this day (YYYY-MM-DD).'),
-    state: CommitmentState.optional().describe('Only open, done, dropped or overdue ones.'),
+    state: CommitmentState.optional().describe(
+      'Only open, done, dropped or overdue ones. Overdue: still open after its due day.',
+    ),
   }),
   surfaces: ['chat', 'email'],
   run: async (ctx, input) => {
@@ -27,8 +53,7 @@ export const listCommitments = defineReadTool({
                 ? { names: [], personIds: [ctx.asker.id] }
                 : { names: [input.person], personIds: [] },
           }),
-      ...(input.dueBy === undefined ? {} : { dueBy: new Date(`${input.dueBy}T00:00:00Z`) }),
-      ...(input.state === undefined ? {} : { commitmentState: input.state }),
+      ...dueAndState(ctx.now, input),
     });
     return { receipts: records.map(recordReceipt) };
   },
