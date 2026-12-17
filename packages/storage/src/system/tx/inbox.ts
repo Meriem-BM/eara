@@ -54,11 +54,13 @@ export function inboxMethods(trx: Tx, workspaceId: string): InboxMethods {
     claimInbound: async (connectionId, threadExternalId, limit) => {
       const rows = await trx
         .selectFrom('inbound_messages')
-        .select(['id', 'payload', 'attempts'])
+        .select(['id', 'payload', 'received_at', 'attempts', 'processed_at'])
         .where('workspace_id', '=', workspaceId)
         .where('connection_id', '=', connectionId)
         .where('thread_external_id', '=', threadExternalId)
         .where('status', '=', 'pending')
+        .orderBy('attempts')
+        .orderBy('processed_at')
         .orderBy('received_at')
         .orderBy('id')
         .limit(limit)
@@ -68,23 +70,25 @@ export function inboxMethods(trx: Tx, workspaceId: string): InboxMethods {
       return rows.map((row) => ({
         id: row.id,
         payload: InboundMessage.parse(row.payload),
+        receivedAt: row.received_at,
         attempts: row.attempts,
+        triedAt: row.processed_at,
       }));
     },
 
     markInbound: async (ids, outcome, at) => {
       if (ids.length === 0) return;
-      const update = trx
+      await trx
         .updateTable('inbound_messages')
+        .set((eb) => ({
+          status: outcome === 'processed' ? 'processed' : 'pending',
+          attempts: eb('attempts', '+', 1),
+          // On a row still pending: when it was last tried.
+          processed_at: at,
+        }))
         .where('workspace_id', '=', workspaceId)
-        .where('id', 'in', ids);
-      if (outcome === 'retry') {
-        await update.set((eb) => ({ attempts: eb('attempts', '+', 1) })).execute();
-      } else {
-        await update
-          .set((eb) => ({ status: outcome, processed_at: at, attempts: eb('attempts', '+', 1) }))
-          .execute();
-      }
+        .where('id', 'in', ids)
+        .execute();
     },
 
     deleteProcessedBefore: async (before) => {

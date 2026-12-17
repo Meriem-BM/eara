@@ -58,6 +58,8 @@ export interface SystemTx {
     memberHash: string,
   ): Promise<string>;
   listAudienceMembers(audienceSetId: string): Promise<string[]>;
+  /** Who could see what the thread held at that time. */
+  listThreadViewersAt(threadId: string, at: Date): Promise<string[]>;
   /** Everyone in the workspace who can log in: who company knowledge is shared with. */
   listMemberIds(): Promise<string[]>;
 
@@ -84,7 +86,7 @@ export interface SystemTx {
    */
   replaceConnection(connection: NewConnection): Promise<string>;
   bufferMessage(row: NewInboundRow): Promise<'buffered' | 'duplicate'>;
-  /** Pending rows of one thread, oldest first, locked so no other worker takes them. */
+  /** Pending rows of one thread, fewest tries first, locked so no other worker takes them. */
   claimInbound(
     connectionId: string,
     threadExternalId: string,

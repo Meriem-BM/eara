@@ -71,6 +71,8 @@ const connections = () =>
       ).rows,
   );
 
+const MINUTE = 60_000;
+
 describe('buffering and draining', () => {
   it('extracts a message once, however often it was delivered', async () => {
     expect(await bufferMessage(h.deps, connection(), note(1, 'Deck goes to Ana on Friday.'))).toBe(
@@ -95,17 +97,75 @@ describe('buffering and draining', () => {
     expect(rows.episodes).toHaveLength(1);
   });
 
-  it('keeps rows for another try when ingesting fails, and gives up after three', async () => {
+  it('keeps trying messages that failed, waiting longer each time, until they get through', async () => {
     await bufferMessage(h.deps, connection(), note(1, 'Something.'));
     h.extractsRaw(() => {
       throw new Error('model unavailable');
     });
-    for (const _ of [1, 2]) {
+    for (const wait of [30_000, 2 * MINUTE, 10 * MINUTE, 60 * MINUTE, 6 * 60 * MINUTE]) {
       await expect(drainThread(h.deps, thread())).rejects.toThrow('model unavailable');
+      h.clock.advanceMs(wait - 1);
+      expect(await drainThread(h.deps, thread())).toEqual({ processed: 0 });
+      h.clock.advanceMs(1);
     }
-    expect(await statuses()).toEqual(['pending/2']);
+    h.extracts();
+    expect(await drainThread(h.deps, thread())).toEqual({ processed: 1 });
+    expect(await statuses()).toEqual(['processed/6']);
+  });
+
+  it('new messages go ahead of ones waiting for another try', async () => {
+    await bufferMessage(h.deps, connection(), note(1, 'First.'));
+    h.extractsRaw(() => {
+      throw new Error('model unavailable');
+    });
     await expect(drainThread(h.deps, thread())).rejects.toThrow('model unavailable');
-    expect(await statuses()).toEqual(['failed/3']);
+    h.extracts();
+    await bufferMessage(h.deps, connection(), note(2, 'Second.'));
+    expect(await drainThread(h.deps, thread())).toEqual({ processed: 1 });
+    expect(await statuses()).toEqual(['pending/1', 'processed/1']);
+  });
+
+  it('after a few failures messages are tried one by one, so a bad one holds back no other', async () => {
+    await bufferMessage(h.deps, connection(), note(1, 'Bad.'));
+    await bufferMessage(h.deps, connection(), note(2, 'Good.'));
+    h.extractsRaw((input) => {
+      if (input.episode.some((line) => line.text === 'Bad.')) throw new Error('unreadable');
+      return [];
+    });
+    for (let tries = 0; tries < 4; tries += 1) {
+      await expect(drainThread(h.deps, thread())).rejects.toThrow('unreadable');
+      h.clock.advanceMs(24 * 60 * MINUTE);
+    }
+    await expect(drainThread(h.deps, thread())).rejects.toThrow('unreadable');
+    expect(await drainThread(h.deps, thread())).toEqual({ processed: 1 });
+    expect(await statuses()).toEqual(['pending/5', 'processed/5']);
+  });
+
+  it('a retried group message is not shown to someone who only joined later', async () => {
+    const omar = { name: 'Omar Said', handles: [{ kind: 'telegram' as const, value: '1003' }] };
+    const inGroup = (n: number, who: typeof omar, text: string): InboundMessage => ({
+      ...note(n, text),
+      audience: [who],
+      keepEarlierAudience: true,
+      message: { ...note(n, text).message, sender: who },
+    });
+    await bufferMessage(h.deps, connection(), inGroup(1, sara, 'We are letting a supplier go.'));
+    h.extractsRaw(() => {
+      throw new Error('model unavailable');
+    });
+    await expect(drainThread(h.deps, thread())).rejects.toThrow('model unavailable');
+    h.extracts();
+    h.clock.advanceMs(24 * 60 * MINUTE);
+    await bufferMessage(h.deps, connection(), inGroup(2, omar, 'Hi, I just joined.'));
+    await drainThread(h.deps, thread());
+    await drainThread(h.deps, thread());
+
+    const { episodes } = await h.read();
+    const about = (text: string) => episodes.find((episode) => episode.content.includes(text));
+    const early = await h.membersOf(about('supplier')?.audienceSetId ?? '');
+    const late = await h.membersOf(about('joined')?.audienceSetId ?? '');
+    expect(early).toEqual([people.sara]);
+    expect(late).toHaveLength(2);
   });
 
   it('records what was said in the batch', async () => {

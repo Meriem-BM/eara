@@ -13,14 +13,21 @@ import { writeBatch } from './write/write-batch.ts';
 export const ingestTranscript = (deps: WriteDeps, scope: Scope, transcript: TranscriptInput) =>
   ingest(deps, scope, transcriptBatch(transcript));
 
-/** Callers send each message once: the channel buffer makes sure of it. */
-export const ingestConversation = (deps: WriteDeps, scope: Scope, input: ConversationInput) =>
-  ingest(deps, scope, conversationBatch(input));
+/**
+ * Callers send each message once: the channel buffer makes sure of it. `lateFrom` is
+ * when messages that failed before were received.
+ */
+export const ingestConversation = (
+  deps: WriteDeps,
+  scope: Scope,
+  input: ConversationInput,
+  lateFrom: Date | null = null,
+) => ingest(deps, scope, conversationBatch(input, lateFrom));
 
 /**
  * Prepares outside the workspace lock (the model calls are slow), then resolves and
  * writes atomically under it. A batch added to a thread reads its last episode as
- * context for the first new one.
+ * context for the first new one; a late batch doesn't, as that episode may be newer.
  */
 async function ingest(deps: WriteDeps, scope: Scope, arrived: Batch): Promise<IngestResult> {
   const started = deps.clock.now();
@@ -33,7 +40,9 @@ async function ingest(deps: WriteDeps, scope: Scope, arrived: Batch): Promise<In
   const before = await deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
     const thread = await findThread(tx);
     const last =
-      thread === null || arrived.arrives === 'whole' ? null : await tx.findLastEpisode(thread.id);
+      thread === null || arrived.arrives === 'whole' || arrived.lateFrom !== null
+        ? null
+        : await tx.findLastEpisode(thread.id);
     const known = await findKnownPeople(tx, arrived.participants);
     return { thread, context: last === null ? [] : linesOfEpisode(last), known };
   });
