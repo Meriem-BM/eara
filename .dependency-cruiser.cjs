@@ -11,6 +11,7 @@ const AGENT = '^packages/agent/';
 const STORAGE = '^packages/storage/';
 const LLM = '^packages/llm/';
 const CHANNELS = '^packages/channels/';
+const CONFIG = '^packages/config/';
 const APPS = '^apps/';
 const TESTS = '^tests/';
 const NPM = 'node_modules/';
@@ -32,7 +33,9 @@ module.exports = {
       name: 'core-imports-nothing-internal',
       severity: 'error',
       from: { path: CORE },
-      to: { path: [AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: {
+        path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'],
+      },
     },
     {
       name: 'core-only-zod',
@@ -54,7 +57,7 @@ module.exports = {
       name: 'memory-only-core',
       severity: 'error',
       from: { path: MEMORY },
-      to: { path: [AGENT, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: { path: [CONFIG, AGENT, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'memory-no-vendor',
@@ -71,7 +74,7 @@ module.exports = {
         'The loop reaches models, stores and channels only through ports, wired in a composition root.',
       severity: 'error',
       from: { path: AGENT },
-      to: { path: [STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: { path: [CONFIG, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'agent-only-zod',
@@ -86,7 +89,7 @@ module.exports = {
       name: 'storage-no-memory-llm-apps',
       severity: 'error',
       from: { path: STORAGE },
-      to: { path: [AGENT, MEMORY, LLM, CHANNELS, APPS] },
+      to: { path: [CONFIG, AGENT, MEMORY, LLM, CHANNELS, APPS] },
     },
     {
       name: 'storage-only-kysely-pg',
@@ -116,13 +119,27 @@ module.exports = {
       comment: 'Channel adapters turn a source into core types; memory, storage and llm stay out.',
       severity: 'error',
       from: { path: CHANNELS },
-      to: { path: [AGENT, MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/'] },
+      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'channels-only-parsers',
       severity: 'error',
       from: { path: CHANNELS },
       to: npmExcept('zod', 'mailparser', 'ical.js'),
+    },
+
+    // ---- config: settings and the log, nothing of Eara's ----------------------
+    {
+      name: 'config-imports-nothing-internal',
+      severity: 'error',
+      from: { path: CONFIG },
+      to: { path: ['^packages/', APPS, '^db/', '^evals/'], pathNot: CONFIG },
+    },
+    {
+      name: 'config-only-zod',
+      severity: 'error',
+      from: { path: CONFIG },
+      to: npmExcept('zod'),
     },
 
     // ---- apps: not each other ----------------------------------------------

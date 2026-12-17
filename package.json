@@ -55,6 +55,7 @@
         [
           "agent",
           "api",
+          "config",
           "core",
           "memory",
           "storage",

@@ -15,6 +15,7 @@ COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
 COPY packages/agent/package.json packages/agent/
 COPY packages/channels/package.json packages/channels/
+COPY packages/config/package.json packages/config/
 COPY packages/core/package.json packages/core/
 COPY packages/llm/package.json packages/llm/
 COPY packages/memory/package.json packages/memory/
