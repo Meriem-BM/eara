@@ -1,10 +1,11 @@
-import { hashToken, newAddressToken, tokenOf } from '@channels/email/address.ts';
-import { parseInboundEmail } from '@channels/email/parse.ts';
-import { stripQuotedHistory } from '@channels/email/quotes.ts';
+import { hashToken, newAddressToken, tokenOf } from '@channels/email/forwarding/address.ts';
+import { forwardingOptions } from '@channels/email/forwarding/options.ts';
+import { parseInboundEmail } from '@channels/email/parse/parse.ts';
+import { stripQuotedHistory } from '@channels/email/parse/quotes.ts';
 import { emailToInbound } from '@channels/email/to-inbound.ts';
 import { describe, expect, it } from 'vitest';
 
-const OURS = { ourDomain: 'in.eara.test', authservId: 'mx.eara.test' };
+const OURS = forwardingOptions({ ourDomain: 'in.eara.test', authservId: 'mx.eara.test' });
 
 /** A raw email: headers in order, then the body. */
 const eml = (headers: string[], body: string) =>
@@ -110,6 +111,32 @@ describe('parseInboundEmail', () => {
         'Authentication-Results: mx.eara.test; spf=pass smtp.mailfrom=sara@fernway.test',
       ]),
     ).toBe(true);
+  });
+
+  it('keeps the references and marks automated mail', async () => {
+    const reply = await parseInboundEmail(
+      plain(['References: <m1@fernway.test> <m1b@fernway.test>', 'Auto-Submitted: auto-replied']),
+      OURS,
+    );
+    expect(reply.references).toEqual(['<m1@fernway.test>', '<m1b@fernway.test>']);
+    expect(reply.automated).toBe(true);
+    expect((await parseInboundEmail(plain(['Precedence: bulk']), OURS)).automated).toBe(true);
+    expect((await parseInboundEmail(plain(['Auto-Submitted: no']), OURS)).automated).toBe(false);
+  });
+
+  it('says which of our addresses were on To or CC, and lets the caller judge the sender', async () => {
+    const parsed = await parseInboundEmail(plain(), {
+      isOurs: (address) => address === 'lina@fernway.test',
+      senderVerified: () => false,
+    });
+    expect(parsed.oursOnThread).toEqual(['lina@fernway.test']);
+    expect(parsed.from).toEqual({
+      person: { name: 'Sara Lindqvist', email: 'sara@fernway.test' },
+      verified: false,
+    });
+    expect(parsed.note).toBe('Budget review moves to Tuesday.');
+    expect(parsed.to.map((person) => person.email)).toEqual(['memory+abc123@in.eara.test']);
+    expect(parsed.messages[0]?.verified).toBe(false);
   });
 
   it('rejects mail with no message id', async () => {

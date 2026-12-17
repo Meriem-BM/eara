@@ -1,6 +1,20 @@
 # Eara
 
-Team memory for meetings, email and chat. Eara remembers what your team decided, what changed and who promised what, and shows the source for every answer.
+Eara is a founder's AI assistant. It remembers decisions and commitments from meetings, email and Telegram, answers with sources, and sends a daily briefing.
 
-- `docs/SPEC.md`: what Eara is and how every part must behave, marked Built, Next or Later
-- `AGENTS.md`: code structure, rules and checks
+## Run locally
+
+Follow the [setup instructions](AGENTS.md#quick-start), then run `pnpm dev` and `pnpm worker` in separate terminals. The API accepts requests and queues work. The worker processes conversations, delivers replies and schedules briefings. Run `pnpm voice` for live meetings.
+
+## Hire an assistant
+
+Run `pnpm web` as well and open http://localhost:3000.
+
+1. Sign up and answer the questions: your company, the assistant's name, role and language, and when you want a daily briefing. You can change the assistant later in Settings.
+2. Answer the company interview, or skip it. You can also run it from Telegram: `/onboard` starts or resumes it, `/stop` pauses it. The answers are shared with everyone in the workspace.
+3. Invite your team with the link.
+4. Connect Telegram. The daily briefing is sent there, to the person who hired the assistant.
+
+For conversational replies, set `ASK_ENGINE=agent` on the API and worker. The default pipeline answers explicit questions. Briefings are written by code and work with either.
+
+See the [product spec](docs/SPEC.md) for behavior and [AGENTS.md](AGENTS.md) for package boundaries and checks.

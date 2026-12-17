@@ -1,20 +1,19 @@
-import type { AnswerInput, QueryPlan, RetrievedItem } from '@eara/core';
+import { createAgent } from '@eara/agent';
+import type { Answer, AnswerInput, AskInput, QueryPlan, RetrievedItem, Scope } from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
-import {
-  createEvalJudge,
-  createModels,
-  type Judge,
-  type ModelCallLog,
-  readLlmEnv,
-} from '@eara/llm';
+import { createModels, type ModelCallLog, readLlmEnv } from '@eara/llm';
 import {
   createMemoryReader,
   createMemoryWriter,
   type MemoryReader,
   type MemoryWriter,
 } from '@eara/memory';
-import { createDatabase, createPgScopedStore } from '@eara/storage';
+import { createAgentLog, createDatabase, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
+import { readJudgeEnv } from './config/env.ts';
+import { connectJudge } from './judge/connect.ts';
+import type { Judge } from './judge/judge.ts';
+import { recordShown } from './runner/shown.ts';
 
 // The evals' composition root, the only evals file allowed to wire the system store
 // (see .dependency-cruiser.cjs). Same adapters as apps/api/src/main.ts, plus three
@@ -26,7 +25,11 @@ export interface EvalClock {
   set(date: Date): void;
 }
 
+/** Who answers the questions: ask's fixed pipeline, or the agent loop. */
+export type AnswerEngine = 'pipeline' | 'agent';
+
 export interface ModelVersions {
+  engine: AnswerEngine;
   extractor: string;
   resolver: string;
   embedder: string;
@@ -37,21 +40,26 @@ export interface ModelVersions {
 export interface EvalWiring {
   write: MemoryWriter;
   read: MemoryReader;
+  /** Asks a question the way the chosen engine answers it. */
+  ask(scope: Scope, input: AskInput): Promise<Answer>;
   /** Adapter versions, saved with results and part of the ingest cache key. */
   versions: ModelVersions;
   judge: Judge;
   clock: EvalClock;
   adminUrl: string;
-  /** The items the answerer saw in the last ask; empty when it wasn't called. */
+  /** What the last question's answer was drawn from: the answerer's items, or what the agent's tools showed. */
   takeShownItems(): RetrievedItem[];
-  /** The plan of the last ask; null when the planner wasn't called. */
+  /** The plan of the last ask; null when the planner wasn't called (always, for the agent). */
   takePlan(): QueryPlan | null;
   /** Model calls since the last take. */
   takeModelCalls(): ModelCallLog[];
   close(): Promise<void>;
 }
 
-export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
+export async function wireEval(
+  env: NodeJS.ProcessEnv,
+  engine: AnswerEngine = 'pipeline',
+): Promise<EvalWiring> {
   const dbEnv = readDbEnv();
   const llmEnv = readLlmEnv(env);
   let calls: ModelCallLog[] = [];
@@ -60,7 +68,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
   };
   const [models, judge] = await Promise.all([
     createModels(llmEnv, logCall),
-    createEvalJudge(llmEnv, logCall),
+    connectJudge(readJudgeEnv(env), llmEnv, logCall),
   ]);
 
   let current = new Date();
@@ -92,6 +100,23 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
   const scopedStore = createPgScopedStore(db);
   const ids = { uuid: () => crypto.randomUUID() };
 
+  const read = createMemoryReader({
+    scopedStore,
+    embedder: models.embedder,
+    planner,
+    answerer,
+    clock,
+    ids,
+  });
+  const toolReads = recordShown(read);
+  const agent = createAgent({
+    model: models.agent,
+    reader: toolReads.reader,
+    log: createAgentLog(db),
+    clock,
+    ids,
+  });
+
   return {
     write: createMemoryWriter({
       scopedStore,
@@ -102,25 +127,32 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
       clock,
       ids,
     }),
-    read: createMemoryReader({
-      scopedStore,
-      embedder: models.embedder,
-      planner,
-      answerer,
-      clock,
-      ids,
-    }),
+    read,
+    ask: (scope, input) =>
+      engine === 'agent'
+        ? agent.run({
+            scope,
+            surface: 'chat',
+            origin: 'eval',
+            channelRef: null,
+            question: input.question,
+            ...(input.asOf === undefined ? {} : { asOf: input.asOf }),
+            allowNoReply: false,
+          })
+        : read.ask(scope, input, 'eval'),
     versions: {
+      engine,
       extractor: models.extractor.version,
       resolver: models.resolver.version,
       embedder: models.embedder.version,
       planner: models.planner.version,
-      answerer: models.answerer.version,
+      answerer: engine === 'agent' ? models.agent.version : models.answerer.version,
     },
     judge,
     clock,
     adminUrl: dbEnv.DATABASE_ADMIN_URL,
     takeShownItems: () => {
+      if (engine === 'agent') return toolReads.take();
       const items = shown;
       shown = [];
       return items;

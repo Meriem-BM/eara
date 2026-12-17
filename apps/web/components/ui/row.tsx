@@ -1,0 +1,40 @@
+import type { ReactNode } from 'react';
+
+/** A titled box of rows. */
+export function Group({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mt-7">
+      <div className="mb-2.5 flex items-center gap-2 px-1">
+        <h2 className="text-[13.5px] font-semibold text-ink-2">{title}</h2>
+      </div>
+      <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--color-line)]">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+interface RowProps {
+  icon?: ReactNode;
+  title: ReactNode;
+  detail?: ReactNode;
+  /** What you can do or see on the right. */
+  children?: ReactNode;
+}
+
+export function Row({ icon, title, detail, children }: RowProps) {
+  return (
+    <div className="group flex min-h-14.5 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
+      {icon && (
+        <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-ink-2">
+          {icon}
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{title}</p>
+        {detail && <p className="text-[13px] text-muted">{detail}</p>}
+      </div>
+      {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}

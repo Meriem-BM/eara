@@ -78,6 +78,22 @@ describe('meetings', () => {
     expect(botId).toBe(meetings.botId);
   });
 
+  it('the bot carries the assistant’s name', async () => {
+    await admin
+      .insertInto('assistants')
+      .values({
+        workspace_id: W,
+        name: 'Nova',
+        role: 'Executive Assistant',
+        languages: ['en'],
+        personality: '',
+        timezone: 'UTC',
+      })
+      .execute();
+    await join();
+    expect(meetings.created.at(-1)).toMatchObject({ bot_name: 'Nova' });
+  });
+
   it('remembers the meeting once its transcript is ready, once however often Recall says so', async () => {
     const botId = await join();
     expect((await webhook(transcriptDone(botId))).status).toBe(200);

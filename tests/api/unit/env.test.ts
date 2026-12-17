@@ -9,7 +9,6 @@ const base = {
   AUTH_AUDIENCE: 'eara-api',
 };
 const telegram = {
-  TELEGRAM_BOT_TOKEN: '123:secret-token',
   TELEGRAM_BOT_USERNAME: 'EaraBot',
   TELEGRAM_WEBHOOK_SECRET: 'a-webhook-secret-16',
   CHANNEL_LINK_SECRET: 'a-link-secret-of-at-least-32-chars!!',
@@ -17,21 +16,19 @@ const telegram = {
 
 describe('readApiEnv channels', () => {
   it('starts with no channel, or with one fully set', () => {
-    expect(readApiEnv(base).TELEGRAM_BOT_TOKEN).toBeUndefined();
+    expect(readApiEnv(base).TELEGRAM_BOT_USERNAME).toBeUndefined();
     expect(readApiEnv({ ...base, ...telegram }).TELEGRAM_BOT_USERNAME).toBe('EaraBot');
   });
 
   it('treats empty values as not set, as .env.example leaves them', () => {
     expect(
-      readApiEnv({ ...base, TELEGRAM_BOT_TOKEN: '', EMAIL_DOMAIN: '' }).EMAIL_DOMAIN,
+      readApiEnv({ ...base, TELEGRAM_BOT_USERNAME: '', EMAIL_DOMAIN: '' }).EMAIL_DOMAIN,
     ).toBeUndefined();
   });
 
   it('names what is missing from a half-set channel, never the values', () => {
-    const attempt = () => readApiEnv({ ...base, TELEGRAM_BOT_TOKEN: '123:secret-token' });
-    expect(attempt).toThrow(
-      'Missing or invalid env: TELEGRAM_BOT_USERNAME, TELEGRAM_WEBHOOK_SECRET, CHANNEL_LINK_SECRET',
-    );
-    expect(attempt).not.toThrow(/secret-token/);
+    const attempt = () => readApiEnv({ ...base, TELEGRAM_WEBHOOK_SECRET: 'a-webhook-secret-16' });
+    expect(attempt).toThrow('Missing or invalid env: TELEGRAM_BOT_USERNAME, CHANNEL_LINK_SECRET');
+    expect(attempt).not.toThrow(/a-webhook-secret/);
   });
 });

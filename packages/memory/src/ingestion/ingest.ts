@@ -3,6 +3,8 @@ import type { SystemTx } from '@eara/core/system-store';
 import { assertMember } from '../common/member.ts';
 import type { WriteDeps } from '../deps.ts';
 import { type Batch, conversationBatch, transcriptBatch } from './batch.ts';
+import { findKnownPeople } from './people/match.ts';
+import { nameKnownSpeakers } from './people/rename.ts';
 import { linesOfEpisode } from './prepare/lines.ts';
 import { prepareBatch } from './prepare/prepare.ts';
 import { ingestResult, noOp } from './write/result.ts';
@@ -11,29 +13,50 @@ import { writeBatch } from './write/write-batch.ts';
 export const ingestTranscript = (deps: WriteDeps, scope: Scope, transcript: TranscriptInput) =>
   ingest(deps, scope, transcriptBatch(transcript));
 
-/** Callers send each message once: the channel buffer makes sure of it. */
-export const ingestConversation = (deps: WriteDeps, scope: Scope, input: ConversationInput) =>
-  ingest(deps, scope, conversationBatch(input));
+/**
+ * Callers send each message once: the channel buffer makes sure of it. `lateFrom` is
+ * when messages that failed before were received. `alongside` is written in the same
+ * transaction as the memory: both are saved, or neither.
+ */
+export const ingestConversation = (
+  deps: WriteDeps,
+  scope: Scope,
+  input: ConversationInput,
+  {
+    lateFrom = null,
+    alongside,
+  }: { lateFrom?: Date | null; alongside?: (tx: SystemTx) => Promise<void> } = {},
+) => ingest(deps, scope, conversationBatch(input, lateFrom), alongside);
 
 /**
  * Prepares outside the workspace lock (the model calls are slow), then resolves and
  * writes atomically under it. A batch added to a thread reads its last episode as
- * context for the first new one.
+ * context for the first new one; a late batch doesn't, as that episode may be newer.
  */
-async function ingest(deps: WriteDeps, scope: Scope, batch: Batch): Promise<IngestResult> {
+async function ingest(
+  deps: WriteDeps,
+  scope: Scope,
+  arrived: Batch,
+  alongside?: (tx: SystemTx) => Promise<void>,
+): Promise<IngestResult> {
   const started = deps.clock.now();
   await assertMember(deps, scope);
-  const findThread = (tx: SystemTx) => tx.findThreadByExternalId(batch.channel, batch.externalId);
+  const findThread = (tx: SystemTx) =>
+    tx.findThreadByExternalId(arrived.channel, arrived.externalId);
   const seenWhole = (thread: Thread | null): thread is Thread =>
-    thread !== null && batch.arrives === 'whole';
+    thread !== null && arrived.arrives === 'whole';
 
   const before = await deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
     const thread = await findThread(tx);
     const last =
-      thread === null || batch.arrives === 'whole' ? null : await tx.findLastEpisode(thread.id);
-    return { thread, context: last === null ? [] : linesOfEpisode(last) };
+      thread === null || arrived.arrives === 'whole' || arrived.lateFrom !== null
+        ? null
+        : await tx.findLastEpisode(thread.id);
+    const known = await findKnownPeople(tx, arrived.participants);
+    return { thread, context: last === null ? [] : linesOfEpisode(last), known };
   });
   if (seenWhole(before.thread)) return noOp(deps, before.thread.id, started);
+  const batch = nameKnownSpeakers(arrived, before.known);
   const prepared = await prepareBatch(deps, batch, before.context);
 
   return deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
@@ -47,6 +70,7 @@ async function ingest(deps: WriteDeps, scope: Scope, batch: Batch): Promise<Inge
       existing: thread,
       broughtBy: batch.arrives === 'in-parts' ? scope.personId : null,
     });
+    await alongside?.(tx);
     return ingestResult(deps, started, written.threadId, prepared.episodes.length, written.records);
   });
 }

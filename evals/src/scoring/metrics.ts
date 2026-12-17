@@ -1,6 +1,6 @@
 import type { QueryPlan } from '@eara/core';
-import type { AnswerGrade } from '@eara/llm';
 import type { EvalQuestion } from '../fixtures/questions.ts';
+import type { AnswerGrade } from '../judge/judge.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
 
 // Pure scoring against the quality targets. Everything here is decided in code; only answer

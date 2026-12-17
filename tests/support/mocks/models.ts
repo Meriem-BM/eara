@@ -2,6 +2,7 @@ import {
   type Answerer,
   type AnswerInput,
   type AnswerOutput,
+  type ChatModel,
   EMBEDDING_DIMS,
   type Embedder,
   type ExtractionInput,
@@ -12,6 +13,7 @@ import {
   type ResolveInput,
   type ResolveOutput,
   type Resolver,
+  type StepInput,
 } from '@eara/core';
 
 // Each fake answers through a function the test supplies, typically returning a
@@ -90,3 +92,32 @@ export const plan = (searchText: string, overrides: Partial<QueryPlan> = {}): Qu
   wantsWording: false,
   ...overrides,
 });
+
+/** One step's tool calls, fixed or worked out from what the model is shown. */
+export type ScriptedStep =
+  | Array<{ name: string; input: unknown }>
+  | ((input: StepInput) => Array<{ name: string; input: unknown }>);
+
+/**
+ * A chat model that makes these calls step by step (the last step from then on), and
+ * keeps a copy of what it was given at each step.
+ */
+export function scriptedChat(...steps: ScriptedStep[]): { model: ChatModel; inputs: StepInput[] } {
+  const inputs: StepInput[] = [];
+  const model: ChatModel = {
+    version: 'agent@fake',
+    step: async (input) => {
+      const index = inputs.length;
+      inputs.push({ ...input, messages: [...input.messages] });
+      const step = steps[Math.min(index, steps.length - 1)] ?? [];
+      const calls = typeof step === 'function' ? step(input) : step;
+      return {
+        toolCalls: calls.map((call, position) => ({ id: `call-${index}-${position}`, ...call })),
+        inputTokens: 100,
+        outputTokens: 20,
+        costUsd: 0.001,
+      };
+    },
+  };
+  return { model, inputs };
+}

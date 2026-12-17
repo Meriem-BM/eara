@@ -1,3 +1,4 @@
+import type { RecordCounts } from '../../contracts/records.ts';
 import type { Person, Scope } from '../../domain/conversation/people.ts';
 import type { Episode, Thread } from '../../domain/conversation/threads.ts';
 import type { RecordEdge } from '../../domain/memory/edges.ts';
@@ -67,6 +68,12 @@ export interface ScopedTx {
   /** Visible edges of these kinds touching any of the records, at either end. */
   listEdges(query: EdgeQuery): Promise<RecordEdge[]>;
 
+  /** Unsettled contradictions between two records current for the asker, newest first. */
+  listOpenContradictions(limit: number): Promise<RecordEdge[]>;
+
+  /** What current decisions replaced since then (from the new one to the old), newest first. */
+  listReplacedDecisions(since: Date, limit: number): Promise<RecordEdge[]>;
+
   /** Every visible, non-retracted version of these chains (bounded by `asOf`), oldest first. */
   listChainVersions(chainIds: readonly string[], asOf: AsOf): Promise<MemoryRecord[]>;
 
@@ -76,10 +83,16 @@ export interface ScopedTx {
   /** For GET /records: current records (or all visible versions), newest (valid_from) first. */
   listRecords(query: RecordListQuery): Promise<MemoryRecord[]>;
 
+  /** Every current record the asker can see, counted; a promise is late when due before `today`. */
+  countRecords(today: Date): Promise<RecordCounts>;
+
   /** Nearest visible, non-deleted episodes first; with `asOf`, none that happened after it. */
   searchEpisodesByVector(query: VectorQuery): Promise<ScoredEpisode[]>;
 
   searchEpisodesByText(query: TextQuery): Promise<Episode[]>;
+
+  /** Visible, non-deleted episodes by id, in no order. */
+  getEpisodes(episodeIds: readonly string[]): Promise<Episode[]>;
 
   /** Current records a meeting is likely to touch, newest (valid_from) first, with embeddings. */
   loadMeetingRecords(query: MeetingRecordsQuery): Promise<RecordWithEmbedding[]>;

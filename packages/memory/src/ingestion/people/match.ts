@@ -11,25 +11,24 @@ const canonicalId = (person: Person): string => person.mergedInto ?? person.id;
 const handleKey = (handle: Handle): string => `${handle.kind}:${handle.value}`;
 
 /**
- * A handle first (email, Telegram id), then, for meetings only, a name this person
- * was seen under before, then the exact display name. A display name shared by two
- * people is NOT guessed: mapping a speaker to the wrong person would show them the
- * wrong conversations, so a new contact is created instead. Returns participant
- * name key → person id.
+ * Who each participant already is: a handle first (email, Telegram id), then, for
+ * meetings only, a name this person was seen under before, then the exact display
+ * name. A display name shared by two people is NOT guessed: mapping a speaker to the
+ * wrong person would show them the wrong conversations. Reads only. Returns
+ * participant name key → person (as found: it may have been merged into another).
  */
-export async function resolveParticipants(
+export async function findKnownPeople(
   tx: SystemTx,
-  deps: Pick<WriteDeps, 'ids' | 'clock'>,
   participants: readonly Participant[],
-): Promise<Map<string, string>> {
-  const byHandle = new Map<string, string>();
+): Promise<Map<string, Person>> {
+  const byHandle = new Map<string, Person>();
   const handlesByKind = new Map<IdentityKind, string[]>();
   for (const handle of participants.flatMap((participant) => participant.handles)) {
     handlesByKind.set(handle.kind, [...(handlesByKind.get(handle.kind) ?? []), handle.value]);
   }
   for (const [kind, values] of handlesByKind) {
     for (const match of await tx.findPeopleByIdentity(kind, values)) {
-      byHandle.set(handleKey({ kind, value: match.value }), canonicalId(match.person));
+      byHandle.set(handleKey({ kind, value: match.value }), match.person);
     }
   }
 
@@ -40,25 +39,52 @@ export async function resolveParticipants(
         'meeting_name',
         named.map((participant) => nameKey(participant.name)),
       )
-    ).map((match) => [match.value, canonicalId(match.person)]),
+    ).map((match) => [match.value, match.person]),
   );
-  const byDisplayName = new Map<string, Set<string>>();
+  const byDisplayName = new Map<string, Map<string, Person>>();
   for (const match of await tx.findPeopleByDisplayName(named.map((p) => p.name))) {
     const key = nameKey(match.value);
-    byDisplayName.set(key, (byDisplayName.get(key) ?? new Set()).add(canonicalId(match.person)));
+    const found = byDisplayName.get(key) ?? new Map<string, Person>();
+    byDisplayName.set(key, found.set(canonicalId(match.person), match.person));
   }
 
-  const resolved = new Map<string, string>();
+  const known = new Map<string, Person>();
   for (const participant of participants) {
     const key = nameKey(participant.name);
     const byName = byDisplayName.get(key);
-    const known =
+    const person =
       participant.handles.map((handle) => byHandle.get(handleKey(handle))).find(isDefined) ??
       (participant.matchByName
-        ? (byMeetingName.get(key) ?? (byName?.size === 1 ? [...byName][0] : undefined))
+        ? (byMeetingName.get(key) ?? (byName?.size === 1 ? [...byName.values()][0] : undefined))
         : undefined);
-    if (known !== undefined) {
-      resolved.set(key, known);
+    if (person !== undefined) known.set(key, person);
+  }
+  return known;
+}
+
+/**
+ * Every participant as a person id: the one found before extraction, else the one
+ * known now, else a new contact. Returns participant name key → person id.
+ */
+export async function resolveParticipants(
+  tx: SystemTx,
+  deps: Pick<WriteDeps, 'ids' | 'clock'>,
+  participants: readonly Participant[],
+): Promise<Map<string, string>> {
+  const byHandle = new Map<string, string>();
+  const known = await findKnownPeople(tx, participants);
+  const resolved = new Map<string, string>();
+  for (const participant of participants) {
+    const key = nameKey(participant.name);
+    const found = known.get(key);
+    const personId = participant.personId ?? (found === undefined ? undefined : canonicalId(found));
+    if (personId !== undefined) {
+      resolved.set(key, personId);
+      continue;
+    }
+    const sameHandle = participant.handles.map((h) => byHandle.get(handleKey(h))).find(isDefined);
+    if (sameHandle !== undefined) {
+      resolved.set(key, sameHandle);
       continue;
     }
     const contact = await tx.createContact({

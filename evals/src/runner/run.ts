@@ -1,8 +1,8 @@
 import type { TranscriptInput } from '@eara/core';
-import { indexMeetings, type MeetingIndex } from '@eara/db/meetings';
 import { removeWorkspace, type SeededPerson, seedFernway, stableUuid } from '@eara/db/seed';
-import { restoreWorkspace, snapshotWorkspace } from '@eara/db/snapshot';
 import type { ModelCallLog } from '@eara/llm';
+import { indexMeetings, type MeetingIndex } from '../database/meetings.ts';
+import { restoreWorkspace, snapshotWorkspace } from '../database/snapshot.ts';
 import type { Fixtures } from '../fixtures/load.ts';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import type { QuestionRun, RecallResult } from '../scoring/metrics.ts';
@@ -105,11 +105,10 @@ export async function runEval(
     wiring.takeShownItems();
     wiring.takePlan();
     const started = performance.now();
-    const answer = await wiring.read.ask(
-      scopeOf(asker),
-      { question: question.question, ...(question.asOf ? { asOf: new Date(question.asOf) } : {}) },
-      'eval',
-    );
+    const answer = await wiring.ask(scopeOf(asker), {
+      question: question.question,
+      ...(question.asOf ? { asOf: new Date(question.asOf) } : {}),
+    });
     const latencyMs = Math.round(performance.now() - started);
     const shown = wiring.takeShownItems();
     const searchPlan = wiring.takePlan();

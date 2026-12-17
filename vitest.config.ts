@@ -12,10 +12,12 @@ export default defineConfig({
     // Same aliases as tests/tsconfig.json: how a test reaches a package's internals.
     alias: {
       '@core/': from('./packages/core/src/'),
+      '@agent/': from('./packages/agent/src/'),
       '@memory/': from('./packages/memory/src/'),
       '@storage/': from('./packages/storage/src/'),
       '@llm/': from('./packages/llm/src/'),
       '@channels/': from('./packages/channels/src/'),
+      '@web/': from('./apps/web/'),
       '@worker/': from('./apps/worker/src/'),
       '@voice/': from('./apps/voice/src/'),
       '@api/': from('./apps/api/src/'),

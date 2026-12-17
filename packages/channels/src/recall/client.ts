@@ -1,164 +1,104 @@
 import { EaraError } from '@eara/core';
 import { z } from 'zod';
-import { RecallTranscript } from './transcript.ts';
+import type { RecallClient, RecallClientOptions } from '../common/types/recall.ts';
+import { isFinal, jsonOf, request, retry, send } from '../common/utils/http.ts';
+import { botRequest } from './bot.ts';
+import { RecallTranscript } from './schemas.ts';
 
 // Recall's REST API (v1). The key goes in a header; no error raised here carries a
 // URL, a response body or meeting content.
 
-export interface RecallClient {
-  createBot(input: NewBot): Promise<{ botId: string }>;
-  leave(botId: string): Promise<void>;
-  sendChat(botId: string, message: string): Promise<void>;
-  /** The final transcript, once Recall has made it (after bot.done). */
-  transcript(botId: string): Promise<RecallTranscript>;
-}
+const CreatedBot = z.looseObject({ id: z.string().min(1) });
 
-export interface NewBot {
-  meetingUrl: string;
-  botName: string;
-  /** Our page the bot opens: it carries meeting audio to the voice agent and back. */
-  outputMediaUrl: string;
-  /** Where the bot streams live transcript and participant events. */
-  realtimeUrl: string;
-  /** Returned on every webhook about this bot. */
-  metadata: Record<string, string>;
-}
+const BotList = z.looseObject({ results: z.array(CreatedBot) });
 
-export interface RecallClientOptions {
-  apiKey: string;
-  /** e.g. us-east-1, eu-central-1 */
-  region: string;
-  fetch: (url: string, init: RequestInit) => Promise<Response>;
-  timeoutMs?: number;
-  sleep?: (ms: number) => Promise<void>;
-}
-
-const MAX_RETRIES = 2;
-const BACKOFF_MS = 500;
-const REALTIME_EVENTS = [
-  'transcript.data',
-  'transcript.partial_data',
-  'participant_events.join',
-  'participant_events.leave',
-  'participant_events.speech_on',
-  'participant_events.speech_off',
-];
-
-const Bot = z.looseObject({
-  id: z.string().min(1),
-  recordings: z
-    .array(
-      z.looseObject({
-        media_shortcuts: z
-          .looseObject({
-            transcript: z
-              .looseObject({ data: z.looseObject({ download_url: z.url() }) })
-              .nullable()
-              .optional(),
-          })
-          .optional(),
-      }),
-    )
+const Recording = z.looseObject({
+  media_shortcuts: z
+    .looseObject({
+      transcript: z
+        .looseObject({ data: z.looseObject({ download_url: z.url() }) })
+        .nullable()
+        .optional(),
+    })
     .optional(),
 });
+const RecordedBot = CreatedBot.extend({ recordings: z.array(Recording).optional() });
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Recall refuses a longer chat message. */
+const MAX_CHAT_LENGTH = 4096;
 
 export function createRecallClient(options: RecallClientOptions): RecallClient {
-  const base = `https://${options.region}.recall.ai/api/v1`;
-  const sleep = options.sleep ?? wait;
+  const bots = `https://${options.region}.recall.ai/api/v1/bot/`;
+  const urlOf = (botId: string) => `${bots}${encodeURIComponent(botId)}/`;
 
-  async function call(path: string, init: { method: string; body?: unknown }): Promise<unknown> {
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-      if (attempt > 0) await sleep(BACKOFF_MS * 2 ** (attempt - 1));
-      const response = await send(`${base}${path}`, init);
-      if (response?.ok) return response.json().catch(() => null);
-      // A refused request (bad meeting link, unknown bot) fails the same way every time.
-      if (response !== null && response.status !== 429 && response.status < 500) break;
-    }
-    throw new EaraError('channel_unavailable', 'Recall did not accept the request');
+  const init = (method: string, body?: unknown): RequestInit => ({
+    method,
+    headers: {
+      authorization: `Token ${options.apiKey}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+  async function call(method: string, url: string, body?: unknown): Promise<Response> {
+    const response = await request(options, url, init(method, body));
+    if (!response?.ok) throw unavailable('Recall did not accept the request');
+    return response;
   }
-
-  async function send(url: string, init: { method: string; body?: unknown }) {
-    try {
-      return await options.fetch(url, {
-        method: init.method,
-        headers: {
-          authorization: `Token ${options.apiKey}`,
-          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-        signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
-      });
-    } catch {
-      // Network or timeout: retried, then channel_unavailable.
-      return null;
-    }
-  }
-
-  const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
-    const parsed = schema.safeParse(value);
-    if (!parsed.success)
-      throw new EaraError('channel_unavailable', 'Recall sent an unexpected reply');
-    return parsed.data;
-  };
 
   return {
     createBot: async (bot) => {
-      const created = parse(
-        Bot,
-        await call('/bot/', {
-          method: 'POST',
-          body: {
-            meeting_url: bot.meetingUrl,
-            bot_name: bot.botName,
-            metadata: bot.metadata,
-            // The page runs voice detection and audio playback; the 2-core default stutters.
-            variant: {
-              google_meet: 'web_4_core',
-              zoom: 'web_4_core',
-              microsoft_teams: 'web_4_core',
-            },
-            output_media: { camera: { kind: 'webpage', config: { url: bot.outputMediaUrl } } },
-            automatic_leave: { everyone_left_timeout: { timeout: 30 } },
-            recording_config: {
-              // Without this, Recall sends no join, leave or speech events.
-              participant_events: {},
-              // Accuracy mode delays live events by minutes: too late to talk.
-              transcript: {
-                provider: {
-                  // Low latency supports English only, and Recall refuses it unless that is said.
-                  recallai_streaming: { mode: 'prioritize_low_latency', language_code: 'en' },
-                },
-              },
-              realtime_endpoints: [
-                { type: 'websocket', url: bot.realtimeUrl, events: REALTIME_EVENTS },
-              ],
-            },
-          },
-        }),
+      // Asking again after no answer, or a server error, could make a second bot: only a
+      // rate limit (nothing was made) is tried again.
+      const response = await retry(
+        () => send(options, bots, init('POST', botRequest(bot))),
+        (tried) => tried?.status === 429,
+        options.sleep,
       );
+      if (response === null || response.status === 429 || response.status >= 500) {
+        throw unavailable('Recall did not accept the request');
+      }
+      if (!response.ok) throw new EaraError('invalid_input', 'Recall refused the bot');
+      const created = parse(CreatedBot, await jsonOf(response));
       return { botId: created.id };
     },
+    findBot: async (bookingRef) => {
+      const url = `${bots}?metadata__booking_ref=${encodeURIComponent(bookingRef)}`;
+      const { results } = parse(BotList, await jsonOf(await call('GET', url)));
+      return results[0] === undefined ? null : { botId: results[0].id };
+    },
+    deleteBot: async (botId) => {
+      const response = await request(options, urlOf(botId), init('DELETE'));
+      if (response?.ok || response?.status === 404) return;
+      if (isFinal(response))
+        throw new EaraError('invalid_input', 'Recall refused to delete the bot');
+      throw unavailable('Recall did not accept the request');
+    },
     leave: async (botId) => {
-      await call(`/bot/${encodeURIComponent(botId)}/leave_call/`, { method: 'POST' });
+      await call('POST', `${urlOf(botId)}leave_call/`);
     },
     sendChat: async (botId, message) => {
-      await call(`/bot/${encodeURIComponent(botId)}/send_chat_message/`, {
-        method: 'POST',
-        body: { message: message.slice(0, 4096) },
+      await call('POST', `${urlOf(botId)}send_chat_message/`, {
+        message: message.slice(0, MAX_CHAT_LENGTH),
       });
     },
     transcript: async (botId) => {
-      const bot = parse(Bot, await call(`/bot/${encodeURIComponent(botId)}/`, { method: 'GET' }));
+      const bot = parse(RecordedBot, await jsonOf(await call('GET', urlOf(botId))));
       const url = bot.recordings?.[0]?.media_shortcuts?.transcript?.data.download_url;
-      if (url === undefined)
-        throw new EaraError('channel_unavailable', 'Recall has no transcript yet');
-      const response = await send(url, { method: 'GET' });
-      if (response === null || !response.ok) {
-        throw new EaraError('channel_unavailable', 'Recall transcript download failed');
-      }
-      return parse(RecallTranscript, await response.json().catch(() => null));
+      if (url === undefined) throw unavailable('Recall has no transcript yet');
+      // A signed storage link: it carries its own signature, and storage refuses a
+      // request that also sends Recall's API key.
+      const file = await send(options, url, { method: 'GET' });
+      if (!file?.ok) throw unavailable('Recall transcript download failed');
+      return parse(RecallTranscript, await jsonOf(file));
     },
   };
+}
+
+const unavailable = (message: string) => new EaraError('channel_unavailable', message);
+
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw unavailable('Recall sent an unexpected reply');
+  return parsed.data;
 }

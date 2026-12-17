@@ -3,7 +3,6 @@ packages:
   - packages/*
   - db
   - evals
-  - scripts
   - tests
 
 allowBuilds:

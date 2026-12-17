@@ -56,10 +56,13 @@ export interface NewInboundRow {
 export interface InboundRow {
   id: string;
   payload: InboundMessage;
+  receivedAt: Date;
+  /** Tries so far, and when the last one was; null before the first. */
   attempts: number;
+  triedAt: Date | null;
 }
 
-export type InboundOutcome = 'processed' | 'retry' | 'failed';
+export type InboundOutcome = 'processed' | 'retry';
 
 /** A person found for an identity or display-name lookup, with the value that matched. */
 export interface PersonMatch {
@@ -75,6 +78,8 @@ export interface NewThread {
   seriesKey: string | null;
   startedAt: Date | null;
   audienceSetId: string;
+  /** Company knowledge: shared with members who join later too. */
+  sharedWithCompany: boolean;
 }
 
 export interface NewEpisode {

@@ -32,6 +32,7 @@ export async function writeHarness() {
   let resolve: (input: ResolveInput) => ResolveOutput = () => ({ result: 'new', reason: 'test' });
   const extractorCalls: ExtractionInput[] = [];
 
+  const clock = fixedClock(new Date('2026-12-08T10:00:00Z'));
   const deps: WriteDeps = {
     ...stores,
     embedder: fakeEmbedder(),
@@ -40,13 +41,15 @@ export async function writeHarness() {
       return { records: extract(input) };
     }),
     resolver: fakeResolver((input) => resolve(input)),
-    clock: fixedClock(new Date('2026-12-08T10:00:00Z')),
+    clock,
     ids: sequentialIds(0x1000),
   };
 
   const read = () => readWorkspace(workspaceId);
   return {
     deps,
+    /** The clock in `deps`, to move. */
+    clock,
     extractorCalls,
     /** Everything in the workspace now, read past RLS. */
     read,

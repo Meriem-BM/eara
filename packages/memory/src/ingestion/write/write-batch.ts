@@ -44,11 +44,11 @@ export async function writeBatch(
   // A meeting is seen by everyone in it (the attendee list can omit people who
   // spoke); a chat or an email only by the audience its channel names.
   const earlier =
-    batch.keepEarlierAudience && existing !== null
-      ? await tx.listAudienceMembers(existing.audienceSetId)
-      : [];
+    batch.keepEarlierAudience && existing !== null ? await audienceBefore(tx, existing, batch) : [];
+  const company = batch.sharedWithCompany ? await tx.listMemberIds() : [];
   const memberIds = uniqueSorted([
     ...earlier,
+    ...company,
     ...(broughtBy === null ? [] : [broughtBy]),
     ...(batch.audience === 'everyone' ? [...personByKey.values()] : batch.audience.map(personFor)),
   ]);
@@ -66,6 +66,7 @@ export async function writeBatch(
       seriesKey: batch.seriesKey,
       startedAt: batchStart,
       audienceSetId,
+      sharedWithCompany: batch.sharedWithCompany,
     }));
   if (existing !== null) {
     // The thread is seen by everyone who was ever in it; each episode keeps its own audience.
@@ -164,3 +165,9 @@ export async function writeBatch(
     },
   };
 }
+
+/** Who could see the thread before this batch: for a late one, when it was received. */
+const audienceBefore = (tx: SystemTx, thread: Thread, { lateFrom }: Batch) =>
+  lateFrom === null
+    ? tx.listAudienceMembers(thread.audienceSetId)
+    : tx.listThreadViewersAt(thread.id, lateFrom);

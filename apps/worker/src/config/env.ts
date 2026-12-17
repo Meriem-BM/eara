@@ -1,22 +1,31 @@
+import { allOrNone, type EnvSource, readEnv, services } from '@eara/config';
 import { z } from 'zod';
 
-const WorkerEnv = z.object({
+const positive = z.coerce.number().int().positive();
+
+const Core = z.object({
   DATABASE_URL: z.url(),
   DATABASE_WORKER_URL: z.url(),
-  /** A chat is processed once it has been quiet this long. */
-  CHAT_QUIET_MS: z.coerce.number().int().positive().default(600_000),
-  /** ...or once this many messages wait. */
-  CHAT_MAX_BATCH: z.coerce.number().int().positive().default(30),
-  WORKER_POLL_MS: z.coerce.number().int().positive().default(30_000),
+  ASK_ENGINE: z.enum(['pipeline', 'agent']).default('pipeline'),
+  // A chat is processed once it has been quiet this long, or this many messages wait.
+  CHAT_QUIET_MS: positive.default(600_000),
+  CHAT_MAX_BATCH: positive.default(30),
+  WORKER_POLL_MS: positive.default(30_000),
+  WORKER_JOB_POLL_MS: positive.default(2_000),
 });
+
+const { TelegramBot, Resend, Recall, VoicePage, GoogleCalendar } = services;
+
+const WorkerEnv = z
+  .object({
+    ...Core.shape,
+    ...TelegramBot.partial().shape,
+    ...Resend.partial().shape,
+    ...Recall.partial().shape,
+    ...VoicePage.partial().shape,
+    ...GoogleCalendar.partial().shape,
+  })
+  .superRefine(allOrNone([TelegramBot, Resend, Recall, VoicePage, GoogleCalendar]));
 export type WorkerEnv = z.infer<typeof WorkerEnv>;
 
-/** Parsed once at startup. Errors name the variables, never their values. */
-export function readWorkerEnv(source: NodeJS.ProcessEnv): WorkerEnv {
-  const parsed = WorkerEnv.safeParse(source);
-  if (!parsed.success) {
-    const names = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
-    throw new Error(`Missing or invalid env: ${names}`);
-  }
-  return parsed.data;
-}
+export const readWorkerEnv = (source: EnvSource): WorkerEnv => readEnv(WorkerEnv, source);

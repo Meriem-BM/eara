@@ -19,6 +19,13 @@ export interface Batch {
   /** Everyone who could see the thread before sees this batch too. */
   keepEarlierAudience: boolean;
   /**
+   * When it was received, if an earlier try failed. What was written since, and who
+   * joined since, must not touch it.
+   */
+  lateFrom: Date | null;
+  /** Every member of the workspace sees it too: company knowledge. */
+  sharedWithCompany: boolean;
+  /**
    * A meeting arrives whole: seeing it again changes nothing. A chat or an email
    * thread arrives in parts, each added to the thread, and the member it came in
    * through always sees it.
@@ -37,6 +44,8 @@ export function transcriptBatch(transcript: TranscriptInput): Batch {
     participants: collectParticipants(transcript),
     audience: 'everyone',
     keepEarlierAudience: false,
+    lateFrom: null,
+    sharedWithCompany: false,
     arrives: 'whole',
   };
 }
@@ -46,7 +55,7 @@ export function transcriptBatch(transcript: TranscriptInput): Batch {
  * than the one it came with). Senders are resolved but only the listed audience
  * can see the result.
  */
-export function conversationBatch(input: ConversationInput): Batch {
+export function conversationBatch(input: ConversationInput, lateFrom: Date | null = null): Batch {
   const people = distinctPeople([...input.audience, ...input.messages.map((m) => m.sender)]);
   const messages = input.messages
     .map((message) => ({ message, at: new Date(message.at).getTime() }))
@@ -68,6 +77,8 @@ export function conversationBatch(input: ConversationInput): Batch {
     participants: people.participants,
     audience: [...new Set(input.audience.map((who) => nameKey(people.nameOf(who))))],
     keepEarlierAudience: input.keepEarlierAudience === true,
+    lateFrom,
+    sharedWithCompany: input.sharedWithCompany === true,
     arrives: 'in-parts',
   };
 }

@@ -1,12 +1,19 @@
-import { createRecallClient, createTelegramClient } from '@eara/channels';
-import { isEaraError } from '@eara/core';
+import { createAgent } from '@eara/agent';
+import { createCalendarReader } from '@eara/channels';
+import { logInfo } from '@eara/config';
 import { createModels, readLlmEnv } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
+  createAgentLog,
   createDatabase,
+  createPgAssistantStore,
   createPgConnectionDirectory,
+  createPgInviteStore,
+  createPgJobQueue,
   createPgMemberDirectory,
   createPgScopedStore,
+  createPgTeamStore,
+  createPgWorkspaceDirectory,
   pingDatabase,
 } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
@@ -14,10 +21,13 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { cachedKeys, fetchJwks } from './auth/jwks.ts';
 import { createTokenVerifier } from './auth/token.ts';
-import { logError, logInfo } from './common/log.ts';
 import { readApiEnv } from './config/env.ts';
+import { connectCalendar } from './integrations/calendar.ts';
+import { connectChannels } from './integrations/channels.ts';
+import { connectRecall } from './integrations/recall.ts';
 
-// Composition root: the only place adapters are built and wired together.
+// Composition root: everything the app runs on is built and wired together here. An
+// outside service whose settings are missing is null, and its routes don't exist.
 // Env and prompts are checked before anything listens: bad config stops startup.
 const env = readApiEnv(process.env);
 const models = await createModels(readLlmEnv(process.env));
@@ -28,66 +38,37 @@ const scopedStore = createPgScopedStore(db);
 const clock = { now: () => new Date() };
 const ids = { uuid: () => crypto.randomUUID() };
 
-// Work done after a webhook's response (Telegram replies). This is its edge: a
-// failure is logged here, once, by code only.
-const runLater = (task: () => Promise<void>) => {
-  task().catch((error: unknown) => {
-    logError('channel task failed', {
-      error: isEaraError(error) ? error.code : error instanceof Error ? error.name : 'unknown',
-    });
-  });
-};
+// Webhooks queue their slow work (replies, finished meetings) for the worker.
+const jobs = createPgJobQueue(db, ids);
 
-const channels =
-  env.CHANNEL_LINK_SECRET === undefined
-    ? null
-    : {
-        connections: createPgConnectionDirectory(db),
-        linkSecret: env.CHANNEL_LINK_SECRET,
-        clock,
-        runLater,
-        telegram:
-          env.TELEGRAM_BOT_TOKEN === undefined ||
-          env.TELEGRAM_BOT_USERNAME === undefined ||
-          env.TELEGRAM_WEBHOOK_SECRET === undefined
-            ? null
-            : {
-                botUsername: env.TELEGRAM_BOT_USERNAME,
-                webhookSecret: env.TELEGRAM_WEBHOOK_SECRET,
-                client: createTelegramClient({ token: env.TELEGRAM_BOT_TOKEN, fetch }),
-              },
-        email:
-          env.EMAIL_DOMAIN === undefined ||
-          env.EMAIL_INBOUND_SECRET === undefined ||
-          env.EMAIL_AUTHSERV_ID === undefined
-            ? null
-            : {
-                domain: env.EMAIL_DOMAIN,
-                inboundSecret: env.EMAIL_INBOUND_SECRET,
-                authservId: env.EMAIL_AUTHSERV_ID,
-              },
-      };
+const assistants = createPgAssistantStore(db);
+const connections = createPgConnectionDirectory(db);
 
-const meetings =
-  env.RECALL_API_KEY === undefined ||
-  env.RECALL_REGION === undefined ||
-  env.RECALL_WEBHOOK_SECRET === undefined ||
-  env.VOICE_PAGE_URL === undefined ||
-  env.VOICE_REALTIME_URL === undefined ||
-  env.VOICE_SESSION_SECRET === undefined
-    ? null
-    : {
-        recall: createRecallClient({
-          apiKey: env.RECALL_API_KEY,
-          region: env.RECALL_REGION,
-          fetch,
-        }),
-        webhookSecret: env.RECALL_WEBHOOK_SECRET,
-        sessionSecret: env.VOICE_SESSION_SECRET,
-        voice: { pageUrl: env.VOICE_PAGE_URL, realtimeUrl: env.VOICE_REALTIME_URL },
+const channels = connectChannels(env);
+const recall = connectRecall(env);
+const calendar = connectCalendar(env, db);
+
+const read = createMemoryReader({
+  scopedStore,
+  embedder: models.embedder,
+  planner: models.planner,
+  answerer: models.answerer,
+  clock,
+  ids,
+});
+const agent =
+  env.ASK_ENGINE === 'agent'
+    ? createAgent({
+        model: models.agent,
+        reader: read,
+        log: createAgentLog(db),
         clock,
-        runLater,
-      };
+        ids,
+        ...(calendar === null
+          ? {}
+          : { calendar: createCalendarReader({ ...calendar, assistants, clock }) }),
+      })
+    : null;
 
 const app = createApp({
   pingDatabase: () => pingDatabase(db),
@@ -108,16 +89,21 @@ const app = createApp({
     clock,
     ids,
   }),
-  read: createMemoryReader({
-    scopedStore,
-    embedder: models.embedder,
-    planner: models.planner,
-    answerer: models.answerer,
+  read,
+  agent,
+  assistants,
+  channels: channels && { ...channels, connections, clock, jobs },
+  meetings: recall && { ...recall, assistants, clock, jobs },
+  onboarding: {
+    directory: createPgWorkspaceDirectory(db),
+    invites: createPgInviteStore(db),
+    team: createPgTeamStore(db),
+    connections,
+    jobs,
     clock,
     ids,
-  }),
-  channels,
-  meetings,
+  },
+  calendar: calendar && { ...calendar, clock },
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
@@ -128,6 +114,8 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     embedder: models.embedder.version,
     planner: models.planner.version,
     answerer: models.answerer.version,
+    askEngine: env.ASK_ENGINE,
+    agent: models.agent.version,
   });
 });
 

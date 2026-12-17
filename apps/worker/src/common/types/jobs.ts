@@ -1,0 +1,73 @@
+import type { Agent } from '@eara/agent';
+import type { createEaraMailbox, RecallClient, ResendClient, TelegramClient } from '@eara/channels';
+import type {
+  AssistantDirectory,
+  AssistantStore,
+  CalendarReader,
+  ClaimedJob,
+  Clock,
+  ConnectionDirectory,
+  EmailAskChecker,
+  JobKind,
+  JobPayload,
+  JobStore,
+  MeetingInviteDirectory,
+  MeetingInviteStore,
+  MemberDirectory,
+} from '@eara/core';
+import type { MemoryReader, MemoryWriter } from '@eara/memory';
+
+/** A claimed job, its payload parsed. */
+export interface Job<K extends JobKind> extends ClaimedJob {
+  payload: JobPayload<K>;
+}
+
+export interface JobHandler<K extends JobKind> {
+  run(job: Job<K>, progress: JobProgress): Promise<void>;
+  /** After the last try failed: let whoever waits for it know. */
+  giveUp?(job: Job<K>): Promise<void>;
+}
+
+export interface JobProgress {
+  /** How far the run got, and the workspace once known; a retry starts from it. */
+  save(state: unknown, workspaceId: string | null): Promise<void>;
+}
+
+/** The kinds this worker can run; the rest wait for a worker that can. */
+export type JobHandlers = { [K in JobKind]?: JobHandler<K> };
+
+export type Outcome = 'done' | 'retried' | 'failed';
+
+export interface JobRunnerDeps {
+  store: JobStore;
+  handlers: JobHandlers;
+  clock: Clock;
+}
+
+export type Mailbox = ReturnType<typeof createEaraMailbox>;
+
+export interface MailboxDeps {
+  write: MemoryWriter;
+  read: MemoryReader;
+  assistants: AssistantStore;
+  directory: AssistantDirectory;
+  members: MemberDirectory;
+  connections: ConnectionDirectory;
+  /** Does an email ask the assistant something? */
+  emailAsk: EmailAskChecker;
+  /** Meeting invitations it receives. */
+  invites: MeetingInviteStore;
+  inviters: MeetingInviteDirectory;
+}
+
+export interface HandlerDeps extends MailboxDeps {
+  /** The services handlers answer through: null until their settings are there. */
+  telegram: TelegramClient | null;
+  resend: ResendClient | null;
+  recall: RecallClient | null;
+  /** Who answers questions: the agent (ASK_ENGINE=agent), or null for ask's fixed pipeline. */
+  agent: Agent | null;
+  /** Members' calendars for briefings; null when Google isn't set up. */
+  calendar: CalendarReader | null;
+  clock: Clock;
+}

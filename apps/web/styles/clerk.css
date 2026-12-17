@@ -1,0 +1,9 @@
+/* Clerk renders the development underline in a separate decorative layer. */
+.cl-footerItem:has(a[href*="clerk.com"]) {
+  & > div:has(+ div > p:last-child) {
+    display: none;
+  }
+  & > div > p:last-child {
+    color: var(--color-muted);
+  }
+}

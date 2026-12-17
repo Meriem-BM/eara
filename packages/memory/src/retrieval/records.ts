@@ -1,6 +1,9 @@
 import {
+  type CommitmentState,
   EaraError,
   type MemoryRecord,
+  type PeopleRef,
+  type RecordCounts,
   type RecordHistory,
   type RecordKind,
   type RecordView,
@@ -17,6 +20,13 @@ export interface RecordListFilter {
   kind: RecordKind | null;
   entityName: string | null;
   includeHistory: boolean;
+  /** Held by one of these people (a commitment's owner). */
+  heldBy?: PeopleRef;
+  /** Due on or before this day; records with no due date are left out. */
+  dueBy?: Date;
+  commitmentState?: CommitmentState;
+  /** As things stood then; now when left out. */
+  asOf?: Date;
 }
 
 type Deps = Pick<ReadDeps, 'scopedStore'>;
@@ -31,6 +41,11 @@ export function listRecords(
     const current = filter.includeHistory ? await currentIds(tx, records) : null;
     return records.map((record) => toView(record, current?.has(record.id) ?? true));
   });
+}
+
+/** How much the asker can see, and what's still promised; `today` is their calendar day. */
+export function recordCounts(deps: Deps, scope: Scope, today: Date): Promise<RecordCounts> {
+  return deps.scopedStore.withScope(scope, (tx) => tx.countRecords(today));
 }
 
 /** The visible versions of a record's chain, oldest first. Invisible = not_found, like threads. */
@@ -68,7 +83,7 @@ async function currentIds(tx: ScopedTx, records: readonly MemoryRecord[]): Promi
 }
 
 /** Leaves out valid_to, the version number and the audience: see RecordView. */
-function toView(record: MemoryRecord, current: boolean): RecordView {
+export function toView(record: MemoryRecord, current: boolean): RecordView {
   return {
     id: record.id,
     kind: record.kind,

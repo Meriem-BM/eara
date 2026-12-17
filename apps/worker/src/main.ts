@@ -1,56 +1,156 @@
+import { createAgent } from '@eara/agent';
+import { createCalendarReader } from '@eara/channels';
+import { logInfo } from '@eara/config';
 import { createModels, readLlmEnv } from '@eara/llm';
-import { createMemoryWriter } from '@eara/memory';
-import { createDatabase, createPgScopedStore } from '@eara/storage';
-import { createPgInboundQueue, createPgSystemStore } from '@eara/storage/system';
+import { createMemoryReader, createMemoryWriter } from '@eara/memory';
+import {
+  createAgentLog,
+  createDatabase,
+  createPgAssistantDirectory,
+  createPgAssistantStore,
+  createPgConnectionDirectory,
+  createPgJobQueue,
+  createPgMeetingBots,
+  createPgMeetingInviteDirectory,
+  createPgMeetingInvites,
+  createPgMemberDirectory,
+  createPgScopedStore,
+} from '@eara/storage';
+import { createPgInboundQueue, createPgJobStore, createPgSystemStore } from '@eara/storage/system';
+import type { JobRunnerDeps } from './common/types/jobs.ts';
+import type { ScheduleDeps } from './common/types/schedule.ts';
 import { readWorkerEnv } from './config/env.ts';
-import { logError, logInfo } from './log.ts';
-import { runOnce } from './loop.ts';
+import { connectCalendar } from './integrations/calendar.ts';
+import { connectRecall, voiceConfig } from './integrations/recall.ts';
+import { connectResend } from './integrations/resend.ts';
+import { connectTelegram } from './integrations/telegram.ts';
+import { createHandlers } from './jobs/handlers.ts';
+import { runJobs } from './jobs/runner.ts';
+import { repeat } from './schedule/repeat.ts';
+import { runSchedule } from './schedule/schedule.ts';
 
-// Composition root of the worker: turns buffered chat and email into memory.
-// One process polls; rows stay locked while a thread is drained.
+// Two loops: the schedule (quiet chats into memory, briefings, meeting bots) and the
+// jobs webhooks queue (replies, finished meetings). Settings and prompts are checked
+// before either starts.
 const env = readWorkerEnv(process.env);
 const models = await createModels(readLlmEnv(process.env));
+
 const db = createDatabase(env.DATABASE_URL);
 const workerDb = createDatabase(env.DATABASE_WORKER_URL);
+const clock = { now: () => new Date() };
+const ids = { uuid: () => crypto.randomUUID() };
+const assistants = createPgAssistantStore(db);
+const directory = createPgAssistantDirectory(db);
+const inviters = createPgMeetingInviteDirectory(db);
+const jobStore = createPgJobStore(workerDb);
 
-const deps = {
-  queue: createPgInboundQueue(workerDb),
-  write: createMemoryWriter({
-    scopedStore: createPgScopedStore(db),
-    systemStore: createPgSystemStore(workerDb),
-    embedder: models.embedder,
-    extractor: models.extractor,
-    resolver: models.resolver,
-    clock: { now: () => new Date() },
-    ids: { uuid: () => crypto.randomUUID() },
-  }),
-  clock: { now: () => new Date() },
-  limits: { quietMs: env.CHAT_QUIET_MS, maxBatch: env.CHAT_MAX_BATCH },
+// Outside services: null until their settings are there.
+const telegram = connectTelegram(env);
+const resend = connectResend(env);
+const recall = connectRecall(env);
+const voice = voiceConfig(env);
+const google = connectCalendar(env, db);
+const calendar = google && createCalendarReader({ ...google, assistants, clock });
+
+// Memory, and who answers questions from it.
+const { embedder, extractor, resolver, planner, answerer } = models;
+const scopedStore = createPgScopedStore(db);
+const systemStore = createPgSystemStore(workerDb);
+const write = createMemoryWriter({
+  scopedStore,
+  systemStore,
+  embedder,
+  extractor,
+  resolver,
+  clock,
+  ids,
+});
+const read = createMemoryReader({ scopedStore, embedder, planner, answerer, clock, ids });
+const agent =
+  env.ASK_ENGINE === 'agent'
+    ? createAgent({
+        model: models.agent,
+        reader: read,
+        log: createAgentLog(db),
+        clock,
+        ids,
+        ...(calendar === null ? {} : { calendar }),
+      })
+    : null;
+
+const schedule: ScheduleDeps = {
+  inbox: {
+    queue: createPgInboundQueue(workerDb),
+    write,
+    clock,
+    limits: { quietMs: env.CHAT_QUIET_MS, maxBatch: env.CHAT_MAX_BATCH },
+  },
+  briefings: telegram && { directory, jobs: createPgJobQueue(db, ids), clock },
+  booking: recall &&
+    voice && {
+      ...voice,
+      recall,
+      invites: inviters,
+      bots: createPgMeetingBots(db),
+      assistants,
+      clock,
+    },
+  jobs: jobStore,
+  clock,
 };
 
-let stopping = false;
-let timer: NodeJS.Timeout | undefined;
+const jobs: JobRunnerDeps = {
+  store: jobStore,
+  handlers: createHandlers({
+    telegram,
+    resend,
+    recall,
+    calendar,
+    write,
+    read,
+    agent,
+    assistants,
+    directory,
+    members: createPgMemberDirectory(db),
+    connections: createPgConnectionDirectory(db),
+    emailAsk: models.emailAsk,
+    invites: createPgMeetingInvites(db),
+    inviters,
+    clock,
+  }),
+  clock,
+};
 
-async function tick(): Promise<void> {
-  const started = Date.now();
-  try {
-    const result = await runOnce(deps);
-    if (result.threads > 0) logInfo('worker tick', { ...result, ms: Date.now() - started });
-  } catch (error) {
-    // The edge: a tick that fails (the database is down) is logged and tried again.
-    logError('worker tick failed', { error: error instanceof Error ? error.name : 'unknown' });
-  } finally {
-    if (!stopping) timer = setTimeout(() => void tick(), env.WORKER_POLL_MS);
-  }
+logInfo('worker started', {
+  extractor: extractor.version,
+  pollMs: env.WORKER_POLL_MS,
+  jobPollMs: env.WORKER_JOB_POLL_MS,
+  jobs: Object.keys(jobs.handlers).join(','),
+});
+
+const loops = [
+  repeat({
+    name: 'schedule',
+    everyMs: env.WORKER_POLL_MS,
+    pass: async () => {
+      await runSchedule(schedule);
+      return false;
+    },
+  }),
+  repeat({
+    name: 'jobs',
+    everyMs: env.WORKER_JOB_POLL_MS,
+    pass: async () => {
+      const { done, retried, failed } = await runJobs(jobs);
+      return done + retried + failed > 0;
+    },
+  }),
+];
+
+/** A job cut off here is not lost: its lease runs out and it is claimed again. */
+async function stop(): Promise<void> {
+  await Promise.all(loops.map((loop) => loop.stop()));
+  await Promise.all([db.destroy(), workerDb.destroy()]);
 }
-
-logInfo('worker started', { extractor: models.extractor.version, pollMs: env.WORKER_POLL_MS });
-void tick();
-
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    stopping = true;
-    clearTimeout(timer);
-    void Promise.all([db.destroy(), workerDb.destroy()]);
-  });
-}
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);

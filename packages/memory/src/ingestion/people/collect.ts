@@ -10,6 +10,8 @@ export interface Participant {
    * In chats and email anyone can type any name, so only a handle identifies them.
    */
   matchByName: boolean;
+  /** The person they were found to be before extraction, when named after them. */
+  personId?: string;
 }
 
 const normaliseEmail = (email: string): string => email.trim().toLowerCase();

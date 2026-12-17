@@ -1,0 +1,29 @@
+import { TOOLS, toolsetFor } from '@agent/tools/registry.ts';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+describe('the tool registry', () => {
+  it("has unique tool names, and every tool's input is an object", () => {
+    const names = TOOLS.map((tool) => tool.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const tool of TOOLS) expect(tool.input).toBeInstanceOf(z.ZodObject);
+  });
+
+  it('offers no_reply only where a message may need no reply', () => {
+    const names = (allowNoReply: boolean) =>
+      toolsetFor('chat', { allowNoReply, private: true }).map((tool) => tool.name);
+    expect(names(true)).toContain('no_reply');
+    expect(names(false)).not.toContain('no_reply');
+    expect(names(false)).toContain('answer');
+  });
+
+  it('the calendar tool is offered only in a private chat', () => {
+    const offered = (surface: 'chat' | 'email', isPrivate: boolean) =>
+      toolsetFor(surface, { allowNoReply: false, private: isPrivate }).some(
+        (tool) => tool.name === 'list_meetings',
+      );
+    expect(offered('chat', true)).toBe(true);
+    expect(offered('chat', false)).toBe(false);
+    expect(offered('email', true)).toBe(false);
+  });
+});

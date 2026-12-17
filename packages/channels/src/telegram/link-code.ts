@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { Scope } from '@eara/core';
 
 // A one-time link from Eara to Telegram: t.me/<bot>?start=<code>. The code says who
 // is linking and until when, signed, so no table is needed. Telegram allows 64
@@ -9,12 +10,7 @@ const TTL_SECONDS = 15 * 60;
 const MAC_BYTES = 10;
 const PAYLOAD_BYTES = 16 + 16 + 4;
 
-export interface LinkSubject {
-  workspaceId: string;
-  personId: string;
-}
-
-export function signLinkCode(subject: LinkSubject, secret: string, now: Date): string {
+export function signLinkCode(subject: Scope, secret: string, now: Date): string {
   const payload = Buffer.alloc(PAYLOAD_BYTES);
   Buffer.from(subject.workspaceId.replaceAll('-', ''), 'hex').copy(payload, 0);
   Buffer.from(subject.personId.replaceAll('-', ''), 'hex').copy(payload, 16);
@@ -23,7 +19,7 @@ export function signLinkCode(subject: LinkSubject, secret: string, now: Date): s
 }
 
 /** Who the code is for, or null if it was changed, signed with another secret or expired. */
-export function verifyLinkCode(code: string, secret: string, now: Date): LinkSubject | null {
+export function verifyLinkCode(code: string, secret: string, now: Date): Scope | null {
   const bytes = Buffer.from(code, 'base64url');
   if (bytes.length !== PAYLOAD_BYTES + MAC_BYTES || bytes.toString('base64url') !== code) {
     return null;

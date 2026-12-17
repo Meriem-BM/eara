@@ -14,12 +14,14 @@ import { wireEval } from '../wiring.ts';
 //   --fresh               ingest again even if a snapshot for the same inputs exists
 //   --gate baseline       full runs: fail only on a leak or a big drop vs the committed
 //                         baseline (default: fail on any missed target)
+//   --agent               answer through the agent loop instead of ask's fixed pipeline
 
 const { values } = parseArgs({
   options: {
     only: { type: 'string' },
     fresh: { type: 'boolean', default: false },
     gate: { type: 'string', default: 'targets' },
+    agent: { type: 'boolean', default: false },
   },
 });
 if (values.gate !== 'targets' && values.gate !== 'baseline') {
@@ -32,7 +34,7 @@ const only = (values.only ?? '')
 
 const fixtures = loadFixtures();
 const questions = selectQuestions(fixtures.questions, only);
-const wiring = await wireEval(process.env);
+const wiring = await wireEval(process.env, values.agent ? 'agent' : 'pipeline');
 try {
   const subset = only.length > 0 ? ` (subset of ${fixtures.questions.length})` : '';
   console.log(

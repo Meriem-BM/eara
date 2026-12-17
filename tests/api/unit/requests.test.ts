@@ -1,6 +1,6 @@
-import { createApp } from '@api/app.ts';
 import { EaraError, type TranscriptInput } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
+import { stubApp, unreached } from '@support/mocks/app.ts';
 import { signedIn, signToken, strangerKey, testAuth } from '@support/mocks/auth.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -12,33 +12,20 @@ const workspaceId = '00000000-0000-4000-8000-0000000000a0';
 const sara = '00000000-0000-4000-8000-0000000000a1';
 const SARA_EMAIL = 'sara@example.test';
 
-const unreached = async (): Promise<never> => {
-  throw new Error('not reached by these tests');
-};
-const noThreads: MemoryWriter = {
-  ingestTranscript: unreached,
-  ingestConversation: unreached,
-  linkChannel: unreached,
-  bufferMessage: unreached,
-  drainThread: unreached,
+const noThreads = unreached<MemoryWriter>('write', {
   deleteThread: async () => {
     throw new EaraError('not_found', 'Thread not found');
   },
-};
+});
 
-function testApp() {
-  return createApp({
-    pingDatabase: async () => {},
+const testApp = () =>
+  stubApp({
     auth: testAuth({
       findMember: async (ws, email) =>
         ws === workspaceId && email.toLowerCase() === SARA_EMAIL ? sara : null,
     }),
     write: noThreads,
-    read: null,
-    channels: null,
-    meetings: null,
   });
-}
 
 const asSara = await signedIn(workspaceId, SARA_EMAIL);
 const transcript: TranscriptInput = {

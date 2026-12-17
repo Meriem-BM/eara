@@ -1,43 +1,38 @@
 // @eara/channels: adapters that turn a source (an email, a Telegram update) into the
-// messages memory takes. Pure apart from the Telegram client; no memory or storage.
+// messages memory takes, and reach the services behind them. No memory or storage: what
+// they need from those is passed in.
 
-export { addressFor, hashToken, newAddressToken, tokenOf } from './email/address.ts';
-export { createEmailInbox, type EmailInboxDeps } from './email/inbox.ts';
-export {
-  type EmailOptions,
-  type EmailPerson,
-  type ParsedEmail,
-  parseInboundEmail,
-} from './email/parse.ts';
-export { emailToInbound } from './email/to-inbound.ts';
-export { createRecallClient, type NewBot, type RecallClient } from './recall/client.ts';
-export { botIdOf, parseRecallEvent, type RoomEvent } from './recall/events.ts';
+export { mergeInvitation } from './calendar/merge.ts';
+export { occurrencesBetween } from './calendar/occurrences.ts';
+export type { GoogleClient } from './common/types/google.ts';
+export type { NewBot, RecallClient, VoiceConfig } from './common/types/recall.ts';
+export type { ReceivedEmail, ResendClient } from './common/types/resend.ts';
+export type { TelegramClient } from './common/types/telegram.ts';
+export { formatAnswer } from './common/utils/format-answer.ts';
+export { verifySvixWebhook } from './common/utils/svix.ts';
+export { addressFor, hashToken, newAddressToken } from './email/forwarding/address.ts';
+export { createEmailInbox } from './email/forwarding/inbox.ts';
+export { createEaraMailbox, NOT_STARTED } from './email/mailbox/mailbox.ts';
+export { createGoogleClient } from './google/client.ts';
+export { createCalendarReader } from './google/reader.ts';
+export { readState, signState } from './google/state.ts';
+export { INTERVIEW } from './interview/questions.ts';
+export { createInterviewStore } from './interview/store.ts';
+export { createWebInterview } from './interview/web.ts';
+export { meetingBot } from './recall/bot.ts';
+export { createRecallClient } from './recall/client.ts';
+export { botIdOf, parseRecallEvent } from './recall/events.ts';
 export {
   type MeetingSession,
   signMeetingSession,
   verifyMeetingSession,
 } from './recall/session.ts';
-export { type MeetingMeta, RecallTranscript, toTranscriptInput } from './recall/transcript.ts';
-export {
-  MeetingMetadata,
-  transcriptReady,
-  verifyRecallWebhook,
-  type WebhookHeaders,
-} from './recall/webhook.ts';
-export {
-  createTelegramBot,
-  formatAnswer,
-  type Handled,
-  REPLIES,
-  type TelegramBotDeps,
-} from './telegram/bot.ts';
-export { createTelegramClient, type TelegramClient } from './telegram/client.ts';
-export { type LinkSubject, signLinkCode, verifyLinkCode } from './telegram/link-code.ts';
-export {
-  type CommandName,
-  classifyUpdate,
-  PRIVATE_CHAT_TITLE,
-  type TelegramChat,
-  type TelegramEvent,
-} from './telegram/route-update.ts';
+export { toTranscriptInput } from './recall/transcript.ts';
+export { transcriptReady } from './recall/webhook.ts';
+export { createResendClient } from './resend/client.ts';
+export { receivedEmailId } from './resend/webhook.ts';
+export { createTelegramBot } from './telegram/bot.ts';
+export { createTelegramClient } from './telegram/client.ts';
+export { signLinkCode, verifyLinkCode } from './telegram/link-code.ts';
 export { TelegramUpdate } from './telegram/update.ts';
+export { createRegistration } from './web/registration.ts';

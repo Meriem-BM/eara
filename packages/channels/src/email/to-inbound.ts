@@ -1,5 +1,5 @@
 import type { ConversationParticipant, InboundMessage } from '@eara/core';
-import type { EmailPerson, ParsedEmail } from './parse.ts';
+import type { EmailPerson, ParsedEmail } from '../common/types/email.ts';
 
 /**
  * The buffered messages for one email: everyone on it can see it (memory adds the

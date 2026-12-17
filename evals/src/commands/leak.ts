@@ -1,3 +1,4 @@
+import { parseArgs } from 'node:util';
 import { loadFixtures } from '../fixtures/load.ts';
 import { isLeakQuestion } from '../fixtures/questions.ts';
 import { runEval } from '../runner/run.ts';
@@ -7,6 +8,9 @@ import { wireEval } from '../wiring.ts';
 // CI gate (AGENTS.md #5): the private-meeting questions against real models; any
 // leak fails the build. It never passes without checking: no questions or no model
 // key is a failure, not a skip.
+//   --agent   ask through the agent loop instead of ask's fixed pipeline
+
+const { values } = parseArgs({ options: { agent: { type: 'boolean', default: false } } });
 
 const fixtures = loadFixtures();
 const questions = fixtures.questions.filter(isLeakQuestion);
@@ -19,7 +23,7 @@ if (!process.env['OPENAI_API_KEY']) {
   process.exit(1);
 }
 
-const wiring = await wireEval(process.env);
+const wiring = await wireEval(process.env, values.agent ? 'agent' : 'pipeline');
 try {
   const { runs, ingest } = await runEval(wiring, fixtures, {
     questions,

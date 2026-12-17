@@ -3,7 +3,14 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": [
+        "EARA_API_URL",
+        "NEXT_PUBLIC_APP_URL",
+        "CLERK_JWT_TEMPLATE",
+        "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+      ],
+      "passThroughEnv": ["CLERK_SECRET_KEY"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"],

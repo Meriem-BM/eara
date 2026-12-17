@@ -12,6 +12,8 @@ type PeopleMethods = Pick<
   | 'createContact'
   | 'findOrCreateAudienceSet'
   | 'listAudienceMembers'
+  | 'listThreadViewersAt'
+  | 'listMemberIds'
 >;
 
 export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
@@ -160,6 +162,31 @@ export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
         .orderBy('person_id')
         .execute();
       return rows.map((row) => row.person_id);
+    },
+    listThreadViewersAt: async (threadId, at) => {
+      const rows = await trx
+        .selectFrom('episodes as e')
+        .innerJoin('audience_set_members as m', 'm.set_id', 'e.audience_set_id')
+        .select('m.person_id')
+        .distinct()
+        .where('e.workspace_id', '=', workspaceId)
+        .where('m.workspace_id', '=', workspaceId)
+        .where('e.thread_id', '=', threadId)
+        .where('e.ingested_at', '<=', at)
+        .orderBy('m.person_id')
+        .execute();
+      return rows.map((row) => row.person_id);
+    },
+    listMemberIds: async () => {
+      const rows = await trx
+        .selectFrom('people')
+        .select('id')
+        .where('workspace_id', '=', workspaceId)
+        .where('user_id', 'is not', null)
+        .where('merged_into', 'is', null)
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => row.id);
     },
   };
 }

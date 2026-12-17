@@ -1,6 +1,6 @@
 # Eara: Product and System Spec
 
-Version 0.2 · Dec 11, 2026
+Version 0.2 · Updated Dec 14, 2026
 Owner: Meriem
 
 This spec says **what** Eara is and how every part of it must behave, built or not. `AGENTS.md` says how the code is organized and the quality bar for every change. Business, pricing, brand and go-to-market live in Notion (Eara page); this spec only repeats what the system has to enforce.
@@ -11,7 +11,7 @@ Each part carries a status: **Built** (in the repo and tested), **Next** (the cu
 
 ## 1. Product
 
-**Eara** (said "AIR-a") is team memory for meetings, email and chat. It remembers what the team decided, what changed and who promised what, and shows the receipt for every answer.
+**Eara** (said "AIR-a") is a founder's AI assistant for meetings, email and chat. It remembers what the team decided, what changed and who promised what, and shows the receipt for every answer.
 
 - **Problem:** teams don't forget what was said. They forget what was decided, what changed since, and who promised what. Notetakers just add more text.
 - **What Eara does:** joins meetings, reads the threads it's given, and keeps a living record of decisions, changes and commitments, scoped to the people who were there. People ask it questions from the web app, chat apps or out loud in a meeting.
@@ -22,7 +22,7 @@ Each part carries a status: **Built** (in the repo and tested), **Next** (the cu
 
 1. **Decisions, not transcripts.** Memory is typed: decided, changed, promised, asked, at risk.
 2. **Receipts on everything.** Every answer links to the moment it was said. No receipt, no claim.
-3. **Private by default.** Memory is visible only to the people who were in the meeting or on the thread. A 1:1 stays a 1:1. Admins manage seats and settings; they can't read other people's conversations.
+3. **Private by default.** Memory is visible only to the people who were in the meeting or on the thread. The owner’s onboarding interview explicitly shares answers with every workspace member, including people who join later. Admins manage seats and settings; they can't read other people's conversations.
 4. **"I don't know" is a feature.** When nothing supports an answer, Eara says so.
 5. **Users control their memory.** They can see, fix and delete what Eara remembers. Deleting a source removes everything built only from it.
 6. **Invited only.** Eara joins only meetings it's sent to and reads only threads it's given.
@@ -37,7 +37,7 @@ A transcript machine, a summary nobody reads, a spy, or a memory API for develop
 
 | Word | Meaning |
 |---|---|
-| Workspace | A tenant: `personal` (one per user, created at sign-up) or `team`. Memory never crosses workspaces. |
+| Workspace | A tenant: the company, created when its founder signs up (`team`). Memory never crosses workspaces. A solo user's company is a workspace of one. |
 | User | A login (Clerk). One user can belong to several workspaces. |
 | Person | Someone who appears in conversations, inside one workspace. Members have a `user_id`; contacts (clients, callers) don't. |
 | Identity | How a person appears on a channel: email, Telegram id, phone, meeting display name. |
@@ -97,11 +97,12 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/storage` | Postgres adapters (Kysely), RLS scopes. | Built |
 | `packages/llm` | Model adapters (Vercel AI SDK as the model client only), prompts, retries, cost. | Built |
 | `apps/api` | HTTP API (Hono): auth, validate, call memory, map out. | Built |
-| `packages/agent` | The agent loop, tool registry, per-surface limits. Our own loop, not an SDK agent. | Next |
-| `packages/channels` | Adapters: email forwarding and Telegram (Built); Recall.ai next; then Slack, Gmail, Outlook, WhatsApp. | Built (email, Telegram) |
-| `apps/worker` | Background jobs: drains buffered chat and email into memory (Built); consolidation and retention later. | Built (channel buffer) |
-| `apps/web` | Next.js web app. | Later |
-| `apps/voice` | Live meeting agent (and later the phone line). | Later |
+| `packages/agent` | Read tools, citation checks, run logs and per-surface limits. | Built |
+| `packages/channels` | Email forwarding, Resend, Telegram and Recall.ai adapters. | Built |
+| `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
+| `apps/worker` | Drains buffered conversations and runs jobs for replies, meeting transcripts and daily briefings. | Built |
+| `apps/web` | Next.js web app: sign-up, onboarding (hire, interview, invite, Telegram) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
+| `apps/voice` | Live meeting sessions. The support line is planned separately. | Built (meeting worker) |
 | `packages/mcp` | Eara as an MCP server, later as an MCP client. | Later |
 | Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers (`raw_uri`). | Later |
 
@@ -109,7 +110,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 
 ## 5. Data model
 
-The schema lives in `db/migrations/` (Kysely migrations, never edited once merged). The Notion **Data model** page is the design reference; the migrations are the truth.
+The schema lives in `db/migrations/` (Kysely migrations: three until launch, edited in place; from launch on, new ones are added and merged ones never edited). The Notion **Data model** page is the design reference; the migrations are the truth.
 
 | Layer | Tables | Status |
 |---|---|---|
@@ -120,7 +121,8 @@ The schema lives in `db/migrations/` (Kysely migrations, never edited once merge
 | Views | `current_records`, `open_contradictions` (security invoker, so RLS applies) | Built |
 | Trust | `answers` | Built |
 | Trust | `feedback` (confirm, correct, wrong, delete, leak) | Later |
-| Agent | `agent_runs`, `agent_steps` | Next |
+| Agent | `agent_runs`, `agent_steps` | Built |
+| Assistant and worker | `assistants`, `jobs` | Built |
 | Derived | `state_snapshots` (per subject and audience) | Later |
 | Support line | `kb_sources`, `kb_documents`, `kb_chunks`, `kb_record_links`, `kb_gaps`, `caller_history()`, `support_agent` role | Later |
 
@@ -250,9 +252,12 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 
 | Channel | How it connects | Who can see the memory | Status |
 |---|---|---|---|
-| Meeting transcripts (JSON) | API and CLI | The attendees | Built |
-| Meetings (Meet, Zoom, Teams) | Recall.ai bot; calendar auto-join, or paste a link | Everyone who attended | Next |
-| Calendar | Google / Microsoft calendar read | Finds meetings and attendees | Next |
+| Meeting transcripts (JSON) | API | The attendees | Built |
+| Meetings (Meet, Zoom, Teams) | Recall.ai bot invited by meeting URL | Meeting participants | Built (manual join) |
+| Meeting invitations | A member invites the assistant's own email address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
+| Google Calendar | A member connects their own calendar, read-only (OAuth, `calendar.events.readonly`; the refresh token stored sealed). Read live for that member's briefing and private questions, never stored, never in memory | Only that member | Built |
+| Outlook calendar | Microsoft Graph | Only that member | Later |
+| Assistant mailbox | A verified member emails or copies the assistant’s Resend address | Thread replies use shared memory. Private answers go to the asker alone. | Built |
 | Email forwarding | Forward or CC a member's own `memory+<token>@…` address | Everyone on the thread who's in the workspace, and the member who forwarded it | Built |
 | Telegram | Eara bot, 1:1 or in a group | 1:1: just you. Group: the members seen in it (the bot can't list members), and whoever linked it | Built |
 | Slack | Slack app, Events API, only channels it's invited to | Channel members | Later |
@@ -264,24 +269,27 @@ Rules per channel:
 
 - **Meetings:** the bot announces itself and shows as "Eara (recording)"; the host can remove it any time. Transcript chunks keep start and end times. Audio is not stored (§11.2).
 - **Email forwarding:** sender and everyone in To/CC are matched to people; personal mail is never touched because only forwarded threads come in. Quoted history is stripped; re-delivered messages are stored once (by Message-ID). A From: counts as that person only when our mail server's own Authentication-Results shows DKIM or SPF passing for its domain; otherwise the sender is a new, unmatched contact. A forwarded email keeps the forwarder's note and the original, the original's sender unverified.
-- **Telegram:** a member links a chat with a one-time code (15 minutes). A 1:1 chat is notes to yourself: private to you, in a team workspace too. In groups, bots run in privacy mode and only see mentions and commands unless made admin; the bot says so when linked. `/ask <question>` answers from memory in the asker's scope; other questions wait for the agent loop.
-- **Buffering:** chat messages wait in `inbound_messages` until a thread is quiet for 10 minutes or has 30 messages, then the worker extracts the batch in one call. Email is processed at once. Processed rows are deleted after 7 days.
+- A member links Telegram with a 15-minute code. In a private chat, `/ask <question>` uses that member's memory. With `ASK_ENGINE=agent`, ordinary private messages may also get a reply. Groups collect messages without answering questions from personal memory.
+- The owner starts or resumes the company interview with `/onboard` and pauses with `/stop`, or answers it in the web app; both share where the interview is. Interview answers become company knowledge: their threads are marked `shared_with_company`, and someone who joins later is added to them (and to every record whose sources they can now all see) by a `share_company_knowledge` job. Other private messages stay private.
+- Removing a member is Later: what only they could see is offered to them as an export, then deleted; what was shared stays with the company.
+- The worker schedules one briefing per workspace and local date when the configured hour arrives and the recipient has a linked Telegram chat. Code writes it, with no model call: today's meetings, promises late or due within two days, decisions replaced since the last briefing, and unsettled contradictions, all read in the recipient's scope. Empty sections are left out, long ones stop at five, and a calendar that can't be read is said. Headings are in English for now.
+- **Buffering:** chat messages wait in `inbound_messages` until a thread is quiet for 10 minutes or has 30 messages, then the worker extracts the batch in one call. Email is processed at once. Processed rows are deleted after 7 days. Messages that fail are tried again after 30 seconds, 2 minutes, 10 minutes, 1 hour, 6 hours, then daily, and are never dropped; new messages don't wait for them.
 - **Identity matching:** one person can show up as an email, a Telegram id and a meeting name; `identities` links them to one `people` row. In chats and email only a handle identifies someone, never a typed name; meeting names still match. Linking takes a Telegram id over from a contact who wrote before linking.
 
 ---
 
 ## 9. Agent loop and tools (packages/agent)
 
-Status: **Next.** One loop serves every surface; each surface gets its own tools and limits. The loop is ours; the model client behind it is an `llm` adapter.
+**Built** for chat and email reads. The API and worker use the loop for questions when `ASK_ENGINE=agent`. The default is `pipeline`. Briefings don't use the loop (§8). Write tools and the voice integration with this loop are planned.
 
 ### 9.1 The loop
 
 1. **Load context:** who is asking, workspace, audience sets, surface, the thread they're in.
 2. **Plan:** a lookup, a history, a list of open commitments, or an action.
 3. **Call tools:** typed tools; read tools run freely, write tools need confirmation.
-4. **Check receipts:** every claim in the draft maps to a record or source; unsupported claims are removed.
+4. **Check receipts:** a citation stands only if this run's tools returned the item and the quote is in it. An answer with none left becomes "I don't know". A quote from the asker's own calendar counts, but isn't shown as a source.
 5. **Answer or abstain:** short answer with sources, or "I don't know" / "not decided yet".
-6. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency).
+6. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency). An answer that read a calendar is not saved, because calendars are never stored.
 
 ### 9.2 Limits per surface
 
@@ -301,6 +309,8 @@ Status: **Next.** One loop serves every surface; each surface gets its own tools
 | `list_commitments` | Read | Open promises by person, project or due date |
 | `get_project_state` | Read | A project's current snapshot |
 | `get_source` | Read | The exact quote and timestamp behind a record |
+| `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
+| `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
 | `flag_contradiction` | Write | Mark two records as conflicting and notify the owner |
 | `create_followup` | Write | Draft a follow-up message or task |
 | `correct_memory` | Write | Fix or delete a record |
@@ -319,13 +329,29 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 | POST | `/ingest/transcript` | transcript JSON (§6.1) | `IngestResult` | Built |
 | POST | `/ask` | `{ question, asOf? }` | `Answer` | Built |
 | GET | `/records` | `?kind=&entity=&includeHistory=` | visible records | Built |
+| GET | `/records/counts` | `?today=YYYY-MM-DD` | `{ current, openCommitments, lateCommitments }`, of what the asker can see | Built |
 | GET | `/records/:id/history` | | the chain, oldest → newest, with sources | Built |
 | DELETE | `/threads/:id` | | `{ retracted, kept }` | Built |
 | POST | `/channels/email/inbound` | raw email; `x-inbound-secret`, `x-envelope-to` | `{ ok }` (also for unknown addresses) | Built |
 | POST | `/channels/email/address` | | `{ address }`, shown once | Built |
 | POST | `/channels/telegram/webhook` | Telegram Update; secret-token header | `{ ok }` | Built |
 | POST | `/channels/telegram/link` | | `{ url, groupUrl }` with a 15-minute code | Built |
-| | Recall.ai webhook | | | Next |
+| GET | `/workspaces` | Signed in, no workspace needed | The person's companies and role in each | Built |
+| POST | `/workspaces` | `{ companyName, yourName, assistant }`; signed in, no workspace needed | `{ workspaceId }`; the company, its owner and its assistant. Repeating it returns the same company | Built |
+| GET | `/invite` | Owner only | `{ code, expiresAt }` (7 days); 404 when none | Built |
+| POST | `/invite/reset` | Owner only | A new code; the old one stops working | Built |
+| POST | `/join/:code` | `{ yourName }`; signed in, no workspace needed | `{ workspaceId }`; joins as a member and shares company knowledge with them. 404 for an unknown, reset or expired code | Built |
+| GET | `/interview` | Any member | `{ step, total, question, active, canAnswer }` | Built |
+| POST | `/interview/answer` | Owner only, `{ step, text }` | The next status; 409 when that step was already answered | Built |
+| GET | `/assistant` | Any member | Workspace assistant and interview state | Built |
+| PUT | `/assistant` | Owner only, partial profile | 204 | Built |
+| POST | `/channels/resend/webhook` | Signed email notification | `{ ok }` | Built |
+| POST | `/meetings/join` | `{ meetingUrl, title, seriesKey? }` | `{ botId }`; the bot carries the assistant's name | Built |
+| GET | `/calendar` | | `{ google: { email, status } \| null }`, the asker's own | Built |
+| POST | `/calendar/google/start` | | `{ url }`: Google's sign-in, with a signed 10-minute state | Built |
+| POST | `/calendar/google/connect` | `{ code, state }` | `{ email }`; 403 when the state is someone else's or expired | Built |
+| DELETE | `/calendar/google` | | 204; revoked at Google, removed here | Built |
+| POST | `/meetings/recall/webhook` | Signed meeting event | `{ ok }` | Built |
 
 Errors are JSON `{ error: { code, message } }` with codes from a fixed list, never stack traces, never user content.
 
@@ -333,7 +359,7 @@ Errors are JSON `{ error: { code, message } }` with codes from a fixed list, nev
 
 Users sign in with **Clerk**. The API's tokens come from a Clerk JWT template named `eara` that adds `aud: eara-api`, `email` and `email_verified`; the API stays provider-neutral (standard JWKS verification, no Clerk SDK).
 
-Each request carries `Authorization: Bearer <token>` and `x-workspace-id`. The API checks the signature against the provider's JWKS (asymmetric algorithms only), the issuer, audience and expiry, and requires a verified `email`. The person is the member of that workspace whose user has that email (`app_member_for`). No token: 401. Not a member: 403. No header ever sets the person directly.
+Each request carries `Authorization: Bearer <token>` and `x-workspace-id`. The API checks the signature against the provider's JWKS (asymmetric algorithms only), the issuer, audience and expiry, and requires a verified `email`. The person is the member of that workspace whose user has that email (`app_member_for`). No token: 401. Not a member: 403. No header ever sets the person directly. Sign-up and joining (`/workspaces`, `/join/:code`) need only the token: they run before the person belongs to a workspace, through narrow definer functions (`app_create_company`, `app_join_workspace`) that take the verified email.
 
 Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 
@@ -352,9 +378,9 @@ Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 
 | Surface | What it does | Status |
 |---|---|---|
-| CLI | `pnpm cli ingest <file> --workspace <id>`, `pnpm cli ask "<q>" --workspace <id>`, as the user in `EARA_TOKEN` | Built |
-| Web app | Sign-in, ask box with receipts, decision timeline, edit or delete memory, workspace and seat settings | Later |
-| Telegram | Ask in a 1:1 or a group; group answers use the group's shared audience | Next |
+| Web app (onboarding) | Sign-up, hire the assistant, the company interview, the invite link, connect Telegram, a home page | Built |
+| Web app (daily use) | Ask box with receipts, decision timeline, edit or delete memory, workspace and seat settings | Later |
+| Telegram | Private questions, owner onboarding and daily briefings. Group chats only collect messages. | Built |
 | Slack | Ask in invited channels | Later |
 | Voice in meetings | Answers when asked, speaks up on contradictions (§12) | Later |
 | MCP server | Read tools (`search_memory`, `get_record_history`, `list_commitments`) from Claude, ChatGPT, Cursor; OAuth per user, runs with their permissions | Later |
@@ -476,15 +502,17 @@ Engineering milestones toward Phase 1:
 | # | Milestone | Status |
 |---|---|---|
 | 1 | Memory core: ingestion, consolidation, retrieval, deletion, evals, sign-in | Built; evals not yet run against real models |
-| 2 | Agent loop and tools, `agent_runs` / `agent_steps` | Next |
-| 3 | Channels: Recall.ai meetings + calendar, email forwarding, Telegram; object storage; background jobs | Next |
+| 2 | Agent loop and read tools, `agent_runs` / `agent_steps` | Built |
+| 3 | Manual Recall.ai joins, email, Telegram and queued jobs | Built |
+| 3b | Calendar (meeting invitations, Google Calendar for briefings) | Built |
+| 3c | Object storage | Next |
 | 4 | Web app | Later |
 | 5 | Consolidation workers, snapshots, feedback, retention | Later |
 
 ### 15.1 Milestone 1 acceptance checklist
 
 - [ ] `docker compose up -d && pnpm install && pnpm db:migrate && pnpm db:seed` works on a clean machine
-- [ ] Ingest all six Fernway meetings through the CLI with no errors; re-ingesting is a no-op
+- [ ] Ingest all six Fernway meetings through the API with no errors; re-ingesting is a no-op
 - [ ] `/records/:id/history` for the launch date shows Dec 15 → Jan 20 with both sources
 - [ ] M5's Malik line creates a `contradicts` edge, not a new version
 - [ ] Omar's contract commitment is `done` with a `fulfills` edge

@@ -7,14 +7,18 @@
     "leak-gate": "tsx --conditions=development --env-file-if-exists=../.env src/commands/leak.ts",
     "typecheck": "tsc -p tsconfig.json",
     "review": "tsx --conditions=development src/commands/review.ts",
-    "agreement": "tsx --conditions=development src/commands/agreement.ts"
+    "agreement": "tsx --conditions=development src/commands/agreement.ts",
+    "email-ask": "tsx --conditions=development --env-file-if-exists=../.env src/commands/email-ask.ts"
   },
   "dependencies": {
+    "@eara/agent": "workspace:*",
+    "@eara/config": "workspace:*",
     "@eara/core": "workspace:*",
     "@eara/db": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
+    "kysely": "0.29.9",
     "zod": "4.6.7"
   }
 }

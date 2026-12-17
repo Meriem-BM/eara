@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import { type MeetingSession, verifyMeetingSession } from '@eara/channels';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
-import type { PageLink, PageMessage } from '../session/meeting.ts';
+import type { PageLink, PageMessage } from '../common/messages.ts';
+import { pageFile } from './page.ts';
 
 // The bot opens GET /page as its camera; the page opens /page as a WebSocket; Recall
 // streams its events to /recall. All three carry the signed meeting session: the only
@@ -26,8 +26,6 @@ export interface VoiceServerOptions {
   openMeeting(session: MeetingSession): MeetingHandle;
 }
 
-const PAGE = readFileSync(new URL('../page/index.html', import.meta.url), 'utf8');
-
 const PageMessageWire = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('playback'), event: z.enum(['started', 'ended', 'stopped']) }),
   z.object({ kind: z.literal('talkedOver'), voicedMs: z.number().nonnegative() }),
@@ -45,15 +43,17 @@ export async function startVoiceServer(options: VoiceServerOptions) {
 
   const server = createServer((request, response) => {
     const { path, session } = sessionOf(request);
-    if (request.method !== 'GET' || path !== '/page') {
+    const file = request.method === 'GET' ? pageFile(path) : undefined;
+    if (file === undefined) {
       response.writeHead(404).end();
       return;
     }
-    if (session === null) {
+    // The page's scripts and styles hold nothing private; the page itself needs a meeting.
+    if (path === '/page' && session === null) {
       response.writeHead(401).end();
       return;
     }
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
+    response.writeHead(200, { 'content-type': file.type }).end(file.body);
   });
 
   const sockets = new WebSocketServer({ noServer: true });

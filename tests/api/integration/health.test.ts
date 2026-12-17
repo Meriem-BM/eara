@@ -1,6 +1,5 @@
-import { createApp } from '@api/app.ts';
 import { createDatabase, pingDatabase } from '@eara/storage';
-import { testAuth } from '@support/mocks/auth.ts';
+import { stubApp } from '@support/mocks/app.ts';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -11,14 +10,7 @@ describe('GET /health against Postgres', () => {
   afterAll(() => db.destroy());
 
   it('reaches the database as app_user', async () => {
-    const app = createApp({
-      pingDatabase: () => pingDatabase(db),
-      auth: testAuth(),
-      write: null,
-      read: null,
-      channels: null,
-      meetings: null,
-    });
+    const app = stubApp({ pingDatabase: () => pingDatabase(db) });
     const response = await app.request('/health');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, db: true });
@@ -28,14 +20,7 @@ describe('GET /health against Postgres', () => {
     const unreachable = createDatabase('postgres://app_user:wrong@127.0.0.1:1/eara', {
       maxConnections: 1,
     });
-    const app = createApp({
-      pingDatabase: () => pingDatabase(unreachable),
-      auth: testAuth(),
-      write: null,
-      read: null,
-      channels: null,
-      meetings: null,
-    });
+    const app = stubApp({ pingDatabase: () => pingDatabase(unreachable) });
     const response = await app.request('/health');
     expect(response.status).toBe(503);
     await unreachable.destroy();

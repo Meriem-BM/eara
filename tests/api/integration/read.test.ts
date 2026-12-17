@@ -116,6 +116,30 @@ beforeEach(async () => {
 });
 afterAll(closeDatabases);
 
+describe('POST /ask with the agent on', () => {
+  it('answers through the agent and returns its run id', async () => {
+    const api = app({
+      agent: [[{ name: 'answer', input: { answer: '', abstained: true, citations: [] } }]],
+    });
+
+    const response = await api.request('/ask', {
+      method: 'POST',
+      headers: await headers(people.sara),
+      body: JSON.stringify({ question: 'When do we launch?' }),
+    });
+
+    expect(response.status).toBe(200);
+    const body = AnswerBody.extend({ runId: z.uuid() }).parse(await response.json());
+    expect(body.answer).toBe("I don't have anything on that yet.");
+    const runs = await admin
+      .selectFrom('agent_runs')
+      .select(['id', 'origin', 'status'])
+      .where('workspace_id', '=', W)
+      .execute();
+    expect(runs).toEqual([{ id: body.runId, origin: 'api', status: 'abstained' }]);
+  });
+});
+
 describe('POST /ask', () => {
   it('answers Sara from her private meeting, with a receipt', async () => {
     const api = app();
@@ -173,6 +197,18 @@ describe('POST /ask', () => {
 });
 
 describe('GET /records', () => {
+  it('counts what each person can see, and refuses a day it cannot read', async () => {
+    const api = app();
+    await launchMovedWithoutLina(api);
+    const counts = async (personId: string, query: string) =>
+      api.request(`/records/counts${query}`, { headers: await headers(personId) });
+
+    const lina = await counts(people.lina, '?today=2026-12-17');
+    expect(lina.status).toBe(200);
+    expect(await lina.json()).toEqual({ current: 1, openCommitments: 0, lateCommitments: 0 });
+    expect((await counts(people.lina, '?today=tomorrow')).status).toBe(400);
+  });
+
   it('shows each person the versions they can see, and no trace of the others', async () => {
     const api = app();
     await launchMovedWithoutLina(api);

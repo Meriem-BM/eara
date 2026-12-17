@@ -1,22 +1,43 @@
 import { createApp } from '@api/app.ts';
-import { createRecallClient } from '@eara/channels';
+import { createAgent } from '@eara/agent';
+import {
+  createRecallClient,
+  type GoogleClient,
+  type ReceivedEmail,
+  type ResendClient,
+} from '@eara/channels';
 import type {
   AnswerInput,
   AnswerOutput,
   ExtractedRecord,
+  OutgoingEmail,
   QueryPlan,
+  ReadyThread,
   ResolveInput,
   ResolveOutput,
   TranscriptInput,
 } from '@eara/core';
+import { EaraError } from '@eara/core';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
+  createAgentLog,
+  createPgAssistantDirectory,
+  createPgAssistantStore,
+  createPgCalendarAccounts,
   createPgConnectionDirectory,
+  createPgInviteStore,
+  createPgJobQueue,
+  createPgMeetingInviteDirectory,
+  createPgMeetingInvites,
   createPgMemberDirectory,
   createPgScopedStore,
+  createPgTeamStore,
+  createPgWorkspaceDirectory,
   pingDatabase,
 } from '@eara/storage';
-import { createPgSystemStore } from '@eara/storage/system';
+import { createPgJobStore, createPgSystemStore } from '@eara/storage/system';
+import { createHandlers } from '@worker/jobs/handlers.ts';
+import { runJobs } from '@worker/jobs/runner.ts';
 import { expect } from 'vitest';
 import { z } from 'zod';
 import { openDatabases } from '../db.ts';
@@ -28,6 +49,8 @@ import {
   fakeQueryPlanner,
   fakeResolver,
   plan,
+  type ScriptedStep,
+  scriptedChat,
 } from '../mocks/models.ts';
 import { fixedClock, sequentialIds, testUuid } from '../mocks/runtime.ts';
 
@@ -60,19 +83,25 @@ export const models = {
   },
 };
 
-/** Channel settings for tests, and the Telegram replies the app would have sent. */
+/** Channel settings for tests, and the Telegram replies the worker would have sent. */
 const sent: Array<{ chatId: string; text: string }> = [];
-const later: Array<Promise<void>> = [];
+/** Every job the app queues is created on the app's clock: that day, before any real one. */
+const NOW = new Date('2026-12-08T10:00:00Z');
+let settle: (options?: { untilGivenUp?: boolean }) => Promise<void> = async () => {};
+let drain: (target: ReadyThread) => Promise<void> = async () => {};
 export const channels = {
   inboundSecret: 'inbound-secret-for-tests',
   telegramSecret: 'telegram-secret-for-tests',
   linkSecret: 'link-secret-for-tests-at-least-32-chars',
   botUsername: 'EaraTestBot',
   sent,
-  /** Waits for the work the app left for after its response (Telegram replies). */
-  settle: async () => {
-    await Promise.all(later.splice(0));
-  },
+  /**
+   * Runs the work the app queued (replies, mail, meetings), as the worker would. With
+   * untilGivenUp, the clock moves an hour whenever nothing is due, so retries run too.
+   */
+  settle: (options?: { untilGivenUp?: boolean }) => settle(options),
+  /** Turns one thread's buffered messages into memory, as the worker does once it's quiet. */
+  drain: (target: ReadyThread) => drain(target),
 };
 
 /** Recall, faked at fetch: the bots created, and the transcript it serves when asked. */
@@ -119,62 +148,187 @@ const recallFetch = async (url: string, init: RequestInit): Promise<Response> =>
   return json({}, 404);
 };
 
+/**
+ * Resend, faked: the emails it would serve by id, what it sent, and the ask check's
+ * verdict. A key it has sent before is not sent again, as Resend does.
+ */
+const received = new Map<string, ReceivedEmail>();
+const outbox: OutgoingEmail[] = [];
+const resend: ResendClient = {
+  receivedEmail: async (emailId) => {
+    const email = received.get(emailId);
+    if (email === undefined) throw new EaraError('channel_unavailable', 'resend: not_found');
+    return email;
+  },
+  send: async (email) => {
+    if (mail.failSends > 0) {
+      mail.failSends -= 1;
+      throw new EaraError('channel_unavailable', 'resend: application_error');
+    }
+    if (outbox.some((sentEmail) => sentEmail.idempotencyKey === email.idempotencyKey)) {
+      return 'already_sent';
+    }
+    outbox.push(email);
+    return 'sent';
+  },
+};
+export const mail = {
+  webhookSecret: `whsec_${Buffer.from('resend-webhook-secret-for-tests').toString('base64')}`,
+  received,
+  outbox,
+  asks: false,
+  /** How many sends fail before Resend works again. */
+  failSends: 0,
+  reset() {
+    received.clear();
+    outbox.length = 0;
+    this.asks = false;
+    this.failSends = 0;
+  },
+};
+
+/** Google, faked at the client: what the sign-in returns, and what was revoked. */
+const revoked: string[] = [];
+export const calendar = {
+  key: Buffer.alloc(32, 7),
+  stateKey: Buffer.alloc(32, 9),
+  revoked,
+  /** Revoking at Google fails (it's down). */
+  revokeFails: false,
+  google: {
+    authUrl: (state: string) => `https://accounts.google.test/auth?state=${state}`,
+    exchange: async (code: string) => ({
+      refreshToken: `refresh-${code}`,
+      email: 'sara@gmail.test',
+    }),
+    accessToken: async (refreshToken: string) => `access-${refreshToken}`,
+    revoke: async (refreshToken: string) => {
+      if (calendar.revokeFails) throw new EaraError('channel_unavailable', 'Google is down');
+      revoked.push(refreshToken);
+    },
+    events: async () => [],
+  } satisfies GoogleClient,
+  reset() {
+    revoked.length = 0;
+    this.revokeFails = false;
+  },
+};
+
 let idsStart = 0x5000_0;
 
-export function app() {
+/** The app on fake models; with `agent`, questions go through the agent, scripted with these steps. */
+export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}) {
   idsStart += 0x1000; // fresh ids per app instance; rows are removed by workspace between tests
   const scopedStore = createPgScopedStore(appDb);
   const embedder = fakeEmbedder();
-  const clock = fixedClock(new Date('2026-12-08T10:00:00Z'));
+  const clock = fixedClock(NOW);
   const ids = sequentialIds(idsStart);
+  const read = createMemoryReader({
+    scopedStore,
+    embedder,
+    planner: fakeQueryPlanner((question) => models.plan(question)),
+    answerer: fakeAnswerer((input) => models.answer(input)),
+    clock,
+    ids,
+  });
+  const agent =
+    options.agent === undefined
+      ? null
+      : createAgent({
+          model: scriptedChat(...options.agent).model,
+          reader: read,
+          log: createAgentLog(appDb),
+          clock,
+          ids,
+        });
+  const write = createMemoryWriter({
+    scopedStore,
+    systemStore: createPgSystemStore(workerDb),
+    embedder,
+    extractor: fakeExtractor((input) => ({
+      records: models.extracted.filter((record) =>
+        input.episode.some((line) => line.text.includes(record.quote)),
+      ),
+    })),
+    resolver: fakeResolver((input) => models.resolve(input)),
+    clock,
+    ids,
+  });
+  const recall = createRecallClient({
+    apiKey: 'recall-key',
+    region: 'us-east-1',
+    fetch: recallFetch,
+  });
+  const assistants = createPgAssistantStore(appDb);
+  const connections = createPgConnectionDirectory(appDb);
+  // The worker's side, wired as the worker wires it.
+  const worker = {
+    store: createPgJobStore(workerDb),
+    clock,
+    handlers: createHandlers({
+      write,
+      read,
+      agent,
+      calendar: null,
+      assistants,
+      directory: createPgAssistantDirectory(appDb),
+      members: createPgMemberDirectory(appDb),
+      connections,
+      clock,
+      emailAsk: { version: 'email-ask@fake', asks: async () => mail.asks },
+      invites: createPgMeetingInvites(appDb),
+      inviters: createPgMeetingInviteDirectory(appDb),
+      telegram: {
+        sendMessage: async (chatId, text) => {
+          sent.push({ chatId, text });
+        },
+      },
+      resend,
+      recall,
+    }),
+  };
+  drain = async (target) => {
+    await write.drainThread(target);
+  };
+  settle = async (options) => {
+    let idle = 0;
+    for (let pass = 0; pass < 40; pass += 1) {
+      const ran = await runJobs(worker);
+      if (ran.done + ran.retried + ran.failed > 0) {
+        idle = 0;
+        continue;
+      }
+      // Past the longest wait between tries, a few times over.
+      if (options?.untilGivenUp !== true || idle >= 3) return;
+      idle += 1;
+      clock.advanceMs(60 * 60_000);
+    }
+  };
   return createApp({
     pingDatabase: () => pingDatabase(appDb),
     auth: testAuth(createPgMemberDirectory(appDb)),
-    write: createMemoryWriter({
-      scopedStore,
-      systemStore: createPgSystemStore(workerDb),
-      embedder,
-      extractor: fakeExtractor((input) => ({
-        records: models.extracted.filter((record) =>
-          input.episode.some((line) => line.text.includes(record.quote)),
-        ),
-      })),
-      resolver: fakeResolver((input) => models.resolve(input)),
-      clock,
-      ids,
-    }),
-    read: createMemoryReader({
-      scopedStore,
-      embedder,
-      planner: fakeQueryPlanner((question) => models.plan(question)),
-      answerer: fakeAnswerer((input) => models.answer(input)),
-      clock,
-      ids,
-    }),
+    write,
+    read,
+    agent,
+    assistants,
     channels: {
-      connections: createPgConnectionDirectory(appDb),
+      connections,
       linkSecret: channels.linkSecret,
       clock,
-      runLater: (task) => {
-        later.push(task());
-      },
+      jobs: createPgJobQueue(appDb, ids),
       telegram: {
         botUsername: channels.botUsername,
         webhookSecret: channels.telegramSecret,
-        client: {
-          sendMessage: async (chatId, text) => {
-            sent.push({ chatId, text });
-          },
-        },
       },
       email: {
         domain: 'in.eara.test',
         inboundSecret: channels.inboundSecret,
         authservId: 'mx.eara.test',
       },
+      resend: { webhookSecret: mail.webhookSecret },
     },
     meetings: {
-      recall: createRecallClient({ apiKey: 'recall-key', region: 'us-east-1', fetch: recallFetch }),
+      recall,
       webhookSecret: meetings.webhookSecret,
       sessionSecret: 'voice-session-secret-for-tests-32ch',
       voice: {
@@ -182,9 +336,26 @@ export function app() {
         realtimeUrl: 'wss://voice.eara.test/recall',
       },
       clock,
-      runLater: (task) => {
-        later.push(task());
-      },
+      jobs: createPgJobQueue(appDb, ids),
+      assistants: createPgAssistantStore(appDb),
+    },
+    calendar:
+      options.calendar === false
+        ? null
+        : {
+            accounts: createPgCalendarAccounts(appDb, calendar.key),
+            google: calendar.google,
+            stateKey: calendar.stateKey,
+            clock,
+          },
+    onboarding: {
+      directory: createPgWorkspaceDirectory(appDb),
+      invites: createPgInviteStore(appDb),
+      team: createPgTeamStore(appDb),
+      connections,
+      jobs: createPgJobQueue(appDb, ids),
+      clock,
+      ids,
     },
   });
 }
@@ -212,6 +383,12 @@ export async function ingest(api: Api, as: string, transcript: TranscriptInput) 
 }
 
 export async function removeWorkspace() {
+  // Jobs not yet tied to the workspace (an unread email, a reply to an unlinked chat).
+  await admin
+    .deleteFrom('jobs')
+    .where('created_at', '>=', NOW)
+    .where('created_at', '<', new Date(NOW.getTime() + 24 * 60 * 60_000))
+    .execute();
   await admin.deleteFrom('workspaces').where('id', '=', W).execute();
   await admin.deleteFrom('users').where('id', 'in', Object.values(users)).execute();
 }
@@ -220,6 +397,7 @@ export async function removeWorkspace() {
 export async function seedWorkspace() {
   await removeWorkspace();
   models.reset();
+  mail.reset();
   sent.length = 0;
   created.length = 0;
   await admin

@@ -1,44 +1,56 @@
 import type { ConversationInput, InboundRow, ReadyThread } from '@eara/core';
 import type { WriteDeps } from '../../deps.ts';
 import { ingestConversation } from '../ingest.ts';
+import { dueRows } from './due.ts';
 
 const MAX_BATCH = 30;
-const MAX_ATTEMPTS = 3;
 const KEEP_PROCESSED_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Turns one thread's waiting messages into memory, in the name of the member who
- * linked the chat. The rows stay locked while they are ingested: if the process dies,
- * they are still pending. A failure is recorded on the rows, then rethrown.
+ * linked the chat. They are marked processed as their memory is saved: if the process
+ * dies, they are either in memory or still pending. A failure is recorded on the rows,
+ * which are tried again later, then rethrown.
  */
 export async function drainThread(
   deps: WriteDeps,
   target: ReadyThread,
 ): Promise<{ processed: number }> {
   const outcome = await deps.systemStore.withSystemScope(target.workspaceId, async (tx) => {
-    const rows = await tx.claimInbound(target.connectionId, target.threadExternalId, MAX_BATCH);
+    const now = deps.clock.now();
+    const waiting = await tx.claimInbound(target.connectionId, target.threadExternalId, MAX_BATCH);
+    const rows = dueRows(waiting, now);
     const input = conversationOf(rows);
     if (input === null) return { processed: 0, error: null };
     const ids = rows.map((row) => row.id);
-    const now = deps.clock.now();
     try {
       await ingestConversation(
         deps,
         { workspaceId: target.workspaceId, personId: target.ownerId },
         input,
+        {
+          lateFrom: lateFrom(rows),
+          alongside: async (saving) => {
+            const marked = await saving.markInbound(ids, 'processed', now);
+            if (marked < ids.length) throw new Error('messages were processed meanwhile');
+          },
+        },
       );
     } catch (error) {
-      const attempts = Math.max(...rows.map((row) => row.attempts)) + 1;
-      await tx.markInbound(ids, attempts >= MAX_ATTEMPTS ? 'failed' : 'retry', now);
+      await tx.markInbound(ids, 'retry', now);
       return { processed: 0, error };
     }
-    await tx.markInbound(ids, 'processed', now);
     await tx.deleteProcessedBefore(new Date(now.getTime() - KEEP_PROCESSED_MS));
     return { processed: rows.length, error: null };
   });
   // Thrown after the transaction commits, so the attempt stays recorded.
   if (outcome.error !== null) throw outcome.error;
   return { processed: outcome.processed };
+}
+
+/** When the first of these was received, if they failed before; null for new messages. */
+function lateFrom([first]: readonly InboundRow[]): Date | null {
+  return first === undefined || first.attempts === 0 ? null : first.receivedAt;
 }
 
 /** One conversation from a thread's rows: messages in order, the audience as last seen. */
@@ -53,6 +65,9 @@ function conversationOf(rows: readonly InboundRow[]): ConversationInput | null {
     ...(newest.keepEarlierAudience === undefined
       ? {}
       : { keepEarlierAudience: newest.keepEarlierAudience }),
+    ...(newest.sharedWithCompany === undefined
+      ? {}
+      : { sharedWithCompany: newest.sharedWithCompany }),
     messages: rows.map((row) => row.payload.message),
   };
 }

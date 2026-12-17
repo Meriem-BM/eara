@@ -1,5 +1,5 @@
-import type { AnswerGrade } from '@eara/llm';
 import type { EvalQuestion } from '@evals/fixtures/questions.ts';
+import type { AnswerGrade } from '@evals/judge/judge.ts';
 import {
   abstainedRightly,
   citationPrecision,

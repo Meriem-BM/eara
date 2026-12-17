@@ -58,6 +58,10 @@ export interface SystemTx {
     memberHash: string,
   ): Promise<string>;
   listAudienceMembers(audienceSetId: string): Promise<string[]>;
+  /** Who could see what the thread held at that time. */
+  listThreadViewersAt(threadId: string, at: Date): Promise<string[]>;
+  /** Everyone in the workspace who can log in: who company knowledge is shared with. */
+  listMemberIds(): Promise<string[]>;
 
   // ---- Threads and episodes (§5.2.3–4, §5.4) ------------------------------
   findThreadByExternalId(channel: ChannelKind, externalId: string): Promise<Thread | null>;
@@ -67,6 +71,11 @@ export interface SystemTx {
   /** The thread's newest episode that isn't deleted, for the context of what comes next. */
   findLastEpisode(threadId: string): Promise<Episode | null>;
   setThreadAudience(threadId: string, audienceSetId: string): Promise<void>;
+  /** Threads holding company knowledge: shared with every member, those who join later too. */
+  listCompanyThreads(): Promise<Thread[]>;
+  /** The thread's episodes that aren't deleted, with who can see each. */
+  listThreadEpisodes(threadId: string): Promise<{ id: string; audienceSetId: string }[]>;
+  setEpisodeAudience(episodeId: string, audienceSetId: string): Promise<void>;
   /** Returns how many episodes were soft-deleted. */
   softDeleteThreadEpisodes(threadId: string, at: Date): Promise<number>;
 
@@ -77,13 +86,17 @@ export interface SystemTx {
    */
   replaceConnection(connection: NewConnection): Promise<string>;
   bufferMessage(row: NewInboundRow): Promise<'buffered' | 'duplicate'>;
-  /** Pending rows of one thread, oldest first, locked so no other worker takes them. */
+  /**
+   * Pending rows of one thread, fewest tries first. No other worker takes them until
+   * this transaction ends.
+   */
   claimInbound(
     connectionId: string,
     threadExternalId: string,
     limit: number,
   ): Promise<InboundRow[]>;
-  markInbound(ids: readonly string[], outcome: InboundOutcome, at: Date): Promise<void>;
+  /** Marks the ones still pending. Returns how many. */
+  markInbound(ids: readonly string[], outcome: InboundOutcome, at: Date): Promise<number>;
   /** Removes processed rows older than `before`. Returns how many. */
   deleteProcessedBefore(before: Date): Promise<number>;
 

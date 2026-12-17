@@ -162,19 +162,27 @@ describe('the buffer', () => {
     const [claimedRow] = await inWorkspace(sys.workspace, (tx) =>
       tx.claimInbound(SARA_CHAT, 'chat-1001', 10),
     );
-    expect(claimedRow).toEqual({ id: stored.id, payload: stored.payload, attempts: 0 });
+    expect(claimedRow).toEqual({
+      id: stored.id,
+      payload: stored.payload,
+      receivedAt: at,
+      attempts: 0,
+      triedAt: null,
+    });
   });
 
-  it('counts retries, and leaves processed and failed rows unclaimed', async () => {
+  it('counts retries, gives new rows first, and leaves processed rows unclaimed', async () => {
     const [a, b, c] = [row('t', 't:1'), row('t', 't:2'), row('t', 't:3')];
     await inWorkspace(sys.workspace, async (tx) => {
       for (const r of [a, b, c]) await tx.bufferMessage(r);
       await tx.markInbound([a.id], 'retry', at);
       await tx.markInbound([b.id], 'processed', at);
-      await tx.markInbound([c.id], 'failed', at);
     });
     const pending = await inWorkspace(sys.workspace, (tx) => tx.claimInbound(SARA_CHAT, 't', 10));
-    expect(pending.map((r) => [r.id, r.attempts])).toEqual([[a.id, 1]]);
+    expect(pending.map((r) => [r.id, r.attempts, r.triedAt])).toEqual([
+      [c.id, 0, null],
+      [a.id, 1, at],
+    ]);
   });
 
   it('prunes only processed rows older than the cutoff', async () => {

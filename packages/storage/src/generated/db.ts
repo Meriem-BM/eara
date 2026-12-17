@@ -12,6 +12,7 @@ export type ChannelKind =
   | 'slack'
   | 'telegram'
   | 'upload'
+  | 'web'
   | 'whatsapp';
 
 export type CommitmentState = 'done' | 'dropped' | 'open' | 'overdue';
@@ -53,6 +54,8 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type RecordKind =
   | 'claim'
   | 'commitment'
@@ -63,6 +66,43 @@ export type RecordKind =
   | 'status';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface AgentRuns {
+  answer: string | null;
+  channel_ref: string | null;
+  citations: Generated<Json>;
+  cost_usd: Numeric | null;
+  created_at: Timestamp;
+  finished_at: Timestamp | null;
+  id: string;
+  input_tokens: Generated<number>;
+  latency_ms: number | null;
+  listener_ids: string[] | null;
+  model: string;
+  origin: string;
+  output_tokens: Generated<number>;
+  person_id: string;
+  question: string;
+  status: string;
+  steps: Generated<number>;
+  surface: string;
+  workspace_id: string;
+}
+
+export interface AgentSteps {
+  error_code: string | null;
+  input: Json | null;
+  input_tokens: Generated<number>;
+  kind: string;
+  latency_ms: number | null;
+  output_tokens: Generated<number>;
+  person_id: string;
+  position: number;
+  receipt_ids: Generated<string[]>;
+  run_id: string;
+  tool: string | null;
+  workspace_id: string;
+}
 
 export interface Answers {
   abstained: Generated<boolean>;
@@ -80,6 +120,22 @@ export interface Answers {
   workspace_id: string;
 }
 
+export interface Assistants {
+  briefing_hour: number | null;
+  email_address: string | null;
+  interview_step: Generated<number>;
+  interviewing: Generated<boolean>;
+  languages: string[];
+  last_briefing_on: Timestamp | null;
+  name: string;
+  personality: Generated<string>;
+  reports_to: string | null;
+  role: string;
+  timezone: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
 export interface AudienceSetMembers {
   person_id: string;
   set_id: string;
@@ -90,6 +146,17 @@ export interface AudienceSets {
   id: Generated<string>;
   member_hash: string;
   size: number;
+  workspace_id: string;
+}
+
+export interface CalendarAccounts {
+  account_email: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  person_id: string;
+  provider: string;
+  refresh_token_sealed: string;
+  status: Generated<string>;
   workspace_id: string;
 }
 
@@ -190,6 +257,41 @@ export interface InboundMessages {
   workspace_id: string;
 }
 
+export interface Jobs {
+  attempts: Generated<number>;
+  created_at: Timestamp;
+  dedupe_key: string;
+  id: string;
+  kind: string;
+  last_error: string | null;
+  locked_until: Timestamp | null;
+  payload: Json;
+  run_after: Timestamp;
+  state: Generated<Json>;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  workspace_id: string | null;
+}
+
+export interface MeetingBots {
+  bot_id: string | null;
+  created_at: Generated<Timestamp>;
+  invite_id: string;
+  meeting_url: string;
+  occurrence_start: Timestamp;
+  workspace_id: string;
+}
+
+export interface MeetingInvites {
+  active: boolean;
+  ics: string;
+  id: Generated<string>;
+  inviter_id: string;
+  uid: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
 export interface OpenContradictions {
   from_id: string | null;
   newer: string | null;
@@ -263,6 +365,7 @@ export interface Threads {
   external_id: string;
   id: Generated<string>;
   series_key: string | null;
+  shared_with_company: Generated<boolean>;
   started_at: Timestamp | null;
   title: string | null;
   workspace_id: string;
@@ -279,15 +382,21 @@ export interface Workspaces {
   created_at: Generated<Timestamp>;
   data_region: Generated<string>;
   id: Generated<string>;
+  invite_code: string | null;
+  invite_expires_at: Timestamp | null;
   kind: Generated<string>;
   name: string;
   owner_id: string;
 }
 
 export interface DB {
+  agent_runs: AgentRuns;
+  agent_steps: AgentSteps;
   answers: Answers;
+  assistants: Assistants;
   audience_set_members: AudienceSetMembers;
   audience_sets: AudienceSets;
+  calendar_accounts: CalendarAccounts;
   connections: Connections;
   current_records: CurrentRecords;
   entities: Entities;
@@ -295,6 +404,9 @@ export interface DB {
   episodes: Episodes;
   identities: Identities;
   inbound_messages: InboundMessages;
+  jobs: Jobs;
+  meeting_bots: MeetingBots;
+  meeting_invites: MeetingInvites;
   open_contradictions: OpenContradictions;
   people: People;
   record_edges: RecordEdges;

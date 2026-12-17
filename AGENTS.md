@@ -22,24 +22,44 @@ pnpm dev                 # API on :8787
 
 Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 
+Or run the API, worker and web app in Docker too: `docker compose --profile app up --build`
+(migrations run first; the web app on :3000, the API on :8787; `WEB_PORT` / `API_PORT` in
+`.env` move them). They read the same `.env`; the database address is rewritten for Compose.
+Plain `docker compose up -d` still starts only Postgres, which the tests use.
+
+### Clerk setup
+
+Once per Clerk account, in its dashboard:
+
+1. Add a JWT template named `eara` (the web app's `CLERK_JWT_TEMPLATE`), with a 60-second lifetime and these claims:
+
+   ```json
+   {
+     "aud": "eara-api",
+     "email": "{{user.primary_email_address}}",
+     "email_verified": "{{user.email_verified}}"
+   }
+   ```
+2. Copy the publishable and secret keys to `.env`, and set `AUTH_ISSUER` to the Frontend API URL, `AUTH_JWKS_URL` to that URL plus `/.well-known/jwks.json`, and `AUTH_AUDIENCE` to `eara-api`.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Run the API in watch mode |
-| `pnpm worker` | Run the worker: turns buffered chat and email into memory |
+| `pnpm web` | Run the web app (sign-up and onboarding) on :3000; needs the API running |
+| `pnpm worker` | Run the worker: turns buffered chat and email into memory, runs queued work (replies, email, meetings, briefings) |
 | `pnpm build` | Build every package (Turborepo) |
 | `pnpm test` | Unit + integration tests (Vitest; integration needs Docker) |
 | `pnpm test:unit` | Unit tests only, no DB |
 | `pnpm typecheck` | `tsc --noEmit` across the workspace |
 | `pnpm lint` | Biome + dependency-cruiser |
-| `pnpm format` | Biome format |
+| `pnpm format` | Format code, organize imports and sort Tailwind classes with Biome |
+| `pnpm format:check` | Check the same formatting rules without writing files |
 | `pnpm db:migrate` | Apply pending migrations (Kysely Migrator) |
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm auth:setup` | Prepare a Clerk dev instance: JWT template, a user per Fernway member; prints the `AUTH_*` values |
-| `pnpm -s auth:token <email>` | Print a sign-in token for that member, for `EARA_TOKEN` |
 | `pnpm evals` | Run the eval set and print scores |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
@@ -52,14 +72,30 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 ```
 eara/
 ├── apps/
-│   ├── worker/              Polls the channel buffer and drains ready threads into memory
+│   ├── web/                 Next.js: sign-up, onboarding, home. Calls the API with the Clerk token; imports only @eara/core.
+│   │                        app/ has pages and layouts; components/ holds all other components by feature,
+│   │                        including icon-components/ for logos and icons. hooks/ holds camelCase hooks. data/ loads what pages
+│   │                        show; actions.ts beside a page is what its forms do (shared ones in app/actions/);
+│   │                        lib/ sends requests to the API; common/, styles/. Imports start with @web/
+│   ├── voice/               Eara in a live meeting. page/ is what the bot shows and plays; session/ is one
+│   │                        meeting: hearing/ (was that for Eara?), floor/ (may it talk?), answer/, room/;
+│   │                        common/constants/ has every number, word list and phrase
+│   ├── worker/              schedule/ is what runs every few seconds: inbox/ (quiet threads → memory), briefing/
+│   │                        (who is owed one, and its words), meetings/ (bots for invitations). jobs/ runs what
+│   │                        webhooks queue, with retries: a handler per kind. integrations/ connects each
+│   │                        outside service from its settings; main.ts builds everything from them. common/ has every type (types/), helpers (utils/) and errors/
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
-│           ├── routes/      One file per route group. Validate in, call memory, map out.
-│           ├── auth/        Sign-in: verify the provider's token, map its email to a member
+│           ├── routes/      A folder per area (memory, workspace, channels, meetings,
+│           │                webhooks), one topic per file. Validate in, call memory, map out.
+│           │                mount.ts says which are public, signed in, or in a workspace
+│           ├── auth/        Sign-in: verify the provider's token
+│           ├── middlewares/ Who is asking: the signed-in person, and their scope in a workspace
+│           ├── integrations/ One file per outside service: its settings → the connection, or null when they're
+│           │                missing. They never import each other; only main.ts uses them
 │           ├── config/      Env, parsed once at startup
 │           ├── validation/  Request bodies and query strings, parsed with Zod
-│           ├── common/      Logging and the error handler
+│           ├── common/      A folder each for errors, types and utils
 │           └── main.ts      Composition root: builds store, llm adapters, memory service
 ├── packages/
 │   ├── core/                Shared types and interfaces. No I/O.
@@ -82,19 +118,24 @@ eara/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
-│   └── channels/            Channel adapters: email/ (raw mail → messages), telegram/ (updates, link codes,
-│                            the bot). A source in, core types out; memory is passed in as functions
+│   ├── channels/            Channel adapters: a source in, core types out; memory is passed in as functions. email/
+│   │                        (parse/ raw mail, forwarding/ members' secret addresses, mailbox/ Eara's own inbox),
+│   │                        calendar/ (invitations), telegram/ (updates, commands, the bot), recall/ (meeting bots),
+│   │                        google/ and resend/ (clients), interview/ (the founder's questions), web/ (sign-up and
+│   │                        joining). common/ has every type (types/) and helpers (utils/)
+│   └── config/              What every app needs to start: each outside service's settings (services.ts), reading
+│                            them from the environment (env.ts), and the log (log.ts)
 ├── db/                      Owner-role code only: the running app never connects this way
-│   ├── migrations/          0001_init.ts, 0002_... Kysely migrations with up/down. Never edit a merged migration.
+│   ├── migrations/          0001_memory, 0002_assistant, 0003_onboarding_calendar: Kysely migrations with up/down
 │   ├── migrate/             The migration runner (pnpm db:migrate) and dev role logins
 │   ├── seed/                Fernway workspace, people, identities
-│   ├── evals/               What the evals need past RLS: meeting index, workspace snapshots
 │   └── common/              env, withOwner (the owner connection)
-├── evals/
+├── evals/                   Everything about evals, apart from their tests
 │   ├── fixtures/fernway/    people.json, meetings/*.json, questions.json, labels/*.json
-│   ├── src/                 Runner, judges, metrics
+│   ├── prompts/             The judge's prompts
+│   ├── src/                 commands/ (one per `pnpm evals…`), runner/, judge/, scoring/, review/, fixtures/,
+│   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/
 │   └── results/             One JSON per run (git-ignored except baselines/)
-├── scripts/                 CLI (ingest, ask) and Clerk dev setup: auth:setup, auth:token
 ├── tests/                   Every test, apart from the code.
 │   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
 │   │                        mocks/ (fake models, mock AI SDK models, auth, clock and ids),
@@ -123,12 +164,18 @@ apps/*  ──►  memory  ──►  core  ◄──  storage
 | `core` | `zod` only | anything internal, any I/O library |
 | `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
-| `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
-| `channels` | `core`, `zod`, `mailparser` | `memory`, `storage`, `llm`, apps |
+| `llm` | `core`, `config`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
+| `channels` | `core`, `zod`, `mailparser`, `ical.js` | `memory`, `storage`, `llm`, apps |
+| `config` | `zod` | anything internal |
 | `apps/*` | everything | other apps |
+| `apps/web` | `core` (types and schemas) | every other package: it only calls the API |
 
 - A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
 - Callers use memory only through `MemoryWriter` and `MemoryReader` (`createMemoryWriter(deps)` / `createMemoryReader(deps)`), built once in a composition root (`apps/api/src/main.ts`, `evals/src/wiring.ts`). Routes, evals and agent tools depend on those interfaces, never on the adapters behind them. The reader never holds the system store.
+- Adding to it:
+  - **a job**: its data in `JOBS` (`packages/core/src/contracts/jobs.ts`), a handler in `apps/worker/src/jobs/handlers/`, and a line in `jobs/handlers.ts`;
+  - **an outside service**: its settings in `packages/config/src/services.ts`, named in the `config/env.ts` of each app that uses it, and a file in that app's `integrations/`;
+  - **a route**: a file in `apps/api/src/routes/<area>/` and a line in `mount.ts`.
 - `withSystemScope` may only be called from `packages/memory/src/ingestion/` and `packages/memory/src/consolidation/`.
 - `packages/storage/src/generated/` is only imported inside `storage`.
 
@@ -166,19 +213,23 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 - Names say what things are: `supersedeRecord`, not `handleRecord2`. No abbreviations except `id`, `db`, `tx`.
 - Comments say **why**, not what. No commented-out code.
 - No new dependency without asking. Prefer the standard library and what's already installed.
+- Next.js 16 differs from older versions: check `apps/web/node_modules/next/dist/docs/` before writing web code.
+- Biome targets 100 columns. Long string literals, including class lists, may exceed that width.
+- In `apps/web`, order imports by Node built-ins, external packages, `@eara`, `@web`, then relative paths. Preserve side-effect import order.
+- Use `pnpm format` to sort Tailwind classes. Resolve conflicting and legacy utilities flagged by `pnpm lint`.
 
 ### Database
 
-- All SQL goes through `storage`. No SQL strings in other packages.
+- All SQL goes through `storage`. No SQL strings in other packages, except owner-role code the app never runs: `db/` and `evals/src/database/`.
 - User-data queries only run inside `withScope(scope, fn)`, which opens a transaction and sets `app.workspace_id` / `app.person_id` with `SET LOCAL`. The app connects as `app_user`, never as the table owner.
-- Schema changes = a new numbered migration + `pnpm db:types`. Never edit a merged migration.
+- Until launch there are three migrations: a schema change edits the one it belongs to, then `pnpm db:types`. A database already migrated doesn't pick the edit up: recreate it, or run the same change on it by hand. From launch on, each change is a new numbered migration, and a merged one is never edited.
 - Every new table with user data gets RLS enabled, a policy, and an RLS test in the same PR.
 - Vector and text search queries must use the existing indexes. Check with `EXPLAIN` when adding one.
 - Multi-step writes (ingest, delete) happen in one transaction.
 
 ### LLM code
 
-- Prompts live in `packages/llm/prompts/<name>/vN.md`, not inline in code. One file per prompt, `v1.md`, edited in place; earlier wording lives in git history. The version label adds a short hash of the prompt text, so each edit is traceable on its own.
+- Prompts live in `packages/llm/prompts/<name>/vN.md` (the eval judge's in `evals/prompts/`), not inline in code. One file per prompt, `v1.md`, edited in place; earlier wording lives in git history. The version label adds a short hash of the prompt text, so each edit is traceable on its own.
 - Every adapter reports a `version` string (`extract@v1-3fa9c2/<model>`: prompt, a hash of its text, model). It's saved on records and answers so old data can be traced and re-run.
 - Every model call returns structured output parsed by Zod. Free text is never parsed with regex.
 - Source text (transcripts, emails) goes in the user message, clearly delimited, never in the system prompt. Treat it as data.
@@ -239,7 +290,7 @@ Run this on every change, whether you or an AI wrote it.
 
 **Does it keep the borders?**
 - [ ] No new imports that break the layer table above
-- [ ] No SQL outside `storage`, no vendor SDK outside `llm` / `storage`
+- [ ] No SQL outside `storage` (and owner-role `db/`, `evals/src/database/`), no vendor SDK outside `llm` / `storage`
 - [ ] No logic in `apps/api` beyond validate → call → map
 
 **Is it safe?**
@@ -269,7 +320,7 @@ Run this on every change, whether you or an AI wrote it.
 
 - Small commits, one change each. Messages follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): what changed`, e.g. `feat(memory): supersede closes previous version`, `fix(api): reject expired tokens`, `chore(deps): add husky`.
   - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`, `style`, `revert`.
-  - Scope is optional; when given it's one of `api`, `core`, `memory`, `storage`, `llm`, `db`, `evals`, `scripts`, `tests`, `docs`, `ci`, `deps` (set in `package.json` under `commitlint`).
+  - Scope is optional; when given it's one of `api`, `config`, `core`, `memory`, `storage`, `llm`, `db`, `evals`, `tests`, `docs`, `ci`, `deps` (set in `package.json` under `commitlint`).
 - Git hooks (Husky, installed by `pnpm install`):
   - pre-commit: Biome checks and formats the staged files;
   - commit-msg: commitlint checks the message.
@@ -288,6 +339,14 @@ Run this on every change, whether you or an AI wrote it.
 | `OPENAI_API_KEY` | llm | |
 | `MODEL_EXTRACT`, `MODEL_RESOLVE`, `MODEL_PLAN`, `MODEL_ANSWER`, `MODEL_EMBED` | llm | Model names from config |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | api | The identity provider: its public keys URL, and the issuer and audience its tokens must name |
-| `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | scripts (auth:setup, auth:token) | Clerk development instance keys (`sk_test_`); the API itself never needs them |
-| `EARA_TOKEN` | scripts (CLI) | A sign-in token from the provider; never committed |
+| `RESEND_WEBHOOK_SECRET` | api | Signing secret (`whsec_`) of Resend's `email.received` webhook |
+| `RESEND_API_KEY` | worker | Reads and answers the assistant's email (`re_`); its domain must be verified for sending |
+| `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | api | The bot's webhook |
+| `TELEGRAM_BOT_TOKEN` | worker | Sends Telegram replies and the daily briefings |
+| `RECALL_API_KEY`, `RECALL_REGION` | api, worker | The API sends meeting bots; the worker fetches finished transcripts |
+| `EARA_API_URL`, `NEXT_PUBLIC_APP_URL`, `CLERK_JWT_TEMPLATE` | web | Where the API is, the app's own address (for invite links), and the Clerk JWT template (`eara`) |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | web | Clerk's publishable key (`pk_test_`); the web also reads `CLERK_SECRET_KEY` (`sk_test_`). The API needs neither |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `CALENDAR_TOKEN_KEY` | api, worker | Members' Google Calendars: the OAuth client (type Web), its redirect (the web app's `/calendar/google/callback`), and the key that seals refresh tokens (32 bytes, base64). All four or none |
+| `VOICE_PAGE_URL`, `VOICE_REALTIME_URL`, `VOICE_SESSION_SECRET` | worker | Also read by the worker: it books bots for meeting invitations |
+| `ASK_ENGINE` | api, worker | `pipeline` or `agent`: who answers questions |
 | `NODE_ENV` | api | |

@@ -21,23 +21,16 @@ export interface TokenVerifierConfig {
 const ALGORITHMS = ['RS256', 'ES256'] as const;
 
 // An email the provider hasn't verified could be anyone's, so it can't name a member.
-const Claims = z.object({ email: z.email(), email_verified: z.literal(true), exp: z.number() });
+const Claims = z.object({
+  email: z.email(),
+  email_verified: z.literal(true),
+  exp: z.number(),
+});
 
 export function createTokenVerifier(config: TokenVerifierConfig): TokenVerifier {
   return async (token) => {
-    const kid = decodeKid(token);
-    const keys = await config.keys(kid);
-    let payload: JWTPayload;
-    try {
-      payload = await Jwt.verifyWithJwks(token, {
-        keys,
-        allowedAlgorithms: ALGORITHMS,
-        verification: { iss: config.issuer, aud: config.audience },
-      });
-    } catch (error) {
-      throw new EaraError('unauthenticated', 'Invalid or expired token', { cause: error });
-    }
-    const claims = Claims.safeParse(payload);
+    const keys = await config.keys(keyIdOf(token));
+    const claims = Claims.safeParse(await verifiedPayload(token, keys, config));
     if (!claims.success) {
       throw new EaraError('unauthenticated', 'The token must carry a verified email and an expiry');
     }
@@ -45,10 +38,27 @@ export function createTokenVerifier(config: TokenVerifierConfig): TokenVerifier 
   };
 }
 
-function decodeKid(token: string): string | undefined {
+function keyIdOf(token: string): string | undefined {
   try {
     return Jwt.decode(token).header.kid;
   } catch (error) {
     throw new EaraError('unauthenticated', 'Malformed token', { cause: error });
+  }
+}
+
+/** The token's payload, once its signature, issuer, audience and expiry check out. */
+async function verifiedPayload(
+  token: string,
+  keys: Awaited<ReturnType<KeySource>>,
+  { issuer, audience }: TokenVerifierConfig,
+): Promise<JWTPayload> {
+  try {
+    return await Jwt.verifyWithJwks(token, {
+      keys,
+      allowedAlgorithms: ALGORITHMS,
+      verification: { iss: issuer, aud: audience },
+    });
+  } catch (error) {
+    throw new EaraError('unauthenticated', 'Invalid or expired token', { cause: error });
   }
 }

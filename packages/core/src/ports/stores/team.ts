@@ -1,0 +1,9 @@
+import type { Members, MyChannels } from '../../contracts/team.ts';
+import type { Scope } from '../../domain/conversation/people.ts';
+
+/** Who works in the workspace, and what the asker linked; read in a scope by any member. */
+export interface TeamStore {
+  /** The members (not contacts), oldest first. */
+  members(scope: Scope): Promise<Members>;
+  myChannels(scope: Scope): Promise<MyChannels>;
+}

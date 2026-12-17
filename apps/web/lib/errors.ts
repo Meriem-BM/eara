@@ -1,0 +1,33 @@
+/** A refusal from the API, by its code: not_found, conflict, forbidden, ... */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(`The API answered ${status} (${code})`);
+  }
+}
+
+export const hasStatus = (error: unknown, status: number): boolean =>
+  error instanceof ApiError && error.status === status;
+
+/** The API answers 404 for what doesn't exist yet, or isn't set up on this server. */
+export async function orNull<T>(call: Promise<T>): Promise<T | null> {
+  try {
+    return await call;
+  } catch (error) {
+    if (hasStatus(error, 404)) return null;
+    throw error;
+  }
+}
+
+const MESSAGES: Record<string, string> = {
+  invalid_input: 'Some fields look wrong. Check them and try again.',
+  forbidden: 'Only the person who hired the assistant can do this.',
+};
+
+/** One short sentence for a form, never the API's own wording. */
+export function messageFor(error: unknown, byCode: Record<string, string> = {}): string {
+  const known = error instanceof ApiError ? { ...MESSAGES, ...byCode }[error.code] : undefined;
+  return known ?? 'Something went wrong on our side. Try again in a moment.';
+}

@@ -48,9 +48,43 @@
       }
     }
   },
+  "tailwind": {
+    "stylesheet": "./apps/web/styles/index.css"
+  },
   "overrides": [
     {
-      "includes": ["packages/core/**", "packages/memory/**"],
+      "includes": ["apps/web/**/*.ts", "apps/web/**/*.tsx"],
+      "assist": {
+        "actions": {
+          "source": {
+            "organizeImports": {
+              "level": "on",
+              "options": {
+                "groups": [
+                  ":NODE:",
+                  [":PACKAGE:", "!@eara/**", "!@web/**"],
+                  "@eara/**",
+                  "@web/**",
+                  ":PATH:"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "linter": {
+        "rules": {
+          "nursery": {
+            "useTailwindSortedClasses": { "level": "error", "fix": "safe" },
+            "noTailwindConflictingClasses": "error",
+            "noTailwindLegacyImportant": "error",
+            "noTailwindLegacyUtilities": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/**", "packages/memory/**", "packages/agent/**"],
       "linter": {
         "rules": {
           "style": {
@@ -70,10 +104,37 @@
       }
     },
     {
+      "includes": ["apps/web/app/**", "apps/web/proxy.ts", "apps/web/postcss.config.mjs"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.svg"],
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
       "includes": ["packages/storage/src/generated/**"],
       "linter": {
         "enabled": false
       }
     }
-  ]
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": {
+      "enabled": true
+    }
+  }
 }

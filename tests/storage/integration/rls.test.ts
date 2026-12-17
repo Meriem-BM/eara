@@ -2,6 +2,7 @@ import { createDatabase, type Database } from '@storage/connection/db.ts';
 import { runInScope, runInSystemScope, type Tx } from '@storage/connection/scope.ts';
 import { testEnv } from '@support/db.ts';
 import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -45,6 +46,9 @@ const USER_DATA_TABLES = [
   'open_contradictions',
 ] as const;
 
+/** The agent's log and the hired assistant: app_user's alone, no business of the memory worker. */
+const APP_ONLY_TABLES = ['agent_runs', 'agent_steps', 'assistants'] as const;
+
 async function countRows(db: Database | Tx, table: string): Promise<number> {
   const result = await sql<{
     n: number;
@@ -62,6 +66,14 @@ describe('no scope', () => {
 
   it.each(USER_DATA_TABLES)('memory_worker sees 0 rows in %s', async (table) => {
     expect(await countRows(worker, table)).toBe(0);
+  });
+
+  it.each(APP_ONLY_TABLES)('app_user sees 0 rows in %s', async (table) => {
+    expect(await countRows(app, table)).toBe(0);
+  });
+
+  it.each(APP_ONLY_TABLES)('memory_worker cannot read %s at all', async (table) => {
+    await expect(countRows(worker, table)).rejects.toThrow(/permission denied/);
   });
 
   it('still sees 0 rows on a connection that just ran a scoped transaction', async () => {
@@ -142,6 +154,14 @@ describe('person scope', () => {
     expect(await runInScope(app, scopes.sara, (trx) => countRows(trx, 'record_edges'))).toBe(1);
   });
 
+  it("a member sees their own workspace's assistant and never another's", async () => {
+    await runInScope(app, scopes.sara, async (trx) => {
+      expect(await trx.selectFrom('assistants').select(['workspace_id', 'name']).execute()).toEqual(
+        [{ workspace_id: ids.workspace, name: 'Eara' }],
+      );
+    });
+  });
+
   it('a person pointed at a workspace they are not in sees no memory', async () => {
     for (const scope of [scopes.outsiderInFernway, scopes.saraInOtherWorkspace]) {
       await runInScope(app, scope, async (trx) => {
@@ -218,6 +238,54 @@ describe('app_user writes', () => {
     await expect(
       runInScope(app, scopes.lina, (trx) =>
         trx.insertInto('answers').values(answer(ids.sara)).execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+});
+
+describe('agent runs', () => {
+  const run = (personId: string) => ({
+    id: testUuid(7101),
+    workspace_id: ids.workspace,
+    person_id: personId,
+    surface: 'chat',
+    origin: 'telegram',
+    channel_ref: 'chat-1',
+    status: 'answered',
+    question: 'q',
+    model: 'agent@test',
+    created_at: new Date(),
+  });
+
+  it("a person never sees another person's agent runs or steps, in the same chat", async () => {
+    // Rolled back by throwing, so no run outlives the test.
+    await expect(
+      runInScope(app, scopes.sara, async (trx) => {
+        await trx.insertInto('agent_runs').values(run(ids.sara)).execute();
+        await trx
+          .insertInto('agent_steps')
+          .values({
+            run_id: testUuid(7101),
+            workspace_id: ids.workspace,
+            person_id: ids.sara,
+            position: 0,
+            kind: 'model',
+          })
+          .execute();
+        expect(await countRows(trx, 'agent_runs')).toBe(1);
+        expect(await countRows(trx, 'agent_steps')).toBe(1);
+        await sql`SELECT set_config('app.person_id', ${ids.lina}, true)`.execute(trx);
+        expect(await countRows(trx, 'agent_runs')).toBe(0);
+        expect(await countRows(trx, 'agent_steps')).toBe(0);
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+  });
+
+  it('cannot write a run for someone else', async () => {
+    await expect(
+      runInScope(app, scopes.lina, (trx) =>
+        trx.insertInto('agent_runs').values(run(ids.sara)).execute(),
       ),
     ).rejects.toThrow(/row-level security/);
   });

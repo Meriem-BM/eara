@@ -19,6 +19,7 @@ const thread: Thread = {
   seriesKey: null,
   startedAt: at,
   audienceSetId: id(0xfe),
+  sharedWithCompany: false,
 };
 const episode: Episode = {
   id: id(2),

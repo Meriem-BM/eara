@@ -1,3 +1,5 @@
+import { answeredInterview, startInterview } from '@channels/interview/interview.ts';
+import { INTERVIEW } from '@channels/interview/questions.ts';
 import { createTelegramClient } from '@channels/telegram/client.ts';
 import { signLinkCode, verifyLinkCode } from '@channels/telegram/link-code.ts';
 import { classifyUpdate } from '@channels/telegram/route-update.ts';
@@ -149,6 +151,28 @@ describe('createTelegramClient', () => {
     return { calls, fetch };
   };
 
+  it('splits a message longer than Telegram allows at line breaks, in order', async () => {
+    const { calls, fetch } = responses();
+    const paragraph = `${'x'.repeat(3000)}\n`;
+    await createTelegramClient({ token: 't0ken', fetch, sleep: async () => {} }).sendMessage(
+      '1001',
+      paragraph.repeat(3).trimEnd(),
+    );
+    const texts = calls.map((body) => String(JSON.parse(body).text));
+    expect(texts).toHaveLength(3);
+    expect(texts.every((text) => text.length <= 4096)).toBe(true);
+    expect(texts.join('\n')).toBe(paragraph.repeat(3).trimEnd());
+  });
+
+  it('cuts a line longer than Telegram allows', async () => {
+    const { calls, fetch } = responses();
+    await createTelegramClient({ token: 't0ken', fetch, sleep: async () => {} }).sendMessage(
+      '1001',
+      'y'.repeat(5000),
+    );
+    expect(calls.map((body) => String(JSON.parse(body).text).length)).toEqual([4096, 904]);
+  });
+
   it('sends a message', async () => {
     const { calls, fetch } = responses(200);
     await createTelegramClient({ token: 't0ken', fetch, sleep: async () => {} }).sendMessage(
@@ -177,5 +201,38 @@ describe('createTelegramClient', () => {
     );
     await expect(send).rejects.toMatchObject({ code: 'channel_unavailable' });
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('the onboarding interview', () => {
+  const assistant = { name: 'Nova', role: 'Executive Assistant', company: 'Fernway' };
+  const owner = { canEdit: true, assistant };
+
+  it('starts at the first question, resumes where it stopped, and ends after the last', () => {
+    expect(startInterview({ ...owner, state: { step: 0, active: false } })).toEqual({
+      kind: 'ask',
+      next: { step: 0, active: true },
+      text: `I'm Nova, Fernway's new Executive Assistant. I'll ask you 6 questions about the company. What you tell me here is shared with everyone at Fernway. Send /stop to pause.\n\n1/6. ${INTERVIEW.questions[0]}`,
+    });
+    expect(startInterview({ ...owner, state: { step: 2, active: false } })).toMatchObject({
+      next: { step: 2, active: true },
+      text: `Picking up where we left off.\n\n3/6. ${INTERVIEW.questions[2]}`,
+    });
+    expect(answeredInterview({ step: 0, active: true })).toEqual({
+      kind: 'ask',
+      next: { step: 1, active: true },
+      text: `2/6. ${INTERVIEW.questions[1]}`,
+    });
+    expect(answeredInterview({ step: 5, active: true })).toEqual({
+      kind: 'done',
+      next: { step: 6, active: false },
+      text: INTERVIEW.done,
+    });
+  });
+
+  it('turns away a member who did not hire Eara', () => {
+    expect(
+      startInterview({ canEdit: false, assistant, state: { step: 0, active: false } }),
+    ).toEqual({ kind: 'refuse', text: INTERVIEW.notOwner });
   });
 });
