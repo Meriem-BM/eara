@@ -1,4 +1,5 @@
 import type { AgentLog } from '@eara/core';
+import { sql } from 'kysely';
 import type { Database } from '../connection/db.ts';
 import { runInScope } from '../connection/scope.ts';
 
@@ -16,6 +17,7 @@ export function createAgentLog(db: Database): AgentLog {
             surface: run.surface,
             origin: run.origin,
             channel_ref: run.channelRef,
+            listener_ids: scope.listenerIds ?? null,
             status: 'running',
             question: run.question,
             model: run.model,
@@ -70,6 +72,7 @@ export function createAgentLog(db: Database): AgentLog {
 
     recentTurns: (scope, query) =>
       runInScope(db, scope, async (trx) => {
+        const { listenerIds } = scope;
         const rows = await trx
           .selectFrom('agent_runs')
           .select(['question', 'answer'])
@@ -77,6 +80,10 @@ export function createAgentLog(db: Database): AgentLog {
           .where('status', '=', 'answered')
           .where('created_at', '>=', query.since)
           .where('answer', 'is not', null)
+          // Null, for an answer only the asker read, contains nobody.
+          .$if(listenerIds !== undefined, (query) =>
+            query.where('listener_ids', '@>', sql<string[]>`${listenerIds}::uuid[]`),
+          )
           .orderBy('created_at', 'desc')
           .limit(query.limit)
           .execute();

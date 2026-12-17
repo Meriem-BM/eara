@@ -235,6 +235,53 @@ describe('the agent loop', () => {
     expect(first?.role === 'user' && first.content).toContain(MOVED);
   });
 
+  it('a private answer is never context for a reply others read; a shared one still is', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const alone = scopeOf(people.sara);
+    const withLina = { ...alone, listenerIds: [people.sara, people.lina] };
+    const withBoth = { ...alone, listenerIds: [people.sara, people.lina, people.omar] };
+    const answered = async (scope: AgentRequest['scope'], question: string, answer: string) => {
+      const id = h.deps.ids.uuid();
+      const now = h.deps.clock.now();
+      await agentLog.startRun(scope, {
+        id,
+        surface: 'email',
+        origin: 'email',
+        channelRef: 'thread-1',
+        question,
+        model: 'agent@fake',
+        createdAt: now,
+      });
+      await agentLog.finishRun(scope, id, {
+        status: 'answered',
+        answer,
+        citations: [],
+        steps: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: null,
+        latencyMs: 0,
+        finishedAt: now,
+      });
+    };
+    await answered(alone, 'When do we launch?', 'Private answer.');
+    await answered(withLina, 'Who has the deck?', 'Answer Lina read.');
+
+    const contextFor = async (scope: AgentRequest['scope']) => {
+      const { agent, inputs } = agentWith(h, [
+        { name: 'answer', input: { citations: [], answer: '', abstained: true } },
+      ]);
+      await agent.run(ask('And when is it due?', { scope, channelRef: 'thread-1' }));
+      const [first] = inputs[0]?.messages ?? [];
+      const text = first?.role === 'user' ? first.content : '';
+      return ['Private answer.', 'Answer Lina read.'].filter((answer) => text.includes(answer));
+    };
+    expect(await contextFor(withBoth)).toEqual([]);
+    expect(await contextFor(withLina)).toEqual(['Answer Lina read.']);
+    expect(await contextFor(alone)).toEqual(['Private answer.', 'Answer Lina read.']);
+  });
+
   it('at the step limit the last step may only answer, and the run still ends', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);

@@ -58,6 +58,9 @@ export interface AgentLog {
   startRun(scope: Scope, run: AgentRunStart): Promise<void>;
   finishRun(scope: Scope, runId: string, end: AgentRunEnd): Promise<void>;
   addSteps(scope: Scope, runId: string, steps: readonly AgentStepLog[]): Promise<void>;
-  /** The asker's answered runs in this chat since `since`, newest first. */
+  /**
+   * The asker's answered runs in this chat since `since`, newest first. In a room, only
+   * those everyone listening now could already read.
+   */
   recentTurns(scope: Scope, query: RecentTurnsQuery): Promise<RecentTurn[]>;
 }
