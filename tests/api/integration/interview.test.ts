@@ -41,6 +41,21 @@ const status = async (as: string) =>
   (await api.request('/interview', { headers: await headers(as) })).json();
 
 describe('/interview', () => {
+  it('accepts exactly one answer when two tabs submit the same step', async () => {
+    const responses = await Promise.all([
+      answer(people.sara, { step: 0, text: 'First tab.' }),
+      answer(people.sara, { step: 0, text: 'Second tab.' }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(await status(people.sara)).toMatchObject({ step: 1, active: false });
+    const rows = await admin
+      .selectFrom('inbound_messages')
+      .select('id')
+      .where('workspace_id', '=', W)
+      .execute();
+    expect(rows).toHaveLength(1);
+  });
+
   it('stores an answer as company knowledge and asks the next question', async () => {
     expect(await status(people.sara)).toEqual({
       step: 0,

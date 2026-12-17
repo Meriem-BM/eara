@@ -39,12 +39,10 @@ export {
 export type { Findings } from './contracts/find.ts';
 export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
 export {
-  AssistantEmailJob,
-  BriefingJob,
+  JOBS,
   JobKind,
-  MeetingTranscriptJob,
-  ShareCompanyKnowledgeJob,
-  TelegramReplyJob,
+  type JobPayload,
+  type TelegramReplyJob,
 } from './contracts/jobs.ts';
 export type { MeetingContext, MeetingContextInput, MeetingRecord } from './contracts/meeting.ts';
 export {

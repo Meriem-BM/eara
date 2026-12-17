@@ -1,5 +1,5 @@
-import type { AuthDeps } from '@api/auth/scope.ts';
 import { createTokenVerifier } from '@api/auth/token.ts';
+import type { ScopeDeps } from '@api/middlewares/scope.ts';
 import type { MemberDirectory } from '@eara/core';
 import { Jwt } from 'hono/utils/jwt';
 import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
@@ -56,7 +56,7 @@ export function signToken(
 /** Nobody is a member unless a test says otherwise. */
 const noMembers: MemberDirectory = { findMember: async () => null };
 
-export function testAuth(members: MemberDirectory = noMembers): AuthDeps {
+export function testAuth(members: MemberDirectory = noMembers): ScopeDeps {
   return {
     verifyToken: createTokenVerifier({
       keys: async () => [providerKey.publicKey],

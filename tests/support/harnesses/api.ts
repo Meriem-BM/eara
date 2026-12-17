@@ -36,7 +36,7 @@ import {
   pingDatabase,
 } from '@eara/storage';
 import { createPgJobStore, createPgSystemStore } from '@eara/storage/system';
-import { createJobHandlers } from '@worker/jobs/handlers.ts';
+import { createHandlers } from '@worker/jobs/handlers.ts';
 import { runJobs } from '@worker/jobs/runner.ts';
 import { expect } from 'vitest';
 import { z } from 'zod';
@@ -265,7 +265,7 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
   const worker = {
     store: createPgJobStore(workerDb),
     clock,
-    handlers: createJobHandlers({
+    handlers: createHandlers({
       write,
       read,
       agent,

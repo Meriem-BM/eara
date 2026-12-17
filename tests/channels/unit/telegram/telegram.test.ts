@@ -1,4 +1,5 @@
-import { answeredInterview, INTERVIEW, startInterview } from '@channels/interview/interview.ts';
+import { answeredInterview, startInterview } from '@channels/interview/interview.ts';
+import { INTERVIEW } from '@channels/interview/questions.ts';
 import { createTelegramClient } from '@channels/telegram/client.ts';
 import { signLinkCode, verifyLinkCode } from '@channels/telegram/link-code.ts';
 import { classifyUpdate } from '@channels/telegram/route-update.ts';

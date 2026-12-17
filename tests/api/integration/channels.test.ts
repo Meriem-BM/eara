@@ -1,4 +1,4 @@
-import { signLinkCode, verifyLinkCode } from '@eara/channels';
+import { INTERVIEW, signLinkCode, verifyLinkCode } from '@eara/channels';
 import { EaraError } from '@eara/core';
 import {
   type Api,
@@ -12,6 +12,7 @@ import {
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
+import { sql } from 'kysely';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -298,6 +299,26 @@ describe('telegram', () => {
       const [row] = await buffered();
       expect(row?.thread_external_id).toBe('1001');
       expect(row?.payload).not.toHaveProperty('sharedWithCompany');
+    });
+
+    it('an answer sent again after a failure still moves the interview on', async () => {
+      await linkSaraDm();
+      await send({ chat: DM, from: SARA_TG, text: '/onboard' });
+      const answer = { chat: DM, from: SARA_TG, text: 'We run a ferry.', message_id: 900 };
+
+      // The database refuses the next step, once.
+      await sql`ALTER TABLE assistants ADD CONSTRAINT no_next_step
+        CHECK (interview_step < 1) NOT VALID`.execute(admin);
+      try {
+        expect((await send(answer)).status).toBe(500);
+      } finally {
+        await sql`ALTER TABLE assistants DROP CONSTRAINT no_next_step`.execute(admin);
+      }
+      await send(answer);
+      await channels.settle();
+
+      expect(channels.sent.at(-1)?.text).toBe(`2/6. ${INTERVIEW.questions[1]}`);
+      expect(await buffered()).toHaveLength(1);
     });
   });
 

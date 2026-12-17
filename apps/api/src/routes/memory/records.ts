@@ -2,7 +2,7 @@ import { EaraError, RecordKind } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { ScopeEnv } from '../../auth/scope.ts';
+import type { ScopeEnv } from '../../common/types/context.ts';
 import { parseQuery } from '../../validation/query.ts';
 
 const RecordsQuery = z.object({

@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  mergeInvitation,
-  occurrencesBetween,
-  readInvitation,
-} from '@channels/calendar/invitation.ts';
 import { meetingLink } from '@channels/calendar/meeting-link.ts';
+import { mergeInvitation } from '@channels/calendar/merge.ts';
+import { occurrencesBetween } from '@channels/calendar/occurrences.ts';
+import { readInvitation } from '@channels/calendar/read.ts';
 import { describe, expect, it } from 'vitest';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', `${name}.ics`), 'utf8');

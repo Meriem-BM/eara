@@ -1,7 +1,7 @@
 import { signLinkCode } from '@eara/channels';
 import type { Clock } from '@eara/core';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../../auth/scope.ts';
+import type { ScopeEnv } from '../../common/types/context.ts';
 
 export interface TelegramConfig {
   botUsername: string;

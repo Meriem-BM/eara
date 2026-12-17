@@ -1,7 +1,7 @@
 import { receivedEmailId } from '@eara/channels';
+import { logInfo } from '@eara/config';
 import type { Clock, JobQueue } from '@eara/core';
 import { Hono } from 'hono';
-import { logInfo } from '../../common/log.ts';
 import { readSignedWebhook } from '../../validation/webhook.ts';
 
 export interface AssistantMailDeps {

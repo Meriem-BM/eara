@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
 /** What we put on the bot when it joins, and read back when the meeting is done. */
-export const MeetingMetadata = z.object({
+const MeetingMetadata = z.object({
   workspace_id: z.uuid(),
   joiner_id: z.uuid(),
   title: z.string().min(1),
   series_key: z.string().min(1).optional(),
   started_at: z.iso.datetime({ offset: true }),
 });
-export type MeetingMetadata = z.infer<typeof MeetingMetadata>;
+type MeetingMetadata = z.infer<typeof MeetingMetadata>;
 
 const TranscriptDone = z.looseObject({
   event: z.literal('transcript.done'),

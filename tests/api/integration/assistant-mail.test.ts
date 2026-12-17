@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NO_MEETING_LINK } from '@channels/email/mailbox/mailbox.ts';
+import { NO_MEETING_LINK } from '@channels/email/mailbox/invitations.ts';
 import type { AnswerInput, AnswerOutput } from '@eara/core';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import {

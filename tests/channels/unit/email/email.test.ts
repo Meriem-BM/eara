@@ -1,6 +1,7 @@
-import { hashToken, newAddressToken, tokenOf } from '@channels/email/address.ts';
-import { forwardingOptions, parseInboundEmail } from '@channels/email/parse.ts';
-import { stripQuotedHistory } from '@channels/email/quotes.ts';
+import { hashToken, newAddressToken, tokenOf } from '@channels/email/forwarding/address.ts';
+import { forwardingOptions } from '@channels/email/forwarding/options.ts';
+import { parseInboundEmail } from '@channels/email/parse/parse.ts';
+import { stripQuotedHistory } from '@channels/email/parse/quotes.ts';
 import { emailToInbound } from '@channels/email/to-inbound.ts';
 import { describe, expect, it } from 'vitest';
 

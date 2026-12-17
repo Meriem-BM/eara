@@ -24,6 +24,7 @@ const ForwardOrigin = z
     chat: z.object({ title: z.string().optional() }).loose().optional(),
   })
   .loose();
+export type ForwardOrigin = z.infer<typeof ForwardOrigin>;
 
 const TelegramMessage = z
   .object({

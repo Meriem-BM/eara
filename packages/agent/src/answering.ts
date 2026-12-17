@@ -6,8 +6,8 @@ import type { Agent } from './agent.ts';
 export interface Answering {
   read: MemoryReader;
   agent: Agent | null;
-  /** The hired assistant the agent speaks as; null leaves it unnamed. */
-  assistants: AssistantStore | null;
+  /** The hired assistant, whom the agent speaks as. */
+  assistants: AssistantStore;
 }
 
 /** Where a question came from and what it is; whether it may go unanswered is each function's. */
@@ -46,9 +46,6 @@ async function withIdentity(
   question: Question,
   allowNoReply: boolean,
 ): Promise<AgentRequest> {
-  const assistant =
-    answering.assistants === null
-      ? undefined
-      : identityOf(await answering.assistants.get(question.scope));
-  return { ...question, allowNoReply, ...(assistant === undefined ? {} : { assistant }) };
+  const assistant = identityOf(await answering.assistants.get(question.scope));
+  return { ...question, allowNoReply, assistant };
 }

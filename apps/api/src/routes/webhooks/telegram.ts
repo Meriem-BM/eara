@@ -1,4 +1,5 @@
-import { createTelegramBot, TelegramUpdate } from '@eara/channels';
+import { createInterviewStore, createTelegramBot, TelegramUpdate } from '@eara/channels';
+import { logInfo } from '@eara/config';
 import {
   type AssistantStore,
   type Clock,
@@ -8,10 +9,8 @@ import {
 } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
-import { logInfo } from '../../common/log.ts';
-import { secretMatches } from '../../common/secret.ts';
+import { secretMatches } from '../../common/utils/secret.ts';
 import type { TelegramConfig } from '../channels/telegram.ts';
-import { interviewOf } from '../workspace/interview.ts';
 
 /** Telegram's updates: no sign-in, a shared secret. */
 export function telegramWebhook(
@@ -27,7 +26,7 @@ export function telegramWebhook(
     connections: deps.connections,
     link: (scope, request) => write.linkChannel(scope, request),
     buffer: (connection, message) => write.bufferMessage(connection, message),
-    interview: interviewOf(assistants),
+    interview: createInterviewStore(assistants),
   });
   return new Hono().post('/channels/telegram/webhook', async (c) => {
     if (!secretMatches(c.req.header('x-telegram-bot-api-secret-token'), telegram.webhookSecret)) {

@@ -1,9 +1,9 @@
+import { logInfo } from '@eara/config';
 import { EaraError, TranscriptInput } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { ScopeEnv } from '../../auth/scope.ts';
-import { logInfo } from '../../common/log.ts';
+import type { ScopeEnv } from '../../common/types/context.ts';
 import { parseJsonBody } from '../../validation/body.ts';
 
 const ThreadId = z.uuid();

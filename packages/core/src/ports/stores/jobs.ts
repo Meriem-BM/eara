@@ -1,13 +1,16 @@
-import type { JobKind } from '../../contracts/jobs.ts';
+import type { JobKind, JobPayload } from '../../contracts/jobs.ts';
 
-export interface NewJob {
-  kind: JobKind;
+interface NewJobOf<K extends JobKind> {
+  kind: K;
   /** The source event: a second job for the same one is dropped. */
   dedupeKey: string;
   /** Null when the workspace isn't known yet (an email before it's read). */
   workspaceId: string | null;
-  payload: unknown;
+  payload: JobPayload<K>;
 }
+
+/** A job of any kind, carrying what that kind carries. */
+export type NewJob = { [K in JobKind]: NewJobOf<K> }[JobKind];
 
 /** Where webhooks hand work on. */
 export interface JobQueue {
@@ -17,7 +20,7 @@ export interface JobQueue {
 export interface ClaimedJob {
   id: string;
   kind: JobKind;
-  /** Parsed by the job's handler. */
+  /** As it came back from the database: not parsed yet. */
   payload: unknown;
   /** How far an earlier run got; {} at first. */
   state: unknown;

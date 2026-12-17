@@ -9,7 +9,8 @@ import { openDatabases } from '@support/db.ts';
 import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
 import { sequentialIds } from '@support/mocks/runtime.ts';
-import { briefingJobs, queueBriefings } from '@worker/briefing/run.ts';
+import { queueBriefings } from '@worker/briefing/queue.ts';
+import { briefingHandler } from '@worker/jobs/handlers/briefing.ts';
 import { runJobs } from '@worker/jobs/runner.ts';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -64,7 +65,7 @@ describe('the daily briefing', () => {
     const runner = {
       store: createPgJobStore(worker),
       handlers: {
-        briefing: briefingJobs({
+        briefing: briefingHandler({
           directory,
           assistants,
           read: createMemoryReader(h.readDeps),
@@ -97,7 +98,7 @@ describe('the daily briefing', () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);
     const sent: string[] = [];
-    const handler = briefingJobs({
+    const handler = briefingHandler({
       directory: { ...directory, markBriefed: async () => {} },
       assistants,
       read: createMemoryReader(h.readDeps),

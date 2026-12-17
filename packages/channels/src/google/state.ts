@@ -1,41 +1,19 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { Scope } from '@eara/core';
 import { z } from 'zod';
+import { openToken, signToken } from '../common/utils/signed-token.ts';
 
 // The sign-in's `state`: who started connecting their calendar, signed, so Google's
 // redirect can only finish a connection for that same person, within ten minutes.
 
 const TTL_MS = 10 * 60_000;
-const Payload = z.object({ w: z.string(), p: z.string(), exp: z.number() });
+const Claims = z.object({ w: z.string(), p: z.string(), exp: z.number() });
 
-export interface StateSubject {
-  workspaceId: string;
-  personId: string;
-}
-
-const mac = (payload: string, key: Buffer) =>
-  createHmac('sha256', key).update(payload).digest('base64url');
-
-export function signState(subject: StateSubject, key: Buffer, now: Date): string {
-  const payload = Buffer.from(
-    JSON.stringify({ w: subject.workspaceId, p: subject.personId, exp: now.getTime() + TTL_MS }),
-  ).toString('base64url');
-  return `${payload}.${mac(payload, key)}`;
-}
+export const signState = ({ workspaceId, personId }: Scope, key: Buffer, now: Date): string =>
+  signToken({ w: workspaceId, p: personId, exp: now.getTime() + TTL_MS }, key);
 
 /** Who started it; null if changed, signed with another key, or expired. */
-export function readState(state: string, key: Buffer, now: Date): StateSubject | null {
-  const [payload, signature] = state.split('.');
-  if (payload === undefined || signature === undefined) return null;
-  const expected = Buffer.from(mac(payload, key));
-  const given = Buffer.from(signature);
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-  let decoded: unknown;
-  try {
-    decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-  } catch {
-    return null;
-  }
-  const parsed = Payload.safeParse(decoded);
-  if (!parsed.success || parsed.data.exp < now.getTime()) return null;
-  return { workspaceId: parsed.data.w, personId: parsed.data.p };
+export function readState(state: string, key: Buffer, now: Date): Scope | null {
+  const claims = Claims.safeParse(openToken(state, key));
+  if (!claims.success || claims.data.exp < now.getTime()) return null;
+  return { workspaceId: claims.data.w, personId: claims.data.p };
 }

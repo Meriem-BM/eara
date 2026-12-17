@@ -1,10 +1,10 @@
 import { createEmailInbox } from '@eara/channels';
+import { logInfo } from '@eara/config';
 import { type ConnectionDirectory, EaraError } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { logInfo } from '../../common/log.ts';
-import { secretMatches } from '../../common/secret.ts';
+import { secretMatches } from '../../common/utils/secret.ts';
 import type { EmailConfig } from '../channels/email.ts';
 
 const MAX_EMAIL_BYTES = 10 * 1024 * 1024;

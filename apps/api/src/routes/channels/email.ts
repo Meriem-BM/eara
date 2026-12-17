@@ -1,7 +1,7 @@
 import { addressFor, hashToken, newAddressToken } from '@eara/channels';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../../auth/scope.ts';
+import type { ScopeEnv } from '../../common/types/context.ts';
 
 export interface EmailConfig {
   domain: string;

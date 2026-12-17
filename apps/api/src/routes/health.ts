@@ -1,5 +1,5 @@
+import { logError } from '@eara/config';
 import { Hono } from 'hono';
-import { logError } from '../common/log.ts';
 
 export interface HealthDeps {
   pingDatabase: () => Promise<void>;

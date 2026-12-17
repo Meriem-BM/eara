@@ -29,7 +29,6 @@ export function createPgJobStore(workerDb: Database): JobStore {
       return rows.map(
         (row): ClaimedJob => ({
           id: row.id,
-          // The table's CHECK allows only these kinds.
           kind: JobKind.parse(row.kind),
           payload: row.payload,
           state: row.state,

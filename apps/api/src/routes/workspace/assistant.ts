@@ -1,7 +1,7 @@
+import { logInfo } from '@eara/config';
 import { type AssistantStore, AssistantUpdate } from '@eara/core';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../../auth/scope.ts';
-import { logInfo } from '../../common/log.ts';
+import type { ScopeEnv } from '../../common/types/context.ts';
 import { parseJsonBody } from '../../validation/body.ts';
 
 /** Unknown fields are refused, so a typo never silently does nothing. */

@@ -1,9 +1,8 @@
 import { transcriptReady } from '@eara/channels';
-import type { MeetingTranscriptJob } from '@eara/core';
+import { logInfo } from '@eara/config';
 import { Hono } from 'hono';
-import { logInfo } from '../../common/log.ts';
 import { readSignedWebhook } from '../../validation/webhook.ts';
-import type { MeetingDeps } from '../meetings/meetings.ts';
+import type { MeetingDeps } from '../meetings/join.ts';
 
 /**
  * Recall's webhook: once a meeting's final transcript is ready, it is queued for the
@@ -18,7 +17,7 @@ export function meetingWebhook(deps: MeetingDeps): Hono {
     if (ready === null) return c.json({ ok: true });
 
     const { botId, meeting } = ready;
-    const payload: MeetingTranscriptJob = {
+    const payload = {
       botId,
       scope: { workspaceId: meeting.workspace_id, personId: meeting.joiner_id },
       title: meeting.title,

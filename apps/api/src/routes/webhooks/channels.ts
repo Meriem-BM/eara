@@ -1,7 +1,7 @@
 import type { AssistantStore } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
-import type { ChannelDeps } from '../channels/channels.ts';
+import type { ChannelDeps } from '../channels/links.ts';
 import { emailWebhook } from './email.ts';
 import { assistantMailWebhook } from './resend.ts';
 import { telegramWebhook } from './telegram.ts';

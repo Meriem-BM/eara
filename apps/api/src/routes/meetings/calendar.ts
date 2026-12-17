@@ -1,4 +1,5 @@
 import { type GoogleClient, readState, signState } from '@eara/channels';
+import { logInfo } from '@eara/config';
 import {
   type CalendarAccountStore,
   type CalendarStatus,
@@ -10,8 +11,7 @@ import {
   isEaraError,
 } from '@eara/core';
 import { Hono } from 'hono';
-import type { ScopeEnv } from '../../auth/scope.ts';
-import { logInfo } from '../../common/log.ts';
+import type { ScopeEnv } from '../../common/types/context.ts';
 import { parseJsonBody } from '../../validation/body.ts';
 
 export interface CalendarDeps {

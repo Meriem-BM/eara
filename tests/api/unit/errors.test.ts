@@ -1,4 +1,4 @@
-import { handleError } from '@api/common/errors.ts';
+import { handleError } from '@api/common/errors/handler.ts';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
