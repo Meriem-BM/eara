@@ -105,11 +105,10 @@ export async function runEval(
     wiring.takeShownItems();
     wiring.takePlan();
     const started = performance.now();
-    const answer = await wiring.read.ask(
-      scopeOf(asker),
-      { question: question.question, ...(question.asOf ? { asOf: new Date(question.asOf) } : {}) },
-      'eval',
-    );
+    const answer = await wiring.ask(scopeOf(asker), {
+      question: question.question,
+      ...(question.asOf ? { asOf: new Date(question.asOf) } : {}),
+    });
     const latencyMs = Math.round(performance.now() - started);
     const shown = wiring.takeShownItems();
     const searchPlan = wiring.takePlan();
