@@ -50,8 +50,11 @@ export function snapshotWorkspace(
   return withOwner(adminUrl, async (db) => {
     const tables: Record<string, unknown[]> = {};
     for (const { table, rows } of TABLES) {
+      // Sorted by the whole row: a table's own order changes whenever a row is
+      // rewritten, and some tables have no id to sort by.
       const result = await sql<{ rows: unknown[] | null }>`
-        SELECT json_agg(t) AS rows FROM ${sql.table(table)} t WHERE ${rows(workspaceId)}
+        SELECT json_agg(t ORDER BY t::text) AS rows FROM ${sql.table(table)} t
+        WHERE ${rows(workspaceId)}
       `.execute(db);
       tables[table] = result.rows[0]?.rows ?? [];
     }
