@@ -1,0 +1,297 @@
+import { createAgent } from '@agent/index.ts';
+import { defineReadTool } from '@agent/tools/kit.ts';
+import { TOOLS } from '@agent/tools/registry.ts';
+import { type AgentRequest, EaraError, type StepInput } from '@eara/core';
+import { createMemoryReader } from '@eara/memory';
+import { withAdmin } from '@support/db.ts';
+import { launchMovedWithoutLina, type ReadHarness, readHarness } from '@support/harnesses/read.ts';
+import { agentLog } from '@support/harnesses/workspace.ts';
+import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
+import { plan, type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+// The loop end to end: a scripted model, real memory on Postgres, the real run log.
+
+const MOVED = 'We moved the launch to January 20.';
+
+/** A plain search tool, so these tests don't depend on the real tools' details. */
+const lookUp = defineReadTool({
+  name: 'look_up',
+  description: 'Search memory.',
+  input: z.object({ query: z.string().min(1) }),
+  surfaces: ['chat'],
+  run: async (ctx, input) => ({ receipts: await ctx.reader.search(ctx.scope, plan(input.query)) }),
+});
+
+const broken = defineReadTool({
+  name: 'broken',
+  description: 'Always fails.',
+  input: z.object({}),
+  surfaces: ['chat'],
+  run: async () => {
+    throw new Error('db down');
+  },
+});
+
+const notAllowed = defineReadTool({
+  name: 'not_allowed',
+  description: 'Refuses, as a tool does for a ref it never returned.',
+  input: z.object({}),
+  surfaces: ['chat'],
+  run: async () => {
+    throw new EaraError('not_found', 'no such ref');
+  },
+});
+
+const TEST_TOOLS = [lookUp, broken, notAllowed, ...TOOLS];
+
+const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequest => ({
+  scope: scopeOf(people.sara),
+  surface: 'chat',
+  origin: 'api',
+  channelRef: null,
+  question,
+  allowNoReply: false,
+  ...overrides,
+});
+
+function agentWith(h: ReadHarness, ...steps: ScriptedStep[]) {
+  const chat = scriptedChat(...steps);
+  const reader = createMemoryReader(h.readDeps);
+  const agent = createAgent({
+    model: chat.model,
+    reader,
+    log: agentLog,
+    clock: h.deps.clock,
+    ids: h.deps.ids,
+    tools: TEST_TOOLS,
+  });
+  return { agent, reader, inputs: chat.inputs };
+}
+
+/** The ref the model was shown for the item whose text contains `text`. */
+function refFor(input: StepInput, text: string): string {
+  for (const message of input.messages) {
+    if (message.role !== 'tool') continue;
+    for (const result of message.results) {
+      const items = z
+        .object({ items: z.array(z.object({ ref: z.string(), text: z.string() })) })
+        .safeParse(JSON.parse(result.output));
+      const item = items.success ? items.data.items.find((i) => i.text.includes(text)) : undefined;
+      if (item !== undefined) return item.ref;
+    }
+  }
+  throw new Error(`no item says "${text}"`);
+}
+
+const lastToolResults = (input: StepInput | undefined) => {
+  const last = input?.messages.at(-1);
+  return last?.role === 'tool' ? last.results : [];
+};
+
+async function loggedRun(runId: string) {
+  return withAdmin(async (client) => {
+    const run = await client.query('SELECT status, steps FROM agent_runs WHERE id = $1', [runId]);
+    const steps = await client.query(
+      'SELECT kind, tool, error_code FROM agent_steps WHERE run_id = $1 ORDER BY position',
+      [runId],
+    );
+    return { run: run.rows[0], steps: steps.rows };
+  });
+}
+
+const answering = (quoteFrom: string) => (input: StepInput) => [
+  {
+    name: 'answer',
+    input: {
+      citations: [{ ref: refFor(input, quoteFrom), quote: quoteFrom }],
+      answer: 'January 20.',
+      abstained: false,
+    },
+  },
+];
+
+describe('the agent loop', () => {
+  it('requires a valid, offered no_reply call before staying silent', async () => {
+    const h = await readHarness();
+    const { agent, inputs } = agentWith(
+      h,
+      [{ name: 'no_reply', input: {} }],
+      [{ name: 'answer', input: { citations: [], answer: '', abstained: true } }],
+      [{ name: 'no_reply', input: null }],
+      [{ name: 'no_reply', input: {} }],
+    );
+
+    expect(await agent.run(ask('Anything?'))).toMatchObject({ noReply: false, abstained: true });
+    expect(await agent.run(ask('A note', { allowNoReply: true }))).toMatchObject({ noReply: true });
+    expect(inputs).toHaveLength(4);
+  });
+
+  it('marks a run failed when checking a citation fails', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const { agent, reader } = agentWith(
+      h,
+      [{ name: 'look_up', input: { query: 'launch' } }],
+      answering(MOVED),
+    );
+    vi.spyOn(reader, 'cite').mockRejectedValueOnce(new Error('citation lookup failed'));
+
+    await expect(agent.run(ask('Launch?'))).rejects.toThrow('citation lookup failed');
+    const runs = await withAdmin((client) =>
+      client.query('SELECT status, steps FROM agent_runs WHERE workspace_id = $1', [workspaceId]),
+    );
+    expect(runs.rows).toEqual([{ status: 'failed', steps: 2 }]);
+  });
+
+  it('searches, then answers with a citation checked against what the search returned', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const { agent } = agentWith(
+      h,
+      [{ name: 'look_up', input: { query: 'launch' } }],
+      answering(MOVED),
+    );
+
+    const reply = await agent.run(ask('When do we launch?'));
+
+    expect(reply).toMatchObject({ answer: 'January 20.', abstained: false, noReply: false });
+    expect(reply.citations.map((citation) => citation.quote)).toEqual([MOVED]);
+    expect(await loggedRun(reply.runId)).toEqual({
+      run: { status: 'answered', steps: 2 },
+      steps: [
+        { kind: 'model', tool: null, error_code: null },
+        { kind: 'tool', tool: 'look_up', error_code: null },
+        { kind: 'model', tool: null, error_code: null },
+      ],
+    });
+  });
+
+  it('tells the model who it is, as data', async () => {
+    const h = await readHarness();
+    const { agent, inputs } = agentWith(h, [
+      { name: 'answer', input: { citations: [], answer: '', abstained: true } },
+    ]);
+    const assistant = {
+      name: 'Nova',
+      role: 'Chief of Staff',
+      company: 'Fernway',
+      reportsTo: 'Sara Lindqvist',
+      languages: ['fr', 'en'],
+      personality: 'Direct and discreet.',
+    };
+
+    await agent.run(ask('Who are you?', { assistant }));
+
+    const first = inputs[0]?.messages[0];
+    const text = first?.role === 'user' ? first.content : '';
+    const profile = text.match(/<assistant_profile>\n(.*)\n<\/assistant_profile>/)?.[1] ?? '{}';
+    expect(JSON.parse(profile)).toEqual(assistant);
+  });
+
+  it('drops a citation to something this run never returned, even from an earlier turn', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const scope = scopeOf(people.sara);
+    const now = h.deps.clock.now();
+    const earlierRun = h.deps.ids.uuid();
+    await agentLog.startRun(scope, {
+      id: earlierRun,
+      surface: 'chat',
+      origin: 'telegram',
+      channelRef: 'chat-1',
+      question: 'When do we launch?',
+      model: 'agent@fake',
+      createdAt: now,
+    });
+    await agentLog.finishRun(scope, earlierRun, {
+      status: 'answered',
+      answer: MOVED,
+      citations: [],
+      steps: 2,
+      inputTokens: 0,
+      outputTokens: 0,
+      costUsd: null,
+      latencyMs: 0,
+      finishedAt: now,
+    });
+    const { agent, inputs } = agentWith(h, [
+      {
+        name: 'answer',
+        input: {
+          citations: [{ ref: 'm1', quote: MOVED }],
+          answer: 'January 20.',
+          abstained: false,
+        },
+      },
+    ]);
+
+    const reply = await agent.run(ask('And is that still the date?', { channelRef: 'chat-1' }));
+
+    expect(reply).toMatchObject({ abstained: true, answer: "I don't have anything on that yet." });
+    // The earlier turn was shown, as context only.
+    const [first] = inputs[0]?.messages ?? [];
+    expect(first?.role === 'user' && first.content).toContain(MOVED);
+  });
+
+  it('at the step limit the last step may only answer, and the run still ends', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const { agent, inputs } = agentWith(h, [{ name: 'look_up', input: { query: 'launch' } }]);
+
+    const reply = await agent.run(ask('When do we launch?'));
+
+    expect(inputs).toHaveLength(6);
+    expect(inputs[4]?.only).toBeUndefined();
+    expect(inputs[5]?.only).toEqual(['answer']);
+    expect(reply.abstained).toBe(true);
+    expect((await loggedRun(reply.runId)).run).toEqual({ status: 'abstained', steps: 6 });
+  });
+
+  it("runs a step's reads together and answers bad input or a refusal with an error result", async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const { agent, inputs } = agentWith(
+      h,
+      [
+        { name: 'look_up', input: { query: 'launch' } },
+        { name: 'look_up', input: { query: 'pricing' } },
+        { name: 'look_up', input: {} },
+        { name: 'not_allowed', input: {} },
+        { name: 'no_such_tool', input: {} },
+      ],
+      answering(MOVED),
+    );
+
+    const reply = await agent.run(ask('When do we launch?'));
+
+    const results = lastToolResults(inputs[1]);
+    expect(results.map((result) => result.isError)).toEqual([false, false, true, true, true]);
+    expect(results[3]?.output).toContain('not_found');
+    expect(results[4]?.output).toContain('too_many_calls');
+    expect(reply.abstained).toBe(false);
+  });
+
+  it('fails the run on an unexpected tool error, without showing it to the model', async () => {
+    const h = await readHarness();
+    const { agent, inputs } = agentWith(h, [{ name: 'broken', input: {} }]);
+    const runs = await withAdmin((client) =>
+      client.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM agent_runs WHERE workspace_id = $1',
+        [workspaceId],
+      ),
+    );
+
+    await expect(agent.run(ask('Anything?'))).rejects.toThrow('db down');
+
+    expect(inputs).toHaveLength(1);
+    const failed = await withAdmin((client) =>
+      client.query("SELECT status FROM agent_runs WHERE workspace_id = $1 AND status = 'failed'", [
+        workspaceId,
+      ]),
+    );
+    expect(failed.rows).toHaveLength(1);
+    expect(runs.rows[0]?.n).toBe(0);
+  });
+});

@@ -76,6 +76,7 @@ export const newThread = (threadId: string, audienceSetId: string, externalId = 
   seriesKey: 'fernway-weekly',
   startedAt: at,
   audienceSetId,
+  sharedWithCompany: false,
 });
 
 export const newEpisode = (

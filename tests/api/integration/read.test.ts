@@ -116,6 +116,30 @@ beforeEach(async () => {
 });
 afterAll(closeDatabases);
 
+describe('POST /ask with the agent on', () => {
+  it('answers through the agent and returns its run id', async () => {
+    const api = app({
+      agent: [[{ name: 'answer', input: { answer: '', abstained: true, citations: [] } }]],
+    });
+
+    const response = await api.request('/ask', {
+      method: 'POST',
+      headers: await headers(people.sara),
+      body: JSON.stringify({ question: 'When do we launch?' }),
+    });
+
+    expect(response.status).toBe(200);
+    const body = AnswerBody.extend({ runId: z.uuid() }).parse(await response.json());
+    expect(body.answer).toBe("I don't have anything on that yet.");
+    const runs = await admin
+      .selectFrom('agent_runs')
+      .select(['id', 'origin', 'status'])
+      .where('workspace_id', '=', W)
+      .execute();
+    expect(runs).toEqual([{ id: body.runId, origin: 'api', status: 'abstained' }]);
+  });
+});
+
 describe('POST /ask', () => {
   it('answers Sara from her private meeting, with a receipt', async () => {
     const api = app();

@@ -60,6 +60,24 @@ export function embeddingModel(size: number, extra = 0) {
   });
 }
 
+/** A language model that calls these tools, every time it's asked. */
+export function callingTools(...calls: Array<{ id: string; name: string; input: unknown }>) {
+  return new MockLanguageModelV4({
+    modelId: 'mock-model',
+    doGenerate: async () => ({
+      content: calls.map((call) => ({
+        type: 'tool-call' as const,
+        toolCallId: call.id,
+        toolName: call.name,
+        input: JSON.stringify(call.input),
+      })),
+      finishReason: { unified: 'tool-calls', raw: 'tool_calls' },
+      usage: usage(120, 30),
+      warnings: [],
+    }),
+  });
+}
+
 /** Collects log entries so tests can check what is (and is not) logged. */
 export function captureLogs() {
   const entries: ModelCallLog[] = [];

@@ -1,4 +1,5 @@
 import { signLinkCode, verifyLinkCode } from '@eara/channels';
+import { EaraError } from '@eara/core';
 import {
   type Api,
   admin,
@@ -6,6 +7,7 @@ import {
   channels,
   closeDatabases,
   headers,
+  models,
   people,
   seedWorkspace,
   W,
@@ -188,6 +190,19 @@ describe('telegram', () => {
     ]);
   });
 
+  it('tells the asker when every try to answer failed, rather than nothing', async () => {
+    await linkSaraDm();
+    models.plan = () => {
+      throw new EaraError('model_output_invalid', 'junk');
+    };
+    await send({ chat: DM, from: SARA_TG, text: '/ask when is the offsite?' });
+    expect(channels.sent.at(-1)?.text).not.toMatch(/again/);
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent.at(-1)?.text).toBe(
+      "I couldn't answer that just now. Please ask me again.",
+    );
+  });
+
   it('never answers in a group, where everyone would read what only the asker may see', async () => {
     await linkSaraDm();
     await send({ chat: DM, from: SARA_TG, text: 'My notes: I am leaving in March.' });
@@ -200,6 +215,90 @@ describe('telegram', () => {
     expect(
       await admin.selectFrom('answers').select('id').where('workspace_id', '=', W).execute(),
     ).toEqual([]);
+  });
+
+  describe('with the agent on', () => {
+    const runs = () =>
+      admin
+        .selectFrom('agent_runs')
+        .select(['origin', 'status'])
+        .where('workspace_id', '=', W)
+        .execute();
+
+    it('answers a plain message in a linked 1:1 chat, and still keeps it as a note', async () => {
+      api = app({
+        agent: [[{ name: 'answer', input: { answer: '', abstained: true, citations: [] } }]],
+      });
+      await linkSaraDm();
+
+      await send({ chat: DM, from: SARA_TG, text: 'what did I promise Ana?' });
+
+      expect(await buffered()).toHaveLength(1);
+      expect(channels.sent.at(-1)).toMatchObject({
+        chatId: '1001',
+        text: expect.stringMatching(/don't/i),
+      });
+      expect(await runs()).toEqual([{ origin: 'telegram', status: 'abstained' }]);
+    });
+
+    it('sends nothing when the agent finds the message is only a note', async () => {
+      api = app({ agent: [[{ name: 'no_reply', input: {} }]] });
+      await linkSaraDm();
+      const repliesBefore = channels.sent.length;
+
+      await send({ chat: DM, from: SARA_TG, text: 'Ana confirmed the venue for the 12th.' });
+
+      expect(channels.sent).toHaveLength(repliesBefore);
+      expect(await runs()).toEqual([{ origin: 'telegram', status: 'no_reply' }]);
+    });
+
+    it('starts no run for a chat nobody linked', async () => {
+      api = app({ agent: [[{ name: 'no_reply', input: {} }]] });
+
+      await send({ chat: DM, from: SARA_TG, text: 'what did I promise Ana?' });
+
+      expect(await runs()).toEqual([]);
+    });
+  });
+
+  describe('the onboarding interview', () => {
+    const runs = () =>
+      admin.selectFrom('agent_runs').select('id').where('workspace_id', '=', W).execute();
+
+    it('stores each answer as company knowledge and asks the next question, without the agent', async () => {
+      api = app({ agent: [[{ name: 'no_reply', input: {} }]] });
+      await linkSaraDm();
+
+      await send({ chat: DM, from: SARA_TG, text: '/onboard' });
+      expect(channels.sent.at(-1)?.text).toMatch(/shared with everyone at Fernway[\s\S]*1\/6\./);
+      await send({ chat: DM, from: SARA_TG, text: 'We build payroll software for small firms.' });
+
+      expect(channels.sent.at(-1)?.text).toMatch(/^2\/6\. Who are your customers/);
+      const [row] = await buffered();
+      expect(row).toMatchObject({
+        thread_external_id: `interview:${W}`,
+        payload: {
+          sharedWithCompany: true,
+          message: {
+            text: 'Q: What does the company do, in a few sentences?\nA: We build payroll software for small firms.',
+          },
+        },
+      });
+      expect(await runs()).toEqual([]);
+    });
+
+    it('after /stop, a message goes back to being a private note', async () => {
+      await linkSaraDm();
+      await send({ chat: DM, from: SARA_TG, text: '/onboard' });
+      await send({ chat: DM, from: SARA_TG, text: '/stop' });
+      expect(channels.sent.at(-1)?.text).toMatch(/Paused/);
+
+      await send({ chat: DM, from: SARA_TG, text: 'I might leave in March.' });
+
+      const [row] = await buffered();
+      expect(row?.thread_external_id).toBe('1001');
+      expect(row?.payload).not.toHaveProperty('sharedWithCompany');
+    });
   });
 
   it('gives a signed-in member a link to open the bot with', async () => {

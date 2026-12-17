@@ -202,6 +202,12 @@ export async function seedFixtures(): Promise<void> {
        VALUES ($1, $2, $3, 'api', 'Who leads payments?', 'Omar.', 'answer@test')`,
       [ids.saraAnswer, ids.workspace, ids.sara],
     );
+    await q(
+      `INSERT INTO assistants (workspace_id, name, role, languages, timezone) VALUES
+        ($1, 'Eara', 'Executive Assistant', '{en}', 'UTC'),
+        ($2, 'Other Eara', 'Executive Assistant', '{en}', 'UTC')`,
+      [ids.workspace, ids.otherWorkspace],
+    );
     // A Telegram chat linked to each workspace, a retired link, and one buffered message each.
     await q(
       `INSERT INTO connections (id, workspace_id, channel, owner_id, external_ref, status) VALUES

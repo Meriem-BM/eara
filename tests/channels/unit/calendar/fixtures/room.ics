@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+METHOD:REQUEST
+PRODID:-//Acme//Rooms//EN
+VERSION:2.0
+BEGIN:VEVENT
+UID:room-4@acme.test
+DTSTART:20260115T090000Z
+DTEND:20260115T100000Z
+DTSTAMP:20260110T090000Z
+SUMMARY:Offsite planning
+LOCATION:Room 4
+DESCRIPTION:Bring the agenda: https://docs.example.test/agenda and https://evil.test/meet.google.com/x
+SEQUENCE:0
+END:VEVENT
+END:VCALENDAR

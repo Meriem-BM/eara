@@ -2,7 +2,7 @@ import { EaraError } from '@eara/core';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { launchDecision, launchMeeting, meeting, said } from '@support/fixtures/conversations.ts';
 import { SARA } from '@support/fixtures/people.ts';
-import { addContacts, addEntity } from '@support/harnesses/workspace.ts';
+import { addContacts, addEntity, addIdentity } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, workspaceId, writeHarness } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -78,6 +78,24 @@ describe('ingestTranscript', () => {
     ).toEqual([[], ['Sara Lindqvist: First part.']]);
     expect(h.extractorCalls[0]?.channel).toBe('meeting');
     expect(h.extractorCalls[0]?.participants).toEqual(['Sara Lindqvist', 'Lina Haddad']);
+  });
+
+  it('names a speaker known under another meeting name by who they are, so records say Sara', async () => {
+    const h = await writeHarness();
+    await addIdentity(workspaceId, people.sara, 'meriem', 'meeting_name');
+    h.extracts(said({ quote: 'I will send the contract.', speaker: 'Sara Lindqvist' }));
+
+    const result = await ingestTranscript(
+      h.deps,
+      scopeOf(people.sara),
+      meeting('alias', [], [['Meriem', 'I will send the contract.']]),
+    );
+
+    expect(h.extractorCalls[0]?.participants).toEqual(['Sara Lindqvist']);
+    expect(h.extractorCalls[0]?.episode.map((line) => line.speaker)).toEqual(['Sara Lindqvist']);
+    expect(result.records.created).toBe(1);
+    expect((await h.read()).records[0]?.assertedBy).toBe(people.sara);
+    expect((await h.read()).people.map((person) => person.displayName)).not.toContain('Meriem');
   });
 
   it('does nothing when the same meeting is ingested again', async () => {

@@ -114,3 +114,111 @@ describe('creating a bot', () => {
     });
   });
 });
+
+describe('fetching the final transcript', () => {
+  it('downloads it from the signed link without the API key, which storage refuses', async () => {
+    const download = 'https://bot-data.s3.amazonaws.com/transcript.json?X-Amz-Signature=abc';
+    const sentKey: Record<string, boolean> = {};
+    const client = createRecallClient({
+      apiKey: 'key',
+      region: 'us-west-2',
+      fetch: async (url, init) => {
+        const headers = new Headers(init.headers);
+        sentKey[String(url)] = headers.has('authorization');
+        if (String(url) === download) {
+          if (headers.has('authorization')) return new Response('', { status: 400 });
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        const bot = {
+          id: 'bot-1',
+          recordings: [{ media_shortcuts: { transcript: { data: { download_url: download } } } }],
+        };
+        return new Response(JSON.stringify(bot), { status: 200 });
+      },
+    });
+    await expect(client.transcript('bot-1')).resolves.toEqual([]);
+    expect(sentKey).toEqual({
+      'https://us-west-2.recall.ai/api/v1/bot/bot-1/': true,
+      [download]: false,
+    });
+  });
+});
+
+describe('scheduling a bot', () => {
+  it('schedules a bot with join_at', async () => {
+    const bodies: unknown[] = [];
+    const client = createRecallClient({
+      apiKey: 'key',
+      region: 'us-west-2',
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({ id: 'bot-1' }), { status: 201 });
+      },
+    });
+    await client.createBot({
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+      botName: 'Nova',
+      outputMediaUrl: 'https://voice.example/page?session=s',
+      realtimeUrl: 'wss://voice.example/recall?session=s',
+      metadata: {},
+      joinAt: new Date('2026-03-19T09:00:00Z'),
+    });
+    expect(bodies[0]).toMatchObject({ join_at: '2026-03-19T09:00:00.000Z', bot_name: 'Nova' });
+  });
+
+  it('deleting a bot that already left is not an error', async () => {
+    const calls: string[] = [];
+    const client = createRecallClient({
+      apiKey: 'key',
+      region: 'us-west-2',
+      fetch: async (url, init) => {
+        calls.push(`${init.method} ${url}`);
+        return new Response('', { status: 404 });
+      },
+      sleep: async () => {},
+    });
+    await client.deleteBot('bot-1');
+    expect(calls).toEqual(['DELETE https://us-west-2.recall.ai/api/v1/bot/bot-1/']);
+  });
+
+  it('asks for a bot once when Recall does not answer: it may have made one', async () => {
+    let calls = 0;
+    const client = createRecallClient({
+      apiKey: 'key',
+      region: 'us-west-2',
+      fetch: async () => {
+        calls += 1;
+        throw new Error('timeout');
+      },
+      sleep: async () => {},
+    });
+    await expect(
+      client.createBot({
+        meetingUrl: 'https://meet.google.com/abc-defg-hij',
+        botName: 'Nova',
+        outputMediaUrl: 'https://voice.example/page',
+        realtimeUrl: 'wss://voice.example/recall',
+        metadata: {},
+      }),
+    ).rejects.toMatchObject({ code: 'channel_unavailable' });
+    expect(calls).toBe(1);
+  });
+
+  it('a bot Recall refuses is an invalid_input error', async () => {
+    const client = createRecallClient({
+      apiKey: 'key',
+      region: 'us-west-2',
+      fetch: async () => new Response('{}', { status: 400 }),
+      sleep: async () => {},
+    });
+    await expect(
+      client.createBot({
+        meetingUrl: 'https://meet.google.com/abc-defg-hij',
+        botName: 'Nova',
+        outputMediaUrl: 'https://voice.example/page',
+        realtimeUrl: 'wss://voice.example/recall',
+        metadata: {},
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+});

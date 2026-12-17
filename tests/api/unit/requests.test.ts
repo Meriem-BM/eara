@@ -21,6 +21,7 @@ const noThreads: MemoryWriter = {
   linkChannel: unreached,
   bufferMessage: unreached,
   drainThread: unreached,
+  shareCompanyKnowledge: unreached,
   deleteThread: async () => {
     throw new EaraError('not_found', 'Thread not found');
   },
@@ -35,8 +36,12 @@ function testApp() {
     }),
     write: noThreads,
     read: null,
+    agent: null,
+    assistants: null,
     channels: null,
     meetings: null,
+    onboarding: null,
+    calendar: null,
   });
 }
 

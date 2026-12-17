@@ -25,4 +25,17 @@ describe('snapshotWorkspace / restoreWorkspace', () => {
     expect(await countRows(workspace.id)).toEqual(before);
     expect(saved.tables.people).toHaveLength(seeded.people.length);
   });
+
+  it('takes the same snapshot of the same rows, however Postgres happens to store them', async () => {
+    await seedFernway(ownerUrl, workspace);
+    const first = await snapshotWorkspace(ownerUrl, workspace.id);
+    // An update writes a new copy of the row at the end of the table: same content, new place.
+    await withOwner((db) =>
+      sql`UPDATE identities SET confidence = confidence WHERE id = (
+            SELECT id FROM identities WHERE workspace_id = ${workspace.id} ORDER BY ctid LIMIT 1)`.execute(
+        db,
+      ),
+    );
+    expect(await snapshotWorkspace(ownerUrl, workspace.id)).toEqual(first);
+  });
 });

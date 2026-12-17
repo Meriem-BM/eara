@@ -1,4 +1,4 @@
-import { createContradictionChecker } from '@llm/tasks/check/checker.ts';
+import { createContradictionChecker } from '@llm/tasks/contradiction/checker.ts';
 import { captureLogs, replyingJson } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 

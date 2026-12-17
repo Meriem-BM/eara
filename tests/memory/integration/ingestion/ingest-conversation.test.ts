@@ -2,7 +2,7 @@ import { ingestConversation } from '@memory/ingestion/ingest.ts';
 import { ask } from '@memory/retrieval/ask.ts';
 import { chat, said } from '@support/fixtures/conversations.ts';
 import { citing, readHarness } from '@support/harnesses/read.ts';
-import { addIdentity } from '@support/harnesses/workspace.ts';
+import { addContacts, addIdentity } from '@support/harnesses/workspace.ts';
 import {
   people,
   scopeOf,
@@ -10,6 +10,7 @@ import {
   workspaceId,
   writeHarness,
 } from '@support/harnesses/write.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // Chats and emails go through the same steps as meetings, with two differences:
@@ -189,5 +190,33 @@ describe('people', () => {
       'Omar Said',
       'Sara Lindqvist',
     ]);
+  });
+});
+
+describe('a conversation shared with the company', () => {
+  it('is seen by every member, while a private note stays private', async () => {
+    const contact = testUuid(0xa9);
+    await addContacts(workspaceId, [{ id: contact, name: 'Ana Costa' }]);
+    h.extracts(
+      said({ quote: 'We sell payroll software to small firms.', speaker: 'Sara Lindqvist' }),
+      said({ quote: 'I might leave in March.', speaker: 'Sara Lindqvist' }),
+    );
+    await ingest({
+      ...chat('interview-1', [sara], [[sara, 'We sell payroll software to small firms.', 0]]),
+      sharedWithCompany: true,
+    });
+    await ingest(chat('chat-1001', [sara], [[sara, 'I might leave in March.', 5]]));
+
+    const rows = await h.read();
+    const audienceOf = (content: string) =>
+      h.membersOf(
+        rows.records.find((record) => record.content.includes(content))?.audienceSetId ?? '',
+      );
+    expect(await audienceOf('payroll')).toEqual([people.sara, people.lina, people.omar].toSorted());
+    expect(await audienceOf('leave in March')).toEqual([people.sara]);
+    const shared = (externalId: string) =>
+      rows.threads.find((thread) => thread.externalId === externalId)?.sharedWithCompany;
+    expect(shared('interview-1')).toBe(true);
+    expect(shared('chat-1001')).toBe(false);
   });
 });
