@@ -171,7 +171,7 @@ export type {
   InboundQueue,
   ReadyThread,
 } from './ports/stores/connections.ts';
-export type { ClaimedJob, JobQueue, JobStore, NewJob } from './ports/stores/jobs.ts';
+export type { ClaimedJob, JobClaim, JobQueue, JobStore, NewJob } from './ports/stores/jobs.ts';
 export type { MemberDirectory } from './ports/stores/members.ts';
 export type {
   AnswerLog,

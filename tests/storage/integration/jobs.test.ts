@@ -1,3 +1,4 @@
+import type { ClaimedJob } from '@eara/core';
 import { createPgJobQueue } from '@eara/storage';
 import { createPgJobStore } from '@eara/storage/system';
 import { openDatabases } from '@support/db.ts';
@@ -40,6 +41,11 @@ const row = (key: string) =>
     .where('dedupe_key', '=', `jobs-test:${key}`)
     .executeTakeFirstOrThrow();
 
+function held(job: ClaimedJob | undefined): ClaimedJob {
+  if (job === undefined) throw new Error('no job was claimed');
+  return job;
+}
+
 describe('jobs', () => {
   it('queues an event once, however often it is delivered', async () => {
     expect(await email('a')).toBe('queued');
@@ -61,11 +67,27 @@ describe('jobs', () => {
     expect(again).toMatchObject({ id: first?.id, attempts: 2 });
   });
 
+  it('a worker whose lease ran out can no longer change the job another one holds', async () => {
+    await email('a');
+    const slow = held((await store.claim(['assistant_email'], at(1), 10, LEASE))[0]);
+    const other = held((await store.claim(['assistant_email'], at(12), 10, LEASE))[0]);
+
+    expect(await store.saveState(slow, null, { stage: 'old' }, at(13))).toBe(false);
+    await store.complete(slow, at(13));
+    await store.retry(slow, at(13), 'channel_unavailable', at(13));
+    await store.fail(slow, 'invalid_input', at(13));
+    expect(await row('a')).toMatchObject({ status: 'running', state: {}, attempts: 2 });
+
+    expect(await store.saveState(other, null, { stage: 'new' }, at(14))).toBe(true);
+    await store.complete(other, at(14));
+    expect((await row('a')).status).toBe('done');
+  });
+
   it('claims only the kinds asked for, and only once due', async () => {
     await email('a');
     expect(await store.claim(['briefing'], at(1), 10, LEASE)).toEqual([]);
     const [job] = await store.claim(['assistant_email'], at(1), 10, LEASE);
-    await store.retry(job?.id ?? '', at(30), 'channel_unavailable', at(1));
+    await store.retry(held(job), at(30), 'channel_unavailable', at(1));
     expect(await store.claim(['assistant_email'], at(29), 10, LEASE)).toEqual([]);
     expect(await store.claim(['assistant_email'], at(30), 10, LEASE)).toHaveLength(1);
     expect((await row('a')).last_error).toBe('channel_unavailable');
@@ -75,12 +97,12 @@ describe('jobs', () => {
     await email('a');
     const [job] = await store.claim(['assistant_email'], at(1), 10, LEASE);
     const workspace = await owner.selectFrom('workspaces').select('id').executeTakeFirst();
-    await store.saveState(job?.id ?? '', workspace?.id ?? null, { stage: 'remembered' }, at(1));
-    await store.retry(job?.id ?? '', at(2), 'model_output_invalid', at(1));
+    await store.saveState(held(job), workspace?.id ?? null, { stage: 'remembered' }, at(1));
+    await store.retry(held(job), at(2), 'model_output_invalid', at(1));
     const [resumed] = await store.claim(['assistant_email'], at(2), 10, LEASE);
     expect(resumed?.state).toEqual({ stage: 'remembered' });
 
-    await store.complete(resumed?.id ?? '', at(3));
+    await store.complete(held(resumed), at(3));
     expect(await row('a')).toMatchObject({ status: 'done', payload: {}, state: {} });
     expect(await email('a')).toBe('duplicate');
   });
@@ -89,7 +111,7 @@ describe('jobs', () => {
     await email('done');
     await email('waiting');
     const claimed = await store.claim(['assistant_email'], at(1), 1, LEASE);
-    await store.fail(claimed[0]?.id ?? '', 'invalid_input', at(1));
+    await store.fail(held(claimed[0]), 'invalid_input', at(1));
     expect(await store.prune(at(2))).toBe(1);
     expect((await row('waiting')).status).toBe('pending');
   });

@@ -15,6 +15,9 @@ const BATCH = 5;
  */
 const LEASE_MS = 30 * MINUTE_MS;
 
+/** This run took longer than its lease, and the job is another worker's now. */
+class ClaimLost extends Error {}
+
 /** Runs the jobs that are due, side by side: one that fails doesn't touch the others. */
 export async function runJobs(deps: JobRunnerDeps): Promise<Record<Outcome, number>> {
   const result = { done: 0, retried: 0, failed: 0 };
@@ -40,14 +43,14 @@ async function runJob<K extends JobKind>(
   const handler: JobHandlers[K] = handlers[kind];
   // Only kinds with a handler are claimed; this keeps the type honest.
   if (handler === undefined) {
-    await store.retry(claimed.id, clock.now(), 'no_handler', clock.now());
+    await store.retry(claimed, clock.now(), 'no_handler', clock.now());
     return 'retried';
   }
   const payload = parsePayload(kind, claimed.payload);
   if (payload === null) {
     // It won't read any better next time.
     logError('job unreadable', logged(claimed));
-    await store.fail(claimed.id, 'invalid_input', clock.now());
+    await store.fail(claimed, 'invalid_input', clock.now());
     return 'failed';
   }
   const job = { ...claimed, payload };
@@ -56,13 +59,18 @@ async function runJob<K extends JobKind>(
   try {
     await handler.run(job, {
       save: async (next, workspaceId) => {
-        await store.saveState(job.id, workspaceId, next, clock.now());
+        const saved = await store.saveState(job, workspaceId, next, clock.now());
+        if (!saved) throw new ClaimLost();
         state = next;
       },
     });
-    await store.complete(job.id, clock.now());
+    await store.complete(job, clock.now());
     return 'done';
   } catch (error) {
+    if (error instanceof ClaimLost) {
+      logError('job taken over by another worker', logged(job));
+      return 'retried';
+    }
     return retryOrGiveUp(deps, handler, { ...job, state }, errorCode(error));
   }
 }
@@ -78,12 +86,12 @@ async function retryOrGiveUp<K extends JobKind>(
   if (wait !== null) {
     logError('job failed, will retry', failure);
     const now = clock.now();
-    await store.retry(job.id, after(now, wait), error, now);
+    await store.retry(job, after(now, wait), error, now);
     return 'retried';
   }
   logError('job failed for good', failure);
   await tellAsker(handler, job);
-  await store.fail(job.id, error, clock.now());
+  await store.fail(job, error, clock.now());
   return 'failed';
 }
 

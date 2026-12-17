@@ -110,6 +110,25 @@ describe('the job runner', () => {
     });
   });
 
+  it('stops, and tells nobody, once another worker has taken the job over', async () => {
+    await enqueue('taken');
+    let told = false;
+    let wentOn = false;
+    const handler: JobHandler<'assistant_email'> = {
+      run: async (_, progress) => {
+        await store.claim(['assistant_email'], later(60 * 60_000), 1, 60_000);
+        await progress.save({ step: 1 }, null);
+        wentOn = true;
+      },
+      giveUp: async () => {
+        told = true;
+      },
+    };
+    await runJobs(deps(handler, start));
+    expect({ told, wentOn }).toEqual({ told: false, wentOn: false });
+    expect(await row('taken')).toMatchObject({ status: 'running', attempts: 2, state: {} });
+  });
+
   it('gives the failure handler the last checkpoint saved during this attempt', async () => {
     await enqueue('checkpoint');
     const seen: unknown[] = [];
