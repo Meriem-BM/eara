@@ -11,7 +11,7 @@ export function briefingDue(
 }
 
 /** The date (YYYY-MM-DD) and hour (0–23) on the wall clock in that timezone. */
-function localTime(now: Date, timeZone: string): { date: string; hour: number } {
+export function localTime(now: Date, timeZone: string): { date: string; hour: number } {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',

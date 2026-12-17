@@ -1,23 +1,26 @@
-import type { Agent } from '@eara/agent';
-import { formatAnswer } from '@eara/channels';
 import {
+  type Assistant,
   type AssistantDirectory,
   type AssistantStore,
   BriefingJob,
+  type CalendarDay,
+  type CalendarReader,
   type Clock,
-  identityOf,
   type JobQueue,
+  type Scope,
 } from '@eara/core';
+import type { MemoryReader } from '@eara/memory';
 import { z } from 'zod';
 import { payloadOf } from '../jobs/payload.ts';
 import type { JobHandler } from '../jobs/runner.ts';
-import { briefingDue } from './due.ts';
+import { logError } from '../log.ts';
+import { composeBriefing } from './compose.ts';
+import { briefingDue, localTime } from './due.ts';
 
-/** What the founder asks for each morning, in their own words. */
-export const BRIEFING_REQUEST =
-  "Brief me for today: today's meetings, what is overdue or due in the next two days, open conflicts, decisions that changed since yesterday, and anything I should worry about. Keep it short.";
-
-export const NOTHING_TODAY = 'Nothing needs your attention today.';
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
+/** Promises due this many days ahead are worth a mention. */
+const DUE_SOON_DAYS = 2;
 
 /**
  * Queues the briefing of every founder whose hour has come, once per local day (the
@@ -54,31 +57,75 @@ export async function queueBriefings(deps: {
 
 const Sent = z.object({ sent: z.literal(true) });
 
-/** The briefing itself: the agent, in the founder's own scope, so it uses only what they may see. */
-export function briefingJobs(deps: {
+export interface BriefingDeps {
   directory: AssistantDirectory;
   assistants: AssistantStore;
-  agent: Agent;
+  read: MemoryReader;
+  /** Members' own calendars; null when calendars aren't set up. */
+  calendar: CalendarReader | null;
   send(chatId: string, text: string): Promise<void>;
-}): JobHandler {
+  clock: Clock;
+}
+
+/** The briefing itself, read in the founder's own scope, so it holds only what they may see. */
+export function briefingJobs(deps: BriefingDeps): JobHandler {
   return {
     run: async (job, progress) => {
       const briefing = payloadOf(BriefingJob, job);
       if (!Sent.safeParse(job.state).success) {
-        const reply = await deps.agent.run({
-          scope: briefing.scope,
-          surface: 'chat',
-          origin: 'briefing',
-          channelRef: null,
-          question: BRIEFING_REQUEST,
-          allowNoReply: false,
-          assistant: identityOf(await deps.assistants.get(briefing.scope)),
-        });
-        await deps.send(briefing.chatId, reply.abstained ? NOTHING_TODAY : formatAnswer(reply));
+        await deps.send(briefing.chatId, await writeBriefing(deps, briefing));
         // Retrying the date update must not send a second briefing.
         await progress.save({ sent: true }, briefing.scope.workspaceId);
       }
       await deps.directory.markBriefed(briefing.scope.workspaceId, briefing.localDate);
     },
   };
+}
+
+async function writeBriefing(
+  deps: BriefingDeps,
+  { scope, localDate }: BriefingJob,
+): Promise<string> {
+  const assistant = await deps.assistants.get(scope);
+  const now = deps.clock.now();
+  const [person, calendar, facts] = await Promise.all([
+    deps.read.member(scope),
+    calendarOn(deps.calendar, scope, localDate),
+    deps.read.briefingFacts(scope, {
+      dueBy: new Date(Date.parse(localDate) + DUE_SOON_DAYS * DAY_MS),
+      changedSince: lastBriefingTime(now, assistant),
+    }),
+  ]);
+  return composeBriefing({ person: person.displayName, assistant, localDate, calendar, facts });
+}
+
+/** A calendar that can't be read is said in the briefing; the rest of it still goes out. */
+async function calendarOn(
+  calendar: CalendarReader | null,
+  scope: Scope,
+  localDate: string,
+): Promise<CalendarDay | 'failed'> {
+  if (calendar === null) return { status: 'not_connected' };
+  try {
+    return await calendar.meetingsOn(scope, localDate);
+  } catch (error) {
+    logError('briefing calendar failed', {
+      workspaceId: scope.workspaceId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return 'failed';
+  }
+}
+
+/**
+ * When yesterday's briefing was due, less up to an hour: a late briefing today still
+ * covers everything since, and nothing falls between the two.
+ */
+function lastBriefingTime(
+  now: Date,
+  { timezone, briefingHour }: Pick<Assistant, 'timezone' | 'briefingHour'>,
+): Date {
+  const { hour } = localTime(now, timezone);
+  const hoursLate = Math.max(0, hour - (briefingHour ?? hour));
+  return new Date(now.getTime() - DAY_MS - (hoursLate + 1) * HOUR_MS);
 }

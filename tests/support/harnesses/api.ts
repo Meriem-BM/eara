@@ -268,20 +268,13 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
     handlers: createJobHandlers({
       write,
       read,
-      agent:
-        agent ??
-        createAgent({
-          model: scriptedChat().model,
-          reader: read,
-          log: createAgentLog(appDb),
-          clock,
-          ids,
-        }),
-      agentAnswers: agent !== null,
+      agent,
+      calendar: null,
       assistants,
       directory: createPgAssistantDirectory(appDb),
       members: createPgMemberDirectory(appDb),
       connections,
+      clock,
       emailAsk: { version: 'email-ask@fake', asks: async () => mail.asks },
       invites: createPgMeetingInvites(appDb),
       inviters: createPgMeetingInviteDirectory(appDb),

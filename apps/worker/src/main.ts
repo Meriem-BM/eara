@@ -89,15 +89,19 @@ const calendar =
 const handlers = createJobHandlers({
   write,
   read,
-  agent: createAgent({
-    model: models.agent,
-    reader: read,
-    log: createAgentLog(db),
-    clock,
-    ids,
-    ...(calendar === null ? {} : { calendar }),
-  }),
-  agentAnswers: env.ASK_ENGINE === 'agent',
+  agent:
+    env.ASK_ENGINE === 'agent'
+      ? createAgent({
+          model: models.agent,
+          reader: read,
+          log: createAgentLog(db),
+          clock,
+          ids,
+          ...(calendar === null ? {} : { calendar }),
+        })
+      : null,
+  calendar,
+  clock,
   assistants: createPgAssistantStore(db),
   directory,
   members: createPgMemberDirectory(db),

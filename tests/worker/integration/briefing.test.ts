@@ -1,4 +1,3 @@
-import { createAgent } from '@eara/agent';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createPgAssistantDirectory,
@@ -7,10 +6,8 @@ import {
 } from '@eara/storage';
 import { createPgJobStore } from '@eara/storage/system';
 import { openDatabases } from '@support/db.ts';
-import { readHarness } from '@support/harnesses/read.ts';
-import { agentLog } from '@support/harnesses/workspace.ts';
+import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
-import { scriptedChat } from '@support/mocks/models.ts';
 import { sequentialIds } from '@support/mocks/runtime.ts';
 import { briefingJobs, queueBriefings } from '@worker/briefing/run.ts';
 import { runJobs } from '@worker/jobs/runner.ts';
@@ -48,15 +45,6 @@ describe('the daily briefing', () => {
       timezone: 'Europe/Paris',
       briefingHour: 8,
     });
-    const abstain = { name: 'answer', input: { citations: [], answer: '', abstained: true } };
-    const chat = scriptedChat([abstain], [abstain]);
-    const agent = createAgent({
-      model: chat.model,
-      reader: createMemoryReader(h.readDeps),
-      log: agentLog,
-      clock: h.deps.clock,
-      ids: h.deps.ids,
-    });
     const sent: Array<{ chatId: string; text: string }> = [];
     let failNext = failure === 'send';
     if (failure === 'markBriefed') {
@@ -75,7 +63,16 @@ describe('the daily briefing', () => {
     const jobs = createPgJobQueue(app, sequentialIds(0x7900_0));
     const runner = {
       store: createPgJobStore(worker),
-      handlers: { briefing: briefingJobs({ directory, assistants, agent, send }) },
+      handlers: {
+        briefing: briefingJobs({
+          directory,
+          assistants,
+          read: createMemoryReader(h.readDeps),
+          calendar: null,
+          send,
+          clock,
+        }),
+      },
       clock,
     };
 
@@ -88,18 +85,44 @@ describe('the daily briefing', () => {
     expect(await queueBriefings({ directory, jobs, clock })).toBe(0);
 
     expect(sent).toEqual([
-      { chatId: 'chat-briefing-sara', text: 'Nothing needs your attention today.' },
+      {
+        chatId: 'chat-briefing-sara',
+        text: "Hi Sara, here's Wednesday, January 14.\n\nNothing needs your attention today.",
+      },
     ]);
-    const runs = await owner
-      .selectFrom('agent_runs')
-      .select(['origin', 'person_id'])
-      .where('workspace_id', '=', workspaceId)
-      .execute();
-    expect(runs).toHaveLength(failure === 'send' ? 2 : 1);
-    for (const run of runs) expect(run).toEqual({ origin: 'briefing', person_id: people.sara });
     expect(await directory.briefingCandidates()).toMatchObject([{ lastBriefingOn: '2026-01-14' }]);
-    const first = chat.inputs[0]?.messages[0];
-    expect(first?.role === 'user' ? first.content : '').toContain('"name":"Nova"');
+  });
+
+  it('tells each person only what they can see, even when the calendar fails', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const sent: string[] = [];
+    const handler = briefingJobs({
+      directory: { ...directory, markBriefed: async () => {} },
+      assistants,
+      read: createMemoryReader(h.readDeps),
+      calendar: {
+        meetingsOn: async () => {
+          throw new Error('google is down');
+        },
+      },
+      send: async (_chatId, text) => {
+        sent.push(text);
+      },
+      clock: h.deps.clock,
+    });
+    for (const personId of [people.sara, people.lina]) {
+      const payload = { scope: scopeOf(personId), chatId: '1', localDate: '2026-12-08' };
+      await handler.run(
+        { id: personId, kind: 'briefing', payload, state: null, attempts: 1 },
+        { save: async () => {} },
+      );
+    }
+    const [sara, lina] = sent;
+    expect(sara).toContain('We moved the launch to January 20 (before: We launch on December 15)');
+    expect(sara).toContain("I couldn't read your calendar");
+    // Lina wasn't in the meeting that moved it.
+    expect(lina).not.toContain('January 20');
   });
 
   it('goes to the founder’s private chat, never a group they linked', async () => {

@@ -8,6 +8,8 @@ import {
 import type {
   AssistantDirectory,
   AssistantStore,
+  CalendarReader,
+  Clock,
   ConnectionDirectory,
   EmailAskChecker,
   JobKind,
@@ -26,15 +28,16 @@ import { telegramReplyJobs } from './telegram.ts';
 export interface JobHandlerDeps {
   write: MemoryWriter;
   read: MemoryReader;
-  /** The agent loop: briefings always use it. */
-  agent: Agent;
-  /** Whether questions go to the agent (ASK_ENGINE=agent) or ask's fixed pipeline. */
-  agentAnswers: boolean;
+  /** Who answers questions: the agent (ASK_ENGINE=agent), or null for ask's fixed pipeline. */
+  agent: Agent | null;
   assistants: AssistantStore;
   directory: AssistantDirectory;
   members: MemberDirectory;
   connections: ConnectionDirectory;
   emailAsk: EmailAskChecker;
+  /** Members' calendars for briefings; null when Google isn't set up. */
+  calendar: CalendarReader | null;
+  clock: Clock;
   /** Meeting invitations the assistant's email receives. */
   invites: MeetingInviteStore;
   inviters: MeetingInviteDirectory;
@@ -48,7 +51,7 @@ export interface JobHandlerDeps {
 export function createJobHandlers(deps: JobHandlerDeps): Partial<Record<JobKind, JobHandler>> {
   const answering: Answering = {
     read: deps.read,
-    agent: deps.agentAnswers ? deps.agent : null,
+    agent: deps.agent,
     assistants: deps.assistants,
   };
   const { telegram, resend, recall } = deps;
@@ -61,7 +64,9 @@ export function createJobHandlers(deps: JobHandlerDeps): Partial<Record<JobKind,
     handlers.briefing = briefingJobs({
       directory: deps.directory,
       assistants: deps.assistants,
-      agent: deps.agent,
+      read: deps.read,
+      calendar: deps.calendar,
+      clock: deps.clock,
       send: (chatId, text) => telegram.sendMessage(chatId, text),
     });
   }
