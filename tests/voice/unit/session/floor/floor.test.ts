@@ -1,4 +1,5 @@
-import { createFloor, type FloorEvent } from '@voice/session/floor.ts';
+import { createFloor } from '@voice/session/floor/floor.ts';
+import type { FloorEvent } from '@voice/session/floor/types.ts';
 import { describe, expect, it } from 'vitest';
 
 const limits = { yieldAfterMs: 8000, interruptAfterMs: 500, speakUpGapMs: 1500 };

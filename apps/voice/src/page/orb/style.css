@@ -1,0 +1,64 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: radial-gradient(ellipse at 50% 45%, #141b33 0%, #0a0e1c 70%);
+}
+
+.orb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34vh;
+  height: 34vh;
+  margin: -17vh 0 0 -17vh;
+  border-radius: 50%;
+  will-change: transform;
+  background: radial-gradient(
+    circle at 36% 30%,
+    #f4f1ff 0%,
+    #b9a8ff 18%,
+    #7b6cf6 42%,
+    #3d5ad8 70%,
+    #1d2c7a 100%
+  );
+}
+
+.glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56vh;
+  height: 56vh;
+  margin: -28vh 0 0 -28vh;
+  border-radius: 50%;
+  filter: blur(5vh);
+  will-change: transform, opacity;
+  background: radial-gradient(circle, #8f7cff 0%, #4a6cf0 45%, transparent 70%);
+}
+
+/* Turns around the orb while Eara looks something up. */
+.ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46vh;
+  height: 46vh;
+  margin: -23vh 0 0 -23vh;
+  border-radius: 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #e4ddff 50deg,
+    #8f7cff 90deg,
+    transparent 140deg
+  );
+  -webkit-mask: radial-gradient(closest-side, transparent 86%, #000 88%, #000 95%, transparent 97%);
+  mask: radial-gradient(closest-side, transparent 86%, #000 88%, #000 95%, transparent 97%);
+}

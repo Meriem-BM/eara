@@ -3,12 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && cp -R src/page dist/",
     "typecheck": "tsc -p tsconfig.json",
     "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts"
   },
   "dependencies": {
     "@eara/channels": "workspace:*",
+    "@eara/config": "workspace:*",
     "@eara/core": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",

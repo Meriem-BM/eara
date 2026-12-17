@@ -10,7 +10,7 @@ export interface Line {
   at: Date;
 }
 
-export function createWorkingMemory(context: MeetingContext) {
+export function createNotes(context: MeetingContext) {
   const lines: Line[] = [];
   let records: MeetingRecord[] = [...context.records];
 
@@ -22,19 +22,14 @@ export function createWorkingMemory(context: MeetingContext) {
     recentLines: (sinceMs: number, now: Date): Line[] =>
       lines.filter((line) => now.getTime() - line.at.getTime() <= sinceMs),
 
-    /** What is loaded now: its names go to the transcriber. */
     records: (): readonly MeetingRecord[] => records,
 
-    /** Someone joined who may not see some of these: they go before Eara speaks again. */
     keepOnly: (visibleRecordIds: ReadonlySet<string>): void => {
       records = records.filter((item) => visibleRecordIds.has(item.record.id));
     },
 
-    /** A fresh load for the room as it is now. */
     replace: (next: MeetingContext): void => {
       records = [...next.records];
     },
   };
 }
-
-export type WorkingMemory = ReturnType<typeof createWorkingMemory>;

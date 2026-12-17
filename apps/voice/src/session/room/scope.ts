@@ -14,7 +14,6 @@ export function roomScope(
   const listenerIds = [
     ...new Set([askerId, ...matched.flatMap((id) => (id === null ? [] : [id]))]),
   ].toSorted();
-  // Alone in the room: the member's own scope.
   return listenerIds.length < 2
     ? { workspaceId, personId: askerId }
     : { workspaceId, personId: askerId, listenerIds };

@@ -80,6 +80,9 @@ importers:
       '@eara/channels':
         specifier: workspace:*
         version: link:../../packages/channels
+      '@eara/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@eara/core':
         specifier: workspace:*
         version: link:../../packages/core

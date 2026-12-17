@@ -1,4 +1,4 @@
-import { isAddressed } from '@voice/session/addressing.ts';
+import { isAddressed } from '@voice/session/hearing/name.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('addressing', () => {

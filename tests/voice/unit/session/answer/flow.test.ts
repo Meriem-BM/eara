@@ -1,5 +1,6 @@
 import type { VoiceAnswerer } from '@eara/core';
-import { createAnswerFlow, type Found } from '@voice/session/answer.ts';
+import { createAnswerFlow } from '@voice/session/answer/flow.ts';
+import type { Found } from '@voice/session/answer/search.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FOUND: Found = { text: 'Omar Said owns the billing migration.', source: null };
@@ -101,14 +102,29 @@ describe('answering in a meeting', () => {
     expect(fillers[0]).not.toBe(fillers[1]);
   });
 
+  it('says nothing when it is stopped during the search', async () => {
+    const { flow, answered, said } = setUp(1_000);
+    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.cancel();
+    await settle();
+    expect(answered).toEqual([]);
+    expect(said).toEqual(['<clear>']);
+  });
+
   it('says sorry and goes on when memory cannot be searched', async () => {
-    const { flow, said, answered, failed } = setUp(200, true);
+    const { flow, searches, said, heard, answered, failed } = setUp(200, true);
     flow.turn('EndOfTurn', 'Eara, who owns billing?');
     await settle();
     expect(answered).toEqual([]);
     expect(said).toHaveLength(1);
     expect(said[0]).toMatch(/sorry/i);
     expect(failed).toEqual(['answer']);
+    flow.speech(new Uint8Array([1]));
+    expect(heard).toEqual([new Uint8Array([1])]);
+
+    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    await settle();
+    expect(searches).toHaveLength(2);
   });
 
   it('answers thanks and goodbyes at once, with no search and no "one sec"', async () => {

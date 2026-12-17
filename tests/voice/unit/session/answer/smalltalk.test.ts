@@ -1,4 +1,4 @@
-import { isSmallTalk } from '@voice/session/small-talk.ts';
+import { isSmallTalk } from '@voice/session/answer/smalltalk.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('small talk', () => {
