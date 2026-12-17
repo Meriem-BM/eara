@@ -1,5 +1,5 @@
-import type { AsOf, ScopedTx } from '@eara/core';
-import type { ExpressionBuilder } from 'kysely';
+import type { AsOf, PeopleRef, ScopedTx } from '@eara/core';
+import { type ExpressionBuilder, sql } from 'kysely';
 import { toRecord } from '../../common/rows.ts';
 import { matchesText, textRank } from '../../common/text-search.ts';
 import { cosineDistance, cosineSimilarity, enableIterativeScan } from '../../common/vectors.ts';
@@ -46,13 +46,9 @@ export const mentionsEntityNamed = (eb: RecordsExpression, names: readonly strin
 /** A LIKE pattern that matches `text` literally: its own % and _ are not wildcards. */
 const literal = (text: string) => text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`);
 
-/** Said or held by one of these people, or by someone whose name is (or starts with) one of these names. */
-const byPeople = (
-  eb: RecordsExpression,
-  names: readonly string[],
-  personIds: readonly string[],
-) => {
-  const named = eb
+/** People with one of these names: the whole display name, or its first part ("Sara"). */
+const peopleNamed = (eb: RecordsExpression, names: readonly string[]) =>
+  eb
     .selectFrom('people as p')
     .select('p.id')
     .where((inner) =>
@@ -63,12 +59,20 @@ const byPeople = (
         ]),
       ),
     );
-  const people = (column: 'r.asserted_by' | 'r.held_by') =>
-    personIds.length === 0
-      ? eb(column, 'in', named)
-      : eb.or([eb(column, 'in', named), eb(column, 'in', personIds)]);
-  return eb.or([people('r.asserted_by'), people('r.held_by')]);
+
+/** The column names one of these people, by name or by id. */
+const namesPerson = (
+  eb: RecordsExpression,
+  column: 'r.asserted_by' | 'r.held_by',
+  { names, personIds }: PeopleRef,
+) => {
+  const byName = eb(column, 'in', peopleNamed(eb, names));
+  return personIds.length === 0 ? byName : eb.or([byName, eb(column, 'in', [...personIds])]);
 };
+
+/** Said or held by one of these people. */
+const byPeople = (eb: RecordsExpression, people: PeopleRef) =>
+  eb.or([namesPerson(eb, 'r.asserted_by', people), namesPerson(eb, 'r.held_by', people)]);
 
 /** From a thread whose title contains one of these phrases. */
 const fromThreadTitled = (eb: RecordsExpression, titles: readonly string[]) =>
@@ -146,7 +150,7 @@ export function recordSearchMethods(trx: Tx, workspaceId: string): SearchMethods
       const usable = names.map((name) => name.trim()).filter((name) => name !== '');
       if (usable.length === 0 && personIds.length === 0) return [];
       const rows = await currentRecordsFor(trx, workspaceId, asOf)
-        .where((eb) => byPeople(eb, usable, personIds))
+        .where((eb) => byPeople(eb, { names: usable, personIds }))
         .orderBy('r.valid_from', 'desc')
         .orderBy('r.recorded_at', 'desc')
         .orderBy('r.id')
@@ -168,13 +172,25 @@ export function recordSearchMethods(trx: Tx, workspaceId: string): SearchMethods
       return rows.map(toRecord);
     },
 
-    listRecords: async ({ kind, entityName, includeHistory, limit }) => {
-      const base = includeHistory
+    listRecords: async (query) => {
+      const { kind, entityName, includeHistory, heldBy, dueBy, commitmentState, limit } = query;
+      let named = includeHistory
         ? liveRecordsFor(trx, workspaceId)
         : currentRecordsFor(trx, workspaceId, null);
-      const ofKind = kind === null ? base : base.where('r.kind', '=', kind);
-      const named =
-        entityName === null ? ofKind : ofKind.where((eb) => mentionsEntityNamed(eb, [entityName]));
+      if (kind !== null) named = named.where('r.kind', '=', kind);
+      if (entityName !== null) named = named.where((eb) => mentionsEntityNamed(eb, [entityName]));
+      if (heldBy !== undefined) named = named.where((eb) => namesPerson(eb, 'r.held_by', heldBy));
+      if (commitmentState !== undefined) {
+        named = named.where('r.commitment_state', '=', commitmentState);
+      }
+      if (dueBy !== undefined) {
+        // ISO dates compare as text; no due date compares as NULL, so it's left out.
+        named = named.where(
+          sql<string>`r.attrs->>'dueDate'`,
+          '<=',
+          dueBy.toISOString().slice(0, 10),
+        );
+      }
       const rows = await named
         .orderBy('r.valid_from', 'desc')
         .orderBy('r.recorded_at', 'desc')

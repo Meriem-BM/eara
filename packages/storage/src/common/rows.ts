@@ -37,6 +37,7 @@ export function toThread(row: Selectable<Threads>): Thread {
     seriesKey: row.series_key,
     startedAt: row.started_at,
     audienceSetId: row.audience_set_id,
+    sharedWithCompany: row.shared_with_company,
   };
 }
 
@@ -116,6 +117,7 @@ export const THREAD_COLUMNS = [
   'series_key',
   'started_at',
   'audience_set_id',
+  'shared_with_company',
 ] as const;
 export const EPISODE_COLUMNS = [
   'id',

@@ -4,7 +4,10 @@ import { matchesText, textRank } from '../../common/text-search.ts';
 import { cosineDistance, cosineSimilarity, enableIterativeScan } from '../../common/vectors.ts';
 import type { Tx } from '../../connection/scope.ts';
 
-type EpisodeMethods = Pick<ScopedTx, 'searchEpisodesByVector' | 'searchEpisodesByText'>;
+type EpisodeMethods = Pick<
+  ScopedTx,
+  'searchEpisodesByVector' | 'searchEpisodesByText' | 'getEpisodes'
+>;
 
 /**
  * Visible episodes (RLS) that weren't deleted, and with `asOf`, that happened by
@@ -53,6 +56,14 @@ export function episodeMethods(trx: Tx, workspaceId: string): EpisodeMethods {
       return rows
         .map(({ similarity, ...row }) => ({ episode: toEpisode(row), similarity }))
         .sort((a, b) => b.similarity - a.similarity);
+    },
+
+    getEpisodes: async (episodeIds) => {
+      if (episodeIds.length === 0) return [];
+      const rows = await liveEpisodes(trx, workspaceId, null)
+        .where('e.id', 'in', [...episodeIds])
+        .execute();
+      return rows.map(toEpisode);
     },
 
     searchEpisodesByText: async ({ text, asOf, limit }) => {

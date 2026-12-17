@@ -4,6 +4,7 @@ import { runInSystemScope } from './connection/scope.ts';
 import { pgSystemTx } from './system/tx/index.ts';
 
 export { createPgInboundQueue } from './system/inbound-queue.ts';
+export { createPgJobStore } from './system/job-store.ts';
 
 /**
  * SystemStore over the memory_worker connection. Its own entry point

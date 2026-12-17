@@ -12,6 +12,9 @@ type ThreadMethods = Pick<
   | 'softDeleteThreadEpisodes'
   | 'findLastEpisode'
   | 'setThreadAudience'
+  | 'listCompanyThreads'
+  | 'listThreadEpisodes'
+  | 'setEpisodeAudience'
 >;
 
 export function threadMethods(trx: Tx, workspaceId: string): ThreadMethods {
@@ -49,10 +52,43 @@ export function threadMethods(trx: Tx, workspaceId: string): ThreadMethods {
           series_key: thread.seriesKey,
           started_at: thread.startedAt,
           audience_set_id: thread.audienceSetId,
+          shared_with_company: thread.sharedWithCompany,
         })
         .returning(THREAD_COLUMNS)
         .executeTakeFirstOrThrow();
       return toThread(row);
+    },
+
+    listCompanyThreads: async () => {
+      const rows = await trx
+        .selectFrom('threads')
+        .select(THREAD_COLUMNS)
+        .where('workspace_id', '=', workspaceId)
+        .where('shared_with_company', '=', true)
+        .orderBy('id')
+        .execute();
+      return rows.map(toThread);
+    },
+
+    listThreadEpisodes: async (threadId) => {
+      const rows = await trx
+        .selectFrom('episodes')
+        .select(['id', 'audience_set_id'])
+        .where('workspace_id', '=', workspaceId)
+        .where('thread_id', '=', threadId)
+        .where('deleted_at', 'is', null)
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({ id: row.id, audienceSetId: row.audience_set_id }));
+    },
+
+    setEpisodeAudience: async (episodeId, audienceSetId) => {
+      await trx
+        .updateTable('episodes')
+        .set({ audience_set_id: audienceSetId })
+        .where('workspace_id', '=', workspaceId)
+        .where('id', '=', episodeId)
+        .execute();
     },
 
     findLastEpisode: async (threadId) => {

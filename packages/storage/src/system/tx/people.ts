@@ -12,6 +12,7 @@ type PeopleMethods = Pick<
   | 'createContact'
   | 'findOrCreateAudienceSet'
   | 'listAudienceMembers'
+  | 'listMemberIds'
 >;
 
 export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
@@ -160,6 +161,17 @@ export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
         .orderBy('person_id')
         .execute();
       return rows.map((row) => row.person_id);
+    },
+    listMemberIds: async () => {
+      const rows = await trx
+        .selectFrom('people')
+        .select('id')
+        .where('workspace_id', '=', workspaceId)
+        .where('user_id', 'is not', null)
+        .where('merged_into', 'is', null)
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => row.id);
     },
   };
 }
