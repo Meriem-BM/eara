@@ -73,6 +73,35 @@ describe('assistants', () => {
     expect((await store.get(saraScope)).name).toBe('Nova');
   });
 
+  it('keeps the same step available for retry when buffering fails', async () => {
+    const initial = { step: 0, active: false };
+    const next = { step: 1, active: false };
+    await expect(
+      store.advanceInterview(saraScope, initial, next, async () => {
+        throw new Error('buffer failed');
+      }),
+    ).rejects.toThrow('buffer failed');
+    expect((await store.get(saraScope)).interview).toEqual(initial);
+    await store.advanceInterview(saraScope, initial, next, async () => {});
+    expect((await store.get(saraScope)).interview).toEqual(next);
+  });
+
+  it('rejects a stale web submission after Telegram paused the interview', async () => {
+    const paused = { step: 1, active: false };
+    await store.setInterview(saraScope, paused);
+    await expect(
+      store.advanceInterview(
+        saraScope,
+        { step: 1, active: true },
+        { step: 2, active: true },
+        async () => {
+          throw new Error('stale answer reached the inbox');
+        },
+      ),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    expect((await store.get(saraScope)).interview).toEqual(paused);
+  });
+
   it('finds the workspace that owns an address, case ignored', async () => {
     await store.update(saraScope, { emailAddress: 'eara@fernway.test' });
 

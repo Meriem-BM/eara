@@ -32,6 +32,26 @@ export function createPgAssistantStore(db: Database): AssistantStore {
       write(db, scope, (trx) =>
         upsert(trx, scope, { interview_step: state.step, interviewing: state.active }),
       ),
+    advanceInterview: (scope, expected, next, buffer) =>
+      write(db, scope, async (trx) => {
+        if (expected.step === 0 && !expected.active) {
+          await insertAssistant(trx, scope, {})
+            .onConflict((conflict) => conflict.column('workspace_id').doNothing())
+            .execute();
+        }
+        // The update holds the row until buffering finishes. A competing submit
+        // rechecks both the step and Telegram's active flag after waiting.
+        const result = await trx
+          .updateTable('assistants')
+          .set({ interview_step: next.step, interviewing: next.active, updated_at: new Date() })
+          .where('workspace_id', '=', scope.workspaceId)
+          .where('interview_step', '=', expected.step)
+          .where('interviewing', '=', expected.active)
+          .executeTakeFirstOrThrow();
+        if (result.numUpdatedRows === 0n)
+          throw new EaraError('conflict', 'The interview has changed');
+        await buffer();
+      }),
   };
 }
 
@@ -104,24 +124,26 @@ const columnsOf = (patch: AssistantUpdate): Partial<Columns> => ({
 
 /** The first change writes the default assistant with it; later ones change only what they name. */
 async function upsert(trx: Tx, scope: Scope, columns: Partial<Columns>): Promise<void> {
-  await trx
-    .insertInto('assistants')
-    .values({
-      workspace_id: scope.workspaceId,
-      name: DEFAULT_ASSISTANT.name,
-      role: DEFAULT_ASSISTANT.role,
-      reports_to: DEFAULT_ASSISTANT.reportsTo,
-      languages: DEFAULT_ASSISTANT.languages,
-      personality: DEFAULT_ASSISTANT.personality,
-      email_address: DEFAULT_ASSISTANT.emailAddress,
-      timezone: DEFAULT_ASSISTANT.timezone,
-      briefing_hour: DEFAULT_ASSISTANT.briefingHour,
-      ...columns,
-    })
+  await insertAssistant(trx, scope, columns)
     .onConflict((conflict) =>
       conflict.column('workspace_id').doUpdateSet({ ...columns, updated_at: new Date() }),
     )
     .execute();
+}
+
+function insertAssistant(trx: Tx, scope: Scope, columns: Partial<Columns>) {
+  return trx.insertInto('assistants').values({
+    workspace_id: scope.workspaceId,
+    name: DEFAULT_ASSISTANT.name,
+    role: DEFAULT_ASSISTANT.role,
+    reports_to: DEFAULT_ASSISTANT.reportsTo,
+    languages: DEFAULT_ASSISTANT.languages,
+    personality: DEFAULT_ASSISTANT.personality,
+    email_address: DEFAULT_ASSISTANT.emailAddress,
+    timezone: DEFAULT_ASSISTANT.timezone,
+    briefing_hour: DEFAULT_ASSISTANT.briefingHour,
+    ...columns,
+  });
 }
 
 /** It reports to a member: someone who can log in, not a contact. */

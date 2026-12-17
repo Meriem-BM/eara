@@ -9,6 +9,13 @@ export interface AssistantStore {
   update(scope: Scope, patch: AssistantUpdate): Promise<void>;
   /** Saves where the onboarding interview is. Owner only, like `update`. */
   setInterview(scope: Scope, state: InterviewState): Promise<void>;
+  /** Only buffer the winning answer. Roll back progress if buffering fails. */
+  advanceInterview(
+    scope: Scope,
+    expected: InterviewState,
+    next: InterviewState,
+    buffer: () => Promise<void>,
+  ): Promise<void>;
 }
 
 /** A workspace whose assistant briefs someone each day. */
