@@ -8,9 +8,12 @@ Follow the [setup instructions](AGENTS.md#quick-start), then run `pnpm dev` and 
 
 ## Hire an assistant
 
-1. Sign in as the workspace owner. Use `pnpm cli hire <profile.json> --workspace <id>` with `EARA_TOKEN` set, or send the same [profile fields](packages/core/src/domain/assistant/profile.ts) to `PUT /assistant`.
-2. Link a private Telegram chat and send `/onboard`. Interview answers are shared with current workspace members. Send `/stop` to pause and `/onboard` to resume.
-3. Set `reportsTo` to a member ID, choose a `timezone` and set `briefingHour` from 0 to 23. The recipient needs a linked private Telegram chat. Set the hour to `null` to disable scheduling.
+Run `pnpm web` as well and open http://localhost:3000.
+
+1. Sign up and answer the questions: your company, the assistant's name, role and language, and when you want a daily briefing. You can change the assistant later in Settings.
+2. Answer the company interview, or skip it. You can also run it from Telegram: `/onboard` starts or resumes it, `/stop` pauses it. The answers are shared with everyone in the workspace.
+3. Invite your team with the link.
+4. Connect Telegram. The daily briefing is sent there, to the person who hired the assistant.
 
 For conversational replies, set `ASK_ENGINE=agent` on the API and worker. The default pipeline answers explicit questions. Briefings are written by code and work with either.
 

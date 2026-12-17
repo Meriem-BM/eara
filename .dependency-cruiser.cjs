@@ -32,7 +32,7 @@ module.exports = {
       name: 'core-imports-nothing-internal',
       severity: 'error',
       from: { path: CORE },
-      to: { path: [AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'core-only-zod',
@@ -54,7 +54,7 @@ module.exports = {
       name: 'memory-only-core',
       severity: 'error',
       from: { path: MEMORY },
-      to: { path: [AGENT, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [AGENT, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'memory-no-vendor',
@@ -71,7 +71,7 @@ module.exports = {
         'The loop reaches models, stores and channels only through ports, wired in a composition root.',
       severity: 'error',
       from: { path: AGENT },
-      to: { path: [STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'agent-only-zod',
@@ -116,7 +116,7 @@ module.exports = {
       comment: 'Channel adapters turn a source into core types; memory, storage and llm stay out.',
       severity: 'error',
       from: { path: CHANNELS },
-      to: { path: [AGENT, MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [AGENT, MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'channels-only-parsers',

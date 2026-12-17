@@ -21,7 +21,6 @@ COPY packages/memory/package.json packages/memory/
 COPY packages/storage/package.json packages/storage/
 COPY db/package.json db/
 COPY evals/package.json evals/
-COPY scripts/package.json scripts/
 COPY tests/package.json tests/
 RUN pnpm install --frozen-lockfile
 

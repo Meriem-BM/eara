@@ -27,6 +27,21 @@ Or run the API, worker and web app in Docker too: `docker compose --profile app 
 `.env` move them). They read the same `.env`; the database address is rewritten for Compose.
 Plain `docker compose up -d` still starts only Postgres, which the tests use.
 
+### Clerk setup
+
+Once per Clerk account, in its dashboard:
+
+1. Add a JWT template named `eara` (the web app's `CLERK_JWT_TEMPLATE`), with a 60-second lifetime and these claims:
+
+   ```json
+   {
+     "aud": "eara-api",
+     "email": "{{user.primary_email_address}}",
+     "email_verified": "{{user.email_verified}}"
+   }
+   ```
+2. Copy the publishable and secret keys to `.env`, and set `AUTH_ISSUER` to the Frontend API URL, `AUTH_JWKS_URL` to that URL plus `/.well-known/jwks.json`, and `AUTH_AUDIENCE` to `eara-api`.
+
 ## Commands
 
 | Command | What it does |
@@ -44,8 +59,6 @@ Plain `docker compose up -d` still starts only Postgres, which the tests use.
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm auth:setup` | Prepare a Clerk dev instance: JWT template, a user per Fernway member; prints the `AUTH_*` values |
-| `pnpm -s auth:token <email>` | Print a sign-in token for that member, for `EARA_TOKEN` |
 | `pnpm evals` | Run the eval set and print scores |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
@@ -102,7 +115,6 @@ eara/
 │   ├── fixtures/fernway/    people.json, meetings/*.json, questions.json, labels/*.json
 │   ├── src/                 Runner, judges, metrics
 │   └── results/             One JSON per run (git-ignored except baselines/)
-├── scripts/                 CLI (ingest, ask) and Clerk dev setup: auth:setup, auth:token
 ├── tests/                   Every test, apart from the code.
 │   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
 │   │                        mocks/ (fake models, mock AI SDK models, auth, clock and ids),
@@ -297,7 +309,6 @@ Run this on every change, whether you or an AI wrote it.
 | `OPENAI_API_KEY` | llm | |
 | `MODEL_EXTRACT`, `MODEL_RESOLVE`, `MODEL_PLAN`, `MODEL_ANSWER`, `MODEL_EMBED` | llm | Model names from config |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | api | The identity provider: its public keys URL, and the issuer and audience its tokens must name |
-| `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | scripts (auth:setup, auth:token) | Clerk development instance keys (`sk_test_`); the API itself never needs them |
 | `RESEND_WEBHOOK_SECRET` | api | Signing secret (`whsec_`) of Resend's `email.received` webhook |
 | `RESEND_API_KEY` | worker | Reads and answers the assistant's email (`re_`); its domain must be verified for sending |
 | `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | api | The bot's webhook |
