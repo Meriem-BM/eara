@@ -99,6 +99,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `apps/api` | HTTP API (Hono): auth, validate, call memory, map out. | Built |
 | `packages/agent` | Read tools, citation checks, run logs and per-surface limits. | Built |
 | `packages/channels` | Email forwarding, Resend, Telegram and Recall.ai adapters. | Built |
+| `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
 | `apps/worker` | Drains buffered conversations and runs jobs for replies, meeting transcripts and daily briefings. | Built |
 | `apps/web` | Next.js web app: sign-up, onboarding (hire, interview, invite, Telegram) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
 | `apps/voice` | Live meeting sessions. The support line is planned separately. | Built (meeting worker) |
@@ -251,7 +252,7 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 
 | Channel | How it connects | Who can see the memory | Status |
 |---|---|---|---|
-| Meeting transcripts (JSON) | API and CLI | The attendees | Built |
+| Meeting transcripts (JSON) | API | The attendees | Built |
 | Meetings (Meet, Zoom, Teams) | Recall.ai bot invited by meeting URL | Meeting participants | Built (manual join) |
 | Meeting invitations | A member invites the assistant's own email address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
 | Google Calendar | A member connects their own calendar, read-only (OAuth, `calendar.events.readonly`; the refresh token stored sealed). Read live for that member's briefing and private questions, never stored, never in memory | Only that member | Built |
@@ -272,7 +273,7 @@ Rules per channel:
 - The owner starts or resumes the company interview with `/onboard` and pauses with `/stop`, or answers it in the web app; both share where the interview is. Interview answers become company knowledge: their threads are marked `shared_with_company`, and someone who joins later is added to them (and to every record whose sources they can now all see) by a `share_company_knowledge` job. Other private messages stay private.
 - Removing a member is Later: what only they could see is offered to them as an export, then deleted; what was shared stays with the company.
 - The worker schedules one briefing per workspace and local date when the configured hour arrives and the recipient has a linked Telegram chat. Code writes it, with no model call: today's meetings, promises late or due within two days, decisions replaced since the last briefing, and unsettled contradictions, all read in the recipient's scope. Empty sections are left out, long ones stop at five, and a calendar that can't be read is said. Headings are in English for now.
-- **Buffering:** chat messages wait in `inbound_messages` until a thread is quiet for 10 minutes or has 30 messages, then the worker extracts the batch in one call. Email is processed at once. Processed rows are deleted after 7 days.
+- **Buffering:** chat messages wait in `inbound_messages` until a thread is quiet for 10 minutes or has 30 messages, then the worker extracts the batch in one call. Email is processed at once. Processed rows are deleted after 7 days. Messages that fail are tried again after 30 seconds, 2 minutes, 10 minutes, 1 hour, 6 hours, then daily, and are never dropped; new messages don't wait for them.
 - **Identity matching:** one person can show up as an email, a Telegram id and a meeting name; `identities` links them to one `people` row. In chats and email only a handle identifies someone, never a typed name; meeting names still match. Linking takes a Telegram id over from a contact who wrote before linking.
 
 ---
@@ -377,7 +378,6 @@ Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 
 | Surface | What it does | Status |
 |---|---|---|
-| CLI | `pnpm cli ingest <file> --workspace <id>`, `pnpm cli ask "<q>" --workspace <id>`, as the user in `EARA_TOKEN` | Built |
 | Web app (onboarding) | Sign-up, hire the assistant, the company interview, the invite link, connect Telegram, a home page | Built |
 | Web app (daily use) | Ask box with receipts, decision timeline, edit or delete memory, workspace and seat settings | Later |
 | Telegram | Private questions, owner onboarding and daily briefings. Group chats only collect messages. | Built |
@@ -512,7 +512,7 @@ Engineering milestones toward Phase 1:
 ### 15.1 Milestone 1 acceptance checklist
 
 - [ ] `docker compose up -d && pnpm install && pnpm db:migrate && pnpm db:seed` works on a clean machine
-- [ ] Ingest all six Fernway meetings through the CLI with no errors; re-ingesting is a no-op
+- [ ] Ingest all six Fernway meetings through the API with no errors; re-ingesting is a no-op
 - [ ] `/records/:id/history` for the launch date shows Dec 15 → Jan 20 with both sources
 - [ ] M5's Malik line creates a `contradicts` edge, not a new version
 - [ ] Omar's contract commitment is `done` with a `fulfills` edge
