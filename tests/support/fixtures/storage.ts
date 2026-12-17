@@ -40,6 +40,9 @@ export async function removeSystemFixtures(): Promise<void> {
 export async function seedSystemFixtures(): Promise<void> {
   await removeSystemFixtures();
   await withAdmin(async (client) => {
+    // Every test inserts the same few vectors. The index is approximate, and loses its
+    // way among hundreds of deleted copies of them.
+    await client.query('VACUUM records, episodes, entities');
     await client.query('BEGIN');
     await client.query(
       `INSERT INTO users (id, email) VALUES ($1, 'sys-sara@example.test'), ($2, 'sys-other@example.test')`,

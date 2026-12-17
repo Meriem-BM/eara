@@ -169,7 +169,8 @@ describe('reads for the agent', () => {
 
     const counts = await createMemoryReader(h.readDeps).recordCounts(sara, new Date('2026-12-31'));
     expect(counts).toEqual({ current: 201, openCommitments: 201, lateCommitments: 0 });
-  });
+    // Writing 201 records takes longer on CI than the default limit.
+  }, 30_000);
 
   it('briefingFacts gives the promises due, decisions replaced and open conflicts the asker can see', async () => {
     const h = await readHarness();

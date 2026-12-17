@@ -232,7 +232,7 @@ describe('list_meetings', () => {
           title: 'Pricing review',
           attendees: [
             { name: 'Omar Said', email: 'omar@fernway.test' },
-            { name: null, email: 'nova@fernway-mail.test' },
+            { name: null, email: 'nova@agent-tools.test' },
             // The asker's own line, as Google lists it.
             { name: null, email: 'sara@gmail.test' },
           ],
@@ -248,7 +248,7 @@ describe('list_meetings', () => {
     await createPgAssistantStore(app).update(scope, {
       name: 'Nova',
       timezone: 'Europe/Paris',
-      emailAddress: 'nova@fernway-mail.test',
+      emailAddress: 'nova@agent-tools.test',
     });
     await accounts.save(scope, { email: 'sara@gmail.test', refreshToken: 'r-1' });
     const { ctx } = await contextFor(h, people.sara);
@@ -274,7 +274,7 @@ describe('list_meetings', () => {
     expect(output.receipts.map(({ type, text }) => [type, text])).toEqual([
       [
         'calendar',
-        '2026-12-08, 10:00 to 10:30: Pricing review, with Omar Said, nova@fernway-mail.test. The assistant is invited.',
+        '2026-12-08, 10:00 to 10:30: Pricing review, with Omar Said, nova@agent-tools.test. The assistant is invited.',
       ],
     ]);
     // The assistant's day in Paris: midnight to midnight, local time.
