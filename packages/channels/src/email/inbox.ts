@@ -1,9 +1,13 @@
 import type { Connection, ConnectionDirectory, InboundMessage } from '@eara/core';
 import { hashToken, tokenOf } from './address.ts';
-import { type EmailOptions, parseInboundEmail } from './parse.ts';
+import { forwardingOptions, parseInboundEmail } from './parse.ts';
 import { emailToInbound } from './to-inbound.ts';
 
-export interface EmailInboxDeps extends EmailOptions {
+export interface EmailInboxDeps {
+  /** Our inbound domain: addresses on it are ours, not people. */
+  ourDomain: string;
+  /** The name our mail server writes in Authentication-Results. */
+  authservId: string;
   connections: ConnectionDirectory;
   buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
 }
@@ -22,7 +26,7 @@ export function createEmailInbox(deps: EmailInboxDeps) {
       const connection =
         token === null ? null : await deps.connections.findConnection('email', hashToken(token));
       if (connection === null) return 'unknown';
-      const messages = emailToInbound(await parseInboundEmail(raw, deps));
+      const messages = emailToInbound(await parseInboundEmail(raw, forwardingOptions(deps)));
       let stored: 'buffered' | 'duplicate' = 'duplicate';
       for (const message of messages) {
         if ((await deps.buffer(connection, message)) === 'buffered') stored = 'buffered';

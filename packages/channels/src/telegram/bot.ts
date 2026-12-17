@@ -1,13 +1,20 @@
 import {
-  type Answer,
   type Clock,
   type Connection,
   type ConnectionDirectory,
   EaraError,
   type InboundMessage,
+  type InterviewState,
   type Scope,
+  type TelegramReplyJob,
 } from '@eara/core';
-import type { TelegramClient } from './client.ts';
+import {
+  answeredInterview,
+  currentQuestion,
+  INTERVIEW,
+  type InterviewView,
+  startInterview,
+} from '../interview/interview.ts';
 import { verifyLinkCode } from './link-code.ts';
 import { classifyUpdate, type TelegramChat, type TelegramEvent } from './route-update.ts';
 import type { TelegramUpdate } from './update.ts';
@@ -17,7 +24,6 @@ export interface TelegramBotDeps {
   botUsername: string;
   linkSecret: string;
   clock: Clock;
-  client: TelegramClient;
   connections: ConnectionDirectory;
   link(
     scope: Scope,
@@ -28,13 +34,20 @@ export interface TelegramBotDeps {
     },
   ): Promise<unknown>;
   buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
-  ask(scope: Scope, question: string): Promise<Answer>;
+  /** The onboarding interview's state, read and saved in the founder's scope. */
+  interview: {
+    load(scope: Scope): Promise<InterviewView>;
+    save(scope: Scope, state: InterviewState): Promise<void>;
+  };
 }
 
 export interface Handled {
   stored: 'buffered' | 'duplicate' | 'ignored';
-  /** A reply to send after Telegram got its 200; null when there is nothing to say. */
-  reply: (() => Promise<void>) | null;
+  /**
+   * What to send back, queued and sent after Telegram got its 200: fixed text, or a
+   * question for the agent. Null when there is nothing to say.
+   */
+  reply: TelegramReplyJob | null;
 }
 
 export const REPLIES = {
@@ -47,27 +60,30 @@ export const REPLIES = {
   notLinked: 'This chat is not linked to Eara yet. Open the link from Eara to connect it.',
   askPrivately: 'Ask me in a private chat, so the answer stays yours.',
   askHow: 'Ask like this: /ask when is the offsite?',
-  help: 'I remember what is said here and answer with /ask <question>. To connect, open the link from Eara.',
-  dontKnow: "I don't know: nothing I can see answers that.",
+  interviewPrivately: 'Let us do the interview in a private chat.',
+  help: 'I remember what is said here and answer with /ask <question>. Whoever hired me can introduce the company with /onboard. To connect, open the link from Eara.',
 } as const;
 
 /**
- * Stores now what must not be lost (Telegram retries until it gets a 200, so a
- * failure here is retried), and leaves anything slow, like replies, for later.
+ * Does now what must not be lost: stores the message, links a chat, moves the
+ * interview on (Telegram retries until it gets a 200, so a failure here is retried).
+ * Anything slow, like answering, is handed back as a reply to queue.
  */
 export function createTelegramBot(deps: TelegramBotDeps) {
-  const reply = (chat: TelegramChat, text: string) => () => deps.client.sendMessage(chat.id, text);
+  const reply = (chat: TelegramChat, text: string): TelegramReplyJob => ({ chatId: chat.id, text });
 
-  async function command(event: Extract<TelegramEvent, { kind: 'command' }>): Promise<void> {
+  async function command(
+    event: Extract<TelegramEvent, { kind: 'command' }>,
+  ): Promise<TelegramReplyJob> {
     const { chat } = event;
     if (event.name === 'help' || (event.name === 'start' && event.arg === '')) {
-      return reply(chat, REPLIES.help)();
+      return reply(chat, REPLIES.help);
     }
     if (event.name === 'start' || event.name === 'link') {
       const subject = verifyLinkCode(event.arg, deps.linkSecret, deps.clock.now());
-      if (subject === null) return reply(chat, REPLIES.badCode)();
+      if (subject === null) return reply(chat, REPLIES.badCode);
       const handle = event.from.handles[0];
-      if (handle === undefined) return reply(chat, REPLIES.badCode)();
+      if (handle === undefined) return reply(chat, REPLIES.badCode);
       try {
         await deps.link(subject, {
           channel: 'telegram',
@@ -77,33 +93,84 @@ export function createTelegramBot(deps: TelegramBotDeps) {
       } catch (error) {
         // Only the expected refusal gets an answer; anything else is a real failure.
         if (error instanceof EaraError && error.code === 'conflict') {
-          return reply(chat, REPLIES.takenAccount)();
+          return reply(chat, REPLIES.takenAccount);
         }
         throw error;
       }
-      return reply(chat, chat.private ? REPLIES.linkedPrivate : REPLIES.linkedGroup)();
+      return reply(chat, chat.private ? REPLIES.linkedPrivate : REPLIES.linkedGroup);
     }
+    if (event.name === 'onboard' || event.name === 'stop') return interviewCommand(event);
     // ask. Only in a 1:1 chat: an answer draws on all the asker may see, and in a
     // group everyone would read it.
-    if (!chat.private) return reply(chat, REPLIES.askPrivately)();
-    if (event.arg === '') return reply(chat, REPLIES.askHow)();
+    if (!chat.private) return reply(chat, REPLIES.askPrivately);
+    if (event.arg === '') return reply(chat, REPLIES.askHow);
     const connection = await deps.connections.findConnection('telegram', chat.id);
-    if (connection === null) return reply(chat, REPLIES.notLinked)();
-    const answer = await deps.ask(
-      { workspaceId: connection.workspaceId, personId: connection.ownerId },
-      event.arg,
-    );
-    return reply(chat, formatAnswer(answer))();
+    if (connection === null) return reply(chat, REPLIES.notLinked);
+    return {
+      chatId: chat.id,
+      ask: { scope: ownerScope(connection), text: event.arg, command: true },
+    };
+  }
+
+  /** /onboard starts or resumes the interview; /stop pauses it. The founder's 1:1 chat only. */
+  async function interviewCommand(
+    event: Extract<TelegramEvent, { kind: 'command' }>,
+  ): Promise<TelegramReplyJob> {
+    const { chat } = event;
+    if (!chat.private) return reply(chat, REPLIES.interviewPrivately);
+    const connection = await deps.connections.findConnection('telegram', chat.id);
+    if (connection === null) return reply(chat, REPLIES.notLinked);
+    const scope = ownerScope(connection);
+    const view = await deps.interview.load(scope);
+    if (event.name === 'stop') {
+      if (!view.state.active) return reply(chat, INTERVIEW.notRunning);
+      await deps.interview.save(scope, { ...view.state, active: false });
+      return reply(chat, INTERVIEW.paused);
+    }
+    const move = startInterview(view);
+    if (move.kind !== 'refuse') await deps.interview.save(scope, move.next);
+    return reply(chat, move.text);
+  }
+
+  /**
+   * While the founder is being interviewed, a message is their answer: company
+   * knowledge, stored with the question it answers, and the next question follows.
+   * The agent never sees it.
+   */
+  async function interviewAnswer(
+    connection: Connection,
+    event: Extract<TelegramEvent, { kind: 'message' }>,
+    view: InterviewView,
+    question: string,
+  ): Promise<Handled> {
+    const stored = await deps.buffer(connection, {
+      channel: 'telegram',
+      threadExternalId: `interview:${connection.workspaceId}`,
+      title: 'Company interview',
+      audience: [event.from],
+      sharedWithCompany: true,
+      message: { ...event.message, text: `Q: ${question}\nA: ${event.message.text}` },
+    });
+    // A redelivered answer was already counted.
+    if (stored !== 'buffered') return { stored, reply: null };
+    const move = answeredInterview(view.state);
+    await deps.interview.save(ownerScope(connection), move.next);
+    return { stored, reply: reply(event.chat, move.text) };
   }
 
   return {
     handle: async (update: TelegramUpdate): Promise<Handled> => {
       const event = classifyUpdate(update, deps.botUsername);
       if (event.kind === 'ignore') return { stored: 'ignored', reply: null };
-      if (event.kind === 'command') return { stored: 'ignored', reply: () => command(event) };
+      if (event.kind === 'command') return { stored: 'ignored', reply: await command(event) };
 
       const connection = await deps.connections.findConnection('telegram', event.chat.id);
       if (connection === null) return { stored: 'ignored', reply: null };
+      if (event.chat.private) {
+        const view = await deps.interview.load(ownerScope(connection));
+        const question = view.state.active && view.canEdit ? currentQuestion(view.state) : null;
+        if (question !== null) return interviewAnswer(connection, event, view, question);
+      }
       const stored = await deps.buffer(connection, {
         channel: 'telegram',
         threadExternalId: event.threadExternalId,
@@ -113,22 +180,22 @@ export function createTelegramBot(deps: TelegramBotDeps) {
         ...(event.chat.private ? {} : { keepEarlierAudience: true }),
         message: event.message,
       });
-      return { stored, reply: null };
+      // A 1:1 chat is a conversation with Eara: a new message may be a question.
+      // A redelivered one was already answered.
+      if (!event.chat.private || stored !== 'buffered') return { stored, reply: null };
+      return {
+        stored,
+        reply: {
+          chatId: event.chat.id,
+          ask: { scope: ownerScope(connection), text: event.message.text, command: false },
+        },
+      };
     },
   };
 }
 
-/** The answer, then each source on its own line: where and when it was said. */
-export function formatAnswer(answer: Answer): string {
-  if (answer.abstained) return REPLIES.dontKnow;
-  const sources = answer.citations.map((citation, index) => {
-    const { threadTitle, occurredAt, speaker } = citation.source;
-    const where = [threadTitle ?? 'Untitled', occurredAt.toISOString().slice(0, 10), speaker]
-      .filter((part) => part !== null)
-      .join(', ');
-    return `${index + 1}. ${where}: "${citation.quote}"`;
-  });
-  return sources.length === 0
-    ? answer.answer
-    : `${answer.answer}\n\nSources:\n${sources.join('\n')}`;
-}
+/** A linked chat speaks for the member who linked it. */
+const ownerScope = (connection: Connection): Scope => ({
+  workspaceId: connection.workspaceId,
+  personId: connection.ownerId,
+});

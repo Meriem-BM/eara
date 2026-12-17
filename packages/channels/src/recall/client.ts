@@ -7,6 +7,8 @@ import { RecallTranscript } from './transcript.ts';
 
 export interface RecallClient {
   createBot(input: NewBot): Promise<{ botId: string }>;
+  /** Takes back a scheduled bot; one already gone is fine. */
+  deleteBot(botId: string): Promise<void>;
   leave(botId: string): Promise<void>;
   sendChat(botId: string, message: string): Promise<void>;
   /** The final transcript, once Recall has made it (after bot.done). */
@@ -22,6 +24,8 @@ export interface NewBot {
   realtimeUrl: string;
   /** Returned on every webhook about this bot. */
   metadata: Record<string, string>;
+  /** Schedule it to join then, rather than now. */
+  joinAt?: Date;
 }
 
 export interface RecallClientOptions {
@@ -68,11 +72,24 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
   const base = `https://${options.region}.recall.ai/api/v1`;
   const sleep = options.sleep ?? wait;
 
-  async function call(path: string, init: { method: string; body?: unknown }): Promise<unknown> {
+  async function call(
+    path: string,
+    init: { method: string; body?: unknown; notFoundIsDone?: boolean; creates?: boolean },
+  ): Promise<unknown> {
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
       if (attempt > 0) await sleep(BACKOFF_MS * 2 ** (attempt - 1));
       const response = await send(`${base}${path}`, init);
       if (response?.ok) return response.json().catch(() => null);
+      if (response?.status === 404 && init.notFoundIsDone === true) return null;
+      if (init.creates === true) {
+        // Asking again after no answer, or a server error, could make a second bot:
+        // only a rate limit (nothing was made) is retried; a refusal is final.
+        if (response !== null && response.status !== 429 && response.status < 500) {
+          throw new EaraError('invalid_input', 'Recall refused the bot');
+        }
+        if (response?.status !== 429) break;
+        continue;
+      }
       // A refused request (bad meeting link, unknown bot) fails the same way every time.
       if (response !== null && response.status !== 429 && response.status < 500) break;
     }
@@ -109,9 +126,11 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
         Bot,
         await call('/bot/', {
           method: 'POST',
+          creates: true,
           body: {
             meeting_url: bot.meetingUrl,
             bot_name: bot.botName,
+            ...(bot.joinAt === undefined ? {} : { join_at: bot.joinAt.toISOString() }),
             metadata: bot.metadata,
             // The page runs voice detection and audio playback; the 2-core default stutters.
             variant: {
@@ -140,6 +159,9 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
       );
       return { botId: created.id };
     },
+    deleteBot: async (botId) => {
+      await call(`/bot/${encodeURIComponent(botId)}/`, { method: 'DELETE', notFoundIsDone: true });
+    },
     leave: async (botId) => {
       await call(`/bot/${encodeURIComponent(botId)}/leave_call/`, { method: 'POST' });
     },
@@ -151,14 +173,21 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
     },
     transcript: async (botId) => {
       const bot = parse(Bot, await call(`/bot/${encodeURIComponent(botId)}/`, { method: 'GET' }));
-      const url = bot.recordings?.[0]?.media_shortcuts?.transcript?.data.download_url;
-      if (url === undefined)
-        throw new EaraError('channel_unavailable', 'Recall has no transcript yet');
-      const response = await send(url, { method: 'GET' });
-      if (response === null || !response.ok) {
-        throw new EaraError('channel_unavailable', 'Recall transcript download failed');
-      }
-      return parse(RecallTranscript, await response.json().catch(() => null));
+      return download(bot.recordings?.[0]?.media_shortcuts?.transcript?.data.download_url);
     },
   };
+
+  async function download(url: string | undefined): Promise<RecallTranscript> {
+    if (url === undefined)
+      throw new EaraError('channel_unavailable', 'Recall has no transcript yet');
+    // A signed storage link: it carries its own signature, and storage refuses a
+    // request that also sends Recall's API key.
+    const response = await options
+      .fetch(url, { method: 'GET', signal: AbortSignal.timeout(options.timeoutMs ?? 15_000) })
+      .catch(() => null);
+    if (response === null || !response.ok) {
+      throw new EaraError('channel_unavailable', 'Recall transcript download failed');
+    }
+    return parse(RecallTranscript, await response.json().catch(() => null));
+  }
 }

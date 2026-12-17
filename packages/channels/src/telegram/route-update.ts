@@ -1,7 +1,7 @@
 import type { ConversationMessage, ConversationParticipant } from '@eara/core';
 import type { TelegramUpdate, TelegramUser } from './update.ts';
 
-export const COMMANDS = ['start', 'link', 'help', 'ask'] as const;
+export const COMMANDS = ['start', 'link', 'help', 'ask', 'onboard', 'stop'] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
 export interface TelegramChat {

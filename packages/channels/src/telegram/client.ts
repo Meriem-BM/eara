@@ -16,6 +16,8 @@ export interface TelegramClientOptions {
 }
 
 const MAX_RETRIES = 2;
+/** Telegram refuses a longer message. */
+const MAX_LENGTH = 4096;
 const BACKOFF_MS = 500;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -23,18 +25,48 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 export function createTelegramClient(options: TelegramClientOptions): TelegramClient {
   const sleep = options.sleep ?? wait;
   const url = `https://api.telegram.org/bot${options.token}/sendMessage`;
+  const sendPart = async (chatId: string, text: string) => {
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+      if (attempt > 0) await sleep(BACKOFF_MS * 2 ** (attempt - 1));
+      const status = await post(options, url, JSON.stringify({ chat_id: chatId, text }));
+      if (status !== null && status < 300) return;
+      // A refused request (bad chat, bot blocked) fails the same way every time.
+      if (status !== null && status !== 429 && status < 500) break;
+    }
+    throw new EaraError('channel_unavailable', 'Telegram did not accept the message');
+  };
   return {
     sendMessage: async (chatId, text) => {
-      for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-        if (attempt > 0) await sleep(BACKOFF_MS * 2 ** (attempt - 1));
-        const status = await post(options, url, JSON.stringify({ chat_id: chatId, text }));
-        if (status !== null && status < 300) return;
-        // A refused request (bad chat, bot blocked) fails the same way every time.
-        if (status !== null && status !== 429 && status < 500) break;
+      for (const part of parts(text)) {
+        await sendPart(chatId, part);
       }
-      throw new EaraError('channel_unavailable', 'Telegram did not accept the message');
     },
   };
+}
+
+/** The text in messages Telegram takes: split at line breaks, a too-long line cut. */
+function parts(text: string): string[] {
+  const lines = text
+    .split('\n')
+    .flatMap((line) =>
+      line.length <= MAX_LENGTH
+        ? [line]
+        : Array.from({ length: Math.ceil(line.length / MAX_LENGTH) }, (_, index) =>
+            line.slice(index * MAX_LENGTH, (index + 1) * MAX_LENGTH),
+          ),
+    );
+  const result: string[] = [];
+  let current: string | null = null;
+  for (const line of lines) {
+    if (current !== null && current.length + 1 + line.length <= MAX_LENGTH) {
+      current = `${current}\n${line}`;
+    } else {
+      if (current !== null) result.push(current);
+      current = line;
+    }
+  }
+  if (current !== null) result.push(current);
+  return result;
 }
 
 /** The response status, or null when the request didn't complete (network, timeout). */
