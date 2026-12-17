@@ -7,6 +7,7 @@
 
 const CORE = '^packages/core/';
 const MEMORY = '^packages/memory/';
+const AGENT = '^packages/agent/';
 const STORAGE = '^packages/storage/';
 const LLM = '^packages/llm/';
 const CHANNELS = '^packages/channels/';
@@ -31,7 +32,7 @@ module.exports = {
       name: 'core-imports-nothing-internal',
       severity: 'error',
       from: { path: CORE },
-      to: { path: [MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
     },
     {
       name: 'core-only-zod',
@@ -53,7 +54,7 @@ module.exports = {
       name: 'memory-only-core',
       severity: 'error',
       from: { path: MEMORY },
-      to: { path: [STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [AGENT, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
     },
     {
       name: 'memory-no-vendor',
@@ -63,12 +64,29 @@ module.exports = {
       to: { path: NPM },
     },
 
+    // ---- agent: core and memory, nothing that does I/O ------------------------
+    {
+      name: 'agent-only-core-memory',
+      comment:
+        'The loop reaches models, stores and channels only through ports, wired in a composition root.',
+      severity: 'error',
+      from: { path: AGENT },
+      to: { path: [STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/', '^scripts/'] },
+    },
+    {
+      name: 'agent-only-zod',
+      comment: 'No vendor SDKs in the agent: zod and nothing else from npm.',
+      severity: 'error',
+      from: { path: AGENT },
+      to: npmExcept('zod'),
+    },
+
     // ---- storage: core, kysely, pg -----------------------------------------
     {
       name: 'storage-no-memory-llm-apps',
       severity: 'error',
       from: { path: STORAGE },
-      to: { path: [MEMORY, LLM, CHANNELS, APPS] },
+      to: { path: [AGENT, MEMORY, LLM, CHANNELS, APPS] },
     },
     {
       name: 'storage-only-kysely-pg',
@@ -82,7 +100,7 @@ module.exports = {
       name: 'llm-no-memory-storage-apps',
       severity: 'error',
       from: { path: LLM },
-      to: { path: [MEMORY, STORAGE, CHANNELS, APPS] },
+      to: { path: [AGENT, MEMORY, STORAGE, CHANNELS, APPS] },
     },
     {
       name: 'llm-no-db-drivers',
@@ -98,13 +116,13 @@ module.exports = {
       comment: 'Channel adapters turn a source into core types; memory, storage and llm stay out.',
       severity: 'error',
       from: { path: CHANNELS },
-      to: { path: [MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
+      to: { path: [AGENT, MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/', '^scripts/'] },
     },
     {
       name: 'channels-only-parsers',
       severity: 'error',
       from: { path: CHANNELS },
-      to: npmExcept('zod', 'mailparser'),
+      to: npmExcept('zod', 'mailparser', 'ical.js'),
     },
 
     // ---- apps: not each other ----------------------------------------------
@@ -113,6 +131,16 @@ module.exports = {
       severity: 'error',
       from: { path: '^apps/([^/]+)/' },
       to: { path: '^apps/', pathNot: '^apps/$1/' },
+    },
+
+    // ---- the web app: a client of the API ---------------------------------
+    {
+      name: 'web-only-core',
+      comment:
+        'apps/web holds no rules and never touches the database: it calls the API, and shares only its types (@eara/core).',
+      severity: 'error',
+      from: { path: '^apps/web/' },
+      to: { path: '^packages/', pathNot: CORE },
     },
 
     // ---- public APIs only --------------------------------------------------
@@ -204,8 +232,8 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: NPM },
-    // Only dist is excluded: excluding node_modules would hide npm deps from the rules.
-    exclude: { path: '(^|/)dist/' },
+    // Build output only: excluding node_modules would hide npm deps from the rules.
+    exclude: { path: ['(^|/)dist/', '(^|/)\\.next/', 'next-env\\.d\\.ts$'] },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
     // tests/tsconfig.json extends the base config and adds the aliases tests use.

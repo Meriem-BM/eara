@@ -50,7 +50,7 @@
   },
   "overrides": [
     {
-      "includes": ["packages/core/**", "packages/memory/**"],
+      "includes": ["packages/core/**", "packages/memory/**", "packages/agent/**"],
       "linter": {
         "rules": {
           "style": {
@@ -70,10 +70,25 @@
       }
     },
     {
+      "includes": ["apps/web/app/**", "apps/web/proxy.ts", "apps/web/postcss.config.mjs"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/storage/src/generated/**"],
       "linter": {
         "enabled": false
       }
     }
-  ]
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }
