@@ -22,12 +22,18 @@ pnpm dev                 # API on :8787
 
 Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 
+Or run the API, worker and web app in Docker too: `docker compose --profile app up --build`
+(migrations run first; the web app on :3000, the API on :8787; `WEB_PORT` / `API_PORT` in
+`.env` move them). They read the same `.env`; the database address is rewritten for Compose.
+Plain `docker compose up -d` still starts only Postgres, which the tests use.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Run the API in watch mode |
-| `pnpm worker` | Run the worker: turns buffered chat and email into memory |
+| `pnpm web` | Run the web app (sign-up and onboarding) on :3000; needs the API running |
+| `pnpm worker` | Run the worker: turns buffered chat and email into memory, runs queued work (replies, email, meetings, briefings) |
 | `pnpm build` | Build every package (Turborepo) |
 | `pnpm test` | Unit + integration tests (Vitest; integration needs Docker) |
 | `pnpm test:unit` | Unit tests only, no DB |
@@ -52,7 +58,8 @@ Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 ```
 eara/
 ├── apps/
-│   ├── worker/              Polls the channel buffer and drains ready threads into memory
+│   ├── web/                 Next.js: sign-up, onboarding, home. Calls the API with the Clerk token; imports only @eara/core
+│   ├── worker/              Drains ready threads into memory; runs the jobs webhooks queue, with retries
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
 │           ├── routes/      One file per route group. Validate in, call memory, map out.
@@ -124,8 +131,9 @@ apps/*  ──►  memory  ──►  core  ◄──  storage
 | `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
 | `llm` | `core`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
-| `channels` | `core`, `zod`, `mailparser` | `memory`, `storage`, `llm`, apps |
+| `channels` | `core`, `zod`, `mailparser`, `ical.js` | `memory`, `storage`, `llm`, apps |
 | `apps/*` | everything | other apps |
+| `apps/web` | `core` (types and schemas) | every other package: it only calls the API |
 
 - A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
 - Callers use memory only through `MemoryWriter` and `MemoryReader` (`createMemoryWriter(deps)` / `createMemoryReader(deps)`), built once in a composition root (`apps/api/src/main.ts`, `evals/src/wiring.ts`). Routes, evals and agent tools depend on those interfaces, never on the adapters behind them. The reader never holds the system store.
@@ -289,5 +297,15 @@ Run this on every change, whether you or an AI wrote it.
 | `MODEL_EXTRACT`, `MODEL_RESOLVE`, `MODEL_PLAN`, `MODEL_ANSWER`, `MODEL_EMBED` | llm | Model names from config |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | api | The identity provider: its public keys URL, and the issuer and audience its tokens must name |
 | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | scripts (auth:setup, auth:token) | Clerk development instance keys (`sk_test_`); the API itself never needs them |
+| `RESEND_WEBHOOK_SECRET` | api | Signing secret (`whsec_`) of Resend's `email.received` webhook |
+| `RESEND_API_KEY` | worker | Reads and answers the assistant's email (`re_`); its domain must be verified for sending |
+| `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | api | The bot's webhook |
+| `TELEGRAM_BOT_TOKEN` | worker | Sends Telegram replies and the daily briefings |
+| `RECALL_API_KEY`, `RECALL_REGION` | api, worker | The API sends meeting bots; the worker fetches finished transcripts |
+| `EARA_API_URL`, `NEXT_PUBLIC_APP_URL`, `CLERK_JWT_TEMPLATE` | web | Where the API is, the app's own address (for invite links), and the Clerk JWT template (`eara`) |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | web | Clerk's publishable key (`pk_test_`); the web also reads `CLERK_SECRET_KEY` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `CALENDAR_TOKEN_KEY` | api, worker | Members' Google Calendars: the OAuth client (type Web), its redirect (the web app's `/calendar/google/callback`), and the key that seals refresh tokens (32 bytes, base64). All four or none |
+| `VOICE_PAGE_URL`, `VOICE_REALTIME_URL`, `VOICE_SESSION_SECRET` | worker | Also read by the worker: it books bots for meeting invitations |
+| `ASK_ENGINE` | api, worker | `pipeline` or `agent`: who answers questions |
 | `EARA_TOKEN` | scripts (CLI) | A sign-in token from the provider; never committed |
 | `NODE_ENV` | api | |
