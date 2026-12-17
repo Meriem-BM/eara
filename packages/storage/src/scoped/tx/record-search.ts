@@ -15,6 +15,7 @@ type SearchMethods = Pick<
   | 'findRecordsByPeople'
   | 'findRecordsByThreadTitles'
   | 'listRecords'
+  | 'countRecords'
 >;
 
 export type RecordsExpression = ExpressionBuilder<DB & { r: Records }, 'r'>;
@@ -198,6 +199,22 @@ export function recordSearchMethods(trx: Tx, workspaceId: string): SearchMethods
         .limit(limit)
         .execute();
       return rows.map(toRecord);
+    },
+
+    countRecords: async (today) => {
+      const day = today.toISOString().slice(0, 10);
+      // Lateness comes from the due day: nothing rewrites a promise's state when it passes.
+      const open = sql<boolean>`c.kind = 'commitment' and c.commitment_state in ('open', 'overdue')`;
+      return trx
+        .selectFrom(currentRecordsFor(trx, workspaceId, null).as('c'))
+        .select([
+          sql<number>`count(*)::int`.as('current'),
+          sql<number>`(count(*) filter (where ${open}))::int`.as('openCommitments'),
+          sql<number>`(count(*) filter (where ${open} and c.attrs->>'dueDate' < ${day}))::int`.as(
+            'lateCommitments',
+          ),
+        ])
+        .executeTakeFirstOrThrow();
     },
   };
 }

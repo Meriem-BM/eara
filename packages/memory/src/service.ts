@@ -16,6 +16,7 @@ import type {
   QueryPlan,
   ReadyThread,
   Receipt,
+  RecordCounts,
   RecordHistory,
   RecordView,
   Scope,
@@ -36,7 +37,12 @@ import { find } from './retrieval/find.ts';
 import { meetingContext } from './retrieval/meeting-context.ts';
 import { projectState } from './retrieval/project-state.ts';
 import { cite, searchReceipts } from './retrieval/receipts.ts';
-import { listRecords, type RecordListFilter, recordHistory } from './retrieval/records.ts';
+import {
+  listRecords,
+  type RecordListFilter,
+  recordCounts,
+  recordHistory,
+} from './retrieval/records.ts';
 
 /** Remembering and forgetting conversations. */
 export interface MemoryWriter {
@@ -60,6 +66,8 @@ export interface MemoryReader {
   /** What ask would answer from, without writing the answer: for live voice. */
   find(scope: Scope, input: AskInput): Promise<Findings>;
   listRecords(scope: Scope, filter: RecordListFilter): Promise<RecordView[]>;
+  /** Counts of what the asker can see; a promise is late when due before `today`. */
+  recordCounts(scope: Scope, today: Date): Promise<RecordCounts>;
   recordHistory(scope: Scope, recordId: string): Promise<RecordHistory>;
   /** What a live meeting keeps at hand, read once when the bot joins (use a room scope). */
   meetingContext(scope: Scope, input: MeetingContextInput): Promise<MeetingContext>;
@@ -96,6 +104,7 @@ export function createMemoryReader(deps: ReadDeps): MemoryReader {
     ask: (scope, input, surface) => ask(deps, scope, input, surface),
     find: (scope, input) => find(deps, scope, input),
     listRecords: (scope, filter) => listRecords(deps, scope, filter),
+    recordCounts: (scope, today) => recordCounts(deps, scope, today),
     recordHistory: (scope, recordId) => recordHistory(deps, scope, recordId),
     meetingContext: (scope, input) => meetingContext(deps, scope, input),
     matchParticipants: (scope, participants) =>

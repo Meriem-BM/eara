@@ -3,6 +3,7 @@ import {
   EaraError,
   type MemoryRecord,
   type PeopleRef,
+  type RecordCounts,
   type RecordHistory,
   type RecordKind,
   type RecordView,
@@ -38,6 +39,11 @@ export function listRecords(
     const current = filter.includeHistory ? await currentIds(tx, records) : null;
     return records.map((record) => toView(record, current?.has(record.id) ?? true));
   });
+}
+
+/** How much the asker can see, and what's still promised; `today` is their calendar day. */
+export function recordCounts(deps: Deps, scope: Scope, today: Date): Promise<RecordCounts> {
+  return deps.scopedStore.withScope(scope, (tx) => tx.countRecords(today));
 }
 
 /** The visible versions of a record's chain, oldest first. Invisible = not_found, like threads. */

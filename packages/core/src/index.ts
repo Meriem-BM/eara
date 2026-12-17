@@ -59,7 +59,13 @@ export {
   WorkspaceCreated,
 } from './contracts/onboarding.ts';
 export { Receipt } from './contracts/receipt.ts';
-export { ProjectState, RecordHistory, RecordView, SourceView } from './contracts/records.ts';
+export {
+  ProjectState,
+  RecordCounts,
+  RecordHistory,
+  RecordView,
+  SourceView,
+} from './contracts/records.ts';
 export { Members, MemberView, MyChannels } from './contracts/team.ts';
 // ---- domain --------------------------------------------------------------
 export {

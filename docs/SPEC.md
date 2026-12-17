@@ -327,6 +327,7 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 | POST | `/ingest/transcript` | transcript JSON (§6.1) | `IngestResult` | Built |
 | POST | `/ask` | `{ question, asOf? }` | `Answer` | Built |
 | GET | `/records` | `?kind=&entity=&includeHistory=` | visible records | Built |
+| GET | `/records/counts` | `?today=YYYY-MM-DD` | `{ current, openCommitments, lateCommitments }`, of what the asker can see | Built |
 | GET | `/records/:id/history` | | the chain, oldest → newest, with sources | Built |
 | DELETE | `/threads/:id` | | `{ retracted, kept }` | Built |
 | POST | `/channels/email/inbound` | raw email; `x-inbound-secret`, `x-envelope-to` | `{ ok }` (also for unknown addresses) | Built |

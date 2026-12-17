@@ -124,4 +124,50 @@ describe('reads for the agent', () => {
     ]);
     expect(state.contradictions).toEqual([]);
   });
+
+  it('recordCounts counts what each person can see, and a promise as late once its day has passed', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    await promisesMade(h);
+    const reader = createMemoryReader(h.readDeps);
+    const on = (day: string) => new Date(`${day}T00:00:00Z`);
+
+    const promises = { openCommitments: 2, lateCommitments: 0 };
+    expect(await reader.recordCounts(sara, on('2026-12-18'))).toEqual({ current: 3, ...promises });
+    expect(await reader.recordCounts(sara, on('2026-12-19'))).toEqual({
+      current: 3,
+      ...promises,
+      lateCommitments: 1,
+    });
+    // Lina wasn't there when the promises were made: only the launch date she was told.
+    expect(await reader.recordCounts(lina, on('2026-12-31'))).toEqual({
+      current: 1,
+      openCommitments: 0,
+      lateCommitments: 0,
+    });
+  });
+
+  it('recordCounts goes past what one list returns', async () => {
+    const h = await readHarness();
+    const quote = 'I will call every customer.';
+    h.extracts(
+      ...Array.from({ length: 201 }, (_, i) =>
+        said({
+          kind: 'commitment',
+          quote,
+          content: `Sara will call customer ${i}.`,
+          speaker: 'Sara Lindqvist',
+          heldBy: 'Sara Lindqvist',
+        }),
+      ),
+    );
+    await ingestTranscript(
+      h.deps,
+      sara,
+      meeting('calls', [SARA], [['Sara Lindqvist', quote]], '2026-12-10T13:00:00Z'),
+    );
+
+    const counts = await createMemoryReader(h.readDeps).recordCounts(sara, new Date('2026-12-31'));
+    expect(counts).toEqual({ current: 201, openCommitments: 201, lateCommitments: 0 });
+  });
 });

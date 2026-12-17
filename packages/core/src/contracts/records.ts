@@ -37,6 +37,17 @@ export const RecordHistory = z.object({
 });
 export type RecordHistory = z.infer<typeof RecordHistory>;
 
+/** GET /records/counts: how much the asker can see, as numbers only. */
+export const RecordCounts = z.object({
+  /** Current records of every kind. */
+  current: z.number().int().nonnegative(),
+  /** Promises still to do, late ones included. */
+  openCommitments: z.number().int().nonnegative(),
+  /** Open promises whose due day has passed. */
+  lateCommitments: z.number().int().nonnegative(),
+});
+export type RecordCounts = z.infer<typeof RecordCounts>;
+
 /** A project as it stands for the asker: what's current, what's promised, what conflicts. */
 export const ProjectState = z.object({
   project: z.string(),

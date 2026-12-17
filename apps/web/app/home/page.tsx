@@ -6,7 +6,7 @@ import { BrandLogo, Connected, Group, Row, rowButton } from '../../components/da
 import { api } from '../../lib/api.ts';
 import { calendarStatus } from '../../lib/calendar.ts';
 import { requireMembership } from '../../lib/membership.ts';
-import { memorySummary } from '../../lib/memory.ts';
+import { memoryCounts } from '../../lib/memory.ts';
 
 const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
@@ -22,13 +22,14 @@ function greeting(timezone: string, now = new Date()) {
 
 export default async function Overview() {
   const { workspaceId, role } = await requireMembership();
+  const hired = api(AssistantView, '/assistant', { workspaceId });
   const [assistant, interview, members, mine, calendar, memory] = await Promise.all([
-    api(AssistantView, '/assistant', { workspaceId }),
+    hired,
     api(InterviewStatus, '/interview', { workspaceId }),
     api(Members, '/members', { workspaceId }),
     api(MyChannels, '/me/channels', { workspaceId }),
     calendarStatus(workspaceId),
-    memorySummary(workspaceId),
+    hired.then(({ timezone }) => memoryCounts(workspaceId, timezone)),
   ]);
   const you = members.find((member) => member.you);
   const firstName = you?.name.split(' ')[0] ?? '';
@@ -75,9 +76,9 @@ export default async function Overview() {
           icon={<JobIcon job="memory" />}
           title="Memory"
           detail={
-            memory.kept === 0
+            memory.current === 0
               ? 'Nothing yet. It starts with your first meeting or chat.'
-              : `${memory.kept} ${memory.kept === 1 ? 'thing' : 'things'} remembered, each with its source`
+              : `${memory.current} ${memory.current === 1 ? 'thing' : 'things'} remembered, each with its source`
           }
         >
           <span className="text-[13px] text-faint">Always on</span>
@@ -100,13 +101,16 @@ export default async function Overview() {
           title="Follow-ups"
           detail="Tracks who promised what, and when it’s due"
         >
-          {memory.open === 0 ? (
+          {memory.openCommitments === 0 ? (
             <span className="text-[13px] text-faint">Nothing open</span>
           ) : (
             <span className="text-[13px] text-muted">
-              {memory.open} open
-              {memory.late > 0 && (
-                <span className="font-semibold text-rose-ink"> · {memory.late} late</span>
+              {memory.openCommitments} open
+              {memory.lateCommitments > 0 && (
+                <span className="font-semibold text-rose-ink">
+                  {' '}
+                  · {memory.lateCommitments} late
+                </span>
               )}
             </span>
           )}

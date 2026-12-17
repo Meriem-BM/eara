@@ -19,9 +19,12 @@ const RecordsQuery = z.object({
   includeHistory: z.enum(['true', 'false']).optional(),
 });
 
+/** The asker's calendar day: only they know their timezone. */
+const CountsQuery = z.object({ today: z.iso.date() });
+
 const RecordId = z.uuid();
 
-/** POST /ask, GET /records, GET /records/:id/history. Validate → call memory → map. */
+/** POST /ask, GET /records, GET /records/counts, GET /records/:id/history. Validate → call memory → map. */
 export function readRoutes(memory: MemoryReader, answering: Answering): Hono<ScopeEnv> {
   return new Hono<ScopeEnv>()
     .post('/ask', async (c) => {
@@ -49,6 +52,10 @@ export function readRoutes(memory: MemoryReader, answering: Answering): Hono<Sco
         includeHistory: query.includeHistory === 'true',
       });
       return c.json({ records });
+    })
+    .get('/records/counts', async (c) => {
+      const { today } = parseQuery(c, CountsQuery);
+      return c.json(await memory.recordCounts(c.get('scope'), new Date(today)));
     })
     .get('/records/:id/history', async (c) => {
       // A malformed id can't name any record: same answer as an unknown or hidden one.

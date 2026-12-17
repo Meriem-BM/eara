@@ -32,6 +32,7 @@ const reader: MemoryReader = {
   ask: unused,
   find: unused,
   listRecords: async () => [commitment],
+  recordCounts: unused,
   recordHistory: unused,
   meetingContext: unused,
   matchParticipants: unused,

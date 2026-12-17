@@ -1,3 +1,4 @@
+import type { RecordCounts } from '../../contracts/records.ts';
 import type { Person, Scope } from '../../domain/conversation/people.ts';
 import type { Episode, Thread } from '../../domain/conversation/threads.ts';
 import type { RecordEdge } from '../../domain/memory/edges.ts';
@@ -75,6 +76,9 @@ export interface ScopedTx {
 
   /** For GET /records: current records (or all visible versions), newest (valid_from) first. */
   listRecords(query: RecordListQuery): Promise<MemoryRecord[]>;
+
+  /** Every current record the asker can see, counted; a promise is late when due before `today`. */
+  countRecords(today: Date): Promise<RecordCounts>;
 
   /** Nearest visible, non-deleted episodes first; with `asOf`, none that happened after it. */
   searchEpisodesByVector(query: VectorQuery): Promise<ScoredEpisode[]>;
