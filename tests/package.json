@@ -6,6 +6,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@eara/agent": "workspace:*",
     "@eara/api": "workspace:*",
     "@eara/channels": "workspace:*",
     "@eara/core": "workspace:*",

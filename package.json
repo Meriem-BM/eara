@@ -10,6 +10,7 @@
     "dev": "turbo run dev --filter=@eara/api",
     "worker": "pnpm --filter @eara/worker dev",
     "voice": "pnpm --filter @eara/voice dev",
+    "web": "pnpm --filter @eara/web dev",
     "build": "turbo run build",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
@@ -23,6 +24,7 @@
     "db:seed": "pnpm --filter @eara/db run seed",
     "evals": "pnpm --filter @eara/evals run evals",
     "evals:leak": "pnpm --filter @eara/evals run leak-gate",
+    "evals:email-ask": "pnpm --filter @eara/evals run email-ask",
     "evals:review": "pnpm --filter @eara/evals run review",
     "evals:agreement": "pnpm --filter @eara/evals run agreement",
     "cli": "pnpm --filter @eara/scripts run cli",
@@ -54,6 +56,7 @@
         2,
         "always",
         [
+          "agent",
           "api",
           "core",
           "memory",

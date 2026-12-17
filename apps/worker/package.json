@@ -9,6 +9,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@eara/agent": "workspace:*",
+    "@eara/channels": "workspace:*",
     "@eara/core": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
