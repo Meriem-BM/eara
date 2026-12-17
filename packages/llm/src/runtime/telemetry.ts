@@ -24,6 +24,7 @@ export interface Telemetry {
   prices: PriceTable;
 }
 
+/** Logs the call and returns its cost, when the model's price is known. */
 export function recordCall(
   telemetry: Telemetry,
   call: {
@@ -34,7 +35,7 @@ export function recordCall(
     outputTokens: number;
     startedAt: number;
   },
-): void {
+): number | undefined {
   const cost = costUsd(telemetry.prices, call.model, {
     input: call.inputTokens,
     cachedInput: call.cachedInputTokens,
@@ -49,4 +50,5 @@ export function recordCall(
     latencyMs: Math.round(performance.now() - call.startedAt),
     ...(cost === undefined ? {} : { costUsd: cost }),
   });
+  return cost;
 }

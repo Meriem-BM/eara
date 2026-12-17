@@ -1,7 +1,9 @@
 import type {
   AddressChecker,
   Answerer,
+  ChatModel,
   ContradictionChecker,
+  EmailAskChecker,
   Embedder,
   Extractor,
   LiveTranscriber,
@@ -17,8 +19,10 @@ import { createModelRegistry } from './runtime/registry.ts';
 import { readSpeechEnv, type SpeechEnv } from './runtime/speech-config.ts';
 import { logModelCallToConsole, type ModelCallLogger } from './runtime/telemetry.ts';
 import { createAddressChecker } from './tasks/address/checker.ts';
+import { createChatModel } from './tasks/agent/chat-model.ts';
 import { createAnswerer } from './tasks/answer/answerer.ts';
-import { createContradictionChecker } from './tasks/check/checker.ts';
+import { createContradictionChecker } from './tasks/contradiction/checker.ts';
+import { createEmailAskChecker } from './tasks/email-ask/checker.ts';
 import { createEmbedder } from './tasks/embed/embedder.ts';
 import { createExtractor } from './tasks/extract/extractor.ts';
 import { createJudge, type Judge } from './tasks/judge/judge.ts';
@@ -50,6 +54,8 @@ const PROMPTS = {
   check: 1,
   address: 1,
   'voice-answer': 1,
+  agent: 1,
+  'email-ask': 1,
 } as const;
 const JUDGE_PROMPT_VERSION = 1;
 
@@ -59,6 +65,10 @@ export interface Models {
   resolver: Resolver;
   planner: QueryPlanner;
   answerer: Answerer;
+  /** The agent's model: one call per step of its loop. */
+  agent: ChatModel;
+  /** Email to the assistant: does the newest message ask it something? */
+  emailAsk: EmailAskChecker;
   /** Live meetings: talk that works from a changed record. */
   checker: ContradictionChecker;
   /** Live meetings: was a line the name matcher missed said to Eara? */
@@ -86,15 +96,19 @@ export async function createModels(
     telemetry,
   });
   const voiceRef = env.MODEL_VOICE ?? env.MODEL_CHECK ?? env.MODEL_RESOLVE;
-  const [extract, resolve, plan, answer, check, address, voiceAnswer] = await Promise.all([
-    task('extract', env.MODEL_EXTRACT),
-    task('resolve', env.MODEL_RESOLVE),
-    task('plan', env.MODEL_PLAN),
-    task('answer', env.MODEL_ANSWER),
-    task('check', env.MODEL_CHECK ?? env.MODEL_RESOLVE),
-    task('address', voiceRef),
-    task('voice-answer', voiceRef),
-  ]);
+  const [extract, resolve, plan, answer, check, address, voiceAnswer, agent, emailAsk] =
+    await Promise.all([
+      task('extract', env.MODEL_EXTRACT),
+      task('resolve', env.MODEL_RESOLVE),
+      task('plan', env.MODEL_PLAN),
+      task('answer', env.MODEL_ANSWER),
+      task('check', env.MODEL_CHECK ?? env.MODEL_RESOLVE),
+      task('address', voiceRef),
+      task('voice-answer', voiceRef),
+      task('agent', env.MODEL_AGENT ?? env.MODEL_ANSWER),
+      // A small judgement, like a plan: the plan model is enough.
+      task('email-ask', env.MODEL_PLAN),
+    ]);
   const voice = { timeoutMs: env.VOICE_TIMEOUT_MS };
   const realtime = { model: registry.realtimeLanguageModel(voiceRef) };
   return {
@@ -108,6 +122,8 @@ export async function createModels(
     resolver: createResolver(resolve),
     planner: createPlanner(plan),
     answerer: createAnswerer(answer),
+    agent: createChatModel(agent),
+    emailAsk: createEmailAskChecker({ ...emailAsk, timeoutMs: 10_000 }),
     checker: createContradictionChecker(check),
     // Longer than this and the person has already repeated themselves.
     addressChecker: createAddressChecker({ ...address, ...realtime, timeoutMs: 1_500 }),

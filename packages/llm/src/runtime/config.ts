@@ -15,6 +15,8 @@ const LlmEnv = z.object({
   MODEL_PLAN: ModelRef,
   MODEL_ANSWER: ModelRef,
   MODEL_EMBED: ModelRef,
+  /** The agent: picks tools step by step and answers. Defaults to MODEL_ANSWER. */
+  MODEL_AGENT: optional(ModelRef),
   /** Live meetings: the speak-up check, run often, so a cheap model. Defaults to MODEL_RESOLVE. */
   MODEL_CHECK: optional(ModelRef),
   /** Live meetings: spoken answers and "was that for Eara?". Fast first word matters most. Defaults to MODEL_CHECK, then MODEL_RESOLVE. */
