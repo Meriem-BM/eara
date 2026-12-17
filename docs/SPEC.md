@@ -110,7 +110,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 
 ## 5. Data model
 
-The schema lives in `db/migrations/` (Kysely migrations, never edited once merged). The Notion **Data model** page is the design reference; the migrations are the truth.
+The schema lives in `db/migrations/` (Kysely migrations: three until launch, edited in place; from launch on, new ones are added and merged ones never edited). The Notion **Data model** page is the design reference; the migrations are the truth.
 
 | Layer | Tables | Status |
 |---|---|---|

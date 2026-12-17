@@ -1,37 +1,16 @@
 import { type Kysely, sql } from 'kysely';
 
-// Sign-up and joining. A person who signs up creates their company and owns it; the
-// owner shares one invite link (a code that expires) and whoever opens it joins as a
-// member. Before any of this there is no scope, so each step is a narrow definer
-// function that takes only a verified email.
-//
-// Company knowledge (what the founder told the assistant) is marked on its thread, so
-// it can be shared with people who join later. Interview answers given in the web
-// app arrive on the new `web` channel.
+// Signing up, joining a company, and the calendar.
 
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
-    -- Postgres can't drop an enum value, so down() leaves this one.
-    ALTER TYPE channel_kind ADD VALUE IF NOT EXISTS 'web';
-
-    ALTER TABLE jobs DROP CONSTRAINT jobs_kind_check;
-    ALTER TABLE jobs ADD CONSTRAINT jobs_kind_check CHECK (kind IN (
-      'assistant_email','telegram_reply','meeting_transcript','briefing','share_company_knowledge'
-    ));
-
-    ALTER TABLE workspaces
-      ADD COLUMN invite_code text UNIQUE,
-      ADD COLUMN invite_expires_at timestamptz,
-      ADD CONSTRAINT invite_complete CHECK ((invite_code IS NULL) = (invite_expires_at IS NULL));
-
-    -- Only the owner may see the invite, through app_invite(): every other column
-    -- stays readable as before, the code is not.
-    REVOKE SELECT ON workspaces FROM app_user, memory_worker;
-    GRANT SELECT (id, name, kind, owner_id, data_region, created_at) ON workspaces
-      TO app_user, memory_worker;
-
-    ALTER TABLE threads ADD COLUMN shared_with_company boolean NOT NULL DEFAULT false;
-    UPDATE threads SET shared_with_company = true WHERE external_id LIKE 'interview:%';
+    -- ---------------------------------------------------------------------
+    -- SIGN-UP AND JOINING
+    -- ---------------------------------------------------------------------
+    -- A person who signs up creates their company and owns it; the owner shares one
+    -- invite link (a code that expires) and whoever opens it joins as a member. Before
+    -- any of this there is no scope, so each step is a narrow definer function that takes
+    -- only a verified email.
 
     -- The first sign-in of someone with no company: the company, its owner, and the
     -- owner's email as a handle. Signing up again returns the company they own, so a
@@ -194,27 +173,103 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     GRANT EXECUTE ON FUNCTION app_invite(timestamptz) TO app_user;
     GRANT EXECUTE ON FUNCTION app_reset_invite(text, timestamptz) TO app_user;
     GRANT EXECUTE ON FUNCTION app_join_workspace(text, text, text, timestamptz) TO app_user;
+
+    -- ---------------------------------------------------------------------
+    -- CALENDAR
+    -- ---------------------------------------------------------------------
+    -- Invitations to the assistant's own address, and the bots booked for their
+    -- occurrences, are the assistant's calendar: any member's email can change one (a
+    -- moved meeting's update may come from someone else), so they are workspace-wide. A
+    -- member's connected Google Calendar is theirs alone: only they can read its row, and
+    -- its refresh token is stored sealed (encrypted by the app with its own key).
+
+    CREATE TABLE meeting_invites (
+      id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      inviter_id   uuid NOT NULL,
+      uid          text NOT NULL,
+      ics          text NOT NULL,
+      active       boolean NOT NULL,
+      updated_at   timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (workspace_id, uid),
+      FOREIGN KEY (workspace_id, inviter_id) REFERENCES people(workspace_id, id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE meeting_bots (
+      workspace_id     uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      invite_id        uuid NOT NULL REFERENCES meeting_invites(id) ON DELETE CASCADE,
+      occurrence_start timestamptz NOT NULL,
+      -- The link it was booked for: a changed link is a new booking.
+      meeting_url      text NOT NULL,
+      -- Null until Recall answers; a claim left null is never booked twice.
+      bot_id           text,
+      created_at       timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (invite_id, occurrence_start)
+    );
+
+    CREATE TABLE calendar_accounts (
+      id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      workspace_id         uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      person_id            uuid NOT NULL,
+      provider             text NOT NULL CHECK (provider = 'google'),
+      account_email        text NOT NULL,
+      refresh_token_sealed text NOT NULL,
+      status               text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
+      created_at           timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (workspace_id, person_id, provider),
+      FOREIGN KEY (workspace_id, person_id) REFERENCES people(workspace_id, id) ON DELETE CASCADE
+    );
+
+    ALTER TABLE meeting_invites ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY meeting_invites_workspace ON meeting_invites TO app_user
+      USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
+    GRANT SELECT, INSERT, UPDATE ON meeting_invites TO app_user;
+
+    ALTER TABLE meeting_bots ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY meeting_bots_workspace ON meeting_bots TO app_user
+      USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
+    GRANT SELECT, INSERT, UPDATE, DELETE ON meeting_bots TO app_user;
+
+    ALTER TABLE calendar_accounts ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY calendar_accounts_own ON calendar_accounts TO app_user
+      USING (workspace_id = app_workspace_id() AND person_id = app_person_id())
+      WITH CHECK (workspace_id = app_workspace_id() AND person_id = app_person_id());
+    GRANT SELECT, INSERT, UPDATE, DELETE ON calendar_accounts TO app_user;
+
+    -- The worker's way to the invitations it books bots for, in every workspace: the
+    -- active ones, and cancelled ones that still have a bot booked to remove.
+    CREATE FUNCTION app_meeting_invites_to_book(p_now timestamptz)
+      RETURNS TABLE (workspace_id uuid, invite_id uuid, inviter_id uuid, ics text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT i.workspace_id, i.id, i.inviter_id, i.ics FROM meeting_invites i
+      WHERE i.active OR EXISTS (
+        SELECT 1 FROM meeting_bots b WHERE b.invite_id = i.id AND b.occurrence_start > p_now
+      )
+    $$;
+    -- Who first invited the assistant to a meeting: an outside organizer's update is
+    -- applied in that member's name (see the mailbox).
+    CREATE FUNCTION app_meeting_inviter(p_workspace_id uuid, p_uid text) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT inviter_id FROM meeting_invites WHERE workspace_id = p_workspace_id AND uid = p_uid
+    $$;
+    REVOKE ALL ON FUNCTION app_meeting_inviter(uuid, text) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_meeting_inviter(uuid, text) TO app_user;
+
+    REVOKE ALL ON FUNCTION app_meeting_invites_to_book(timestamptz) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_meeting_invites_to_book(timestamptz) TO app_user;
   `.execute(db);
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`
-    DROP FUNCTION app_join_workspace(text, text, text, timestamptz);
-    DROP FUNCTION app_reset_invite(text, timestamptz);
-    DROP FUNCTION app_invite(timestamptz);
-    DROP FUNCTION app_workspaces_for(text);
-    DROP FUNCTION app_create_company(text, text, text);
-    ALTER TABLE threads DROP COLUMN shared_with_company;
-    REVOKE SELECT ON workspaces FROM app_user, memory_worker;
-    ALTER TABLE workspaces
-      DROP CONSTRAINT invite_complete,
-      DROP COLUMN invite_expires_at,
-      DROP COLUMN invite_code;
-    GRANT SELECT ON workspaces TO app_user, memory_worker;
-    DELETE FROM jobs WHERE kind = 'share_company_knowledge';
-    ALTER TABLE jobs DROP CONSTRAINT jobs_kind_check;
-    ALTER TABLE jobs ADD CONSTRAINT jobs_kind_check CHECK (kind IN (
-      'assistant_email','telegram_reply','meeting_transcript','briefing'
-    ));
+    DROP FUNCTION
+      app_meeting_invites_to_book(timestamptz), app_meeting_inviter(uuid, text),
+      app_join_workspace(text, text, text, timestamptz), app_reset_invite(text, timestamptz),
+      app_invite(timestamptz), app_workspaces_for(text), app_create_company(text, text, text);
+    DROP TABLE calendar_accounts, meeting_bots, meeting_invites;
   `.execute(db);
 }

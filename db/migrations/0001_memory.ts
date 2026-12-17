@@ -1,14 +1,8 @@
 import { type Kysely, sql } from 'kysely';
 
-// 0001_init: Eara memory core
-// Based on the Notion Data model page, with the SPEC §3 changes:
-// * embeddings are halfvec(768)
-// * episodes.meta jsonb (turn offsets for receipts)
-// * threads.audience_set_id (the meeting's attendees)
-// * no Phase 2 tables (kb_*, caller_history, support_agent)
-// and these milestone-1 decisions:
-// * state_snapshots and feedback are left for later migrations
-// * RLS on every table holding user data, not only episodes/records
+// Memory: people, what was said, what is known from it, who may see it, and the ways in
+// (sign-in and channels).
+// * RLS on every table holding user data
 // * workspace_id denormalised onto audience_set_members and entity_aliases
 //   (guarded by composite FKs) so their policies need no joins
 // * views are security_invoker so they cannot bypass RLS
@@ -52,6 +46,13 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       SELECT nullif(current_setting('app.person_id', true), '')::uuid
     $$;
 
+    -- A room: several people listening at once, as in a meeting. Null when the asker
+    -- reads alone.
+    CREATE FUNCTION app_listener_ids() RETURNS uuid[]
+    LANGUAGE sql STABLE AS $$
+      SELECT nullif(current_setting('app.listener_ids', true), '')::uuid[]
+    $$;
+
     -- ---------------------------------------------------------------------
     -- 1. ACCOUNTS, TENANCY & IDENTITY
     -- ---------------------------------------------------------------------
@@ -70,7 +71,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
                   CHECK (kind IN ('personal','team')),
       owner_id    uuid NOT NULL REFERENCES users(id),
       data_region text NOT NULL DEFAULT 'eu',
-      created_at  timestamptz NOT NULL DEFAULT now()
+      created_at  timestamptz NOT NULL DEFAULT now(),
+      -- The code in the owner's invite link.
+      invite_code       text UNIQUE,
+      invite_expires_at timestamptz,
+      CONSTRAINT invite_complete CHECK ((invite_code IS NULL) = (invite_expires_at IS NULL))
     );
     CREATE UNIQUE INDEX one_personal_workspace ON workspaces (owner_id) WHERE kind = 'personal';
 
@@ -128,8 +133,27 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     );
     CREATE INDEX ON audience_set_members (person_id, set_id);
 
+    -- Is everyone in the room in this audience set? Definer, returning a boolean only:
+    -- app_user may read its own memberships, never others'.
+    CREATE FUNCTION app_all_listeners_in(p_set uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT NOT EXISTS (
+        SELECT 1 FROM unnest(app_listener_ids()) AS listener(id)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM audience_set_members m
+          WHERE m.set_id = p_set
+            AND m.person_id = listener.id
+            AND m.workspace_id = app_workspace_id()
+        )
+      )
+    $$;
+
     -- Is the current person in this audience set? Used by every audience-gated policy.
-    -- Reads audience_set_members through its own RLS policy (own memberships only).
+    -- Reads audience_set_members through its own RLS policy (own memberships only). A
+    -- room can only narrow what the asker sees, so nothing is said aloud that someone
+    -- listening may not see.
     CREATE FUNCTION app_can_see(p_set uuid) RETURNS boolean
     LANGUAGE sql STABLE AS $$
       SELECT EXISTS (
@@ -138,13 +162,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
           AND m.person_id = app_person_id()
           AND m.workspace_id = app_workspace_id()
       )
+      AND (app_listener_ids() IS NULL OR app_all_listeners_in(p_set))
     $$;
 
     -- ---------------------------------------------------------------------
     -- 3. RAW TRUTH
     -- ---------------------------------------------------------------------
 
-    CREATE TYPE channel_kind AS ENUM ('meeting','email','telegram','whatsapp','slack','upload','phone');
+    CREATE TYPE channel_kind AS ENUM ('meeting','email','telegram','whatsapp','slack','upload','phone','web');
 
     CREATE TABLE connections (
       id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -166,6 +191,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       series_key      text,
       started_at      timestamptz,
       audience_set_id uuid NOT NULL,                -- the meeting's attendees
+      -- What the founder told the assistant: people who join later may see it too.
+      shared_with_company boolean NOT NULL DEFAULT false,
       UNIQUE (workspace_id, channel, external_id),
       FOREIGN KEY (workspace_id, audience_set_id) REFERENCES audience_sets(workspace_id, id)
     );
@@ -310,7 +337,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE INDEX ON record_edges (to_id, kind);
 
     -- ---------------------------------------------------------------------
-    -- 6. TRUST & EVALS
+    -- 5. TRUST & EVALS
     -- ---------------------------------------------------------------------
 
     CREATE TABLE answers (
@@ -488,14 +515,17 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
     GRANT USAGE ON SCHEMA public TO app_user, memory_worker;
 
+    -- Everything but the invite, which only the owner sees, through app_invite().
+    GRANT SELECT (id, name, kind, owner_id, data_region, created_at) ON workspaces
+      TO app_user, memory_worker;
     GRANT SELECT ON
-      workspaces, people, identities, audience_sets, audience_set_members, connections,
+      people, identities, audience_sets, audience_set_members, connections,
       threads, episodes, entities, entity_aliases, records, record_sources,
       record_entities, record_edges, answers, current_records, open_contradictions
     TO app_user;
     GRANT INSERT ON answers TO app_user;
 
-    GRANT SELECT ON workspaces, answers, current_records, open_contradictions TO memory_worker;
+    GRANT SELECT ON answers, current_records, open_contradictions TO memory_worker;
     GRANT SELECT, INSERT, UPDATE, DELETE ON
       people, identities, audience_sets, audience_set_members, connections, threads,
       episodes, entities, entity_aliases, records, record_sources, record_entities,
@@ -504,6 +534,144 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
     GRANT EXECUTE ON FUNCTION app_workspace_id(), app_person_id(), app_can_see(uuid)
       TO app_user, memory_worker;
+    REVOKE ALL ON FUNCTION app_listener_ids(), app_all_listeners_in(uuid) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_listener_ids(), app_all_listeners_in(uuid) TO app_user;
+
+    -- ---------------------------------------------------------------------
+    -- SIGN-IN
+    -- ---------------------------------------------------------------------
+    -- Turns a verified email into the person a request acts as. app_user can't read
+    -- users, and can only read people once a scope is set, which is what sign-in has to
+    -- produce. This is the one narrow way through: it returns only the id of a current
+    -- member with that email in that workspace, or NULL.
+    CREATE FUNCTION app_member_for(p_workspace_id uuid, p_email text) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    -- A definer function must not resolve names through the caller's search_path.
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT p.id
+      FROM people p
+      JOIN users u ON u.id = p.user_id
+      WHERE p.workspace_id = p_workspace_id
+        AND p.merged_into IS NULL
+        AND lower(u.email) = lower(p_email)
+    $$;
+
+    REVOKE ALL ON FUNCTION app_member_for(uuid, text) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_member_for(uuid, text) TO app_user;
+
+    -- ---------------------------------------------------------------------
+    -- CHANNELS
+    -- ---------------------------------------------------------------------
+    -- Messages from email and chat wait in a buffer until their thread is ready, then
+    -- the worker turns them into memory. Webhooks and the worker arrive with no sign-in,
+    -- so they can't set a scope yet: each gets narrow definer functions that return ids
+    -- and nothing else. Everything after runs in a scope, under RLS.
+    CREATE TABLE inbound_messages (
+      id                  uuid PRIMARY KEY,
+      workspace_id        uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      connection_id       uuid NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+      channel             channel_kind NOT NULL,
+      thread_external_id  text NOT NULL,
+      message_external_id text NOT NULL,
+      payload             jsonb NOT NULL,                -- the normalised message
+      received_at         timestamptz NOT NULL DEFAULT now(),
+      attempts            int NOT NULL DEFAULT 0,
+      status              text NOT NULL DEFAULT 'pending'
+                          CHECK (status IN ('pending','processed','failed')),
+      processed_at        timestamptz,
+      -- Channels retry deliveries: the same message is stored once.
+      UNIQUE (workspace_id, channel, message_external_id)
+    );
+    CREATE INDEX ON inbound_messages (status, connection_id, thread_external_id, received_at);
+
+    -- Users never read the buffer: only the worker role, one workspace at a time.
+    ALTER TABLE inbound_messages ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY inbound_messages_worker ON inbound_messages TO memory_worker
+      USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
+    GRANT SELECT, INSERT, UPDATE, DELETE ON inbound_messages TO memory_worker;
+
+    -- A chat or an address belongs to one workspace at a time.
+    CREATE UNIQUE INDEX one_active_connection ON connections (channel, external_ref)
+      WHERE status = 'active';
+
+    -- A webhook's way in: the active link for a chat or address, if its owner is
+    -- still a member.
+    CREATE FUNCTION app_connection_for(p_channel channel_kind, p_external_ref text)
+      RETURNS TABLE (connection_id uuid, workspace_id uuid, owner_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT c.id, c.workspace_id, c.owner_id
+      FROM connections c
+      JOIN people p ON p.id = c.owner_id
+      WHERE c.channel = p_channel
+        AND c.external_ref = p_external_ref
+        AND c.status = 'active'
+        AND p.user_id IS NOT NULL
+        AND p.merged_into IS NULL
+    $$;
+
+    -- Who asked, in a group chat: a member with that handle. Contacts never match.
+    CREATE FUNCTION app_member_for_handle(p_workspace_id uuid, p_kind identity_kind, p_value text)
+      RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT p.id
+      FROM identities i
+      JOIN people p ON p.id = i.person_id
+      WHERE i.workspace_id = p_workspace_id
+        AND i.kind = p_kind
+        AND i.value = p_value
+        AND p.user_id IS NOT NULL
+        AND p.merged_into IS NULL
+    $$;
+
+    -- Linking again moves the chat: the old link may sit in another workspace.
+    CREATE FUNCTION app_retire_connections(p_channel channel_kind, p_external_ref text)
+      RETURNS int
+    LANGUAGE sql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      WITH retired AS (
+        UPDATE connections SET status = 'replaced'
+        WHERE channel = p_channel AND external_ref = p_external_ref AND status = 'active'
+        RETURNING 1
+      )
+      SELECT count(*)::int FROM retired
+    $$;
+
+    -- The worker's way in: threads ready to process, in any workspace, with the member
+    -- they came in through. A thread is ready once quiet, once full, or at once for
+    -- email (an email is whole). A link whose owner is no longer a member waits.
+    CREATE FUNCTION app_ready_inbound(p_quiet_before timestamptz, p_max_batch int)
+      RETURNS TABLE (workspace_id uuid, connection_id uuid, owner_id uuid, thread_external_id text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT m.workspace_id, m.connection_id, c.owner_id, m.thread_external_id
+      FROM inbound_messages m
+      JOIN connections c ON c.id = m.connection_id
+      JOIN people p ON p.id = c.owner_id
+      WHERE m.status = 'pending'
+        AND p.user_id IS NOT NULL
+        AND p.merged_into IS NULL
+      GROUP BY m.workspace_id, m.connection_id, c.owner_id, m.thread_external_id
+      HAVING max(m.received_at) < p_quiet_before
+          OR count(*) >= p_max_batch
+          OR bool_or(m.channel = 'email')
+      ORDER BY min(m.received_at)
+    $$;
+
+    REVOKE ALL ON FUNCTION app_connection_for(channel_kind, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_member_for_handle(uuid, identity_kind, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_retire_connections(channel_kind, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_ready_inbound(timestamptz, int) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_connection_for(channel_kind, text) TO app_user;
+    GRANT EXECUTE ON FUNCTION app_member_for_handle(uuid, identity_kind, text) TO app_user;
+    GRANT EXECUTE ON FUNCTION app_retire_connections(channel_kind, text) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_ready_inbound(timestamptz, int) TO memory_worker;
   `.execute(db);
 }
 
@@ -511,14 +679,21 @@ export async function down(db: Kysely<unknown>): Promise<void> {
   // Roles are not dropped: they are cluster-wide, so other databases on the same
   // server (e.g. a test database) may still hold grants for them.
   await sql`
+    DROP FUNCTION
+      app_ready_inbound(timestamptz, int), app_retire_connections(channel_kind, text),
+      app_member_for_handle(uuid, identity_kind, text), app_connection_for(channel_kind, text),
+      app_member_for(uuid, text);
+
     DROP VIEW open_contradictions, current_records;
 
     DROP TABLE
-      answers, record_edges, record_entities, record_sources, records,
+      inbound_messages, answers, record_edges, record_entities, record_sources, records,
       entity_aliases, entities, episodes, threads, connections,
       audience_set_members, audience_sets, identities, people, workspaces, users;
 
-    DROP FUNCTION app_can_see(uuid), app_person_id(), app_workspace_id();
+    DROP FUNCTION
+      app_can_see(uuid), app_all_listeners_in(uuid), app_listener_ids(), app_person_id(),
+      app_workspace_id();
 
     DROP TYPE edge_kind, commitment_state, record_kind, entity_kind, channel_kind, identity_kind;
 

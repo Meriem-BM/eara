@@ -126,7 +126,7 @@ eara/
 │   └── config/              What every app needs to start: each outside service's settings (services.ts), reading
 │                            them from the environment (env.ts), and the log (log.ts)
 ├── db/                      Owner-role code only: the running app never connects this way
-│   ├── migrations/          0001_init.ts, 0002_... Kysely migrations with up/down. Never edit a merged migration.
+│   ├── migrations/          0001_memory, 0002_assistant, 0003_onboarding_calendar: Kysely migrations with up/down
 │   ├── migrate/             The migration runner (pnpm db:migrate) and dev role logins
 │   ├── seed/                Fernway workspace, people, identities
 │   └── common/              env, withOwner (the owner connection)
@@ -222,7 +222,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 - All SQL goes through `storage`. No SQL strings in other packages, except owner-role code the app never runs: `db/` and `evals/src/database/`.
 - User-data queries only run inside `withScope(scope, fn)`, which opens a transaction and sets `app.workspace_id` / `app.person_id` with `SET LOCAL`. The app connects as `app_user`, never as the table owner.
-- Schema changes = a new numbered migration + `pnpm db:types`. Never edit a merged migration.
+- Until launch there are three migrations: a schema change edits the one it belongs to, then `pnpm db:types`. A database already migrated doesn't pick the edit up: recreate it, or run the same change on it by hand. From launch on, each change is a new numbered migration, and a merged one is never edited.
 - Every new table with user data gets RLS enabled, a policy, and an RLS test in the same PR.
 - Vector and text search queries must use the existing indexes. Check with `EXPLAIN` when adding one.
 - Multi-step writes (ingest, delete) happen in one transaction.
