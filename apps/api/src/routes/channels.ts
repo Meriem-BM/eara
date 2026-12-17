@@ -5,32 +5,39 @@ import {
   hashToken,
   newAddressToken,
   signLinkCode,
-  type TelegramClient,
   TelegramUpdate,
 } from '@eara/channels';
-import type { Clock, ConnectionDirectory } from '@eara/core';
+import type { AssistantStore, Clock, ConnectionDirectory, JobQueue } from '@eara/core';
 import { EaraError } from '@eara/core';
-import type { MemoryReader, MemoryWriter } from '@eara/memory';
+import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { ScopeEnv } from '../auth/scope.ts';
 import { secretMatches } from '../auth/secret.ts';
 import { logInfo } from '../common/log.ts';
+import { type AssistantMailDeps, assistantMailWebhook } from './assistant-mail.ts';
+import { interviewOf } from './interview.ts';
 
 export interface ChannelDeps {
   connections: ConnectionDirectory;
   linkSecret: string;
   clock: Clock;
-  /** Runs work after the response is sent (replies); failures are logged there. */
-  runLater: (task: () => Promise<void>) => void;
-  telegram: { client: TelegramClient; botUsername: string; webhookSecret: string } | null;
+  /** Where replies are queued, for the worker to send. */
+  jobs: JobQueue;
+  telegram: { botUsername: string; webhookSecret: string } | null;
   email: { domain: string; inboundSecret: string; authservId: string } | null;
+  /** The assistant's own address, received and sent through Resend. */
+  resend: AssistantMailDeps | null;
 }
 
 const MAX_EMAIL_BYTES = 10 * 1024 * 1024;
 
 /** Webhooks from Telegram and the inbound mail service: no sign-in, a shared secret each. */
-export function channelWebhooks(deps: ChannelDeps, write: MemoryWriter, read: MemoryReader): Hono {
+export function channelWebhooks(
+  deps: ChannelDeps,
+  write: MemoryWriter,
+  assistants: AssistantStore,
+): Hono {
   const app = new Hono();
   const { telegram, email } = deps;
 
@@ -39,11 +46,10 @@ export function channelWebhooks(deps: ChannelDeps, write: MemoryWriter, read: Me
       botUsername: telegram.botUsername,
       linkSecret: deps.linkSecret,
       clock: deps.clock,
-      client: telegram.client,
       connections: deps.connections,
       link: (scope, request) => write.linkChannel(scope, request),
       buffer: (connection, message) => write.bufferMessage(connection, message),
-      ask: (scope, question) => read.ask(scope, { question }, 'telegram'),
+      interview: interviewOf(assistants),
     });
     app.post('/channels/telegram/webhook', async (c) => {
       if (!secretMatches(c.req.header('x-telegram-bot-api-secret-token'), telegram.webhookSecret)) {
@@ -53,8 +59,20 @@ export function channelWebhooks(deps: ChannelDeps, write: MemoryWriter, read: Me
       const update = TelegramUpdate.safeParse(await c.req.json().catch(() => null));
       if (!update.success) return c.json({ ok: true });
       const handled = await bot.handle(update.data);
-      if (handled.reply !== null) deps.runLater(handled.reply);
-      logInfo('telegram update', { stored: handled.stored });
+      // A redelivered update queues its reply once.
+      const queued =
+        handled.reply === null
+          ? null
+          : await deps.jobs.enqueue(
+              {
+                kind: 'telegram_reply',
+                dedupeKey: `${telegram.botUsername}:${update.data.update_id}`,
+                workspaceId: null,
+                payload: handled.reply,
+              },
+              deps.clock.now(),
+            );
+      logInfo('telegram update', { stored: handled.stored, reply: queued ?? 'none' });
       return c.json({ ok: true });
     });
   }
@@ -86,6 +104,8 @@ export function channelWebhooks(deps: ChannelDeps, write: MemoryWriter, read: Me
       },
     );
   }
+
+  if (deps.resend !== null) app.route('/', assistantMailWebhook(deps.resend, deps));
   return app;
 }
 

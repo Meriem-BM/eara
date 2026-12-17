@@ -3,7 +3,8 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 import type { TokenVerifier } from './token.ts';
 
-export type ScopeEnv = { Variables: { scope: Scope } };
+/** The asker's scope, and the verified email it came from. */
+export type ScopeEnv = { Variables: { scope: Scope; email: string } };
 
 export interface AuthDeps {
   verifyToken: TokenVerifier;
@@ -30,6 +31,7 @@ export function requireScope(deps: AuthDeps) {
     if (personId === null) throw new EaraError('forbidden', 'Not a member of this workspace');
 
     c.set('scope', { workspaceId: workspaceId.data, personId });
+    c.set('email', email);
     await next();
   });
 }

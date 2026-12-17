@@ -1,17 +1,11 @@
-import {
-  type RecallClient,
-  signMeetingSession,
-  toTranscriptInput,
-  transcriptReady,
-  verifyRecallWebhook,
-} from '@eara/channels';
-import { type Clock, EaraError } from '@eara/core';
-import type { MemoryWriter } from '@eara/memory';
+import { type RecallClient, signMeetingSession, transcriptReady } from '@eara/channels';
+import type { AssistantStore, Clock, JobQueue, MeetingTranscriptJob } from '@eara/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { ScopeEnv } from '../auth/scope.ts';
 import { logInfo } from '../common/log.ts';
 import { parseJsonBody } from '../validation/body.ts';
+import { readSignedWebhook } from '../validation/webhook.ts';
 
 export interface MeetingDeps {
   recall: RecallClient;
@@ -21,7 +15,10 @@ export interface MeetingDeps {
   /** The voice worker's public https and wss base URLs. */
   voice: { pageUrl: string; realtimeUrl: string };
   clock: Clock;
-  runLater: (task: () => Promise<void>) => void;
+  /** Where finished meetings are queued, for the worker to ingest. */
+  jobs: JobQueue;
+  /** The bot joins under the assistant's name. */
+  assistants: AssistantStore;
 }
 
 const JoinBody = z.object({
@@ -48,7 +45,7 @@ export function meetingRoutes(deps: MeetingDeps): Hono<ScopeEnv> {
     );
     const { botId } = await deps.recall.createBot({
       meetingUrl: body.meetingUrl,
-      botName: 'Eara',
+      botName: (await deps.assistants.get(scope)).name,
       outputMediaUrl: `${deps.voice.pageUrl}?session=${session}`,
       realtimeUrl: `${deps.voice.realtimeUrl}?session=${session}`,
       metadata: {
@@ -65,55 +62,30 @@ export function meetingRoutes(deps: MeetingDeps): Hono<ScopeEnv> {
 }
 
 /**
- * Recall's webhook: once a meeting's final transcript is ready, memory ingests it
- * whole, in the joiner's scope. The bot id is the meeting's external id, so Recall
- * delivering it twice changes nothing. Ingesting runs after the 200: Recall wants
- * an answer within 15 seconds and ingest calls models.
+ * Recall's webhook: once a meeting's final transcript is ready, it is queued for the
+ * worker, which ingests it whole in the joiner's scope. Recall wants an answer within
+ * 15 seconds and ingesting calls models; queued once per bot, a redelivery changes
+ * nothing.
  */
-export function meetingWebhook(deps: MeetingDeps, write: MemoryWriter): Hono {
+export function meetingWebhook(deps: MeetingDeps): Hono {
   return new Hono().post('/meetings/recall/webhook', async (c) => {
-    const raw = await c.req.text();
-    const signed = verifyRecallWebhook(
-      {
-        id: c.req.header('webhook-id'),
-        timestamp: c.req.header('webhook-timestamp'),
-        signature: c.req.header('webhook-signature'),
-      },
-      raw,
-      deps.webhookSecret,
-      deps.clock.now(),
-    );
-    if (!signed) throw new EaraError('unauthenticated', 'Unknown sender');
-    let json: unknown = null;
-    try {
-      json = JSON.parse(raw);
-    } catch {
-      // Signed but not JSON: nothing for us; a 200 stops the retries.
-    }
+    const json = await readSignedWebhook(c, 'webhook', deps.webhookSecret, deps.clock);
     const ready = transcriptReady(json);
     if (ready === null) return c.json({ ok: true });
 
     const { botId, meeting } = ready;
-    deps.runLater(async () => {
-      const transcript = await deps.recall.transcript(botId);
-      const input = toTranscriptInput(
-        botId,
-        {
-          title: meeting.title,
-          startedAt: new Date(meeting.started_at),
-          seriesKey: meeting.series_key ?? null,
-          invitees: [],
-        },
-        transcript,
-      );
-      // Nobody spoke: nothing to remember.
-      if (input.turns.length === 0) return;
-      const result = await write.ingestTranscript(
-        { workspaceId: meeting.workspace_id, personId: meeting.joiner_id },
-        input,
-      );
-      logInfo('meeting ingested', { botId, episodes: result.episodes });
-    });
+    const payload: MeetingTranscriptJob = {
+      botId,
+      scope: { workspaceId: meeting.workspace_id, personId: meeting.joiner_id },
+      title: meeting.title,
+      startedAt: meeting.started_at,
+      seriesKey: meeting.series_key ?? null,
+    };
+    const queued = await deps.jobs.enqueue(
+      { kind: 'meeting_transcript', dedupeKey: botId, workspaceId: meeting.workspace_id, payload },
+      deps.clock.now(),
+    );
+    logInfo('meeting finished', { botId, queued });
     return c.json({ ok: true });
   });
 }

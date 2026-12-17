@@ -21,6 +21,7 @@ export const handleError: ErrorHandler = (error, c) => {
       STATUS_BY_CODE[error.code],
     );
   }
-  logError('unhandled', { path: c.req.path, error: error.name });
+  // The route's pattern, not the path: a path can carry a secret (an invite code).
+  logError('unhandled', { route: c.req.routePath, error: error.name });
   return c.json({ error: { code: 'internal', message: 'Internal error' } }, 500);
 };

@@ -1,3 +1,4 @@
+import { type Answering, answerQuestion } from '@eara/agent';
 import { EaraError, RecordKind } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import { Hono } from 'hono';
@@ -21,15 +22,18 @@ const RecordsQuery = z.object({
 const RecordId = z.uuid();
 
 /** POST /ask, GET /records, GET /records/:id/history. Validate → call memory → map. */
-export function readRoutes(memory: MemoryReader): Hono<ScopeEnv> {
+export function readRoutes(memory: MemoryReader, answering: Answering): Hono<ScopeEnv> {
   return new Hono<ScopeEnv>()
     .post('/ask', async (c) => {
       const body = await parseJsonBody(c, AskBody);
-      const input = {
+      const answer = await answerQuestion(answering, {
+        scope: c.get('scope'),
+        surface: 'chat',
+        origin: 'api',
+        channelRef: null,
         question: body.question,
         ...(body.asOf === undefined ? {} : { asOf: new Date(body.asOf) }),
-      };
-      const answer = await memory.ask(c.get('scope'), input, 'api');
+      });
       logInfo('ask', {
         abstained: answer.abstained,
         citations: answer.citations.length,
