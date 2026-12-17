@@ -1,0 +1,87 @@
+import type { Scope } from '../../domain/conversation/people.ts';
+
+// The assistant's own calendar (the invitations it got, the bots booked for them)
+// and the calendars members connect. Events are never stored: only the invitation
+// files sent to the assistant, and the access to read a member's calendar.
+
+export interface SavedInvitation {
+  /** The event's UID, shared by every update of it. */
+  uid: string;
+  /** The invitation's calendar text, every change so far merged in. */
+  ics: string;
+  /** False once the whole event was cancelled. */
+  active: boolean;
+}
+
+/** Invitations to the assistant, workspace-wide; the first member who sent one is its inviter. */
+export interface MeetingInviteStore {
+  get(scope: Scope, uid: string): Promise<{ id: string; ics: string } | null>;
+  save(scope: Scope, invitation: SavedInvitation): Promise<{ id: string }>;
+  /**
+   * Reads what is stored for the UID and saves what `change` makes of it, one update of
+   * a UID at a time: two emails about one meeting never overwrite each other. `change`
+   * returning null saves nothing.
+   */
+  update(
+    scope: Scope,
+    uid: string,
+    change: (stored: string | null) => Promise<SavedInvitation | null>,
+  ): Promise<'saved' | 'unchanged'>;
+}
+
+export interface ActiveInvitation {
+  workspaceId: string;
+  inviteId: string;
+  /** Who joins the meeting's memory: the member who first invited the assistant. */
+  inviterId: string;
+  ics: string;
+}
+
+/**
+ * The worker's view across workspaces: every invitation not cancelled, and cancelled
+ * ones that still have a bot booked after `now` (to remove).
+ */
+export interface MeetingInviteDirectory {
+  invitesToBook(now: Date): Promise<ActiveInvitation[]>;
+  /** Who first invited the assistant to that meeting in the workspace, else null. */
+  inviterOf(workspaceId: string, uid: string): Promise<string | null>;
+}
+
+export interface BookedOccurrence {
+  occurrence: Date;
+  /** The link the bot was booked for. */
+  link: string;
+  /** Null between claiming the occurrence and Recall answering. */
+  botId: string | null;
+}
+
+/** One bot per occurrence of an invitation. */
+export interface MeetingBotStore {
+  list(scope: Scope, inviteId: string): Promise<BookedOccurrence[]>;
+  /** 'taken' when that occurrence was claimed before. */
+  claim(
+    scope: Scope,
+    inviteId: string,
+    occurrence: Date,
+    link: string,
+  ): Promise<'claimed' | 'taken'>;
+  setBot(scope: Scope, inviteId: string, occurrence: Date, botId: string): Promise<void>;
+  remove(scope: Scope, inviteId: string, occurrence: Date): Promise<void>;
+}
+
+export interface CalendarAccount {
+  /** The Google account's address. */
+  email: string;
+  refreshToken: string;
+  /** Revoked: Google refused the token; the person has to connect again. */
+  status: 'active' | 'revoked';
+}
+
+/** A member's own connected calendar (Google); nobody else can read it. */
+export interface CalendarAccountStore {
+  get(scope: Scope): Promise<CalendarAccount | null>;
+  /** Connects, or reconnects (active again, with the new token). */
+  save(scope: Scope, account: { email: string; refreshToken: string }): Promise<void>;
+  markRevoked(scope: Scope): Promise<void>;
+  remove(scope: Scope): Promise<void>;
+}

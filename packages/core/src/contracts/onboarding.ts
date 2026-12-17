@@ -1,0 +1,83 @@
+import { z } from 'zod';
+import { AssistantProfile } from '../domain/assistant/profile.ts';
+
+// What the web app's onboarding sends and gets back: the interview, sign-up, the
+// invite link and joining.
+
+/** Where the company interview is, for the web app. */
+export const InterviewStatus = z.object({
+  step: z.number().int().min(0),
+  total: z.number().int().min(1),
+  /** The question to answer now, or null once the interview is over. */
+  question: z.string().nullable(),
+  /** An example answer to that question, shown as a hint. */
+  example: z.string().nullable(),
+  active: z.boolean(),
+  /** Only the owner answers. */
+  canAnswer: z.boolean(),
+});
+export type InterviewStatus = z.infer<typeof InterviewStatus>;
+
+/** An answer names the step it answers, so a double submit can't skip a question. */
+export const InterviewAnswer = z
+  .object({ step: z.number().int().min(0), text: z.string().trim().min(1).max(4000) })
+  .strict();
+export type InterviewAnswer = z.infer<typeof InterviewAnswer>;
+
+const Name = z.string().trim().min(1).max(120);
+
+/** Sign-up: the company, the founder's name, and the assistant they hire. */
+export const NewWorkspace = z
+  .object({
+    companyName: Name,
+    yourName: Name,
+    assistant: AssistantProfile.pick({
+      name: true,
+      role: true,
+      languages: true,
+      timezone: true,
+      briefingHour: true,
+    }).strict(),
+  })
+  .strict();
+export type NewWorkspace = z.infer<typeof NewWorkspace>;
+
+export const WorkspaceCreated = z.object({ workspaceId: z.uuid() });
+export type WorkspaceCreated = z.infer<typeof WorkspaceCreated>;
+
+/** The companies the signed-in person belongs to. */
+export const Memberships = z.array(
+  z.object({
+    workspaceId: z.uuid(),
+    name: z.string(),
+    role: z.enum(['owner', 'admin', 'member']),
+  }),
+);
+export type Memberships = z.infer<typeof Memberships>;
+
+/** The invite link's code; the web app builds the link from its own address. */
+export const InviteView = z.object({ code: z.string().min(1), expiresAt: z.iso.datetime() });
+export type InviteView = z.infer<typeof InviteView>;
+
+export const JoinBody = z.object({ yourName: Name }).strict();
+export type JoinBody = z.infer<typeof JoinBody>;
+
+/** GET /assistant, as the web app reads it: who the assistant is and where onboarding stands. */
+export const AssistantView = AssistantProfile.pick({
+  name: true,
+  role: true,
+  languages: true,
+  timezone: true,
+  briefingHour: true,
+  emailAddress: true,
+}).extend({
+  company: z.string(),
+  canEdit: z.boolean(),
+  hired: z.boolean(),
+  interview: z.object({ step: z.number().int(), active: z.boolean() }),
+});
+export type AssistantView = z.infer<typeof AssistantView>;
+
+/** POST /channels/telegram/link: open the bot in a private chat, or add it to a group. */
+export const TelegramLink = z.object({ url: z.url(), groupUrl: z.url() });
+export type TelegramLink = z.infer<typeof TelegramLink>;

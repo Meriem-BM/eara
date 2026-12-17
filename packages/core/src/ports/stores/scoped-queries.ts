@@ -1,7 +1,7 @@
 import type { AnswerSurface } from '../../contracts/ask.ts';
 import type { Episode } from '../../domain/conversation/threads.ts';
 import type { EdgeKind } from '../../domain/memory/edges.ts';
-import type { MemoryRecord, RecordKind } from '../../domain/memory/records.ts';
+import type { CommitmentState, MemoryRecord, RecordKind } from '../../domain/memory/records.ts';
 
 // Queries and results of the ScopedTx read methods. Like system-commands.ts, they
 // never cross a process boundary, so they are plain types.
@@ -64,11 +64,22 @@ export interface ScoredEpisode {
   similarity: number;
 }
 
+/** People named in a question, or known by id: a name matches a display name or its first part. */
+export interface PeopleRef {
+  names: readonly string[];
+  personIds: readonly string[];
+}
+
 export interface RecordListQuery {
   kind: RecordKind | null;
   entityName: string | null;
   /** Also earlier visible versions, not only the current ones. */
   includeHistory: boolean;
+  /** Held by one of these people (a commitment's owner). */
+  heldBy?: PeopleRef;
+  /** Due on or before this day. Records without a due date are left out. */
+  dueBy?: Date;
+  commitmentState?: CommitmentState;
   limit: number;
 }
 

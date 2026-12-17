@@ -44,6 +44,11 @@ export const ConversationInput = z.object({
    * full each time, so it leaves this unset.
    */
   keepEarlierAudience: z.boolean().optional(),
+  /**
+   * Company knowledge (what the founder told Eara about the company): everyone in
+   * the workspace who can log in sees it, besides those listed.
+   */
+  sharedWithCompany: z.boolean().optional(),
   messages: z.array(ConversationMessage).min(1),
 });
 export type ConversationInput = z.infer<typeof ConversationInput>;
@@ -55,6 +60,7 @@ export const InboundMessage = z.object({
   title: z.string().min(1).nullable(),
   audience: z.array(ConversationParticipant),
   keepEarlierAudience: z.boolean().optional(),
+  sharedWithCompany: z.boolean().optional(),
   message: ConversationMessage,
 });
 export type InboundMessage = z.infer<typeof InboundMessage>;

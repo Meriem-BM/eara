@@ -10,12 +10,24 @@
 
 // ---- contracts -----------------------------------------------------------
 export {
+  type AgentOrigin,
+  AgentReply,
+  type AgentRequest,
+  type AgentSurface,
+} from './contracts/agent.ts';
+export {
   Answer,
   type AnswerSurface,
   AskInput,
   Citation,
   CitationSource,
 } from './contracts/ask.ts';
+export {
+  CalendarStatus,
+  GoogleConnect,
+  GoogleConnected,
+  GoogleStart,
+} from './contracts/calendar.ts';
 export {
   ConversationChannel,
   ConversationInput,
@@ -26,10 +38,39 @@ export {
 } from './contracts/conversation.ts';
 export type { Findings } from './contracts/find.ts';
 export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
+export {
+  AssistantEmailJob,
+  BriefingJob,
+  JobKind,
+  MeetingTranscriptJob,
+  ShareCompanyKnowledgeJob,
+  TelegramReplyJob,
+} from './contracts/jobs.ts';
 export type { MeetingContext, MeetingContextInput, MeetingRecord } from './contracts/meeting.ts';
-export { RecordHistory, RecordView, SourceView } from './contracts/records.ts';
-
+export {
+  AssistantView,
+  InterviewAnswer,
+  InterviewStatus,
+  InviteView,
+  JoinBody,
+  Memberships,
+  NewWorkspace,
+  TelegramLink,
+  WorkspaceCreated,
+} from './contracts/onboarding.ts';
+export { Receipt } from './contracts/receipt.ts';
+export { ProjectState, RecordHistory, RecordView, SourceView } from './contracts/records.ts';
+export { Members, MemberView, MyChannels } from './contracts/team.ts';
 // ---- domain --------------------------------------------------------------
+export {
+  type Assistant,
+  type AssistantIdentity,
+  AssistantProfile,
+  AssistantUpdate,
+  DEFAULT_ASSISTANT,
+  type InterviewState,
+  identityOf,
+} from './domain/assistant/profile.ts';
 export { IdentityKind, Person, Scope } from './domain/conversation/people.ts';
 export {
   ChannelKind,
@@ -47,9 +88,9 @@ export {
   RecordKind,
   RecordSource,
 } from './domain/memory/records.ts';
-
 // ---- errors --------------------------------------------------------------
 export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
+export type { CalendarDay, CalendarMeeting, CalendarReader } from './ports/calendar.ts';
 export type { AddressChecker, AddressCheckInput } from './ports/models/address-checker.ts';
 // ---- ports: models -------------------------------------------------------
 export {
@@ -59,10 +100,20 @@ export {
   RetrievedItem,
 } from './ports/models/answerer.ts';
 export type {
+  ChatMessage,
+  ChatModel,
+  StepInput,
+  StepOutput,
+  ToolCall,
+  ToolResult,
+  ToolSpec,
+} from './ports/models/chat-model.ts';
+export type {
   Contradiction,
   ContradictionChecker,
   ContradictionCheckInput,
 } from './ports/models/contradiction-checker.ts';
+export type { EmailAskChecker, EmailAskInput } from './ports/models/email-ask-checker.ts';
 export { EMBEDDING_DIMS, type Embedder } from './ports/models/embedder.ts';
 export {
   ConversationLine,
@@ -84,12 +135,38 @@ export type { Speaker, SpeechStream } from './ports/models/speaker.ts';
 export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/voice-answerer.ts';
 // ---- ports: runtime and stores -------------------------------------------
 export type { Clock, Ids } from './ports/runtime.ts';
+export type { EmailSender, OutgoingEmail } from './ports/senders/email-sender.ts';
+export type {
+  AgentLog,
+  AgentRunEnd,
+  AgentRunStart,
+  AgentRunStatus,
+  AgentStepLog,
+  RecentTurn,
+  RecentTurnsQuery,
+} from './ports/stores/agent-log.ts';
+export type {
+  AssistantDirectory,
+  AssistantStore,
+  BriefingCandidate,
+} from './ports/stores/assistants.ts';
+export type {
+  ActiveInvitation,
+  BookedOccurrence,
+  CalendarAccount,
+  CalendarAccountStore,
+  MeetingBotStore,
+  MeetingInviteDirectory,
+  MeetingInviteStore,
+  SavedInvitation,
+} from './ports/stores/calendar.ts';
 export type {
   Connection,
   ConnectionDirectory,
   InboundQueue,
   ReadyThread,
 } from './ports/stores/connections.ts';
+export type { ClaimedJob, JobQueue, JobStore, NewJob } from './ports/stores/jobs.ts';
 export type { MemberDirectory } from './ports/stores/members.ts';
 export type {
   AnswerLog,
@@ -99,6 +176,7 @@ export type {
   MeetingParticipant,
   MeetingRecordsQuery,
   PeopleQuery,
+  PeopleRef,
   RecordListQuery,
   RecordWithEmbedding,
   ScoredEpisode,
@@ -130,3 +208,12 @@ export type {
   RecordWithSources,
   SourceLocation,
 } from './ports/stores/system-commands.ts';
+export type { TeamStore } from './ports/stores/team.ts';
+export type {
+  Invite,
+  InviteStore,
+  Joined,
+  Membership,
+  NewCompany,
+  WorkspaceDirectory,
+} from './ports/stores/workspaces.ts';

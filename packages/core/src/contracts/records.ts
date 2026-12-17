@@ -36,3 +36,14 @@ export const RecordHistory = z.object({
   versions: z.array(RecordView.extend({ sources: z.array(SourceView) })),
 });
 export type RecordHistory = z.infer<typeof RecordHistory>;
+
+/** A project as it stands for the asker: what's current, what's promised, what conflicts. */
+export const ProjectState = z.object({
+  project: z.string(),
+  /** Current records about the project, apart from open commitments. */
+  records: z.array(RecordView),
+  openCommitments: z.array(RecordView),
+  /** Unresolved contradictions between two of its current records. */
+  contradictions: z.array(z.object({ a: RecordView, b: RecordView })),
+});
+export type ProjectState = z.infer<typeof ProjectState>;

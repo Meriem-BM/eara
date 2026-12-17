@@ -81,6 +81,9 @@ export interface ScopedTx {
 
   searchEpisodesByText(query: TextQuery): Promise<Episode[]>;
 
+  /** Visible, non-deleted episodes by id, in no order. */
+  getEpisodes(episodeIds: readonly string[]): Promise<Episode[]>;
+
   /** Current records a meeting is likely to touch, newest (valid_from) first, with embeddings. */
   loadMeetingRecords(query: MeetingRecordsQuery): Promise<RecordWithEmbedding[]>;
 

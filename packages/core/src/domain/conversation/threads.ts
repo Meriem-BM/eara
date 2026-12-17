@@ -11,6 +11,8 @@ export const ChannelKind = z.enum([
   'slack',
   'upload',
   'phone',
+  /** Typed in the web app: the founder's interview answers. */
+  'web',
 ]);
 export type ChannelKind = z.infer<typeof ChannelKind>;
 
@@ -24,6 +26,8 @@ export const Thread = z.object({
   startedAt: z.date().nullable(),
   /** Who can see the thread: for a meeting, its attendees. */
   audienceSetId: z.uuid(),
+  /** Company knowledge: shared with every member, including those who join later. */
+  sharedWithCompany: z.boolean(),
 });
 export type Thread = z.infer<typeof Thread>;
 

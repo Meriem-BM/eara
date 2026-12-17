@@ -1,0 +1,16 @@
+// An email to Eara's address is always remembered; it's answered only when its new
+// text asks the assistant something. Otherwise the assistant stays out of the thread.
+
+export interface EmailAskInput {
+  /** The name the assistant goes by in this workspace. */
+  assistantName: string;
+  subject: string | null;
+  /** The new text only: the quoted history is already stripped. */
+  text: string;
+}
+
+export interface EmailAskChecker {
+  readonly version: string;
+  /** False when unsure: a missed question costs a re-ask, a false reply mails a whole thread. */
+  asks(input: EmailAskInput): Promise<boolean>;
+}

@@ -75,6 +75,8 @@ export interface NewThread {
   seriesKey: string | null;
   startedAt: Date | null;
   audienceSetId: string;
+  /** Company knowledge: shared with members who join later too. */
+  sharedWithCompany: boolean;
 }
 
 export interface NewEpisode {
