@@ -3,7 +3,7 @@ import { signMeetingSession } from './session.ts';
 
 /** The bot to send to a meeting, now or at `joinAt`. Its session is signed now; the meeting is dated from its start. */
 export function meetingBot(config: VoiceConfig, meeting: MeetingToJoin, now: Date): NewBot {
-  const { scope, meetingUrl, botName, title, seriesKey, joinAt } = meeting;
+  const { scope, meetingUrl, botName, title, seriesKey, joinAt, bookingRef } = meeting;
   const session = signMeetingSession(
     {
       workspaceId: scope.workspaceId,
@@ -25,6 +25,7 @@ export function meetingBot(config: VoiceConfig, meeting: MeetingToJoin, now: Dat
       title,
       ...(seriesKey === undefined ? {} : { series_key: seriesKey }),
       started_at: (joinAt ?? now).toISOString(),
+      ...(bookingRef === undefined ? {} : { booking_ref: bookingRef }),
     },
     ...(joinAt === undefined ? {} : { joinAt }),
   };

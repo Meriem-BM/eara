@@ -4,7 +4,12 @@ import type { HttpOptions } from './http.ts';
 
 export interface RecallClient {
   createBot(input: NewBot): Promise<{ botId: string }>;
-  /** Takes back a scheduled bot; one already gone is fine. */
+  /** The bot made for this booking, if Recall has one. */
+  findBot(bookingRef: string): Promise<{ botId: string } | null>;
+  /**
+   * Takes back a scheduled bot; one already gone is fine. `invalid_input` when it's too
+   * late: the bot is on its way in.
+   */
   deleteBot(botId: string): Promise<void>;
   leave(botId: string): Promise<void>;
   sendChat(botId: string, message: string): Promise<void>;
@@ -44,6 +49,8 @@ export interface MeetingToJoin {
   title: string;
   seriesKey?: string | undefined;
   joinAt?: Date;
+  /** Names the booking, so its bot can be found again. */
+  bookingRef?: string;
 }
 
 /** What a finished meeting's transcript doesn't say itself. */

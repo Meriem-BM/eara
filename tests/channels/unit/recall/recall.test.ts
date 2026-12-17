@@ -181,6 +181,40 @@ describe('scheduling a bot', () => {
     expect(calls).toEqual(['DELETE https://us-west-2.recall.ai/api/v1/bot/bot-1/']);
   });
 
+  it('says whether a bot can no longer be taken back, or Recall is only down', async () => {
+    const answering = (status: number) =>
+      createRecallClient({
+        apiKey: 'key',
+        region: 'us-west-2',
+        fetch: async () => new Response(null, { status }),
+        sleep: async () => {},
+      });
+    await expect(answering(405).deleteBot('bot-1')).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    await expect(answering(503).deleteBot('bot-1')).rejects.toMatchObject({
+      code: 'channel_unavailable',
+    });
+  });
+
+  it('finds a bot by its booking, or says there is none', async () => {
+    const calls: string[] = [];
+    let results: { id: string }[] = [{ id: 'bot-1' }];
+    const client = createRecallClient({
+      apiKey: 'key',
+      region: 'us-west-2',
+      fetch: async (url) => {
+        calls.push(String(url));
+        return Response.json({ next: null, previous: null, results });
+      },
+      sleep: async () => {},
+    });
+    expect(await client.findBot('ref-1')).toEqual({ botId: 'bot-1' });
+    expect(calls).toEqual(['https://us-west-2.recall.ai/api/v1/bot/?metadata__booking_ref=ref-1']);
+    results = [];
+    expect(await client.findBot('ref-1')).toBeNull();
+  });
+
   it('asks for a bot once when Recall does not answer: it may have made one', async () => {
     let calls = 0;
     const client = createRecallClient({

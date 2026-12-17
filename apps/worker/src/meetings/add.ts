@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { meetingBot } from '@eara/channels';
 import { type BookedOccurrence, isEaraError } from '@eara/core';
 import type { Booking, BookingDeps, UpcomingMeeting } from '../common/types/meetings.ts';
@@ -8,8 +9,7 @@ export async function addBots(
   booking: Booking,
   booked: readonly BookedOccurrence[],
 ): Promise<number> {
-  // Also holds meetings Recall refused, or never answered about (it may have made a
-  // bot): no meeting is asked for twice.
+  // Also holds meetings Recall refused: they aren't asked for twice.
   const claimed = new Set(booked.map((bot) => bot.occurrence.getTime()));
   const missing = booking.meetings.filter(({ start }) => !claimed.has(start.getTime()));
   if (missing.length === 0) return 0;
@@ -33,8 +33,16 @@ async function createBot(
   { start, title, link }: UpcomingMeeting,
   botName: string,
 ): Promise<string> {
-  const bot = meetingBot(deps, { scope, title, meetingUrl: link, botName, joinAt: start }, now);
+  const bookingRef = refOf(inviteId, start, link);
+  const bot = meetingBot(
+    deps,
+    { scope, title, meetingUrl: link, botName, joinAt: start, bookingRef },
+    now,
+  );
   try {
+    // An earlier try may have made it and lost Recall's answer.
+    const existing = await deps.recall.findBot(bookingRef);
+    if (existing !== null) return existing.botId;
     const { botId } = await deps.recall.createBot(bot);
     return botId;
   } catch (error) {
@@ -45,3 +53,7 @@ async function createBot(
     throw error;
   }
 }
+
+/** The same for every try at one booking. Hashed: the link stays out of Recall's URLs. */
+const refOf = (inviteId: string, start: Date, link: string) =>
+  createHash('sha256').update(`${inviteId} ${start.toISOString()} ${link}`).digest('hex');

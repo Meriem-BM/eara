@@ -37,18 +37,29 @@ let deleted: string[];
 let attempts: number;
 /** What Recall does with the next bots asked for: refuse them, or be down. */
 let failures: EaraError[];
-let deleteRefused: boolean;
+/** What Recall does with the next bots taken back. */
+let deleteFailures: EaraError[];
+/** Recall makes the next bot, but its answer is lost. */
+let answerLost: boolean;
 const recall: RecallClient = {
   createBot: async (bot) => {
     attempts += 1;
     const failure = failures.shift();
     if (failure !== undefined) throw failure;
     created.push(bot);
+    if (answerLost) {
+      answerLost = false;
+      throw new EaraError('channel_unavailable', 'Recall did not accept the request');
+    }
     return { botId: `bot-${created.length}` };
   },
+  findBot: async (bookingRef) => {
+    const index = created.findIndex((bot) => bot.metadata['booking_ref'] === bookingRef);
+    return index === -1 ? null : { botId: `bot-${index + 1}` };
+  },
   deleteBot: async (botId) => {
-    if (deleteRefused)
-      throw new EaraError('channel_unavailable', 'Recall did not accept the request');
+    const failure = deleteFailures.shift();
+    if (failure !== undefined) throw failure;
     deleted.push(botId);
   },
   leave: async () => {},
@@ -88,7 +99,8 @@ beforeEach(async () => {
   deleted = [];
   attempts = 0;
   failures = [];
-  deleteRefused = false;
+  deleteFailures = [];
+  answerLost = false;
 });
 
 /** The weekly meeting, its link changed (same times, a newer version). */
@@ -154,8 +166,29 @@ describe('booking meeting bots', () => {
     await save('google-weekly');
     await tickAt('2026-03-19T08:30:00Z');
     await saveText(relinked());
-    deleteRefused = true;
+    deleteFailures = [new EaraError('invalid_input', 'Recall refused to delete the bot')];
     expect(await tickAt('2026-03-19T08:31:00Z')).toEqual({ booked: 1, removed: 1 });
+  });
+
+  it('a bot that could not be taken back during an outage is taken back later', async () => {
+    await save('google-weekly');
+    await tickAt('2026-03-19T08:30:00Z');
+    await save('google-weekly-cancel-all');
+    deleteFailures = [new EaraError('channel_unavailable', 'Recall did not accept the request')];
+    expect(await tickAt('2026-03-19T08:40:00Z')).toEqual({ booked: 0, removed: 0 });
+    expect(await tickAt('2026-03-19T08:41:00Z')).toEqual({ booked: 0, removed: 1 });
+    expect(deleted).toEqual(['bot-1']);
+  });
+
+  it('a bot Recall made without saying so is found, not made twice', async () => {
+    await save('google-weekly');
+    answerLost = true;
+    expect(await tickAt('2026-03-19T08:30:00Z')).toEqual({ booked: 0, removed: 0 });
+    expect(await tickAt('2026-03-19T08:31:00Z')).toEqual({ booked: 1, removed: 0 });
+    expect(created).toHaveLength(1);
+    await save('google-weekly-cancel-all');
+    await tickAt('2026-03-19T08:40:00Z');
+    expect(deleted).toEqual(['bot-1']);
   });
 
   it('a link Recall refuses is tried once', async () => {

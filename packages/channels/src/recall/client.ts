@@ -1,7 +1,7 @@
 import { EaraError } from '@eara/core';
 import { z } from 'zod';
 import type { RecallClient, RecallClientOptions } from '../common/types/recall.ts';
-import { jsonOf, request, retry, send } from '../common/utils/http.ts';
+import { isFinal, jsonOf, request, retry, send } from '../common/utils/http.ts';
 import { botRequest } from './bot.ts';
 import { RecallTranscript } from './schemas.ts';
 
@@ -9,6 +9,8 @@ import { RecallTranscript } from './schemas.ts';
 // URL, a response body or meeting content.
 
 const CreatedBot = z.looseObject({ id: z.string().min(1) });
+
+const BotList = z.looseObject({ results: z.array(CreatedBot) });
 
 const Recording = z.looseObject({
   media_shortcuts: z
@@ -60,9 +62,16 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
       const created = parse(CreatedBot, await jsonOf(response));
       return { botId: created.id };
     },
+    findBot: async (bookingRef) => {
+      const url = `${bots}?metadata__booking_ref=${encodeURIComponent(bookingRef)}`;
+      const { results } = parse(BotList, await jsonOf(await call('GET', url)));
+      return results[0] === undefined ? null : { botId: results[0].id };
+    },
     deleteBot: async (botId) => {
       const response = await request(options, urlOf(botId), init('DELETE'));
       if (response?.ok || response?.status === 404) return;
+      if (isFinal(response))
+        throw new EaraError('invalid_input', 'Recall refused to delete the bot');
       throw unavailable('Recall did not accept the request');
     },
     leave: async (botId) => {
