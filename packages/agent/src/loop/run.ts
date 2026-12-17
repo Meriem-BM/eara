@@ -10,9 +10,10 @@ import type {
 } from '@eara/core';
 import { DEFAULT_ASSISTANT } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
+import { introduction } from '../tools/introduce.ts';
 import type { ToolContext } from '../tools/kit.ts';
 import { type CheckedReply, checkReply } from './check.ts';
-import { type ConversationDeps, converse } from './converse.ts';
+import { type ConversationDeps, converse, type Finish } from './converse.ts';
 import { createLedger } from './ledger.ts';
 import { createTrace } from './trace.ts';
 import { firstMessage } from './transcript.ts';
@@ -47,6 +48,7 @@ const FOLLOW_UP_TURNS = 3;
  */
 export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<AgentReply> {
   const { scope } = request;
+  const assistant = request.assistant ?? UNNAMED_ASSISTANT;
   const started = deps.clock.now();
   const asker = await deps.reader.member(scope);
   const earlierTurns =
@@ -82,9 +84,11 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
   const end = async (status: AgentRunEnd['status'], reply: CheckedReply | null) => {
     await deps.log.addSteps(scope, runId, trace.steps);
     const finishedAt = deps.clock.now();
+    // Calendars are read live and never stored, so neither is an answer that saw one.
+    const sawCalendar = ledger.all().some((item) => item.type === 'calendar');
     await deps.log.finishRun(scope, runId, {
       status,
-      answer: reply?.answer ?? null,
+      answer: sawCalendar ? null : (reply?.answer ?? null),
       citations: reply?.citations ?? [],
       steps: trace.modelSteps,
       inputTokens: trace.inputTokens,
@@ -95,13 +99,25 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
     });
   };
 
+  const replyFor = async (finish: Finish): Promise<CheckedReply | null> => {
+    if (finish.kind === 'no_reply') return null;
+    if (finish.kind === 'introduce') {
+      return { answer: introduction(assistant), abstained: false, citations: [] };
+    }
+    return checkReply(
+      ledger,
+      finish.kind === 'answer' ? finish.input : { answer: '', abstained: true, citations: [] },
+      (cited) => deps.reader.cite(scope, cited),
+    );
+  };
+
   let reply: CheckedReply | null;
   try {
     const messages: ChatMessage[] = [
       {
         role: 'user',
         content: firstMessage({
-          assistant: request.assistant ?? UNNAMED_ASSISTANT,
+          assistant,
           asker,
           today: started,
           asOf: request.asOf,
@@ -111,16 +127,7 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
       },
     ];
     const finish = await converse(deps, request, { ctx, ledger, trace, messages, started });
-    reply =
-      finish.kind === 'no_reply'
-        ? null
-        : await checkReply(
-            ledger,
-            finish.kind === 'answer'
-              ? finish.input
-              : { answer: '', abstained: true, citations: [] },
-            (cited) => deps.reader.cite(scope, cited),
-          );
+    reply = await replyFor(finish);
   } catch (error) {
     await end('failed', null);
     throw error;

@@ -2,6 +2,7 @@ import type { AgentRequest, ChatMessage, ChatModel, Clock, ToolCall, ToolResult 
 import { z } from 'zod';
 import { LIMITS } from '../limits.ts';
 import { answerTool } from '../tools/answer.ts';
+import { introduceTool } from '../tools/introduce.ts';
 import type { Tool, ToolContext, ToolOutcome } from '../tools/kit.ts';
 import { noReplyTool } from '../tools/no-reply.ts';
 import { TOOLS, toolsetFor } from '../tools/registry.ts';
@@ -10,10 +11,11 @@ import type { Ledger } from './ledger.ts';
 import { recordModelStep, recordToolStep, type Trace } from './trace.ts';
 import { errorText, toolOutputText } from './transcript.ts';
 
-/** How a run ends: the model answers, decides there's nothing to reply, or runs out of steps. */
-type Finish =
+/** How a run ends: an answer, an introduction, nothing to reply, or no steps left. */
+export type Finish =
   | { kind: 'answer'; input: AnswerInput }
   | { kind: 'no_reply' }
+  | { kind: 'introduce' }
   | { kind: 'out_of_steps' };
 
 export interface ConversationDeps {
@@ -45,6 +47,8 @@ export async function converse(
   );
   const byName = new Map(toolset.map((tool) => [tool.name, tool]));
   const finishing = toolset.filter((tool) => tool.effect === 'terminal').map((tool) => tool.name);
+  // By the last step it was looking something up: an introduction would be no answer.
+  const ending = finishing.filter((name) => name !== introduceTool.name);
 
   for (let step = 1; step <= limits.maxSteps; step += 1) {
     const elapsed = deps.clock.now().getTime() - run.started.getTime();
@@ -54,13 +58,13 @@ export async function converse(
     const output = await deps.model.step({
       messages: run.messages,
       tools: toolset,
-      ...(last ? { only: finishing } : {}),
+      ...(last ? { only: ending } : {}),
     });
     recordModelStep(run.trace, output, deps.clock.now().getTime() - calledAt.getTime());
     run.messages.push({ role: 'assistant', toolCalls: output.toolCalls });
 
     const calls = output.toolCalls.slice(0, limits.maxCallsPerStep);
-    const finish = finishingCall(calls, finishing);
+    const finish = finishingCall(calls, last ? ending : finishing);
     if (finish !== null) return finish;
     if (last) return { kind: 'out_of_steps' };
 
@@ -81,12 +85,14 @@ export async function converse(
   return { kind: 'out_of_steps' };
 }
 
-/** The first well-formed `answer` or `no_reply` call ends the run; the step's other calls are dropped. */
+/** The first well-formed `answer`, `introduce` or `no_reply` call ends the run; the step's other calls are dropped. */
 function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): Finish | null {
   for (const call of calls) {
     if (!offered.includes(call.name)) continue;
     if (call.name === noReplyTool.name && noReplyTool.input.safeParse(call.input).success)
       return { kind: 'no_reply' };
+    if (call.name === introduceTool.name && introduceTool.input.safeParse(call.input).success)
+      return { kind: 'introduce' };
     if (call.name === answerTool.name) {
       const parsed = AnswerInput.safeParse(call.input);
       if (parsed.success) return { kind: 'answer', input: parsed.data };
@@ -125,7 +131,8 @@ async function runCall(
   recordToolStep(
     run.trace,
     call,
-    refs.map(({ receipt }) => receipt.id),
+    // Nothing from a calendar is kept, not even which meetings were read.
+    refs.flatMap(({ receipt }) => (receipt.type === 'calendar' ? [] : [receipt.id])),
     null,
     latencyMs,
   );

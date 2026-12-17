@@ -1,13 +1,13 @@
 import { CommitmentState } from '@eara/core';
 import { z } from 'zod';
-import { defineReadTool } from './kit.ts';
+import { defineReadTool, PastDay, pointInTime } from './kit.ts';
 import { recordReceipt } from './records.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Overdue is worked out, not stored: still open, and due before today. "Today" is the
- * UTC day the model was given, so the two never disagree.
+ * UTC day the model was given, or the past day asked about, so the two never disagree.
  */
 function dueAndState(
   now: Date,
@@ -38,9 +38,11 @@ export const listCommitments = defineReadTool({
     state: CommitmentState.optional().describe(
       'Only open, done, dropped or overdue ones. Overdue: still open after its due day.',
     ),
+    asOf: PastDay,
   }),
   surfaces: ['chat', 'email'],
   run: async (ctx, input) => {
+    const past = pointInTime(ctx, input.asOf);
     const records = await ctx.reader.listRecords(ctx.scope, {
       kind: 'commitment',
       entityName: input.project ?? null,
@@ -53,7 +55,8 @@ export const listCommitments = defineReadTool({
                 ? { names: [], personIds: [ctx.asker.id] }
                 : { names: [input.person], personIds: [] },
           }),
-      ...dueAndState(ctx.now, input),
+      ...dueAndState(past.asOf ?? ctx.now, input),
+      ...past,
     });
     return { receipts: records.map(recordReceipt) };
   },

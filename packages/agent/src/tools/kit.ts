@@ -13,6 +13,19 @@ import { z } from 'zod';
 // takes, where it may be used, and what it does. The loop knows nothing about any
 // tool in particular, so adding one never touches the loop.
 
+/**
+ * Something on the asker's own calendar, as the model read it. It may be cited like a
+ * receipt, but it isn't memory: it is never saved, and never shown as a source.
+ */
+export interface CalendarItem {
+  type: 'calendar';
+  id: string;
+  text: string;
+}
+
+/** What an answer may rest on. */
+export type CitableItem = Receipt | CalendarItem;
+
 /** What a tool may use: the asker's own scope and memory as they see it, nothing more. */
 export interface ToolContext {
   scope: Scope;
@@ -22,9 +35,21 @@ export interface ToolContext {
   /** Set when the question asks how things stood at a past date. */
   asOf?: Date;
   /** Something this run already returned, by the ref the model saw; undefined for any other ref. */
-  resolve(ref: string): Receipt | undefined;
+  resolve(ref: string): CitableItem | undefined;
   /** The asker's own calendar; null when calendars aren't set up. */
   calendar: CalendarReader | null;
+}
+
+/** The input of a tool that can look at a past day. */
+export const PastDay = z.iso
+  .date()
+  .optional()
+  .describe('How things stood on this past day (YYYY-MM-DD).');
+
+/** When to look: the past day the model named (its end), else the one the question is about. */
+export function pointInTime(ctx: ToolContext, day: string | undefined): { asOf?: Date } {
+  if (day !== undefined) return { asOf: new Date(`${day}T23:59:59Z`) };
+  return ctx.asOf === undefined ? {} : { asOf: ctx.asOf };
 }
 
 /**
@@ -32,7 +57,7 @@ export interface ToolContext {
  * the loop gives it), plus anything in `data` that isn't itself citable.
  */
 export interface ToolOutput {
-  receipts: readonly Receipt[];
+  receipts: readonly CitableItem[];
   data?: Readonly<Record<string, unknown>>;
 }
 

@@ -111,7 +111,7 @@ describe('read tools', () => {
     });
     const mine = await sara.call('list_commitments', { person: 'me' });
 
-    expect(due.receipts.map((receipt) => receipt.recordKind)).toEqual(['commitment']);
+    expect(due.receipts).toMatchObject([{ type: 'record', recordKind: 'commitment' }]);
     expect(texts(due)).toContain('Sara will send the contract.');
     expect(texts(due)).toContain('due 2026-12-18');
     expect(texts(mine)).not.toContain('Omar');
@@ -133,6 +133,25 @@ describe('read tools', () => {
     // Still only those due by the day asked about.
     const earlier = await call('list_commitments', { state: 'overdue', dueBy: '2026-12-17' });
     expect(earlier.receipts).toEqual([]);
+  });
+
+  it('promises and project state stand as they did on a past date', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    await promisesMade(h);
+    const { ctx, call } = await contextFor(h, people.sara);
+    const before = { asOf: '2026-12-09' };
+    const pastRun = { ...ctx, asOf: new Date('2026-12-09T12:00:00Z') };
+
+    expect(texts(await call('list_commitments', {}))).toContain('Sara will send the contract.');
+    expect((await call('list_commitments', before)).receipts).toEqual([]);
+    expect(await readTool('list_commitments').call(pastRun, {})).toMatchObject({
+      ok: true,
+      output: { receipts: [] },
+    });
+    const state = await call('get_project_state', { project: 'Launch', ...before });
+    expect(texts(state)).toContain(MOVED);
+    expect(texts(state)).not.toContain('contract');
   });
 
   it('get_record_history shows the earlier date for a ref from this run, and refuses any other ref', async () => {
@@ -214,6 +233,8 @@ describe('list_meetings', () => {
           attendees: [
             { name: 'Omar Said', email: 'omar@fernway.test' },
             { name: null, email: 'nova@fernway-mail.test' },
+            // The asker's own line, as Google lists it.
+            { name: null, email: 'sara@gmail.test' },
           ],
           iCalUid: 'u1',
         },
@@ -249,21 +270,13 @@ describe('list_meetings', () => {
     refused = false;
     asked.length = 0;
     const output = await meetingsFor('2026-12-08');
-    expect(output.receipts).toEqual([]);
-    expect(output.data).toEqual({
-      status: 'connected',
-      date: '2026-12-08',
-      meetings: [
-        {
-          start: '2026-12-08T09:00:00.000Z',
-          end: '2026-12-08T09:30:00.000Z',
-          allDay: false,
-          title: 'Pricing review',
-          attendees: ['Omar Said', 'nova@fernway-mail.test'],
-          assistantJoining: true,
-        },
+    // Local time, and the asker's own line left out.
+    expect(output.receipts.map(({ type, text }) => [type, text])).toEqual([
+      [
+        'calendar',
+        '2026-12-08, 10:00 to 10:30: Pricing review, with Omar Said, nova@fernway-mail.test. The assistant is invited.',
       ],
-    });
+    ]);
     // The assistant's day in Paris: midnight to midnight, local time.
     expect(asked).toEqual([
       { from: new Date('2026-12-07T23:00:00Z'), to: new Date('2026-12-08T23:00:00Z') },

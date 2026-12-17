@@ -73,7 +73,7 @@ export function createCalendarReader(deps: CalendarReaderDeps): CalendarReader {
       const day = date ?? localDate(deps.clock.now(), assistant.timezone);
       const [, year, month, dayOfMonth] = DATE.exec(day) ?? [];
       if (year === undefined || month === undefined || dayOfMonth === undefined) {
-        return { status: 'connected', date: day, meetings: [] };
+        return { status: 'connected', date: day, timezone: assistant.timezone, meetings: [] };
       }
       const from = midnight(Number(year), Number(month), Number(dayOfMonth), assistant.timezone);
       const to = midnight(Number(year), Number(month), Number(dayOfMonth) + 1, assistant.timezone);
@@ -83,12 +83,15 @@ export function createCalendarReader(deps: CalendarReaderDeps): CalendarReader {
         return {
           status: 'connected',
           date: day,
+          timezone: assistant.timezone,
           meetings: events.map((event) => ({
             start: event.start.toISOString(),
             end: event.end.toISOString(),
             allDay: event.allDay,
             title: event.title,
-            attendees: event.attendees.map((attendee) => attendee.name ?? attendee.email),
+            attendees: event.attendees
+              .filter((attendee) => attendee.email !== account.email.toLowerCase())
+              .map((attendee) => attendee.name ?? attendee.email),
             assistantJoining:
               assistant.emailAddress !== null &&
               event.attendees.some((attendee) => attendee.email === assistant.emailAddress),

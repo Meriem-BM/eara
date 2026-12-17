@@ -8,7 +8,7 @@ export interface CalendarMeeting {
   end: string;
   allDay: boolean;
   title: string;
-  /** Names as the calendar gives them, else addresses. */
+  /** Everyone but the asker: names as the calendar gives them, else addresses. */
   attendees: string[];
   /** The assistant is invited, so it will join. */
   assistantJoining: boolean;
@@ -17,7 +17,7 @@ export interface CalendarMeeting {
 export type CalendarDay =
   | { status: 'not_connected' }
   | { status: 'revoked' }
-  | { status: 'connected'; date: string; meetings: CalendarMeeting[] };
+  | { status: 'connected'; date: string; timezone: string; meetings: CalendarMeeting[] };
 
 export interface CalendarReader {
   /** The asker's own meetings on a day (YYYY-MM-DD, the assistant's time zone); today when null. */

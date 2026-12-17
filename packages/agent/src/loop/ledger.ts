@@ -1,4 +1,4 @@
-import type { Receipt } from '@eara/core';
+import type { CitableItem } from '../tools/kit.ts';
 
 /**
  * Everything the run's tools returned that an answer may cite. The model sees short
@@ -6,22 +6,23 @@ import type { Receipt } from '@eara/core';
  * point at anything. The same record found twice keeps its first ref.
  */
 export interface Ledger {
-  add(receipts: readonly Receipt[]): { ref: string; receipt: Receipt }[];
-  get(ref: string): Receipt | undefined;
-  all(): Receipt[];
+  add(receipts: readonly CitableItem[]): { ref: string; receipt: CitableItem }[];
+  get(ref: string): CitableItem | undefined;
+  all(): CitableItem[];
 }
 
 export function createLedger(): Ledger {
-  const byRef = new Map<string, Receipt>();
-  const refById = new Map<string, string>();
+  const byRef = new Map<string, CitableItem>();
+  const refByItem = new Map<string, string>();
   return {
     add: (receipts) =>
       receipts.map((receipt) => {
-        const known = refById.get(receipt.id);
+        const key = `${receipt.type}:${receipt.id}`;
+        const known = refByItem.get(key);
         if (known !== undefined) return { ref: known, receipt };
         const ref = `m${byRef.size + 1}`;
         byRef.set(ref, receipt);
-        refById.set(receipt.id, ref);
+        refByItem.set(key, ref);
         return { ref, receipt };
       }),
     get: (ref) => byRef.get(ref),

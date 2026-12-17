@@ -294,4 +294,69 @@ describe('the agent loop', () => {
     expect(failed.rows).toHaveLength(1);
     expect(runs.rows[0]?.n).toBe(0);
   });
+
+  it('answers from the calendar when the quote checks out, and never saves that answer', async () => {
+    const h = await readHarness();
+    const text = '2026-12-09, 10:00 to 10:30: Pricing review, with Omar Said.';
+    const calendarTool = defineReadTool({
+      name: 'calendar_day',
+      description: 'A day.',
+      input: z.object({}),
+      surfaces: ['chat'],
+      run: async () => ({ receipts: [{ type: 'calendar', id: '2026-12-09#0', text }] }),
+    });
+    const answer = (quote: string) => [
+      {
+        name: 'answer',
+        input: { citations: [{ ref: 'm1', quote }], answer: 'Pricing at 10:00.', abstained: false },
+      },
+    ];
+    const chat = scriptedChat(
+      [{ name: 'calendar_day', input: {} }],
+      answer('10:00 to 10:30: Pricing review'),
+      [{ name: 'calendar_day', input: {} }],
+      answer('11:00: Budget review'),
+    );
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: [calendarTool, ...TOOLS],
+    });
+
+    const reply = await agent.run(ask("What's on tomorrow?"));
+    expect(reply).toMatchObject({ answer: 'Pricing at 10:00.', abstained: false, citations: [] });
+    const saved = await withAdmin((client) =>
+      client.query('SELECT status, answer FROM agent_runs WHERE id = $1', [reply.runId]),
+    );
+    expect(saved.rows).toEqual([{ status: 'answered', answer: null }]);
+    // Nothing on the calendar says that.
+    expect(await agent.run(ask('Anything else?'))).toMatchObject({ abstained: true });
+  });
+
+  it('introduces itself in fixed words from its profile, whatever the model adds', async () => {
+    const h = await readHarness();
+    const { agent } = agentWith(h, [
+      { name: 'introduce', input: { answer: 'We launch on May 1.' } },
+    ]);
+
+    const reply = await agent.run(
+      ask('Who are you?', {
+        assistant: {
+          name: 'Nova',
+          role: 'Executive Assistant',
+          company: 'Fernway',
+          reportsTo: null,
+          languages: ['en'],
+          personality: '',
+        },
+      }),
+    );
+
+    expect(reply).toMatchObject({ abstained: false, citations: [], noReply: false });
+    expect(reply.answer).toContain("I'm Nova, an AI working as Executive Assistant for Fernway.");
+    expect(reply.answer).not.toContain('May 1');
+  });
 });

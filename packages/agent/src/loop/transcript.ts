@@ -1,5 +1,5 @@
-import type { AssistantIdentity, Person, Receipt, RecentTurn } from '@eara/core';
-import type { ToolOutput } from '../tools/kit.ts';
+import type { AssistantIdentity, Person, RecentTurn } from '@eara/core';
+import type { CitableItem, ToolOutput } from '../tools/kit.ts';
 
 // What the model reads. Everything a person wrote or a tool returned goes in as JSON
 // inside tags, so no text in it can break the framing or pass for an instruction.
@@ -36,7 +36,7 @@ export function firstMessage(input: {
 /** A tool's output as the model reads it: citable items with their refs, then any extra data. */
 export function toolOutputText(
   output: ToolOutput,
-  refs: readonly { ref: string; receipt: Receipt }[],
+  refs: readonly { ref: string; receipt: CitableItem }[],
 ): string {
   const items = refs.map(({ ref, receipt }) => ({ ref, type: receipt.type, text: receipt.text }));
   return JSON.stringify({ items, ...output.data });

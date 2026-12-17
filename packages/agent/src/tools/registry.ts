@@ -3,6 +3,7 @@ import { answerTool } from './answer.ts';
 import { getProjectState } from './get-project-state.ts';
 import { getRecordHistory } from './get-record-history.ts';
 import { getSource } from './get-source.ts';
+import { introduceTool } from './introduce.ts';
 import type { Tool } from './kit.ts';
 import { listCommitments } from './list-commitments.ts';
 import { listMeetings } from './list-meetings.ts';
@@ -18,6 +19,7 @@ export const TOOLS: readonly Tool[] = [
   getSource,
   listMeetings,
   answerTool,
+  introduceTool,
   noReplyTool,
 ];
 
