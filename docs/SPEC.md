@@ -271,7 +271,7 @@ Rules per channel:
 - A member links Telegram with a 15-minute code. In a private chat, `/ask <question>` uses that member's memory. With `ASK_ENGINE=agent`, ordinary private messages may also get a reply. Groups collect messages without answering questions from personal memory.
 - The owner starts or resumes the company interview with `/onboard` and pauses with `/stop`, or answers it in the web app; both share where the interview is. Interview answers become company knowledge: their threads are marked `shared_with_company`, and someone who joins later is added to them (and to every record whose sources they can now all see) by a `share_company_knowledge` job. Other private messages stay private.
 - Removing a member is Later: what only they could see is offered to them as an export, then deleted; what was shared stays with the company.
-- The worker schedules one briefing per workspace and local date when the configured hour arrives and the recipient has a linked Telegram chat. The agent answers in the recipient's scope.
+- The worker schedules one briefing per workspace and local date when the configured hour arrives and the recipient has a linked Telegram chat. Code writes it, with no model call: today's meetings, promises late or due within two days, decisions replaced since the last briefing, and unsettled contradictions, all read in the recipient's scope. Empty sections are left out, long ones stop at five, and a calendar that can't be read is said. Headings are in English for now.
 - **Buffering:** chat messages wait in `inbound_messages` until a thread is quiet for 10 minutes or has 30 messages, then the worker extracts the batch in one call. Email is processed at once. Processed rows are deleted after 7 days.
 - **Identity matching:** one person can show up as an email, a Telegram id and a meeting name; `identities` links them to one `people` row. In chats and email only a handle identifies someone, never a typed name; meeting names still match. Linking takes a Telegram id over from a contact who wrote before linking.
 
@@ -279,16 +279,16 @@ Rules per channel:
 
 ## 9. Agent loop and tools (packages/agent)
 
-**Built** for chat and email reads. The API and worker use the loop for questions when `ASK_ENGINE=agent`. The default is `pipeline`. Briefings always use the loop. Write tools and the voice integration with this loop are planned.
+**Built** for chat and email reads. The API and worker use the loop for questions when `ASK_ENGINE=agent`. The default is `pipeline`. Briefings don't use the loop (§8). Write tools and the voice integration with this loop are planned.
 
 ### 9.1 The loop
 
 1. **Load context:** who is asking, workspace, audience sets, surface, the thread they're in.
 2. **Plan:** a lookup, a history, a list of open commitments, or an action.
 3. **Call tools:** typed tools; read tools run freely, write tools need confirmation.
-4. **Check receipts:** every claim in the draft maps to a record or source; unsupported claims are removed.
+4. **Check receipts:** a citation stands only if this run's tools returned the item and the quote is in it. An answer with none left becomes "I don't know". A quote from the asker's own calendar counts, but isn't shown as a source.
 5. **Answer or abstain:** short answer with sources, or "I don't know" / "not decided yet".
-6. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency).
+6. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency). An answer that read a calendar is not saved, because calendars are never stored.
 
 ### 9.2 Limits per surface
 
@@ -309,6 +309,7 @@ Rules per channel:
 | `get_project_state` | Read | A project's current snapshot |
 | `get_source` | Read | The exact quote and timestamp behind a record |
 | `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
+| `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
 | `flag_contradiction` | Write | Mark two records as conflicting and notify the owner |
 | `create_followup` | Write | Draft a follow-up message or task |
 | `correct_memory` | Write | Fix or delete a record |
