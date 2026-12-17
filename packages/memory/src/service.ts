@@ -2,6 +2,7 @@ import type {
   Answer,
   AnswerSurface,
   AskInput,
+  Citation,
   Connection,
   ConversationInput,
   Findings,
@@ -10,21 +11,31 @@ import type {
   MeetingContext,
   MeetingContextInput,
   MeetingParticipant,
+  Person,
+  ProjectState,
+  QueryPlan,
   ReadyThread,
+  Receipt,
   RecordHistory,
   RecordView,
   Scope,
   TranscriptInput,
 } from '@eara/core';
 import { type DeleteResult, deleteThread } from './consolidation/deletion/delete-thread.ts';
+import {
+  type ShareResult,
+  shareCompanyKnowledge,
+} from './consolidation/sharing/share-company-knowledge.ts';
 import type { ReadDeps, WriteDeps } from './deps.ts';
 import { bufferMessage } from './ingestion/inbox/buffer.ts';
 import { drainThread } from './ingestion/inbox/drain.ts';
 import { type LinkRequest, linkChannel } from './ingestion/inbox/link.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
-import { ask } from './retrieval/ask.ts';
+import { ask, findMember } from './retrieval/ask.ts';
 import { find } from './retrieval/find.ts';
 import { meetingContext } from './retrieval/meeting-context.ts';
+import { projectState } from './retrieval/project-state.ts';
+import { cite, searchReceipts } from './retrieval/receipts.ts';
 import { listRecords, type RecordListFilter, recordHistory } from './retrieval/records.ts';
 
 /** Remembering and forgetting conversations. */
@@ -39,6 +50,8 @@ export interface MemoryWriter {
   bufferMessage(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
   /** Turns a ready thread's waiting messages into memory. */
   drainThread(target: ReadyThread): Promise<{ processed: number }>;
+  /** Someone joined: company knowledge written before they did is shared with them. */
+  shareCompanyKnowledge(workspaceId: string, personId: string): Promise<ShareResult>;
 }
 
 /** The reader has no system store, so every operation respects the asker's scope. */
@@ -55,6 +68,14 @@ export interface MemoryReader {
     scope: Scope,
     participants: readonly MeetingParticipant[],
   ): Promise<(string | null)[]>;
+  /** The asker, who must be a workspace member (someone who can log in). */
+  member(scope: Scope): Promise<Person>;
+  /** Search with a plan the caller wrote (no planner call), as receipts the caller may cite. */
+  search(scope: Scope, plan: QueryPlan, asOf?: Date): Promise<Receipt[]>;
+  /** The cited quotes that check out, read again in this scope; the rest are dropped. */
+  cite(scope: Scope, cited: readonly { receipt: Receipt; quote: string }[]): Promise<Citation[]>;
+  /** A project's current records, open commitments and unresolved contradictions. */
+  projectState(scope: Scope, projectName: string): Promise<ProjectState>;
 }
 
 export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
@@ -65,6 +86,8 @@ export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
     linkChannel: (scope, request) => linkChannel(deps, scope, request),
     bufferMessage: (connection, message) => bufferMessage(deps, connection, message),
     drainThread: (target) => drainThread(deps, target),
+    shareCompanyKnowledge: (workspaceId, personId) =>
+      shareCompanyKnowledge(deps, workspaceId, personId),
   };
 }
 
@@ -77,5 +100,9 @@ export function createMemoryReader(deps: ReadDeps): MemoryReader {
     meetingContext: (scope, input) => meetingContext(deps, scope, input),
     matchParticipants: (scope, participants) =>
       deps.scopedStore.withScope(scope, (tx) => tx.matchParticipants(participants)),
+    member: (scope) => findMember(deps, scope),
+    search: (scope, plan, asOf) => searchReceipts(deps, scope, plan, asOf),
+    cite: (scope, cited) => cite(deps, scope, cited),
+    projectState: (scope, projectName) => projectState(deps, scope, projectName),
   };
 }

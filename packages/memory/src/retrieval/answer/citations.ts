@@ -1,4 +1,11 @@
-import type { AnswerOutput, Citation, RetrievedItem } from '@eara/core';
+import type {
+  AnswerOutput,
+  Citation,
+  Episode,
+  RetrievedItem,
+  SourceWithEpisode,
+  Thread,
+} from '@eara/core';
 import { citedSource, describeSource, quoteOffset } from '../../common/sources.ts';
 import type { Retrieval } from '../search/retrieve.ts';
 
@@ -22,54 +29,69 @@ export function checkAnswer(
   items: readonly RetrievedItem[],
   retrieval: Retrieval,
 ): CheckedAnswer {
-  const citations =
-    output === null || output.abstained ? [] : verifiedCitations(output, items, retrieval);
+  const itemsById = new Map(items.map((item) => [item.id, item]));
+  const cited =
+    output === null || output.abstained
+      ? []
+      : output.citations.flatMap(({ id, quote }) => {
+          const item = itemsById.get(id);
+          return item === undefined ? [] : [{ item, quote }];
+        });
+  const citations = verifyCitations(cited, retrieval);
   if (output === null || citations.length === 0) {
     return { answer: abstention(retrieval), abstained: true, citations: [] };
   }
   return { answer: output.answer, abstained: false, citations };
 }
 
-function verifiedCitations(
-  output: AnswerOutput,
-  items: readonly RetrievedItem[],
-  retrieval: Retrieval,
+/** What a citation is checked against: the cited items' sources, episodes and threads. */
+export interface CitationEvidence {
+  sources: readonly SourceWithEpisode[];
+  episodes: readonly Episode[];
+  threads: ReadonlyMap<string, Thread>;
+}
+
+/**
+ * The citations that check out, each once: a record's quote must be in the text
+ * the model was shown or in one of its source quotes; an episode's must be in the
+ * transcript itself. Each gets the place it was said.
+ */
+export function verifyCitations(
+  cited: readonly { item: RetrievedItem; quote: string }[],
+  evidence: CitationEvidence,
 ): Citation[] {
-  const itemsById = new Map(items.map((item) => [item.id, item]));
   const seen = new Set<string>();
-  return output.citations.flatMap(({ id, quote }) => {
-    const item = itemsById.get(id);
-    const key = `${id}|${quote}`;
-    if (item === undefined || seen.has(key)) return [];
+  return cited.flatMap(({ item, quote }) => {
+    const key = `${item.id}|${quote}`;
+    if (seen.has(key)) return [];
     seen.add(key);
     const citation =
       item.type === 'record'
-        ? recordCitation(id, quote, item, retrieval)
-        : episodeCitation(id, quote, retrieval);
+        ? recordCitation(quote, item, evidence)
+        : episodeCitation(item.id, quote, evidence);
     return citation === null ? [] : [citation];
   });
 }
 
 function recordCitation(
-  id: string,
   quote: string,
   item: RetrievedItem,
-  retrieval: Retrieval,
+  evidence: CitationEvidence,
 ): Citation | null {
-  const sources = retrieval.sources.filter((source) => source.recordId === id);
+  const sources = evidence.sources.filter((source) => source.recordId === item.id);
   const quoted = item.text.includes(quote) || sources.some((s) => s.quote?.includes(quote));
   const source = citedSource(sources, quote);
   if (!quoted || source === undefined) return null;
   return {
     type: 'record',
-    id,
+    id: item.id,
     quote,
-    source: describeSource(source.episode, retrieval.threads, source.charStart),
+    source: describeSource(source.episode, evidence.threads, source.charStart),
   };
 }
 
-function episodeCitation(id: string, quote: string, retrieval: Retrieval): Citation | null {
-  const episode = retrieval.episodes.find((e) => e.id === id);
+function episodeCitation(id: string, quote: string, evidence: CitationEvidence): Citation | null {
+  const episode = evidence.episodes.find((e) => e.id === id);
   if (episode === undefined) return null;
   const offset = quoteOffset(episode, quote);
   // The item text adds a header to the content; a quote must come from the content.
@@ -78,7 +100,7 @@ function episodeCitation(id: string, quote: string, retrieval: Retrieval): Citat
     type: 'episode',
     id,
     quote,
-    source: describeSource(episode, retrieval.threads, offset),
+    source: describeSource(episode, evidence.threads, offset),
   };
 }
 

@@ -18,6 +18,8 @@ export interface Batch {
   audience: 'everyone' | string[];
   /** Everyone who could see the thread before sees this batch too. */
   keepEarlierAudience: boolean;
+  /** Every member of the workspace sees it too: company knowledge. */
+  sharedWithCompany: boolean;
   /**
    * A meeting arrives whole: seeing it again changes nothing. A chat or an email
    * thread arrives in parts, each added to the thread, and the member it came in
@@ -37,6 +39,7 @@ export function transcriptBatch(transcript: TranscriptInput): Batch {
     participants: collectParticipants(transcript),
     audience: 'everyone',
     keepEarlierAudience: false,
+    sharedWithCompany: false,
     arrives: 'whole',
   };
 }
@@ -68,6 +71,7 @@ export function conversationBatch(input: ConversationInput): Batch {
     participants: people.participants,
     audience: [...new Set(input.audience.map((who) => nameKey(people.nameOf(who))))],
     keepEarlierAudience: input.keepEarlierAudience === true,
+    sharedWithCompany: input.sharedWithCompany === true,
     arrives: 'in-parts',
   };
 }

@@ -3,6 +3,8 @@ import type { SystemTx } from '@eara/core/system-store';
 import { assertMember } from '../common/member.ts';
 import type { WriteDeps } from '../deps.ts';
 import { type Batch, conversationBatch, transcriptBatch } from './batch.ts';
+import { findKnownPeople } from './people/match.ts';
+import { nameKnownSpeakers } from './people/rename.ts';
 import { linesOfEpisode } from './prepare/lines.ts';
 import { prepareBatch } from './prepare/prepare.ts';
 import { ingestResult, noOp } from './write/result.ts';
@@ -20,20 +22,23 @@ export const ingestConversation = (deps: WriteDeps, scope: Scope, input: Convers
  * writes atomically under it. A batch added to a thread reads its last episode as
  * context for the first new one.
  */
-async function ingest(deps: WriteDeps, scope: Scope, batch: Batch): Promise<IngestResult> {
+async function ingest(deps: WriteDeps, scope: Scope, arrived: Batch): Promise<IngestResult> {
   const started = deps.clock.now();
   await assertMember(deps, scope);
-  const findThread = (tx: SystemTx) => tx.findThreadByExternalId(batch.channel, batch.externalId);
+  const findThread = (tx: SystemTx) =>
+    tx.findThreadByExternalId(arrived.channel, arrived.externalId);
   const seenWhole = (thread: Thread | null): thread is Thread =>
-    thread !== null && batch.arrives === 'whole';
+    thread !== null && arrived.arrives === 'whole';
 
   const before = await deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
     const thread = await findThread(tx);
     const last =
-      thread === null || batch.arrives === 'whole' ? null : await tx.findLastEpisode(thread.id);
-    return { thread, context: last === null ? [] : linesOfEpisode(last) };
+      thread === null || arrived.arrives === 'whole' ? null : await tx.findLastEpisode(thread.id);
+    const known = await findKnownPeople(tx, arrived.participants);
+    return { thread, context: last === null ? [] : linesOfEpisode(last), known };
   });
   if (seenWhole(before.thread)) return noOp(deps, before.thread.id, started);
+  const batch = nameKnownSpeakers(arrived, before.known);
   const prepared = await prepareBatch(deps, batch, before.context);
 
   return deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {

@@ -1,6 +1,8 @@
 import {
+  type CommitmentState,
   EaraError,
   type MemoryRecord,
+  type PeopleRef,
   type RecordHistory,
   type RecordKind,
   type RecordView,
@@ -17,6 +19,11 @@ export interface RecordListFilter {
   kind: RecordKind | null;
   entityName: string | null;
   includeHistory: boolean;
+  /** Held by one of these people (a commitment's owner). */
+  heldBy?: PeopleRef;
+  /** Due on or before this day; records with no due date are left out. */
+  dueBy?: Date;
+  commitmentState?: CommitmentState;
 }
 
 type Deps = Pick<ReadDeps, 'scopedStore'>;
@@ -68,7 +75,7 @@ async function currentIds(tx: ScopedTx, records: readonly MemoryRecord[]): Promi
 }
 
 /** Leaves out valid_to, the version number and the audience: see RecordView. */
-function toView(record: MemoryRecord, current: boolean): RecordView {
+export function toView(record: MemoryRecord, current: boolean): RecordView {
   return {
     id: record.id,
     kind: record.kind,

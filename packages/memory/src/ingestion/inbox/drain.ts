@@ -53,6 +53,9 @@ function conversationOf(rows: readonly InboundRow[]): ConversationInput | null {
     ...(newest.keepEarlierAudience === undefined
       ? {}
       : { keepEarlierAudience: newest.keepEarlierAudience }),
+    ...(newest.sharedWithCompany === undefined
+      ? {}
+      : { sharedWithCompany: newest.sharedWithCompany }),
     messages: rows.map((row) => row.payload.message),
   };
 }

@@ -47,8 +47,10 @@ export async function writeBatch(
     batch.keepEarlierAudience && existing !== null
       ? await tx.listAudienceMembers(existing.audienceSetId)
       : [];
+  const company = batch.sharedWithCompany ? await tx.listMemberIds() : [];
   const memberIds = uniqueSorted([
     ...earlier,
+    ...company,
     ...(broughtBy === null ? [] : [broughtBy]),
     ...(batch.audience === 'everyone' ? [...personByKey.values()] : batch.audience.map(personFor)),
   ]);
@@ -66,6 +68,7 @@ export async function writeBatch(
       seriesKey: batch.seriesKey,
       startedAt: batchStart,
       audienceSetId,
+      sharedWithCompany: batch.sharedWithCompany,
     }));
   if (existing !== null) {
     // The thread is seen by everyone who was ever in it; each episode keeps its own audience.

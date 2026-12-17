@@ -5,6 +5,7 @@ import {
   type AskInput,
   EaraError,
   type Person,
+  type QueryPlan,
   type Scope,
 } from '@eara/core';
 import type { ReadDeps } from '../deps.ts';
@@ -60,7 +61,18 @@ export async function ask(
 /** Plan the question, then read in the asker's scope: what both ask and find work from. */
 export async function search(deps: ReadDeps, scope: Scope, input: AskInput, started: Date) {
   const plan = await deps.planner.plan(input.question, started);
-  const window = searchWindow(plan, input.asOf, started);
+  return searchWithPlan(deps, scope, plan, input.asOf, started);
+}
+
+/** Read with a plan already made: the planner's, or one the agent wrote itself. */
+export async function searchWithPlan(
+  deps: ReadDeps,
+  scope: Scope,
+  plan: QueryPlan,
+  asOf: Date | undefined,
+  now: Date,
+) {
+  const window = searchWindow(plan, asOf, now);
   const [embedding] = await deps.embedder.embed([plan.searchText]);
   if (embedding === undefined) throw new Error('embedder returned no vector');
   const retrieval = await deps.scopedStore.withScope(scope, (tx) =>
