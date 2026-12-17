@@ -15,21 +15,30 @@ export const ingestTranscript = (deps: WriteDeps, scope: Scope, transcript: Tran
 
 /**
  * Callers send each message once: the channel buffer makes sure of it. `lateFrom` is
- * when messages that failed before were received.
+ * when messages that failed before were received. `alongside` is written in the same
+ * transaction as the memory: both are saved, or neither.
  */
 export const ingestConversation = (
   deps: WriteDeps,
   scope: Scope,
   input: ConversationInput,
-  lateFrom: Date | null = null,
-) => ingest(deps, scope, conversationBatch(input, lateFrom));
+  {
+    lateFrom = null,
+    alongside,
+  }: { lateFrom?: Date | null; alongside?: (tx: SystemTx) => Promise<void> } = {},
+) => ingest(deps, scope, conversationBatch(input, lateFrom), alongside);
 
 /**
  * Prepares outside the workspace lock (the model calls are slow), then resolves and
  * writes atomically under it. A batch added to a thread reads its last episode as
  * context for the first new one; a late batch doesn't, as that episode may be newer.
  */
-async function ingest(deps: WriteDeps, scope: Scope, arrived: Batch): Promise<IngestResult> {
+async function ingest(
+  deps: WriteDeps,
+  scope: Scope,
+  arrived: Batch,
+  alongside?: (tx: SystemTx) => Promise<void>,
+): Promise<IngestResult> {
   const started = deps.clock.now();
   await assertMember(deps, scope);
   const findThread = (tx: SystemTx) =>
@@ -61,6 +70,7 @@ async function ingest(deps: WriteDeps, scope: Scope, arrived: Batch): Promise<In
       existing: thread,
       broughtBy: batch.arrives === 'in-parts' ? scope.personId : null,
     });
+    await alongside?.(tx);
     return ingestResult(deps, started, written.threadId, prepared.episodes.length, written.records);
   });
 }

@@ -86,13 +86,17 @@ export interface SystemTx {
    */
   replaceConnection(connection: NewConnection): Promise<string>;
   bufferMessage(row: NewInboundRow): Promise<'buffered' | 'duplicate'>;
-  /** Pending rows of one thread, fewest tries first, locked so no other worker takes them. */
+  /**
+   * Pending rows of one thread, fewest tries first. No other worker takes them until
+   * this transaction ends.
+   */
   claimInbound(
     connectionId: string,
     threadExternalId: string,
     limit: number,
   ): Promise<InboundRow[]>;
-  markInbound(ids: readonly string[], outcome: InboundOutcome, at: Date): Promise<void>;
+  /** Marks the ones still pending. Returns how many. */
+  markInbound(ids: readonly string[], outcome: InboundOutcome, at: Date): Promise<number>;
   /** Removes processed rows older than `before`. Returns how many. */
   deleteProcessedBefore(before: Date): Promise<number>;
 

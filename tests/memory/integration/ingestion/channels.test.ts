@@ -89,6 +89,55 @@ describe('buffering and draining', () => {
     expect(await statuses()).toEqual(['processed/1']);
   });
 
+  it('a crash while saving leaves nothing half saved, and the messages go in once', async () => {
+    await bufferMessage(h.deps, connection(), note(1, 'Deck goes to Ana on Friday.'));
+    const { systemStore } = h.deps;
+    let crashed = false;
+    const crashing: typeof h.deps = {
+      ...h.deps,
+      systemStore: {
+        withSystemScope: (id, fn) =>
+          systemStore.withSystemScope(id, (tx) =>
+            fn({
+              ...tx,
+              markInbound: async (ids, outcome, at) => {
+                if (outcome === 'processed' && !crashed) {
+                  crashed = true;
+                  throw new Error('connection lost');
+                }
+                return tx.markInbound(ids, outcome, at);
+              },
+            }),
+          ),
+      },
+    };
+    await expect(drainThread(crashing, thread())).rejects.toThrow('connection lost');
+    expect((await h.read()).episodes).toHaveLength(0);
+
+    h.clock.advanceMs(MINUTE);
+    expect(await drainThread(h.deps, thread())).toEqual({ processed: 1 });
+    expect((await h.read()).episodes).toHaveLength(1);
+  });
+
+  it('messages being saved are left alone by another worker', async () => {
+    await bufferMessage(h.deps, connection(), note(1, 'Deck goes to Ana on Friday.'));
+    const { extractor } = h.deps;
+    let other: { processed: number } | null = null;
+    const slow: typeof h.deps = {
+      ...h.deps,
+      extractor: {
+        version: extractor.version,
+        extract: async (input) => {
+          other = await drainThread(h.deps, thread());
+          return extractor.extract(input);
+        },
+      },
+    };
+    expect(await drainThread(slow, thread())).toEqual({ processed: 1 });
+    expect(other).toEqual({ processed: 0 });
+    expect(h.extractorCalls).toHaveLength(1);
+  });
+
   it('turns a buffered email into its own episode', async () => {
     await bufferMessage(h.deps, connection(), note(1, 'Review moves to Tuesday.', 'email'));
     await drainThread(h.deps, thread('<root@example.test>'));

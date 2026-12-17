@@ -8,9 +8,9 @@ const KEEP_PROCESSED_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Turns one thread's waiting messages into memory, in the name of the member who
- * linked the chat. The rows stay locked while they are ingested: if the process dies,
- * they are still pending. A failure is recorded on the rows, which are tried again
- * later, then rethrown.
+ * linked the chat. They are marked processed as their memory is saved: if the process
+ * dies, they are either in memory or still pending. A failure is recorded on the rows,
+ * which are tried again later, then rethrown.
  */
 export async function drainThread(
   deps: WriteDeps,
@@ -28,13 +28,18 @@ export async function drainThread(
         deps,
         { workspaceId: target.workspaceId, personId: target.ownerId },
         input,
-        lateFrom(rows),
+        {
+          lateFrom: lateFrom(rows),
+          alongside: async (saving) => {
+            const marked = await saving.markInbound(ids, 'processed', now);
+            if (marked < ids.length) throw new Error('messages were processed meanwhile');
+          },
+        },
       );
     } catch (error) {
       await tx.markInbound(ids, 'retry', now);
       return { processed: 0, error };
     }
-    await tx.markInbound(ids, 'processed', now);
     await tx.deleteProcessedBefore(new Date(now.getTime() - KEEP_PROCESSED_MS));
     return { processed: rows.length, error: null };
   });
