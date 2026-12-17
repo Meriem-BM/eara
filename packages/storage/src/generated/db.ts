@@ -77,6 +77,7 @@ export interface AgentRuns {
   id: string;
   input_tokens: Generated<number>;
   latency_ms: number | null;
+  listener_ids: string[] | null;
   model: string;
   origin: string;
   output_tokens: Generated<number>;
