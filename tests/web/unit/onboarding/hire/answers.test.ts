@@ -12,7 +12,7 @@ describe('answers to the hiring questions', () => {
   it('keeps punctuation within names and rejects empty and oversized answers', () => {
     expect(readAnswer(question('yourName'), '  A.J. Smith. ')).toBe('A.J. Smith');
     expect(readAnswer(question('companyName'), '...')).toBeNull();
-    expect(readAnswer(question('assistantName'), 'x'.repeat(41))).toBeNull();
+    expect(readAnswer(question('assistantRole'), 'x'.repeat(81))).toBeNull();
   });
 
   it('reads briefing times on the hour, and nothing else', () => {
