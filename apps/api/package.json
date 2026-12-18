@@ -16,6 +16,7 @@
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
+    "@eara/telemetry": "workspace:*",
     "@hono/node-server": "2.1.11",
     "hono": "4.13.24",
     "zod": "4.6.7"

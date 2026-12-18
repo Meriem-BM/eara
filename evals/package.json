@@ -18,6 +18,7 @@
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
+    "@eara/telemetry": "workspace:*",
     "kysely": "0.29.9",
     "zod": "4.6.7"
   }
