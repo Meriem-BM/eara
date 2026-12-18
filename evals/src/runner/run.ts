@@ -1,8 +1,8 @@
 import type { TranscriptInput } from '@eara/core';
-import { removeWorkspace, type SeededPerson, seedFernway, stableUuid } from '@eara/db/seed';
+import type { SeededPerson } from '@eara/db/seed';
 import type { ModelCallLog } from '@eara/llm';
+import { clearAgentRuns } from '../database/agent-runs.ts';
 import { indexMeetings, type MeetingIndex } from '../database/meetings.ts';
-import { restoreWorkspace, snapshotWorkspace } from '../database/snapshot.ts';
 import type { Fixtures } from '../fixtures/load.ts';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import type { QuestionRun, RecallResult } from '../scoring/metrics.ts';
@@ -12,21 +12,13 @@ import {
   type EvidenceMap,
   evidenceKey,
   evidencePlan,
-  ingestKey,
   loadEvidence,
-  loadSnapshot,
   saveEvidence,
-  saveSnapshot,
 } from './cache.ts';
+import { ASK_DAY, EVAL_WORKSPACE, prepareWorkspace, scopeOf } from './workspace.ts';
 
-// One eval run: a fresh workspace, each meeting ingested at the moment it ended (so
-// recorded_at is its story date and as-of questions mean something), then every
-// question asked on the day after the last meeting. Ingest is reused from a snapshot
-// when nothing that shapes it changed (see cache.ts).
-
-const EVAL_WORKSPACE = { id: stableUuid('workspace:fernway-eval'), name: 'Fernway (evals)' };
-/** "Today" for every question: the day after M6. */
-const ASK_DAY = new Date('2026-12-04T12:00:00Z');
+// One eval run: the Fernway workspace (see workspace.ts), then every question asked on
+// the day after the last meeting, each with no earlier turns of its own.
 
 export interface RunOptions {
   questions: readonly EvalQuestion[];
@@ -51,40 +43,18 @@ export interface RunOutput {
   modelCalls: { ingest: ModelCallLog[]; ask: ModelCallLog[]; judge: ModelCallLog[] };
 }
 
-const endOf = (meeting: TranscriptInput) =>
-  new Date(Date.parse(meeting.startedAt) + Math.max(...meeting.turns.map((turn) => turn.endMs)));
-
 export async function runEval(
   wiring: EvalWiring,
   fixtures: Fixtures,
   options: RunOptions,
 ): Promise<RunOutput> {
-  const { extractor, resolver, embedder } = wiring.versions;
-  const key = ingestKey(fixtures, { extractor, resolver, embedder });
-  const snapshot = options.freshIngest ? null : loadSnapshot(key);
-  if (snapshot === null) {
-    await removeWorkspace(wiring.adminUrl, EVAL_WORKSPACE.id);
-  } else {
-    await restoreWorkspace(wiring.adminUrl, snapshot);
-  }
-  // Idempotent: after a restore it only returns the people, whose ids are stable.
-  const { people } = await seedFernway(wiring.adminUrl, EVAL_WORKSPACE);
-  const byName = new Map(people.map((person) => [person.name, person]));
-  const byDisplayName = new Map(people.map((person) => [person.displayName, person]));
-
-  if (snapshot === null) {
-    for (const meeting of fixtures.meetings) {
-      wiring.clock.set(endOf(meeting));
-      await wiring.write.ingestTranscript(scopeOf(uploaderOf(meeting, byDisplayName)), meeting);
-    }
-    saveSnapshot(key, await snapshotWorkspace(wiring.adminUrl, EVAL_WORKSPACE.id));
-  }
+  const { ingest, byName } = await prepareWorkspace(wiring, fixtures, options.freshIngest);
   const ingestCalls = wiring.takeModelCalls();
   const index = await indexMeetings(wiring.adminUrl, EVAL_WORKSPACE.id);
-  const mapKey = evidenceKey(key, wiring.judge.recallVersion, fixtures.labels);
+  const mapKey = evidenceKey(ingest.key, wiring.judge.recallVersion, fixtures.labels);
   const cached = loadEvidence(mapKey);
   const plan = evidencePlan({
-    ingested: snapshot === null,
+    ingested: !ingest.reused,
     cached: cached !== null,
     recall: options.recall,
   });
@@ -102,6 +72,7 @@ export async function runEval(
   for (const question of options.questions) {
     const asker = byName.get(question.askedBy);
     if (asker === undefined) throw new Error(`question ${question.id}: unknown asker`);
+    await clearAgentRuns(wiring.adminUrl, EVAL_WORKSPACE.id);
     wiring.takeShownItems();
     wiring.takePlan();
     wiring.takeAgentRun();
@@ -161,7 +132,7 @@ export async function runEval(
     runs,
     recall: evidenceMap === null ? null : recallOf(fixtures, evidenceMap),
     evidenceSkipped: evidenceMap === null,
-    ingest: { key, reused: snapshot !== null },
+    ingest,
     modelCalls: { ingest: ingestCalls, ask: askCalls, judge: judgeCalls },
   };
 }
@@ -201,23 +172,6 @@ const evidenceOf = (question: EvalQuestion, map: EvidenceMap, index: MeetingInde
       episodeIds: [...new Set(recordIds.flatMap((id) => index.recordEpisodes.get(id) ?? []))],
     };
   });
-
-const scopeOf = (person: SeededPerson) => ({
-  workspaceId: EVAL_WORKSPACE.id,
-  personId: person.personId,
-});
-
-/** The first attendee with an account: whoever's calendar the recording came from. */
-function uploaderOf(
-  meeting: TranscriptInput,
-  byDisplayName: Map<string, SeededPerson>,
-): SeededPerson {
-  for (const attendee of meeting.attendees) {
-    const person = byDisplayName.get(attendee.name);
-    if (person?.userId != null) return person;
-  }
-  throw new Error(`meeting ${meeting.externalId}: no attendee is a member`);
-}
 
 const attendedBy = (person: SeededPerson, meetings: readonly TranscriptInput[]) =>
   new Set(
