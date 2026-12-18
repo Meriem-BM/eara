@@ -37,8 +37,6 @@ export const AssistantProfile = z.object({
     .max(5),
   /** Shapes its tone, never its rules. */
   personality: z.string().trim().max(300),
-  /** Its own address, lowercase; null until it has one. */
-  emailAddress: z.email().toLowerCase().nullable(),
   timezone: Timezone,
   /** The local hour of the daily briefing; null when there's none. */
   briefingHour: z.number().int().min(0).max(23).nullable(),
@@ -56,7 +54,6 @@ export const DEFAULT_ASSISTANT: AssistantProfile = {
   reportsTo: null,
   languages: ['en'],
   personality: '',
-  emailAddress: null,
   timezone: 'UTC',
   briefingHour: null,
 };

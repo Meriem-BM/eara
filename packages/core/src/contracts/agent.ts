@@ -10,7 +10,15 @@ import { Answer } from './ask.ts';
 export type AgentSurface = 'chat' | 'email';
 
 /** Where the request came from; saved on the run. */
-export type AgentOrigin = 'api' | 'cli' | 'telegram' | 'email' | 'briefing' | 'eval';
+export type AgentOrigin =
+  | 'api'
+  | 'cli'
+  | 'telegram'
+  | 'slack'
+  | 'discord'
+  | 'email'
+  | 'briefing'
+  | 'eval';
 
 export interface AgentRequest {
   scope: Scope;

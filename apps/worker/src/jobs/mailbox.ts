@@ -2,16 +2,17 @@ import { type Answering, answerQuestion } from '@eara/agent';
 import { createEaraMailbox, type ResendClient } from '@eara/channels';
 import type { Mailbox, MailboxDeps } from '../common/types/jobs.ts';
 
-/** The assistant's own address: what it receives, remembers and answers. */
+/** Eara's one address: what it receives, files with the sender's company, remembers and answers. */
 export function createMailbox(
   deps: MailboxDeps,
-  resend: ResendClient,
+  email: { client: ResendClient; address: string },
   answering: Answering,
 ): Mailbox {
   const { write, read, assistants } = deps;
   return createEaraMailbox({
-    resend,
-    sender: resend,
+    address: email.address,
+    resend: email.client,
+    sender: email.client,
     assistants: deps.directory,
     members: deps.members,
     connections: deps.connections,

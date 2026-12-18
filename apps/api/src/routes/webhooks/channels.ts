@@ -2,7 +2,6 @@ import type { AssistantStore } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
 import type { ChannelDeps } from '../channels/links.ts';
-import { emailWebhook } from './email.ts';
 import { assistantMailWebhook } from './resend.ts';
 import { telegramWebhook } from './telegram.ts';
 
@@ -13,9 +12,8 @@ export function channelWebhooks(
   assistants: AssistantStore,
 ): Hono {
   const app = new Hono();
-  const { telegram, email, resend } = deps;
+  const { telegram, resend } = deps;
   if (telegram !== null) app.route('/', telegramWebhook(telegram, deps, write, assistants));
-  if (email !== null) app.route('/', emailWebhook(email, deps, write));
   if (resend !== null) app.route('/', assistantMailWebhook(resend, deps));
   return app;
 }

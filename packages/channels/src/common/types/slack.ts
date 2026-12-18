@@ -1,0 +1,77 @@
+import type {
+  Answer,
+  Connection,
+  ConnectionDirectory,
+  InboundMessage,
+  MemberDirectory,
+  Scope,
+  SlackDirectory,
+  SlackInstall,
+  SlackMessageJob,
+} from '@eara/core';
+import type { HttpOptions } from './http.ts';
+
+export interface SlackSignInOptions extends HttpOptions {
+  clientId: string;
+  clientSecret: string;
+  /** The web app's /slack/callback, as set on the Slack app. */
+  redirectUrl: string;
+}
+
+/** Adding Eara to a Slack: the owner's consent screen, and what Slack gives back. */
+export interface SlackSignIn {
+  authUrl(state: string): string;
+  exchange(code: string): Promise<SlackInstall>;
+  /** Takes the bot's access back; a token Slack no longer knows counts as done. */
+  revoke(botToken: string): Promise<void>;
+}
+
+export interface SlackUser {
+  name: string;
+  /** Null for a bot, or when Slack doesn't share it. */
+  email: string | null;
+  bot: boolean;
+}
+
+/** What Eara does in a Slack, with that Slack's bot token. */
+export interface SlackApi {
+  user(token: string, userId: string): Promise<SlackUser>;
+  channelName(token: string, channel: string): Promise<string | null>;
+  /** Everyone in the channel; null when there are more than `limit`. */
+  members(token: string, channel: string, limit: number): Promise<string[] | null>;
+  post(token: string, message: { channel: string; text: string; threadTs?: string }): Promise<void>;
+  /** The direct message channel with this user. */
+  openDm(token: string, userId: string): Promise<string>;
+}
+
+/** What a Slack request to our webhook is. */
+export type SlackEvent =
+  | { kind: 'challenge'; challenge: string }
+  | { kind: 'message'; eventId: string; message: SlackMessageJob }
+  | { kind: 'ignore' };
+
+/** What the assistant needs in a Slack, passed in so this package never depends on memory. */
+export interface SlackAssistantDeps {
+  slack: SlackApi;
+  installs: SlackDirectory;
+  connections: ConnectionDirectory;
+  /** Matches someone by their Slack email to the member who signs in with it. */
+  members: MemberDirectory;
+  link(
+    scope: Scope,
+    request: { channel: 'slack'; externalRef: string },
+  ): Promise<{
+    connectionId: string;
+  }>;
+  buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
+  /** Always answers (or says it doesn't know). */
+  answer(scope: Scope, question: string, channelRef: string): Promise<Answer>;
+  /** A direct message: null when it was only a note. */
+  reply(scope: Scope, message: string, channelRef: string): Promise<Answer | null>;
+}
+
+export interface SlackProgress {
+  remembered: boolean;
+}
+
+export type SlackOutcome = 'unknown_slack' | 'ignored' | 'not_member' | 'remembered' | 'answered';

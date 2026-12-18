@@ -69,8 +69,9 @@ export const AssistantView = AssistantProfile.pick({
   languages: true,
   timezone: true,
   briefingHour: true,
-  emailAddress: true,
 }).extend({
+  /** Eara's one address, which every company writes to; null when email isn't set up. */
+  emailAddress: z.email().nullable(),
   company: z.string(),
   canEdit: z.boolean(),
   hired: z.boolean(),
@@ -81,3 +82,7 @@ export type AssistantView = z.infer<typeof AssistantView>;
 /** POST /channels/telegram/link: open the bot in a private chat, or add it to a group. */
 export const TelegramLink = z.object({ url: z.url(), groupUrl: z.url() });
 export type TelegramLink = z.infer<typeof TelegramLink>;
+
+/** POST /channels/discord/link: the code to send the bot, and the link that adds it to a server. */
+export const DiscordLink = z.object({ code: z.string().min(1), addUrl: z.url() });
+export type DiscordLink = z.infer<typeof DiscordLink>;

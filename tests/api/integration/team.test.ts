@@ -71,23 +71,18 @@ describe('/me/channels', () => {
       .insertInto('identities')
       .values({ workspace_id: W, person_id: people.sara, kind: 'telegram', value: '777' })
       .execute();
-    await admin
-      .insertInto('connections')
-      .values({
-        workspace_id: W,
-        channel: 'email',
-        external_ref: 'hash-sara',
-        owner_id: people.sara,
-      })
-      .execute();
 
-    expect(await get('/me/channels', people.sara)).toEqual({
-      telegram: true,
-      emailForwarding: true,
-    });
-    expect(await get('/me/channels', people.lina)).toEqual({
-      telegram: false,
-      emailForwarding: false,
+    expect(await get('/me/channels', people.sara)).toEqual({ telegram: true, discord: false });
+    expect(await get('/me/channels', people.lina)).toEqual({ telegram: false, discord: false });
+  });
+
+  it('says which channels this server has, and only the owner hears what is missing', async () => {
+    const setup = await get('/channels/setup', people.sara);
+    expect(setup.meetings).toEqual({ ready: false, missing: ['RECALL_API_KEY'] });
+    expect(setup.slack).toEqual({ ready: true, missing: [] });
+    expect((await get('/channels/setup', people.lina)).meetings).toEqual({
+      ready: false,
+      missing: [],
     });
   });
 });

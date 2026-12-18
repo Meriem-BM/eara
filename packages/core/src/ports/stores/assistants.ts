@@ -30,10 +30,24 @@ export interface BriefingCandidate {
   telegramChatId: string | null;
 }
 
+/** A company someone writing to Eara belongs to. */
+export interface SenderCompany {
+  workspaceId: string;
+  name: string;
+  /** It already has the email's thread or invitation: a reply or an update. */
+  known: boolean;
+}
+
 /** Lookups that run before there is a scope (a webhook, the worker); they reveal ids only. */
 export interface AssistantDirectory {
-  /** The workspace whose assistant owns this address, or null. Case is ignored. */
-  workspaceForAddress(address: string): Promise<string | null>;
+  /**
+   * The companies whose member has this email, each with whether it already has that
+   * email thread or meeting invitation. Case is ignored.
+   */
+  senderCompanies(
+    email: string,
+    known: { threadId: string; uid: string | null },
+  ): Promise<SenderCompany[]>;
   briefingCandidates(): Promise<BriefingCandidate[]>;
   /** Records that the workspace's briefing for that local date was sent. */
   markBriefed(workspaceId: string, localDate: string): Promise<void>;

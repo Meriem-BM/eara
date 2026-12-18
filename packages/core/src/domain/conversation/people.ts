@@ -26,6 +26,7 @@ export const IdentityKind = z.enum([
   'meeting_name',
   'voiceprint',
   'slack',
+  'discord',
 ]);
 export type IdentityKind = z.infer<typeof IdentityKind>;
 

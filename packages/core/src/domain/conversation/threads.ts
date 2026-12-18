@@ -9,6 +9,7 @@ export const ChannelKind = z.enum([
   'telegram',
   'whatsapp',
   'slack',
+  'discord',
   'upload',
   'phone',
   /** Typed in the web app: the founder's interview answers. */

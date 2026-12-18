@@ -1,5 +1,12 @@
 import type { Agent } from '@eara/agent';
-import type { createEaraMailbox, RecallClient, ResendClient, TelegramClient } from '@eara/channels';
+import type {
+  createEaraMailbox,
+  DiscordClient,
+  RecallClient,
+  ResendClient,
+  SlackApi,
+  TelegramClient,
+} from '@eara/channels';
 import type {
   AssistantDirectory,
   AssistantStore,
@@ -14,6 +21,7 @@ import type {
   MeetingInviteDirectory,
   MeetingInviteStore,
   MemberDirectory,
+  SlackDirectory,
 } from '@eara/core';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 
@@ -63,8 +71,13 @@ export interface MailboxDeps {
 export interface HandlerDeps extends MailboxDeps {
   /** The services handlers answer through: null until their settings are there. */
   telegram: TelegramClient | null;
-  resend: ResendClient | null;
+  /** Eara's mail: the Resend client, and its one address. */
+  email: { client: ResendClient; address: string } | null;
   recall: RecallClient | null;
+  /** Companies' Slacks: what Eara says there, and which company each is. */
+  slack: { api: SlackApi; installs: SlackDirectory } | null;
+  /** The Discord bot, and the secret members' link codes are signed with. */
+  discord: { client: DiscordClient; linkSecret: string } | null;
   /** Who answers questions: the agent (ASK_ENGINE=agent), or null for ask's fixed pipeline. */
   agent: Agent | null;
   /** Members' calendars for briefings; null when Google isn't set up. */

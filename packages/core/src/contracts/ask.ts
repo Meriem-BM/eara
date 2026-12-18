@@ -36,4 +36,13 @@ export const Answer = z.object({
 export type Answer = z.infer<typeof Answer>;
 
 /** Where a question was asked from; saved on the answer. */
-export type AnswerSurface = 'api' | 'cli' | 'eval' | 'telegram' | 'email' | 'briefing' | 'voice';
+export type AnswerSurface =
+  | 'api'
+  | 'cli'
+  | 'eval'
+  | 'telegram'
+  | 'slack'
+  | 'discord'
+  | 'email'
+  | 'briefing'
+  | 'voice';

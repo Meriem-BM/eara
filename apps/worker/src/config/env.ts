@@ -12,20 +12,43 @@ const Core = z.object({
   CHAT_MAX_BATCH: positive.default(30),
   WORKER_POLL_MS: positive.default(30_000),
   WORKER_JOB_POLL_MS: positive.default(2_000),
+  /** Checks the codes members link Discord with; the API signs them with the same. */
+  CHANNEL_LINK_SECRET: z.string().min(32).optional(),
 });
 
-const { TelegramBot, Resend, Recall, VoicePage, GoogleCalendar } = services;
+const {
+  TelegramBot,
+  Resend,
+  AssistantEmail,
+  Recall,
+  VoicePage,
+  GoogleCalendar,
+  SlackBot,
+  DiscordBot,
+} = services;
+
+/** Eara's mail: the Resend key, and the one address it reads and answers. */
+const Mail = Resend.extend(AssistantEmail.shape);
 
 const WorkerEnv = z
   .object({
     ...Core.shape,
     ...TelegramBot.partial().shape,
-    ...Resend.partial().shape,
+    ...Mail.partial().shape,
     ...Recall.partial().shape,
     ...VoicePage.partial().shape,
     ...GoogleCalendar.partial().shape,
+    ...SlackBot.partial().shape,
+    ...DiscordBot.partial().shape,
   })
-  .superRefine(allOrNone([TelegramBot, Resend, Recall, VoicePage, GoogleCalendar]));
+  .superRefine(
+    allOrNone([TelegramBot, Mail, Recall, VoicePage, GoogleCalendar, SlackBot, DiscordBot]),
+  )
+  .superRefine((env, ctx) => {
+    if (env.DISCORD_BOT_TOKEN !== undefined && env.CHANNEL_LINK_SECRET === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['CHANNEL_LINK_SECRET'], message: 'required' });
+    }
+  });
 export type WorkerEnv = z.infer<typeof WorkerEnv>;
 
 export const readWorkerEnv = (source: EnvSource): WorkerEnv => readEnv(WorkerEnv, source);

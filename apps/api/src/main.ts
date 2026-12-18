@@ -25,6 +25,8 @@ import { readApiEnv } from './config/env.ts';
 import { connectCalendar } from './integrations/calendar.ts';
 import { connectChannels } from './integrations/channels.ts';
 import { connectRecall } from './integrations/recall.ts';
+import { missingSettings } from './integrations/setup.ts';
+import { connectSlack } from './integrations/slack.ts';
 
 // Composition root: everything the app runs on is built and wired together here. An
 // outside service whose settings are missing is null, and its routes don't exist.
@@ -47,6 +49,7 @@ const connections = createPgConnectionDirectory(db);
 const channels = connectChannels(env);
 const recall = connectRecall(env);
 const calendar = connectCalendar(env, db);
+const slack = connectSlack(env, db);
 
 const read = createMemoryReader({
   scopedStore,
@@ -66,7 +69,14 @@ const agent =
         ids,
         ...(calendar === null
           ? {}
-          : { calendar: createCalendarReader({ ...calendar, assistants, clock }) }),
+          : {
+              calendar: createCalendarReader({
+                ...calendar,
+                assistants,
+                clock,
+                assistantAddress: env.EMAIL_ADDRESS ?? null,
+              }),
+            }),
       })
     : null;
 
@@ -102,8 +112,11 @@ const app = createApp({
     jobs,
     clock,
     ids,
+    emailAddress: env.EMAIL_ADDRESS ?? null,
   },
   calendar: calendar && { ...calendar, clock },
+  slack: slack && { ...slack, assistants, jobs, clock },
+  missingSettings: missingSettings(process.env),
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

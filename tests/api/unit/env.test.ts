@@ -22,7 +22,7 @@ describe('readApiEnv channels', () => {
 
   it('treats empty values as not set, as .env.example leaves them', () => {
     expect(
-      readApiEnv({ ...base, TELEGRAM_BOT_USERNAME: '', EMAIL_DOMAIN: '' }).EMAIL_DOMAIN,
+      readApiEnv({ ...base, TELEGRAM_BOT_USERNAME: '', EMAIL_ADDRESS: '' }).EMAIL_ADDRESS,
     ).toBeUndefined();
   });
 

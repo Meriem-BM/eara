@@ -1,0 +1,182 @@
+import type { ConversationParticipant, Scope, SlackMessageJob } from '@eara/core';
+import type {
+  SlackAssistantDeps,
+  SlackOutcome,
+  SlackProgress,
+  SlackUser,
+} from '../common/types/slack.ts';
+import { formatAnswer } from '../common/utils/format-answer.ts';
+
+// Eara in a company's Slack. Everything people write where it is invited is kept;
+// a direct message may be answered; in a channel, only a message that mentions it.
+// A channel answer may use only what everyone in the channel may see: when someone
+// there isn't a member, or that leaves nothing, the asker gets it privately.
+
+/** Past this many people, a channel answer goes to the asker alone. */
+const MAX_ROOM = 25;
+
+const SENT_PRIVATELY = "I've sent you my answer in a direct message.";
+const CANT_SHARE_HERE = "I can't share that here; I've sent you what I know.";
+const MEMBERS_ONLY = 'I only work with the people of the company that added me to this Slack.';
+
+export const createSlackAssistant = (deps: SlackAssistantDeps) => ({
+  /**
+   * Keeps the message, then answers it when asked. `save` records that it was kept,
+   * so a retry after a failure only answers.
+   */
+  handle: async (
+    message: SlackMessageJob,
+    progress: SlackProgress,
+    save: (progress: SlackProgress, workspaceId: string) => Promise<void>,
+  ): Promise<SlackOutcome> => {
+    const install = await deps.installs.find(message.teamId);
+    if (install === null) return 'unknown_slack';
+    const { workspaceId, botToken: token } = install;
+    if (message.user === install.botUserId) return 'ignored';
+    const sender = await deps.slack.user(token, message.user);
+    if (sender.bot) return 'ignored';
+    const personId = await memberOf(deps, workspaceId, sender);
+
+    const direct = message.channelType === 'im';
+    if (direct && personId === null) {
+      await deps.slack.post(token, { channel: message.channel, text: MEMBERS_ONLY });
+      return 'not_member';
+    }
+    const ref = `${message.teamId}:${message.channel}`;
+    if (!progress.remembered) {
+      const owner = direct && personId !== null ? personId : install.installerId;
+      await remember(deps, { workspaceId, personId: owner }, message, sender, token);
+      await save({ remembered: true }, workspaceId);
+    }
+    if (personId === null) return 'remembered';
+    const scope = { workspaceId, personId };
+
+    if (direct) {
+      const answer = await deps.reply(scope, message.text, ref);
+      if (answer === null) return 'remembered';
+      await deps.slack.post(token, { channel: message.channel, text: formatAnswer(answer) });
+      return 'answered';
+    }
+    const question = withoutMention(message.text, install.botUserId);
+    if (question === null) return 'remembered';
+    const botUserId = install.botUserId;
+    await answerInChannel(deps, { scope, token, botUserId, message, question, ref });
+    return 'answered';
+  },
+});
+
+async function memberOf(
+  deps: SlackAssistantDeps,
+  workspaceId: string,
+  user: SlackUser,
+): Promise<string | null> {
+  if (user.email === null) return null;
+  return deps.members.findMember(workspaceId, user.email);
+}
+
+const participant = (user: SlackUser): ConversationParticipant => ({
+  name: user.name,
+  handles: user.email === null ? [] : [{ kind: 'email', value: user.email }],
+});
+
+/** A channel is one thread, like a Telegram group: those who write in it can see it. */
+async function remember(
+  deps: SlackAssistantDeps,
+  owner: Scope,
+  message: SlackMessageJob,
+  sender: SlackUser,
+  token: string,
+): Promise<void> {
+  const ref = `${message.teamId}:${message.channel}`;
+  const { connectionId } =
+    (await deps.connections.findConnection('slack', ref)) ??
+    (await deps.link(owner, { channel: 'slack', externalRef: ref }));
+  const direct = message.channelType === 'im';
+  const name = direct ? null : await deps.slack.channelName(token, message.channel);
+  const from = participant(sender);
+  await deps.buffer(
+    { connectionId, workspaceId: owner.workspaceId, ownerId: owner.personId },
+    {
+      channel: 'slack',
+      threadExternalId: ref,
+      title: direct ? 'Slack messages' : `Slack #${name ?? message.channel}`,
+      audience: [from],
+      ...(direct ? {} : { keepEarlierAudience: true }),
+      message: {
+        externalId: `${ref}:${message.ts}`,
+        sender: from,
+        at: new Date(Number(message.ts) * 1000).toISOString(),
+        text: message.text,
+      },
+    },
+  );
+}
+
+/** The question, when the message mentions Eara; null when it doesn't. */
+function withoutMention(text: string, botUserId: string): string | null {
+  const mention = `<@${botUserId}>`;
+  if (!text.includes(mention)) return null;
+  const question = text.replaceAll(mention, '').trim();
+  return question === '' ? null : question;
+}
+
+async function answerInChannel(
+  deps: SlackAssistantDeps,
+  asked: {
+    scope: Scope;
+    token: string;
+    botUserId: string;
+    message: SlackMessageJob;
+    question: string;
+    ref: string;
+  },
+): Promise<void> {
+  const { scope, token, botUserId, message, question, ref } = asked;
+  const threadTs = message.threadTs ?? message.ts;
+  const toThread = (text: string) =>
+    deps.slack.post(token, { channel: message.channel, text, threadTs });
+  const toAsker = async (text: string) => {
+    const channel = await deps.slack.openDm(token, message.user);
+    await deps.slack.post(token, { channel, text });
+  };
+
+  const listenerIds = await listenersOf(deps, scope, token, message.channel, botUserId);
+  if (listenerIds === null) {
+    await toThread(SENT_PRIVATELY);
+    await toAsker(formatAnswer(await deps.answer(scope, question, ref)));
+    return;
+  }
+  if (listenerIds.length === 1) {
+    await toThread(formatAnswer(await deps.answer(scope, question, ref)));
+    return;
+  }
+  const shared = await deps.answer({ ...scope, listenerIds }, question, ref);
+  const own = shared.abstained ? await deps.answer(scope, question, ref) : null;
+  if (own === null || own.abstained) {
+    await toThread(formatAnswer(shared));
+    return;
+  }
+  await toThread(CANT_SHARE_HERE);
+  await toAsker(formatAnswer(own));
+}
+
+/** Everyone in the channel as members, the asker first; null when anyone there isn't one. */
+async function listenersOf(
+  deps: SlackAssistantDeps,
+  scope: Scope,
+  token: string,
+  channel: string,
+  botUserId: string,
+): Promise<string[] | null> {
+  const userIds = await deps.slack.members(token, channel, MAX_ROOM);
+  if (userIds === null) return null;
+  const ids = new Set([scope.personId]);
+  for (const userId of userIds.filter((id) => id !== botUserId)) {
+    const user = await deps.slack.user(token, userId);
+    if (user.bot) continue;
+    const personId = await memberOf(deps, scope.workspaceId, user);
+    if (personId === null) return null;
+    ids.add(personId);
+  }
+  return [...ids].toSorted();
+}

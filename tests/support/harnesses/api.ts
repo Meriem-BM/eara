@@ -2,6 +2,8 @@ import { createApp } from '@api/app.ts';
 import { createAgent } from '@eara/agent';
 import {
   createRecallClient,
+  createSlackApi,
+  createSlackSignIn,
   type GoogleClient,
   type ReceivedEmail,
   type ResendClient,
@@ -9,6 +11,7 @@ import {
 import type {
   AnswerInput,
   AnswerOutput,
+  DiscordMessageJob,
   ExtractedRecord,
   OutgoingEmail,
   QueryPlan,
@@ -31,6 +34,8 @@ import {
   createPgMeetingInvites,
   createPgMemberDirectory,
   createPgScopedStore,
+  createPgSlackDirectory,
+  createPgSlackInstalls,
   createPgTeamStore,
   createPgWorkspaceDirectory,
   pingDatabase,
@@ -90,7 +95,6 @@ const NOW = new Date('2026-12-08T10:00:00Z');
 let settle: (options?: { untilGivenUp?: boolean }) => Promise<void> = async () => {};
 let drain: (target: ReadyThread) => Promise<void> = async () => {};
 export const channels = {
-  inboundSecret: 'inbound-secret-for-tests',
   telegramSecret: 'telegram-secret-for-tests',
   linkSecret: 'link-secret-for-tests-at-least-32-chars',
   botUsername: 'EaraTestBot',
@@ -173,6 +177,8 @@ const resend: ResendClient = {
   },
 };
 export const mail = {
+  /** Eara's one address, which everyone writes to. */
+  address: 'eara@mail.eara.test',
   webhookSecret: `whsec_${Buffer.from('resend-webhook-secret-for-tests').toString('base64')}`,
   received,
   outbox,
@@ -185,6 +191,82 @@ export const mail = {
     this.asks = false;
     this.failSends = 0;
   },
+};
+
+/**
+ * Slack, faked at fetch so the real client runs: its people, who is in which channel,
+ * what Eara posted, and the tokens taken back.
+ */
+const slackPosts: Array<{ channel: string; text: string; threadTs?: string }> = [];
+export const slack = {
+  key: Buffer.alloc(32, 5),
+  stateKey: Buffer.alloc(32, 6),
+  signingSecret: 'slack-signing-secret-for-tests',
+  token: 'xoxb-test',
+  users: {} as Record<string, { name: string; email?: string; bot?: boolean }>,
+  members: {} as Record<string, string[]>,
+  posts: slackPosts,
+  revoked: [] as string[],
+  reset() {
+    this.users = {};
+    this.members = {};
+    slackPosts.length = 0;
+    this.revoked.length = 0;
+  },
+};
+const slackFetch = async (url: string, init: RequestInit): Promise<Response> => {
+  const method = new URL(url).pathname.replace('/api/', '');
+  const form = new URLSearchParams(String(init.body));
+  const field = (name: string) => form.get(name) ?? '';
+  const ok = (body: object = {}) => Response.json({ ok: true, ...body });
+  if (method === 'oauth.v2.access') {
+    if (field('code') !== 'good-code') return Response.json({ ok: false, error: 'invalid_code' });
+    return ok({
+      access_token: slack.token,
+      bot_user_id: 'U0EARA',
+      team: { id: 'T1', name: 'Fernway' },
+    });
+  }
+  if (new Headers(init.headers).get('authorization') !== `Bearer ${slack.token}`) {
+    return Response.json({ ok: false, error: 'invalid_auth' });
+  }
+  switch (method) {
+    case 'auth.revoke':
+      slack.revoked.push(slack.token);
+      return ok();
+    case 'users.info': {
+      const user = slack.users[field('user')];
+      if (user === undefined) return Response.json({ ok: false, error: 'user_not_found' });
+      const profile = { real_name: user.name, ...(user.email ? { email: user.email } : {}) };
+      return ok({ user: { name: user.name, is_bot: user.bot === true, profile } });
+    }
+    case 'conversations.info':
+      return ok({ channel: { name: 'general' } });
+    case 'conversations.members':
+      return ok({ members: slack.members[field('channel')] ?? [] });
+    case 'conversations.open':
+      return ok({ channel: { id: `D-${field('users')}` } });
+    case 'chat.postMessage': {
+      const threadTs = form.get('thread_ts');
+      slackPosts.push({
+        channel: field('channel'),
+        text: field('text'),
+        ...(threadTs === null ? {} : { threadTs }),
+      });
+      return ok();
+    }
+    default:
+      return Response.json({ ok: false, error: 'unknown_method' });
+  }
+};
+
+/** Discord, faked at the client: what the bot sent where. Messages arrive as the Gateway queues them. */
+let queueDiscord: (message: DiscordMessageJob) => Promise<void> = async () => {};
+export const discord = {
+  sent: [] as Array<{ channelId: string; text: string }>,
+  /** What the Gateway would queue for this message; runs the job. */
+  say: (message: DiscordMessageJob) => queueDiscord(message),
+  applicationId: '1234567890',
 };
 
 /** Google, faked at the client: what the sign-in returns, and what was revoked. */
@@ -283,9 +365,34 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
           sent.push({ chatId, text });
         },
       },
-      resend,
+      email: { client: resend, address: mail.address },
       recall,
+      discord: {
+        client: {
+          send: async (channelId, text) => {
+            discord.sent.push({ channelId, text });
+          },
+          openDm: async (userId) => `dm-${userId}`,
+        },
+        linkSecret: channels.linkSecret,
+      },
+      slack: {
+        api: createSlackApi({ fetch: slackFetch }),
+        installs: createPgSlackDirectory(appDb, slack.key),
+      },
     }),
+  };
+  queueDiscord = async (message) => {
+    await createPgJobQueue(appDb, ids).enqueue(
+      {
+        kind: 'discord_message',
+        dedupeKey: message.messageId,
+        workspaceId: null,
+        payload: message,
+      },
+      clock.now(),
+    );
+    await settle();
   };
   drain = async (target) => {
     await write.drainThread(target);
@@ -320,11 +427,7 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
         botUsername: channels.botUsername,
         webhookSecret: channels.telegramSecret,
       },
-      email: {
-        domain: 'in.eara.test',
-        inboundSecret: channels.inboundSecret,
-        authservId: 'mx.eara.test',
-      },
+      discord: { applicationId: discord.applicationId },
       resend: { webhookSecret: mail.webhookSecret },
     },
     meetings: {
@@ -356,6 +459,29 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
       jobs: createPgJobQueue(appDb, ids),
       clock,
       ids,
+      emailAddress: mail.address,
+    },
+    slack: {
+      installs: createPgSlackInstalls(appDb, slack.key),
+      signIn: createSlackSignIn({
+        clientId: 'slack-client',
+        clientSecret: 'slack-secret',
+        redirectUrl: 'https://app.eara.test/slack/callback',
+        fetch: slackFetch,
+      }),
+      signingSecret: slack.signingSecret,
+      stateKey: slack.stateKey,
+      assistants,
+      jobs: createPgJobQueue(appDb, ids),
+      clock,
+    },
+    missingSettings: {
+      telegram: [],
+      slack: [],
+      discord: [],
+      email: [],
+      meetings: ['RECALL_API_KEY'],
+      calendar: [],
     },
   });
 }
@@ -398,6 +524,8 @@ export async function seedWorkspace() {
   await removeWorkspace();
   models.reset();
   mail.reset();
+  slack.reset();
+  discord.sent.length = 0;
   sent.length = 0;
   created.length = 0;
   await admin

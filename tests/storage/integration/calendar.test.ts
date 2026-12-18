@@ -6,7 +6,7 @@ import {
   createPgMeetingInviteDirectory,
   createPgMeetingInvites,
 } from '@storage/calendar/invites.ts';
-import { openToken, sealToken } from '@storage/calendar/token-box.ts';
+import { openToken, sealToken } from '@storage/common/token-box.ts';
 import { createDatabase, type Database } from '@storage/connection/db.ts';
 import { createPgWorkspaceDirectory } from '@storage/directories/workspaces.ts';
 import { createPgInviteStore } from '@storage/workspaces/invites.ts';
@@ -159,10 +159,10 @@ describe('calendar stores (Postgres)', () => {
     expect([...(stored?.ics ?? '')].toSorted()).toEqual(['A', 'B']);
   });
 
-  it('finds who first invited the assistant to a meeting, in a workspace', async () => {
+  it('finds who first invited the assistant to a meeting, in each workspace that has it', async () => {
     await createPgMeetingInvites(app).save(ada, { uid: 'u-who', ics: 'x', active: true });
     const directory = createPgMeetingInviteDirectory(app);
-    expect(await directory.inviterOf(ada.workspaceId, 'u-who')).toBe(ada.personId);
-    expect(await directory.inviterOf(cy.workspaceId, 'u-who')).toBeNull();
+    expect(await directory.invitersOf('u-who')).toEqual([ada]);
+    expect(await directory.invitersOf('u-nobody')).toEqual([]);
   });
 });

@@ -11,5 +11,6 @@ export { createPgMemberDirectory } from './directories/members.ts';
 export { createPgWorkspaceDirectory } from './directories/workspaces.ts';
 export { createPgJobQueue } from './jobs/queue.ts';
 export { createPgScopedStore } from './scoped/store.ts';
+export { createPgSlackDirectory, createPgSlackInstalls } from './slack/installs.ts';
 export { createPgTeamStore } from './team/store.ts';
 export { createPgInviteStore } from './workspaces/invites.ts';

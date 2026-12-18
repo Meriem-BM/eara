@@ -2,11 +2,6 @@ import type { AddressObject, ParsedMail } from 'mailparser';
 import type { EmailPerson } from '../../common/types/email.ts';
 
 /** The Authentication-Results values, top first, each on one line. */
-export const authResultsOf = (mail: ParsedMail): string[] =>
-  mail.headerLines
-    .filter((header) => header.key === 'authentication-results')
-    .map((header) => header.line.replace(/^[^:]*:\s*/, '').replace(/\r?\n\s+/g, ' '));
-
 export function peopleOf(field: AddressObject | AddressObject[] | undefined): EmailPerson[] {
   const objects = field === undefined ? [] : [field].flat();
   return objects

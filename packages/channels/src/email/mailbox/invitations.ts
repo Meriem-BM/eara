@@ -41,28 +41,28 @@ export async function saveInvitation(
 }
 
 /**
- * A verified sender outside the company, about a meeting a member already invited the
- * assistant to: applied (in the inviter's name) only if they organize it. They can't
- * add a meeting, and get no reply either way.
+ * A verified sender in no company, about a meeting members already invited the
+ * assistant to: applied (in each inviter's name, in each company that has it) only if
+ * they organize it. They can't add a meeting, and get no reply either way.
  */
 export async function applyOutsiderUpdate(
   deps: EaraMailboxDeps,
-  { email, calendar, workspaceId }: OutsiderEmail,
+  { email, calendar }: OutsiderEmail,
 ): Promise<MailOutcome> {
   const invitation = readInvitation(calendar);
   if (invitation === null) return 'not_member';
-  const inviterId = await deps.inviters.inviterOf(workspaceId, invitation.uid);
-  if (inviterId === null) return 'not_member';
-
-  const inviter = { workspaceId, personId: inviterId };
   const sender = email.from.person.email;
-  const saved = await update(
-    deps,
-    inviter,
-    invitation.uid,
-    calendar,
-    (stored) => stored !== null && organizerOf(stored) === sender,
-  );
+  let saved = false;
+  for (const inviter of await deps.inviters.invitersOf(invitation.uid)) {
+    const changed = await update(
+      deps,
+      inviter,
+      invitation.uid,
+      calendar,
+      (stored) => stored !== null && organizerOf(stored) === sender,
+    );
+    saved ||= changed;
+  }
   return saved ? 'invited' : 'not_member';
 }
 

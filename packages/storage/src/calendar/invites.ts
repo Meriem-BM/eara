@@ -76,11 +76,11 @@ async function upsert(
 /** The invitations the worker books bots for, across workspaces (see migration 0009). */
 export function createPgMeetingInviteDirectory(db: Database): MeetingInviteDirectory {
   return {
-    inviterOf: async (workspaceId, uid) => {
-      const { rows } = await sql<{ inviter: string | null }>`
-        SELECT app_meeting_inviter(${workspaceId}, ${uid}) AS inviter
+    invitersOf: async (uid) => {
+      const { rows } = await sql<{ workspace_id: string; inviter_id: string }>`
+        SELECT workspace_id, inviter_id FROM app_meeting_inviters(${uid})
       `.execute(db);
-      return rows[0]?.inviter ?? null;
+      return rows.map((row) => ({ workspaceId: row.workspace_id, personId: row.inviter_id }));
     },
     invitesToBook: async (now) => {
       const { rows } = await sql<{

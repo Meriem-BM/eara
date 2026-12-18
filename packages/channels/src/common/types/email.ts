@@ -1,5 +1,3 @@
-import type { Connection, ConnectionDirectory, InboundMessage } from '@eara/core';
-
 export interface EmailPerson {
   name: string;
   /** Lowercased. */
@@ -48,21 +46,6 @@ export interface ParsedEmail {
 export interface EmailOptions {
   /** Whether a (lowercased) address is ours, not a person's: kept off To and CC. */
   isOurs(address: string): boolean;
-  /**
-   * Whether the From domain really sent it, given the Authentication-Results values
-   * (top first) and that domain.
-   */
-  senderVerified(authResults: readonly string[], domain: string): boolean;
-}
-
-export interface ForwardingSettings {
-  /** Our inbound domain: addresses on it are ours, not people. */
-  ourDomain: string;
-  /** The name our mail server writes in Authentication-Results. */
-  authservId: string;
-}
-
-export interface EmailInboxDeps extends ForwardingSettings {
-  connections: ConnectionDirectory;
-  buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
+  /** Whether the From domain really sent it, as the receiving mail server found. */
+  senderVerified: boolean;
 }

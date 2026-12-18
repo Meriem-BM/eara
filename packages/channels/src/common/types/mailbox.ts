@@ -19,6 +19,7 @@ import type { ReceivedEmail } from './resend.ts';
 /** What became of one email; logged as is (no content). */
 export type MailOutcome =
   | 'unknown_address'
+  | 'which_company'
   | 'unverified'
   | 'not_member'
   | 'remembered'
@@ -49,12 +50,19 @@ export interface MemberEmail {
   eara: Sender;
 }
 
-/** A calendar update from someone outside the company. */
+/** A calendar update from someone in no company: maybe the organizer of a meeting. */
 export interface OutsiderEmail {
   from: 'outsider';
   email: ParsedEmail;
   calendar: string;
-  workspaceId: string;
+}
+
+/** A member of several companies, and nothing says which this email is for. */
+export interface UnsureEmail {
+  from: 'unsure';
+  email: ParsedEmail;
+  /** The names of their companies. */
+  companies: string[];
 }
 
 /** Mail that is neither stored nor answered, and why. */
@@ -64,6 +72,8 @@ export interface RefusedEmail {
 }
 
 export interface EaraMailboxDeps {
+  /** Eara's one address, which every company writes to. */
+  address: string;
   resend: { receivedEmail(id: string): Promise<ReceivedEmail> };
   sender: EmailSender;
   assistants: AssistantDirectory;

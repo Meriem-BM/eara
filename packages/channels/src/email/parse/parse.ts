@@ -7,21 +7,13 @@ import type {
   ParsedEmail,
 } from '../../common/types/email.ts';
 import { splitForwarded } from './forwarded.ts';
-import {
-  authResultsOf,
-  calendarOf,
-  isAutomated,
-  peopleOf,
-  subjectOf,
-  threadIdsOf,
-} from './headers.ts';
+import { calendarOf, isAutomated, peopleOf, subjectOf, threadIdsOf } from './headers.ts';
 
 /** Raw mail (RFC 822) as we use it: who wrote what, on which thread. */
 export async function parseInboundEmail(raw: Buffer, options: EmailOptions): Promise<ParsedEmail> {
   const mail = await simpleParser(raw, { skipHtmlToText: false });
   const { messageId, date, sender } = required(mail);
-  const domain = sender.email.split('@')[1] ?? '';
-  const from = { person: sender, verified: options.senderVerified(authResultsOf(mail), domain) };
+  const from = { person: sender, verified: options.senderVerified };
   const { note, messages } = messagesOf(mail.text ?? '', from, date);
 
   const references = threadIdsOf(mail);

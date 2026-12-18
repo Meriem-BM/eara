@@ -31,7 +31,17 @@ export const stubApp = (parts: Partial<AppDeps> = {}) =>
       jobs: unreached('jobs'),
       clock: { now: () => new Date() },
       ids: { uuid: () => crypto.randomUUID() },
+      emailAddress: null,
     },
     calendar: null,
+    slack: null,
+    missingSettings: {
+      telegram: [],
+      slack: [],
+      discord: [],
+      email: [],
+      meetings: [],
+      calendar: [],
+    },
     ...parts,
   });

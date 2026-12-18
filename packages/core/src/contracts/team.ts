@@ -22,7 +22,35 @@ export type Members = z.infer<typeof Members>;
 /** The asker's own channels: what they already linked. */
 export const MyChannels = z.object({
   telegram: z.boolean(),
-  /** Whether they have a forwarding address; the address itself is shown once, when made. */
-  emailForwarding: z.boolean(),
+  /** Whether they linked their Discord account. */
+  discord: z.boolean(),
 });
 export type MyChannels = z.infer<typeof MyChannels>;
+
+/** Whether this server can offer a channel; for the owner, the settings it still needs. */
+const ChannelReady = z.object({ ready: z.boolean(), missing: z.array(z.string()) });
+
+export const CHANNEL_NAMES = [
+  'telegram',
+  'slack',
+  'discord',
+  'email',
+  'meetings',
+  'calendar',
+] as const;
+export type ChannelName = (typeof CHANNEL_NAMES)[number];
+
+/** GET /channels/setup. */
+export const ChannelSetup = z.object({
+  telegram: ChannelReady,
+  slack: ChannelReady,
+  discord: ChannelReady,
+  email: ChannelReady,
+  meetings: ChannelReady,
+  calendar: ChannelReady,
+});
+export type ChannelSetup = z.infer<typeof ChannelSetup>;
+
+/** GET /slack: the company's Slack, or null before the owner adds it. */
+export const SlackStatus = z.object({ teamName: z.string().nullable() });
+export type SlackStatus = z.infer<typeof SlackStatus>;

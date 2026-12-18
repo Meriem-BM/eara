@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-// Refresh tokens are sealed before they reach the database, so a copy of it (a
-// backup, a leaked dump) holds no usable access to anyone's calendar. AES-256-GCM:
+// Tokens (calendar refresh tokens, Slack bot tokens) are sealed before they reach the
+// database, so a copy of it (a backup, a leaked dump) holds no usable access. AES-256-GCM:
 // a wrong key or a changed byte fails to open, it never yields garbage.
 
 const VERSION = 'v1';

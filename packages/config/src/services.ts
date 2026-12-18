@@ -5,6 +5,10 @@ import { z } from 'zod';
 const text = z.string().min(1);
 const secret = (length: number) => z.string().min(length);
 const webhookSecret = z.string().startsWith('whsec_');
+/** A key for sealing tokens at rest. */
+const sealingKey = z
+  .string()
+  .refine((value) => Buffer.from(value, 'base64').length === 32, 'must be 32 bytes, base64');
 
 /** Sends messages as the bot. */
 export const TelegramBot = z.object({ TELEGRAM_BOT_TOKEN: text });
@@ -15,12 +19,14 @@ export const TelegramWebhook = z.object({
   TELEGRAM_WEBHOOK_SECRET: secret(16),
 });
 
-/** Mail members forward to their own secret address. */
-export const ForwardedEmail = z.object({
-  EMAIL_DOMAIN: text,
-  EMAIL_INBOUND_SECRET: secret(16),
-  EMAIL_AUTHSERV_ID: text,
-});
+/** The Discord bot, as members add it to a server: the link that adds it. */
+export const DiscordApp = z.object({ DISCORD_APPLICATION_ID: z.string().regex(/^\d+$/) });
+
+/** The Discord bot itself: hears messages, links members with their code, answers. */
+export const DiscordBot = z.object({ DISCORD_BOT_TOKEN: text });
+
+/** Eara's one address, which every company writes to, copies and invites. */
+export const AssistantEmail = z.object({ EMAIL_ADDRESS: z.email().toLowerCase() });
 
 /** Reads and sends the assistant's own mail. */
 export const Resend = z.object({ RESEND_API_KEY: z.string().startsWith('re_') });
@@ -49,7 +55,17 @@ export const GoogleCalendar = z.object({
   GOOGLE_CLIENT_ID: text,
   GOOGLE_CLIENT_SECRET: text,
   GOOGLE_REDIRECT_URL: z.url({ protocol: /^https?$/ }),
-  CALENDAR_TOKEN_KEY: z
-    .string()
-    .refine((value) => Buffer.from(value, 'base64').length === 32, 'must be 32 bytes, base64'),
+  CALENDAR_TOKEN_KEY: sealingKey,
 });
+
+/** Adds Eara to a company's Slack (the owner's consent), and checks Slack's requests. */
+export const SlackApp = z.object({
+  SLACK_CLIENT_ID: text,
+  SLACK_CLIENT_SECRET: text,
+  SLACK_SIGNING_SECRET: text,
+  SLACK_REDIRECT_URL: z.url({ protocol: /^https?$/ }),
+  SLACK_TOKEN_KEY: sealingKey,
+});
+
+/** Reads and writes in the companies' Slacks, with the tokens the API sealed. */
+export const SlackBot = z.object({ SLACK_TOKEN_KEY: sealingKey });

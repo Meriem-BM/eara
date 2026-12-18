@@ -1,11 +1,12 @@
 import type { EaraMailboxDeps, MailOutcome, MailProgress } from '../../common/types/mailbox.ts';
 import { answerEmail, apologize } from './answer.ts';
+import { askWhichCompany } from './compose.ts';
 import { applyOutsiderUpdate, saveInvitation } from './invitations.ts';
 import { openEmail } from './open.ts';
 import { remember } from './remember.ts';
 
-// The assistant's own mailbox. A member's email to it (To, CC or Bcc) is remembered
-// first; then, if its new text asks the assistant something, it answers. Mail from
+// Eara's one mailbox, shared by every company. A member's email to it (To, CC or Bcc) is
+// filed with their company (see company.ts), remembered first; then, if its new text asks the assistant something, it answers. Mail from
 // anyone else is neither stored nor answered, so nobody can fill a workspace's memory
 // by writing to its assistant.
 
@@ -25,6 +26,10 @@ export const createEaraMailbox = (deps: EaraMailboxDeps) => ({
     const opened = await openEmail(deps, emailId);
     if (opened.from === 'refused') return opened.outcome;
     if (opened.from === 'outsider') return applyOutsiderUpdate(deps, opened);
+    if (opened.from === 'unsure') {
+      await deps.sender.send(askWhichCompany(opened.email, deps.address, opened.companies));
+      return 'which_company';
+    }
 
     const { email, scope, eara } = opened;
     // An invitation asks the assistant to a meeting: it isn't remembered or answered.

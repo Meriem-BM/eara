@@ -1,4 +1,4 @@
-import { type Assistant, type CalendarDay, type CalendarReader, isEaraError } from '@eara/core';
+import { type CalendarDay, type CalendarReader, isEaraError } from '@eara/core';
 import type { CalendarReaderDeps, GoogleEvent } from '../common/types/google.ts';
 import { localDate, zonedInstant } from '../common/utils/time-zone.ts';
 
@@ -15,15 +15,16 @@ export function createCalendarReader(deps: CalendarReaderDeps): CalendarReader {
       if (account === null) return { status: 'not_connected' };
       if (account.status === 'revoked') return { status: 'revoked' };
 
-      const assistant = await deps.assistants.get(scope);
-      const { timezone } = assistant;
+      const { timezone } = await deps.assistants.get(scope);
       const day = date ?? localDate(deps.clock.now(), timezone);
       const bounds = boundsOf(day, timezone);
       if (bounds === null) return { status: 'connected', date: day, timezone, meetings: [] };
       try {
         const token = await deps.google.accessToken(account.refreshToken);
         const events = await deps.google.events(token, bounds.from, bounds.to);
-        const meetings = events.map((event) => toMeeting(event, account.email, assistant));
+        const meetings = events.map((event) =>
+          toMeeting(event, account.email, deps.assistantAddress),
+        );
         return { status: 'connected', date: day, timezone, meetings };
       } catch (error) {
         if (!isEaraError(error) || error.code !== 'forbidden') throw error;
@@ -44,7 +45,7 @@ function boundsOf(day: string, timeZone: string): { from: Date; to: Date } | nul
 }
 
 /** The event as its owner sees it: who else is there. */
-function toMeeting(event: GoogleEvent, ownEmail: string, assistant: Assistant): Meeting {
+function toMeeting(event: GoogleEvent, ownEmail: string, eara: string | null): Meeting {
   return {
     start: event.start.toISOString(),
     end: event.end.toISOString(),
@@ -53,8 +54,6 @@ function toMeeting(event: GoogleEvent, ownEmail: string, assistant: Assistant): 
     attendees: event.attendees
       .filter((attendee) => attendee.email !== ownEmail.toLowerCase())
       .map((attendee) => attendee.name ?? attendee.email),
-    assistantJoining:
-      assistant.emailAddress !== null &&
-      event.attendees.some((attendee) => attendee.email === assistant.emailAddress),
+    assistantJoining: eara !== null && event.attendees.some((attendee) => attendee.email === eara),
   };
 }

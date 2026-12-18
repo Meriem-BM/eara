@@ -248,7 +248,6 @@ describe('list_meetings', () => {
     await createPgAssistantStore(app).update(scope, {
       name: 'Nova',
       timezone: 'Europe/Paris',
-      emailAddress: 'nova@agent-tools.test',
     });
     await accounts.save(scope, { email: 'sara@gmail.test', refreshToken: 'r-1' });
     const { ctx } = await contextFor(h, people.sara);
@@ -257,6 +256,7 @@ describe('list_meetings', () => {
       assistants: createPgAssistantStore(app),
       google,
       clock: h.deps.clock,
+      assistantAddress: 'nova@agent-tools.test',
     });
     const outcome = await readTool('list_meetings').call(
       { ...ctx, calendar },

@@ -16,7 +16,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-// Email and Telegram end to end: webhook → channel adapter → memory → Postgres, with
+// Telegram end to end: webhook → channel adapter → memory → Postgres, with
 // RLS on. Telegram's replies are captured instead of sent.
 
 let api: Api;
@@ -39,68 +39,6 @@ const links = () =>
     .select(['channel', 'external_ref', 'owner_id', 'status'])
     .where('workspace_id', '=', W)
     .execute();
-
-// ---- email ------------------------------------------------------------------
-
-const email = (to: string, size = 0) =>
-  [
-    'Authentication-Results: mx.eara.test; dkim=pass header.d=example.test',
-    'From: Sara Lindqvist <api-sara@example.test>',
-    `To: ${to}`,
-    'Subject: Budget review',
-    'Date: Tue, 01 Dec 2026 09:00:00 +0000',
-    'Message-ID: <budget-1@example.test>',
-    '',
-    `Budget review moves to Tuesday.${'x'.repeat(size)}`,
-  ].join('\r\n');
-
-const deliver = (raw: string, recipient: string, secret = channels.inboundSecret) =>
-  api.request('/channels/email/inbound', {
-    method: 'POST',
-    headers: {
-      'x-inbound-secret': secret,
-      'x-envelope-to': recipient,
-      'content-type': 'message/rfc822',
-    },
-    body: raw,
-  });
-
-const newAddress = async () => {
-  const response = await api.request('/channels/email/address', {
-    method: 'POST',
-    headers: await headers(people.sara),
-  });
-  expect(response.status).toBe(200);
-  return z.object({ address: z.string() }).parse(await response.json()).address;
-};
-
-describe('email forwarding', () => {
-  it('gives a member a private address, and buffers what is sent to it', async () => {
-    const address = await newAddress();
-    expect(address).toMatch(/^memory\+[a-z2-7]{26}@in\.eara\.test$/);
-    expect((await deliver(email(address), address)).status).toBe(200);
-    expect(await buffered()).toMatchObject([
-      { channel: 'email', thread_external_id: '<budget-1@example.test>' },
-    ]);
-  });
-
-  it('refuses a delivery without our inbound secret', async () => {
-    const address = await newAddress();
-    expect((await deliver(email(address), address, 'wrong')).status).toBe(401);
-    expect(await buffered()).toEqual([]);
-  });
-
-  it('accepts and drops mail for an address nobody has, so addresses cannot be probed', async () => {
-    const unknown = 'memory+aaaaaaaaaaaaaaaaaaaaaaaaaa@in.eara.test';
-    expect((await deliver(email(unknown), unknown)).status).toBe(200);
-    expect(await buffered()).toEqual([]);
-  });
-
-  it('refuses mail over 10 MB', async () => {
-    const address = await newAddress();
-    expect((await deliver(email(address, 10 * 1024 * 1024), address)).status).toBe(413);
-  });
-});
 
 // ---- telegram ---------------------------------------------------------------
 

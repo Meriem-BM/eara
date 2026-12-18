@@ -8,11 +8,15 @@ import type { Database } from '../connection/db.ts';
  */
 export function createPgAssistantDirectory(db: Database): AssistantDirectory {
   return {
-    workspaceForAddress: async (address) => {
-      const { rows } = await sql<{ id: string | null }>`
-        SELECT app_workspace_for_assistant_email(${address}) AS id
+    senderCompanies: async (email, { threadId, uid }) => {
+      const { rows } = await sql<{ workspace_id: string; name: string; known: boolean }>`
+        SELECT workspace_id, name, known FROM app_sender_companies(${email}, ${threadId}, ${uid})
       `.execute(db);
-      return rows[0]?.id ?? null;
+      return rows.map((row) => ({
+        workspaceId: row.workspace_id,
+        name: row.name,
+        known: row.known,
+      }));
     },
     briefingCandidates: async () => {
       const { rows } = await sql<{
