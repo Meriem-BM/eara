@@ -242,3 +242,14 @@ export type {
   NewCompany,
   WorkspaceDirectory,
 } from './ports/stores/workspaces.ts';
+export type {
+  AgentPlan,
+  AgentRunTrace,
+  ModelCallTrace,
+  RunFinish,
+  RunMetrics,
+  Telemetry,
+  TracedModelStep,
+  TracedStep,
+  TracedToolStep,
+} from './ports/telemetry.ts';

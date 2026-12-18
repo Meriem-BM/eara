@@ -26,6 +26,7 @@ import { connectRecall, voiceConfig } from './integrations/recall.ts';
 import { connectResend } from './integrations/resend.ts';
 import { connectSlack } from './integrations/slack.ts';
 import { connectTelegram } from './integrations/telegram.ts';
+import { connectTelemetry, logModelCalls } from './integrations/telemetry.ts';
 import { createHandlers } from './jobs/handlers.ts';
 import { runJobs } from './jobs/runner.ts';
 import { repeat } from './schedule/repeat.ts';
@@ -35,7 +36,8 @@ import { runSchedule } from './schedule/schedule.ts';
 // jobs webhooks queue (replies, finished meetings). Settings and prompts are checked
 // before either starts.
 const env = readWorkerEnv(process.env);
-const models = await createModels(readLlmEnv(process.env));
+const watch = connectTelemetry(env);
+const models = await createModels(readLlmEnv(process.env), logModelCalls(watch));
 
 const db = createDatabase(env.DATABASE_URL);
 const workerDb = createDatabase(env.DATABASE_WORKER_URL);
@@ -81,6 +83,7 @@ const agent =
         clock,
         ids,
         ...(calendar === null ? {} : { calendar }),
+        ...(watch === null ? {} : { telemetry: watch.telemetry }),
       })
     : null;
 
@@ -164,7 +167,7 @@ const gateway =
 /** A job cut off here is not lost: its lease runs out and it is claimed again. */
 async function stop(): Promise<void> {
   await Promise.all([...loops.map((loop) => loop.stop()), gateway?.stop()]);
-  await Promise.all([db.destroy(), workerDb.destroy()]);
+  await Promise.all([db.destroy(), workerDb.destroy(), watch?.shutdown()]);
 }
 process.once('SIGINT', stop);
 process.once('SIGTERM', stop);

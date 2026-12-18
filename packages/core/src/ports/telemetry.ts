@@ -1,0 +1,123 @@
+import type { AgentOrigin, AgentSurface } from '../contracts/agent.ts';
+import type { AgentRunStatus } from './stores/agent-log.ts';
+
+// Where runs and model calls are watched from outside the app: timings, tokens and
+// costs always; their words only where the adapter is set to keep them.
+
+/** One model step: what it cost, and the tools it chose to call. */
+export interface TracedModelStep {
+  kind: 'model';
+  startedAt: Date;
+  latencyMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** Null when the model's price is unknown. */
+  costUsd: number | null;
+  calls: readonly { name: string; input: unknown }[];
+}
+
+/** One tool call, refused ones included. */
+export interface TracedToolStep {
+  kind: 'tool';
+  startedAt: Date;
+  latencyMs: number;
+  tool: string;
+  input: unknown;
+  /** What the model read back; null when it showed a calendar, which is never kept. */
+  output: string | null;
+  /** How many items it returned, calendar ones included. */
+  found: number;
+  receiptIds: readonly string[];
+  errorCode: string | null;
+}
+
+export type TracedStep = TracedModelStep | TracedToolStep;
+
+/** How a run ended: `abstain` is an answer that stated nothing found. */
+export type RunFinish =
+  | 'answer'
+  | 'abstain'
+  | 'reply'
+  | 'introduce'
+  | 'no_reply'
+  | 'out_of_steps'
+  | 'failed';
+
+/** What the model said it would do, in its first step. */
+export interface AgentPlan {
+  goal: string;
+  /** The finishing tool it expects to end with. */
+  finish: 'answer' | 'reply' | 'introduce' | 'no_reply';
+  /** The lookups it expects to make, in order. */
+  steps: readonly { tool: string; why: string }[];
+}
+
+/** How a run went, decided in code from its steps: no words, so they're kept everywhere. */
+export interface RunMetrics {
+  planned: boolean;
+  /** Plans after the first. */
+  replans: number;
+  /** Share of the planned lookups it made; null without a plan or with none planned. */
+  planAdherence: number | null;
+  /** Lookups of a tool the plan didn't name. */
+  unplannedLookups: number;
+  /** It ended the way it planned (an abstention is an `answer`); null without a plan. */
+  finishedAsPlanned: boolean | null;
+  modelSteps: number;
+  lookups: number;
+  /** Lookups that worked and found nothing. */
+  emptyLookups: number;
+  /** The same tool with the same input, again. */
+  repeatedLookups: number;
+  /** Calls the loop refused: an unknown tool, bad input, not offered, too many in a step. */
+  refusedCalls: number;
+  /** Calls a tool turned down (a ref it never returned, a record out of reach). */
+  toolErrors: number;
+  lookupMs: number;
+  /** Citations the model gave that didn't check out against what this run read. */
+  citationsDropped: number;
+}
+
+/** A finished agent run, step by step. */
+export interface AgentRunTrace {
+  runId: string;
+  workspaceId: string;
+  personId: string;
+  surface: AgentSurface;
+  origin: AgentOrigin;
+  channelRef: string | null;
+  /** The chat model's version: prompt, its hash, model. */
+  model: string;
+  status: Exclude<AgentRunStatus, 'running'>;
+  finish: RunFinish;
+  /** The first plan; null when it made none. */
+  plan: AgentPlan | null;
+  metrics: RunMetrics;
+  startedAt: Date;
+  finishedAt: Date;
+  question: string;
+  /** Null with no reply, or when the run read a calendar. */
+  answer: string | null;
+  citations: number;
+  steps: readonly TracedStep[];
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+
+/** One model call outside an agent run: extracting, resolving, planning, judging. */
+export interface ModelCallTrace {
+  task: string;
+  model: string;
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  latencyMs: number;
+  costUsd?: number;
+}
+
+/** Recording never waits on the watcher and never fails the work it watches. */
+export interface Telemetry {
+  recordRun(run: AgentRunTrace): void;
+  recordModelCall(call: ModelCallTrace): void;
+}

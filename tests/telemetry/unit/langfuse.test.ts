@@ -1,0 +1,182 @@
+import type { AgentRunTrace } from '@eara/core';
+import { connectLangfuse, type Score, type TraceContent } from '@eara/telemetry';
+import { InMemorySpanExporter, type ReadableSpan } from '@opentelemetry/sdk-trace-base';
+import { describe, expect, it } from 'vitest';
+
+// What leaves the process for Langfuse, caught before it is sent.
+
+const RUN_ID = '3f1c2a9e-8b7d-4c6e-9a5f-0e1d2c3b4a59';
+const at = (seconds: number) => new Date(Date.UTC(2026, 11, 18, 9, 0, seconds));
+
+const run: AgentRunTrace = {
+  runId: RUN_ID,
+  workspaceId: 'w-1',
+  personId: 'p-1',
+  surface: 'chat',
+  origin: 'slack',
+  channelRef: 'slack:T1:C1',
+  model: 'agent@v1-3fa9c2/openai:gpt-test',
+  status: 'answered',
+  finish: 'answer',
+  plan: {
+    goal: 'SECRET-GOAL the launch date',
+    finish: 'answer',
+    steps: [
+      { tool: 'search_memory', why: 'SECRET-WHY what was decided' },
+      { tool: 'list_commitments', why: 'SECRET-WHY who owes it' },
+    ],
+  },
+  metrics: {
+    planned: true,
+    replans: 0,
+    planAdherence: 0.5,
+    unplannedLookups: 0,
+    finishedAsPlanned: true,
+    modelSteps: 2,
+    lookups: 1,
+    emptyLookups: 0,
+    repeatedLookups: 0,
+    refusedCalls: 0,
+    toolErrors: 0,
+    lookupMs: 500,
+    citationsDropped: 0,
+  },
+  startedAt: at(0),
+  finishedAt: at(4),
+  question: 'SECRET-QUESTION about the launch',
+  answer: 'SECRET-ANSWER January 20.',
+  citations: 1,
+  steps: [
+    {
+      kind: 'model',
+      startedAt: at(0),
+      latencyMs: 1000,
+      inputTokens: 120,
+      outputTokens: 30,
+      costUsd: 0.001,
+      calls: [{ name: 'search_memory', input: { query: 'SECRET-QUERY launch' } }],
+    },
+    {
+      kind: 'tool',
+      startedAt: at(1),
+      latencyMs: 500,
+      tool: 'search_memory',
+      input: { query: 'SECRET-QUERY launch' },
+      output: 'SECRET-OUTPUT We moved the launch.',
+      found: 2,
+      receiptIds: ['r-1', 'r-2'],
+      errorCode: null,
+    },
+    {
+      kind: 'model',
+      startedAt: at(2),
+      latencyMs: 2000,
+      inputTokens: 300,
+      outputTokens: 40,
+      costUsd: 0.002,
+      calls: [{ name: 'answer', input: { answer: 'SECRET-ANSWER January 20.' } }],
+    },
+  ],
+  inputTokens: 420,
+  outputTokens: 70,
+  costUsd: 0.003,
+};
+
+async function exported(
+  content: TraceContent,
+): Promise<{ spans: ReadableSpan[]; scores: Score[] }> {
+  const exporter = new InMemorySpanExporter();
+  const scores: Score[] = [];
+  const langfuse = connectLangfuse(
+    {
+      publicKey: 'pk-lf-test',
+      secretKey: 'sk-lf-test',
+      baseUrl: 'http://localhost:3030',
+      environment: 'test',
+      content,
+    },
+    { exporter, sendScore: (score) => scores.push(score) },
+  );
+  langfuse.telemetry.recordRun(run);
+  langfuse.telemetry.recordModelCall({
+    task: 'extract',
+    model: 'gpt-test',
+    inputTokens: 900,
+    cachedInputTokens: 0,
+    outputTokens: 80,
+    latencyMs: 1500,
+    costUsd: 0.004,
+  });
+  // Already part of its run's trace.
+  langfuse.telemetry.recordModelCall({
+    task: 'agent',
+    model: 'gpt-test',
+    inputTokens: 1,
+    cachedInputTokens: 0,
+    outputTokens: 1,
+    latencyMs: 1,
+  });
+  await langfuse.flush();
+  const spans = exporter.getFinishedSpans();
+  await langfuse.shutdown();
+  return { spans, scores };
+}
+
+const attribute = (span: ReadableSpan | undefined, key: string) => span?.attributes[key];
+
+describe('the Langfuse adapter', () => {
+  it('sends a run as one trace: the agent, a generation per model step, a span per tool', async () => {
+    const { spans } = await exported('full');
+    const traceId = RUN_ID.replaceAll('-', '');
+    const inRun = spans.filter((span) => span.spanContext().traceId === traceId);
+    const byName = (name: string) => inRun.find((span) => span.name === name);
+
+    expect(inRun.map((span) => span.name).sort()).toEqual(
+      ['agent run', 'model step 1', 'model step 2', 'search_memory'].sort(),
+    );
+    const root = byName('agent run');
+    expect(attribute(root, 'langfuse.observation.type')).toBe('agent');
+    expect(attribute(root, 'user.id')).toBe('p-1');
+    expect(attribute(root, 'session.id')).toBe('slack:T1:C1');
+    expect(attribute(byName('model step 2'), 'langfuse.observation.type')).toBe('generation');
+    expect(attribute(byName('model step 2'), 'langfuse.observation.model.name')).toBe('gpt-test');
+    expect(attribute(byName('search_memory'), 'langfuse.observation.type')).toBe('tool');
+    expect(attribute(byName('search_memory'), 'langfuse.observation.output')).toContain(
+      'SECRET-OUTPUT',
+    );
+    // Each step where it really happened, under the run.
+    expect(byName('search_memory')?.startTime).toEqual([Date.UTC(2026, 11, 18, 9, 0, 1) / 1000, 0]);
+    expect(byName('search_memory')?.parentSpanContext?.spanId).toBe(root?.spanContext().spanId);
+
+    const calls = spans.filter((span) => span.spanContext().traceId !== traceId);
+    expect(calls.map((span) => span.name)).toEqual(['model call: extract']);
+  });
+
+  it('with metadata only, no words leave: no question, answer, query or tool output', async () => {
+    const { spans, scores } = await exported('metadata');
+    const sent = JSON.stringify([spans.map((span) => span.attributes), scores]);
+
+    expect(sent).not.toContain('SECRET');
+    expect(spans.map((span) => span.name)).toContain('search_memory');
+    expect(sent).toContain('usage_details');
+    // What was planned, without the words.
+    expect(sent).toContain('list_commitments');
+  });
+
+  it('scores every run on its trace from its metrics, words or not', async () => {
+    const { scores } = await exported('metadata');
+    const traceId = RUN_ID.replaceAll('-', '');
+
+    expect(scores.every((score) => score.traceId === traceId)).toBe(true);
+    expect(scores).toEqual(
+      expect.arrayContaining([
+        { traceId, name: 'finish', value: 'answer', dataType: 'CATEGORICAL' },
+        { traceId, name: 'planned', value: 1, dataType: 'BOOLEAN' },
+        { traceId, name: 'finished_as_planned', value: 1, dataType: 'BOOLEAN' },
+        { traceId, name: 'plan_adherence', value: 0.5, dataType: 'NUMERIC' },
+        { traceId, name: 'lookups', value: 1, dataType: 'NUMERIC' },
+        { traceId, name: 'citations_dropped', value: 0, dataType: 'NUMERIC' },
+      ]),
+    );
+  });
+});

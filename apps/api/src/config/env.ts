@@ -15,8 +15,16 @@ const Core = z.object({
   CHANNEL_LINK_SECRET: z.string().min(32).optional(),
 });
 
-const { TelegramWebhook, AssistantEmail, ResendWebhook, GoogleCalendar, SlackApp, DiscordApp } =
-  services;
+const {
+  TelegramWebhook,
+  AssistantEmail,
+  ResendWebhook,
+  GoogleCalendar,
+  SlackApp,
+  DiscordApp,
+  Langfuse,
+  Tracing,
+} = services;
 const Channels = z.object({
   ...TelegramWebhook.shape,
   ...DiscordApp.shape,
@@ -37,8 +45,12 @@ const ApiEnv = z
     ...Meetings.partial().shape,
     ...GoogleCalendar.partial().shape,
     ...SlackApp.partial().shape,
+    ...Langfuse.partial().shape,
+    ...Tracing.shape,
   })
-  .superRefine(allOrNone([TelegramWebhook, ResendWebhook, Meetings, GoogleCalendar, SlackApp]))
+  .superRefine(
+    allOrNone([TelegramWebhook, ResendWebhook, Meetings, GoogleCalendar, SlackApp, Langfuse]),
+  )
   .superRefine((env, ctx) => {
     const anyChannel = Object.keys(Channels.shape).some((name) => name in env);
     if (anyChannel && env.CHANNEL_LINK_SECRET === undefined) {

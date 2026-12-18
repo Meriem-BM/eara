@@ -104,6 +104,8 @@ each run, so update the webhooks below when it does.
 | `pnpm evals` | Run the eval set and print scores |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
+| `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
+| `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced |
 | `pnpm check` | What CI runs (typecheck, lint, test), plus the eval leak gate against real models |
 
 ---
@@ -165,6 +167,8 @@ eara/
 │   │                        its events), discord/ (the bot's connection), recall/ (meeting bots),
 │   │                        google/ and resend/ (clients), interview/ (the founder's questions), web/ (sign-up and
 │   │                        joining). common/ has every type (types/) and helpers (utils/)
+│   ├── telemetry/           Langfuse: agent runs and model calls as traces, words removed unless set to keep them.
+│   │                        Only apps and evals wire it; everything else reports through core's Telemetry port
 │   └── config/              What every app needs to start: each outside service's settings (services.ts), reading
 │                            them from the environment (env.ts), and the log (log.ts)
 ├── db/                      Owner-role code only: the running app never connects this way
@@ -185,6 +189,7 @@ eara/
 │   └── <package>/           core, memory, storage, llm, api, evals, db
 │       ├── unit/            Mirrors the package's src/. No DB, no network.
 │       └── integration/     Real Postgres (Docker), fake models.
+├── observability/           Langfuse, self-hosted: its own Compose project (pnpm observe:up)
 ├── docker-compose.yml
 ├── turbo.json
 ├── biome.json
@@ -209,6 +214,7 @@ apps/*  ──►  memory  ──►  core  ◄──  storage
 | `llm` | `core`, `config`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
 | `channels` | `core`, `zod`, `mailparser`, `ical.js` | `memory`, `storage`, `llm`, apps |
 | `config` | `zod` | anything internal |
+| `telemetry` | `core`, `@langfuse/*`, `@opentelemetry/*` | anything else internal; imported only by apps and evals |
 | `apps/*` | everything | other apps |
 | `apps/web` | `core` (types and schemas) | every other package: it only calls the API |
 
@@ -397,4 +403,6 @@ Run this on every change, whether you or an AI wrote it.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `CALENDAR_TOKEN_KEY` | api, worker | Members' Google Calendars: the OAuth client (type Web), its redirect (the web app's `/calendar/google/callback`), and the key that seals refresh tokens (32 bytes, base64). All four or none |
 | `VOICE_PAGE_URL`, `VOICE_REALTIME_URL`, `VOICE_SESSION_SECRET` | worker | Also read by the worker: it books bots for meeting invitations |
 | `ASK_ENGINE` | api, worker | `pipeline` or `agent`: who answers questions |
+| `LANGFUSE_BASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | api, worker, evals | Where runs and model calls are traced; all three or none (`pnpm observe:setup` writes them) |
+| `TELEMETRY_CONTENT`, `TELEMETRY_ENVIRONMENT` | api, worker | `full` puts questions, answers and tool reads in traces: dev and test data only. Default `metadata`, `production`. Evals always send `full`, as `eval` |
 | `NODE_ENV` | api | |

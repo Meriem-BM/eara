@@ -84,26 +84,44 @@ export interface ReadTool extends ToolBase {
   call(ctx: ToolContext, input: unknown): Promise<ToolOutcome>;
 }
 
+/**
+ * Changes something outside Eara (books a meeting, closes an issue). Runs like a read,
+ * but only once the run has a plan.
+ */
+export interface ActionTool extends ToolBase {
+  readonly effect: 'action';
+  call(ctx: ToolContext, input: unknown): Promise<ToolOutcome>;
+}
+
 /** Ends the run (answer, no reply). The loop handles these itself. */
 export interface TerminalTool extends ToolBase {
   readonly effect: 'terminal';
 }
 
-export type Tool = ReadTool | TerminalTool;
+export type Tool = ReadTool | ActionTool | TerminalTool;
 
-export function defineReadTool<I extends z.ZodObject>(definition: {
+interface RunnableDefinition<I extends z.ZodObject> {
   name: string;
   description: string;
   input: I;
   surfaces: readonly AgentSurface[];
   privateOnly?: true;
   run(ctx: ToolContext, input: z.infer<I>): Promise<ToolOutput>;
-}): ReadTool {
+}
+
+export const defineReadTool = <I extends z.ZodObject>(
+  definition: RunnableDefinition<I>,
+): ReadTool => ({ ...runnable(definition), effect: 'read' });
+
+export const defineActionTool = <I extends z.ZodObject>(
+  definition: RunnableDefinition<I>,
+): ActionTool => ({ ...runnable(definition), effect: 'action' });
+
+function runnable<I extends z.ZodObject>(definition: RunnableDefinition<I>) {
   const { run, ...spec } = definition;
   return {
     ...spec,
-    effect: 'read',
-    call: async (ctx, raw) => {
+    call: async (ctx: ToolContext, raw: unknown): Promise<ToolOutcome> => {
       const parsed = spec.input.safeParse(raw);
       if (!parsed.success) {
         return {

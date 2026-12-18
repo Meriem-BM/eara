@@ -25,6 +25,8 @@ const {
   GoogleCalendar,
   SlackBot,
   DiscordBot,
+  Langfuse,
+  Tracing,
 } = services;
 
 /** Eara's mail: the Resend key, and the one address it reads and answers. */
@@ -40,9 +42,20 @@ const WorkerEnv = z
     ...GoogleCalendar.partial().shape,
     ...SlackBot.partial().shape,
     ...DiscordBot.partial().shape,
+    ...Langfuse.partial().shape,
+    ...Tracing.shape,
   })
   .superRefine(
-    allOrNone([TelegramBot, Mail, Recall, VoicePage, GoogleCalendar, SlackBot, DiscordBot]),
+    allOrNone([
+      TelegramBot,
+      Mail,
+      Recall,
+      VoicePage,
+      GoogleCalendar,
+      SlackBot,
+      DiscordBot,
+      Langfuse,
+    ]),
   )
   .superRefine((env, ctx) => {
     if (env.DISCORD_BOT_TOKEN !== undefined && env.CHANNEL_LINK_SECRET === undefined) {

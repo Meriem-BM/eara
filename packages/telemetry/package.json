@@ -9,6 +9,10 @@
       "default": "./dist/index.js"
     }
   },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
   "dependencies": {
     "@eara/core": "workspace:*",
     "@langfuse/client": "6.2.0",

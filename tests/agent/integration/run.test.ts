@@ -1,7 +1,13 @@
 import { createAgent } from '@agent/index.ts';
-import { defineReadTool } from '@agent/tools/kit.ts';
+import { defineActionTool, defineReadTool } from '@agent/tools/kit.ts';
 import { TOOLS } from '@agent/tools/registry.ts';
-import { type AgentRequest, EaraError, type StepInput } from '@eara/core';
+import {
+  type AgentRequest,
+  type AgentRunTrace,
+  EaraError,
+  type StepInput,
+  type Telemetry,
+} from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { launchMovedWithoutLina, type ReadHarness, readHarness } from '@support/harnesses/read.ts';
@@ -90,6 +96,12 @@ const lastToolResults = (input: StepInput | undefined) => {
   return last?.role === 'tool' ? last.results : [];
 };
 
+/** Telemetry that keeps what it is handed. */
+function watched(): { telemetry: Telemetry; runs: AgentRunTrace[] } {
+  const runs: AgentRunTrace[] = [];
+  return { telemetry: { recordRun: (run) => runs.push(run), recordModelCall: () => {} }, runs };
+}
+
 async function loggedRun(runId: string) {
   return withAdmin(async (client) => {
     const run = await client.query('SELECT status, steps FROM agent_runs WHERE id = $1', [runId]);
@@ -118,6 +130,7 @@ describe('the agent loop', () => {
     const { agent, inputs } = agentWith(
       h,
       [{ name: 'no_reply', input: {} }],
+      [{ name: 'look_up', input: { query: 'anything' } }],
       [{ name: 'answer', input: { citations: [], answer: '', abstained: true } }],
       [{ name: 'no_reply', input: null }],
       [{ name: 'no_reply', input: {} }],
@@ -125,7 +138,7 @@ describe('the agent loop', () => {
 
     expect(await agent.run(ask('Anything?'))).toMatchObject({ noReply: false, abstained: true });
     expect(await agent.run(ask('A note', { allowNoReply: true }))).toMatchObject({ noReply: true });
-    expect(inputs).toHaveLength(4);
+    expect(inputs).toHaveLength(5);
   });
 
   it('marks a run failed when checking a citation fails', async () => {
@@ -342,6 +355,125 @@ describe('the agent loop', () => {
     expect(runs.rows[0]?.n).toBe(0);
   });
 
+  it('hands each finished run to telemetry, every step timed with what it called and read', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const chat = scriptedChat([{ name: 'look_up', input: { query: 'launch' } }], answering(MOVED));
+    const { telemetry, runs } = watched();
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: TEST_TOOLS,
+      telemetry,
+    });
+
+    const reply = await agent.run(ask('When do we launch?'));
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({
+      runId: reply.runId,
+      workspaceId,
+      personId: people.sara,
+      surface: 'chat',
+      origin: 'api',
+      status: 'answered',
+      finish: 'answer',
+      plan: null,
+      metrics: {
+        planned: false,
+        planAdherence: null,
+        finishedAsPlanned: null,
+        lookups: 1,
+        emptyLookups: 0,
+        citationsDropped: 0,
+      },
+      question: 'When do we launch?',
+      answer: 'January 20.',
+      citations: 1,
+      inputTokens: 200,
+      costUsd: 0.002,
+    });
+    const steps = runs[0]?.steps.map((step) =>
+      step.kind === 'model'
+        ? { model: step.calls.map((call) => call.name) }
+        : { tool: step.tool, input: step.input, read: step.output?.includes(MOVED) },
+    );
+    expect(steps).toEqual([
+      { model: ['look_up'] },
+      { tool: 'look_up', input: { query: 'launch' }, read: true },
+      { model: ['answer'] },
+    ]);
+    expect(runs[0]?.steps.every((step) => step.startedAt instanceof Date)).toBe(true);
+  });
+
+  it('looks before it answers: an answer, even an abstention, before any lookup is refused', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const abstain = { name: 'answer', input: { citations: [], answer: '', abstained: true } };
+    const { agent, inputs } = agentWith(
+      h,
+      // Refused, so not a look.
+      [{ name: 'no_such_tool', input: {} }],
+      [abstain],
+      [{ name: 'look_up', input: { query: 'launch' } }],
+      answering(MOVED),
+    );
+
+    const reply = await agent.run(ask('When do we launch?'));
+
+    expect(reply).toMatchObject({ answer: 'January 20.', abstained: false });
+    expect(lastToolResults(inputs[2])).toEqual([
+      expect.objectContaining({ name: 'answer', isError: true }),
+    ]);
+    expect(lastToolResults(inputs[2])[0]?.output).toContain('Look it up first');
+  });
+
+  it('plans before it changes anything: an action before a plan is refused, then runs', async () => {
+    const h = await readHarness();
+    const booked: unknown[] = [];
+    const book = defineActionTool({
+      name: 'book_meeting',
+      description: 'Books a meeting.',
+      input: z.object({ with: z.string() }),
+      surfaces: ['chat'],
+      run: async (_ctx, input) => {
+        booked.push(input);
+        return { receipts: [], data: { booked: true } };
+      },
+    });
+    const plan = {
+      goal: 'Book a meeting with Ana',
+      finish: 'reply',
+      steps: [{ tool: 'book_meeting', why: 'the meeting itself' }],
+    };
+    const chat = scriptedChat(
+      [{ name: 'book_meeting', input: { with: 'Ana' } }],
+      [{ name: 'plan', input: plan }],
+      [{ name: 'book_meeting', input: { with: 'Ana' } }],
+      [{ name: 'reply', input: { text: 'Booked.' } }],
+    );
+    const { telemetry, runs } = watched();
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: [book, ...TOOLS],
+      telemetry,
+    });
+
+    const reply = await agent.run(ask('Book me a meeting with Ana'));
+
+    expect(reply.answer).toBe('Booked.');
+    expect(lastToolResults(chat.inputs[1])[0]?.output).toContain('Plan first');
+    expect(booked).toEqual([{ with: 'Ana' }]);
+    expect(runs[0]?.metrics).toMatchObject({ planned: true, planAdherence: 1, refusedCalls: 1 });
+  });
+
   it('answers from the calendar when the quote checks out, and never saves that answer', async () => {
     const h = await readHarness();
     const text = '2026-12-09, 10:00 to 10:30: Pricing review, with Omar Said.';
@@ -358,6 +490,7 @@ describe('the agent loop', () => {
         input: { citations: [{ ref: 'm1', quote }], answer: 'Pricing at 10:00.', abstained: false },
       },
     ];
+    const calendarWatch = watched();
     const chat = scriptedChat(
       [{ name: 'calendar_day', input: {} }],
       answer('10:00 to 10:30: Pricing review'),
@@ -371,6 +504,7 @@ describe('the agent loop', () => {
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [calendarTool, ...TOOLS],
+      telemetry: calendarWatch.telemetry,
     });
 
     const reply = await agent.run(ask("What's on tomorrow?"));
@@ -379,6 +513,11 @@ describe('the agent loop', () => {
       client.query('SELECT status, answer FROM agent_runs WHERE id = $1', [reply.runId]),
     );
     expect(saved.rows).toEqual([{ status: 'answered', answer: null }]);
+    // Nor is it sent anywhere: neither the answer nor what the calendar said.
+    expect(calendarWatch.runs[0]).toMatchObject({ answer: null });
+    expect(calendarWatch.runs[0]?.steps).toContainEqual(
+      expect.objectContaining({ tool: 'calendar_day', output: null }),
+    );
     // Nothing on the calendar says that.
     expect(await agent.run(ask('Anything else?'))).toMatchObject({ abstained: true });
   });

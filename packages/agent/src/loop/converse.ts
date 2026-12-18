@@ -5,10 +5,12 @@ import { answerTool } from '../tools/answer.ts';
 import { introduceTool } from '../tools/introduce.ts';
 import type { Tool, ToolContext, ToolOutcome } from '../tools/kit.ts';
 import { noReplyTool } from '../tools/no-reply.ts';
+import { planTool } from '../tools/plan.ts';
 import { TOOLS, toolsetFor } from '../tools/registry.ts';
 import { ReplyInput, replyTool } from '../tools/reply.ts';
 import { AnswerInput } from './check.ts';
 import type { Ledger } from './ledger.ts';
+import { isLookup } from './metrics.ts';
 import { recordModelStep, recordToolStep, type Trace } from './trace.ts';
 import { errorText, toolOutputText } from './transcript.ts';
 
@@ -58,8 +60,11 @@ export async function converse(
     const last = step === limits.maxSteps || elapsed >= limits.timeMs;
     // Once memory was read, an uncited reply could repeat it: only `answer` may finish.
     const readMemory = run.ledger.all().length > 0;
+    // An answer, an abstention too, comes after a look: "nothing found" must mean it looked.
+    const looked = run.trace.steps.some(isLookup);
     const offered = (last ? ending : finishing).filter(
-      (name) => !(readMemory && name === replyTool.name),
+      (name) =>
+        !(readMemory && name === replyTool.name) && !(!looked && !last && name === answerTool.name),
     );
     const calledAt = deps.clock.now();
     const output = await deps.model.step({
@@ -67,7 +72,7 @@ export async function converse(
       tools: toolset,
       ...(last ? { only: offered } : {}),
     });
-    recordModelStep(run.trace, output, deps.clock.now().getTime() - calledAt.getTime());
+    recordModelStep(run.trace, output, calledAt, deps.clock.now().getTime() - calledAt.getTime());
     run.messages.push({ role: 'assistant', toolCalls: output.toolCalls });
 
     const calls = output.toolCalls.slice(0, limits.maxCallsPerStep);
@@ -80,6 +85,7 @@ export async function converse(
         position >= limits.maxCallsPerStep
           ? refused(
               run.trace,
+              deps.clock.now(),
               call,
               'too_many_calls',
               `At most ${limits.maxCallsPerStep} calls a step.`,
@@ -118,8 +124,15 @@ async function runCall(
   tool: Tool | undefined,
   call: ToolCall,
 ): Promise<ToolResult> {
+  const calledAt = clock.now();
   if (tool === undefined) {
-    return refused(run.trace, call, 'unknown_tool', `There is no tool named "${call.name}".`);
+    return refused(
+      run.trace,
+      calledAt,
+      call,
+      'unknown_tool',
+      `There is no tool named "${call.name}".`,
+    );
   }
   if (tool.effect === 'terminal') {
     // A well-formed one gets here only when it wasn't offered at this step.
@@ -128,36 +141,70 @@ async function runCall(
       const why =
         tool.name === replyTool.name
           ? 'You looked up the team memory in this conversation: finish with `answer`, citing what you found, or abstain.'
-          : 'Not offered at this step.';
-      return refused(run.trace, call, 'not_offered', why);
+          : tool.name === answerTool.name
+            ? 'Look it up first: search memory (or use a more specific tool) before you answer or abstain.'
+            : 'Not offered at this step.';
+      return refused(run.trace, calledAt, call, 'not_offered', why);
     }
-    return refused(run.trace, call, 'invalid_input', z.prettifyError(issues));
+    return refused(run.trace, calledAt, call, 'invalid_input', z.prettifyError(issues));
   }
-  const calledAt = clock.now();
+  // Nothing changes outside Eara before the run has said what it will do.
+  const planned = run.trace.steps.some(
+    (step) => step.kind === 'tool' && step.tool === planTool.name && step.errorCode === null,
+  );
+  if (tool.effect === 'action' && !planned) {
+    return refused(
+      run.trace,
+      calledAt,
+      call,
+      'needs_plan',
+      'Plan first: call `plan` with the steps you will take, then take them.',
+    );
+  }
   const outcome: ToolOutcome = await tool.call(run.ctx, call.input);
   const latencyMs = clock.now().getTime() - calledAt.getTime();
   if (!outcome.ok) {
-    recordToolStep(run.trace, call, [], outcome.error.code, latencyMs);
-    return { callId: call.id, name: call.name, output: errorText(outcome.error), isError: true };
+    const output = errorText(outcome.error);
+    recordToolStep(run.trace, call, {
+      output,
+      found: 0,
+      receiptIds: [],
+      errorCode: outcome.error.code,
+      startedAt: calledAt,
+      latencyMs,
+    });
+    return { callId: call.id, name: call.name, output, isError: true };
   }
   const refs = run.ledger.add(outcome.output.receipts);
-  recordToolStep(
-    run.trace,
-    call,
-    // Nothing from a calendar is kept, not even which meetings were read.
-    refs.flatMap(({ receipt }) => (receipt.type === 'calendar' ? [] : [receipt.id])),
-    null,
+  const output = toolOutputText(outcome.output, refs);
+  // Nothing from a calendar is kept, not even which meetings were read.
+  const fromCalendar = refs.some(({ receipt }) => receipt.type === 'calendar');
+  recordToolStep(run.trace, call, {
+    output: fromCalendar ? null : output,
+    found: refs.length,
+    receiptIds: refs.flatMap(({ receipt }) => (receipt.type === 'calendar' ? [] : [receipt.id])),
+    errorCode: null,
+    startedAt: calledAt,
     latencyMs,
-  );
-  return {
-    callId: call.id,
-    name: call.name,
-    output: toolOutputText(outcome.output, refs),
-    isError: false,
-  };
+  });
+  return { callId: call.id, name: call.name, output, isError: false };
 }
 
-function refused(trace: Trace, call: ToolCall, code: string, message: string): ToolResult {
-  recordToolStep(trace, call, [], code, 0);
-  return { callId: call.id, name: call.name, output: errorText({ code, message }), isError: true };
+function refused(
+  trace: Trace,
+  at: Date,
+  call: ToolCall,
+  code: string,
+  message: string,
+): ToolResult {
+  const output = errorText({ code, message });
+  recordToolStep(trace, call, {
+    output,
+    found: 0,
+    receiptIds: [],
+    errorCode: code,
+    startedAt: at,
+    latencyMs: 0,
+  });
+  return { callId: call.id, name: call.name, output, isError: true };
 }

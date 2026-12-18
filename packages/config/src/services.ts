@@ -69,3 +69,22 @@ export const SlackApp = z.object({
 
 /** Reads and writes in the companies' Slacks, with the tokens the API sealed. */
 export const SlackBot = z.object({ SLACK_TOKEN_KEY: sealingKey });
+
+/** Where agent runs and model calls are watched: a Langfuse project's keys. */
+export const Langfuse = z.object({
+  LANGFUSE_BASE_URL: z.url({ protocol: /^https?$/ }),
+  LANGFUSE_PUBLIC_KEY: z.string().startsWith('pk-lf-'),
+  LANGFUSE_SECRET_KEY: z.string().startsWith('sk-lf-'),
+});
+
+/**
+ * What traces carry. Words (questions, answers, what tools read) only where nobody's
+ * real data is: dev and evals. Everywhere else, ids, counts, times and costs.
+ */
+export const Tracing = z.object({
+  TELEMETRY_CONTENT: z.enum(['full', 'metadata']).default('metadata'),
+  TELEMETRY_ENVIRONMENT: z
+    .string()
+    .regex(/^[a-z][a-z0-9_-]*$/)
+    .default('production'),
+});

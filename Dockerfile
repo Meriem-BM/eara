@@ -20,6 +20,7 @@ COPY packages/core/package.json packages/core/
 COPY packages/llm/package.json packages/llm/
 COPY packages/memory/package.json packages/memory/
 COPY packages/storage/package.json packages/storage/
+COPY packages/telemetry/package.json packages/telemetry/
 COPY db/package.json db/
 COPY evals/package.json evals/
 COPY tests/package.json tests/

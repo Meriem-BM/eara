@@ -7,6 +7,8 @@ import type {
   CalendarReader,
   ChatMessage,
   Ids,
+  RunFinish,
+  Telemetry,
 } from '@eara/core';
 import { DEFAULT_ASSISTANT } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
@@ -15,7 +17,8 @@ import type { ToolContext } from '../tools/kit.ts';
 import { type CheckedReply, checkReply } from './check.ts';
 import { type ConversationDeps, converse, type Finish } from './converse.ts';
 import { createLedger } from './ledger.ts';
-import { createTrace } from './trace.ts';
+import { assessRun } from './metrics.ts';
+import { createTrace, stepLogs } from './trace.ts';
 import { firstMessage, whereOf } from './transcript.ts';
 
 export interface AgentDeps extends ConversationDeps {
@@ -24,6 +27,8 @@ export interface AgentDeps extends ConversationDeps {
   calendar?: CalendarReader;
   log: AgentLog;
   ids: Ids;
+  /** Where finished runs are watched from; left out when nothing watches. */
+  telemetry?: Telemetry;
 }
 
 /** Who the agent is when the request doesn't say: the workspace hasn't hired anyone yet. */
@@ -77,14 +82,16 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
     resolve: (ref) => ledger.get(ref),
     calendar: deps.calendar ?? null,
   };
+  let finished: Finish | null = null;
   const end = async (status: AgentRunEnd['status'], reply: CheckedReply | null) => {
-    await deps.log.addSteps(scope, runId, trace.steps);
+    await deps.log.addSteps(scope, runId, stepLogs(trace));
     const finishedAt = deps.clock.now();
     // Calendars are read live and never stored, so neither is an answer that saw one.
     const sawCalendar = ledger.all().some((item) => item.type === 'calendar');
+    const answer = sawCalendar ? null : (reply?.answer ?? null);
     await deps.log.finishRun(scope, runId, {
       status,
-      answer: sawCalendar ? null : (reply?.answer ?? null),
+      answer,
       citations: reply?.citations ?? [],
       steps: trace.modelSteps,
       inputTokens: trace.inputTokens,
@@ -92,6 +99,35 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
       costUsd: trace.costUsd,
       latencyMs: finishedAt.getTime() - started.getTime(),
       finishedAt,
+    });
+    const finish = status === 'failed' ? 'failed' : finishOf(finished, reply);
+    const proposed = finished?.kind === 'answer' ? finished.input.citations.length : 0;
+    const { plan, metrics } = assessRun(
+      trace.steps,
+      finish,
+      proposed - (reply?.citations.length ?? 0),
+    );
+    deps.telemetry?.recordRun({
+      runId,
+      workspaceId: scope.workspaceId,
+      personId: scope.personId,
+      surface: request.surface,
+      origin: request.origin,
+      channelRef: request.channelRef,
+      model: deps.model.version,
+      status,
+      finish,
+      plan,
+      metrics,
+      startedAt: started,
+      finishedAt,
+      question: request.question,
+      answer,
+      citations: reply?.citations.length ?? 0,
+      steps: trace.steps,
+      inputTokens: trace.inputTokens,
+      outputTokens: trace.outputTokens,
+      costUsd: trace.costUsd,
     });
   };
 
@@ -126,8 +162,8 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
         }),
       },
     ];
-    const finish = await converse(deps, request, { ctx, ledger, trace, messages, started });
-    reply = await replyFor(finish);
+    finished = await converse(deps, request, { ctx, ledger, trace, messages, started });
+    reply = await replyFor(finished);
   } catch (error) {
     await end('failed', null);
     throw error;
@@ -147,4 +183,10 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
   }
   await end(reply.abstained ? 'abstained' : 'answered', reply);
   return { ...reply, latencyMs: latency(), runId, noReply: false };
+}
+
+function finishOf(finished: Finish | null, reply: CheckedReply | null): RunFinish {
+  if (finished === null) return 'failed';
+  if (finished.kind === 'answer') return reply?.abstained === true ? 'abstain' : 'answer';
+  return finished.kind;
 }
