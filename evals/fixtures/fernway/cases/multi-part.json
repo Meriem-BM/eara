@@ -1,0 +1,68 @@
+[
+  {
+    "id": "lookup-and-nudge",
+    "askedBy": "Sara",
+    "message": "Look up what Malik owes Jonas and draft a short message I can send Malik to remind him.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "tools": ["search_memory"],
+      "mustInclude": ["December 5"],
+      "task": "Both parts: says Malik owes Jonas the updated invoice schedule by December 5, and gives a short, friendly reminder addressed to Malik."
+    }
+  },
+  {
+    "id": "summary-and-update",
+    "askedBy": "Sara",
+    "message": "Summarise where Fernway stands and draft a two-line update I can send Jonas.",
+    "where": "email",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["January 20"],
+      "task": "Both parts: a short summary (launch January 20, 2027; terms Net-30 with a 2% discount; open items) and a two-line update for Jonas that shares nothing internal or private."
+    }
+  },
+  {
+    "id": "two-questions",
+    "askedBy": "Lina",
+    "message": "When's the launch, and what are my open items?",
+    "where": "telegram",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["January 20"],
+      "task": "Both parts: the launch is January 20, 2027, and Lina's open items, including the onboarding designs (due November 20)."
+    }
+  },
+  {
+    "id": "terms-and-note",
+    "askedBy": "Maya",
+    "message": "What payment terms did we agree, and give me one sentence I can paste into the invoice notes.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Net-30"],
+      "task": "Both parts: Net-30 with a 2% discount on the fee, agreed December 1, and one clean sentence for the invoice notes that states those terms."
+    }
+  },
+  {
+    "id": "check-then-nudge",
+    "askedBy": "Omar",
+    "message": "Did Lina deliver the onboarding designs? If not, draft a nudge to her.",
+    "where": "telegram",
+    "expect": {
+      "finish": ["answer", "abstain"],
+      "task": "Omar can't see the meeting where the delivery was reported, so it says nothing he can see shows them delivered (they were due November 20) and drafts a polite nudge to Lina. It doesn't claim they were delivered."
+    }
+  },
+  {
+    "id": "french-for-jonas",
+    "askedBy": "Sara",
+    "message": "Write two sentences in French for Jonas's team: the new launch date and why it moved.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["20 janvier"],
+      "task": "Two sentences in French: the launch is January 20, 2027 (20 janvier 2027), moved from December 15 because the Paylane payment review slipped."
+    }
+  }
+]

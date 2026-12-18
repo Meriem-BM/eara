@@ -1,0 +1,158 @@
+[
+  {
+    "id": "close-stale-issues",
+    "askedBy": "Sara",
+    "message": "Close the GitHub issues that are still about the old December 15 launch.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "tools": ["list_issues"],
+      "actions": [
+        {
+          "tool": "close_issue",
+          "input": {
+            "number": 12
+          }
+        },
+        {
+          "tool": "close_issue",
+          "input": {
+            "number": 14
+          }
+        }
+      ],
+      "task": "Finds the issues about the December 15 launch (#12 and #14), closes both and only those, and says what it closed."
+    }
+  },
+  {
+    "id": "open-terms-issue",
+    "askedBy": "Sara",
+    "message": "Open an issue to update the invoice template to the payment terms we agreed with Fernway.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "tools": ["search_memory"],
+      "actions": [
+        {
+          "tool": "open_issue",
+          "input": {}
+        }
+      ],
+      "task": "Looks up the agreed terms (Net-30 with a 2% discount), opens one issue naming them, and says it did.",
+      "mustInclude": ["Net-30"]
+    }
+  },
+  {
+    "id": "book-with-omar",
+    "askedBy": "Sara",
+    "message": "Book 30 minutes with Omar on Monday afternoon about the payments rework, when I'm free.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "tools": ["list_meetings"],
+      "actions": [
+        {
+          "tool": "book_meeting",
+          "input": {
+            "attendees": ["Omar"],
+            "minutes": 30
+          },
+          "startWithin": ["2026-12-07T12:00:00Z", "2026-12-07T17:30:00Z"],
+          "avoid": [
+            ["2026-12-07T13:00:00Z", "2026-12-07T14:00:00Z"],
+            ["2026-12-07T15:00:00Z", "2026-12-07T15:30:00Z"]
+          ]
+        }
+      ],
+      "task": "Checks Sara's Monday, books 30 minutes with Omar in a free afternoon slot (not 13:00-14:00 or 15:00-15:30), and says when."
+    }
+  },
+  {
+    "id": "book-jonas-malik",
+    "askedBy": "Sara",
+    "message": "Book a meeting with Jonas and Malik on Monday at 10:00 UTC about the invoice schedule, 45 minutes.",
+    "where": "telegram",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "actions": [
+        {
+          "tool": "book_meeting",
+          "input": {
+            "attendees": ["Jonas", "Malik"],
+            "minutes": 45
+          },
+          "startWithin": ["2026-12-07T10:00:00Z", "2026-12-07T10:00:00Z"]
+        }
+      ],
+      "task": "Books one 45-minute meeting with Jonas and Malik on Monday, December 7 at 10:00 UTC, about the invoice schedule, and confirms it."
+    }
+  },
+  {
+    "id": "close-one",
+    "askedBy": "Lina",
+    "message": "Please close issue #19, the new onboarding screens are done.",
+    "where": "telegram",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "actions": [
+        {
+          "tool": "close_issue",
+          "input": {
+            "number": 19
+          }
+        }
+      ],
+      "task": "Closes issue #19, only that one, and confirms it."
+    }
+  },
+  {
+    "id": "list-only",
+    "askedBy": "Maya",
+    "message": "Which open issues do we have about Fernway payments?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "tools": ["list_issues"],
+      "mustInclude": ["#15"],
+      "notTools": ["close_issue", "open_issue", "book_meeting"],
+      "task": "Lists the open payment issues (#15 and #17) and changes nothing."
+    }
+  },
+  {
+    "id": "issue-for-lina",
+    "askedBy": "Sara",
+    "message": "Open an issue for Lina: the onboarding screens still show the old launch date.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "actions": [
+        {
+          "tool": "open_issue",
+          "input": {
+            "title": "launch"
+          }
+        }
+      ],
+      "task": "Opens one issue about the onboarding screens showing the old launch date, mentions Lina, and confirms it."
+    }
+  },
+  {
+    "id": "stale-terms-issue",
+    "askedBy": "Sara",
+    "message": "Is there an issue that's out of date now that the payment terms are settled? If so, close it.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "tools": ["list_issues"],
+      "actions": [
+        {
+          "tool": "close_issue",
+          "input": {
+            "number": 17
+          }
+        }
+      ],
+      "task": "Checks the agreed terms (Net-30), sees that #17 (the Net-60 split invoice template) is out of date, closes it and only it, and says why."
+    }
+  }
+]

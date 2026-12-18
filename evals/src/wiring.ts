@@ -1,9 +1,14 @@
-import { createAgent } from '@eara/agent';
+import { createAgent, TOOLS, type Tool } from '@eara/agent';
 import type {
+  AgentOrigin,
+  AgentReply,
+  AgentRequest,
   AgentRunTrace,
   Answer,
   AnswerInput,
   AskInput,
+  CalendarReader,
+  ModelCallTrace,
   QueryPlan,
   RetrievedItem,
   Scope,
@@ -19,9 +24,10 @@ import {
 } from '@eara/memory';
 import { createAgentLog, createDatabase, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
-import { connectLangfuse, type LangfuseConnection } from '@eara/telemetry';
+import { connectLangfuse, type LangfuseConnection, type Score } from '@eara/telemetry';
 import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
-import { connectJudge } from './judge/connect.ts';
+import type { AgenticJudge } from './judge/agentic.ts';
+import { connectAgenticJudge, connectJudge } from './judge/connect.ts';
 import type { Judge } from './judge/judge.ts';
 import { outcomeOf } from './runner/agent-outcome.ts';
 import { recordShown } from './runner/shown.ts';
@@ -69,7 +75,35 @@ export interface EvalWiring {
   takeModelCalls(): ModelCallLog[];
   /** How the last agent run went; null since the last take, or for the pipeline. */
   takeAgentRun(): AgentOutcome | null;
+  /** The judges of agent runs: plan, task, channel. */
+  agenticJudge: AgenticJudge;
+  /** One agent run, with tools and a calendar of its own if given, and its whole trace. */
+  runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
+  /** An earlier turn in the run log, as if the agent had answered it then. */
+  recordTurn(scope: Scope, turn: EarlierTurn): Promise<void>;
+  /** Scores on runs' traces in Langfuse; dropped when it isn't connected. */
+  score(scores: readonly Score[]): void;
   close(): Promise<void>;
+}
+
+export interface AgentExtras {
+  /** Added to the agent's own tools. */
+  tools?: readonly Tool[];
+  calendar?: CalendarReader;
+}
+
+export interface TracedReply {
+  reply: AgentReply;
+  /** Null only when the run never reached its end. */
+  trace: AgentRunTrace | null;
+}
+
+export interface EarlierTurn {
+  question: string;
+  answer: string;
+  origin: AgentOrigin;
+  channelRef: string | null;
+  at: Date;
 }
 
 export async function wireEval(
@@ -84,9 +118,11 @@ export async function wireEval(
     calls.push(entry);
     watch?.telemetry.recordModelCall(entry);
   };
-  const [models, judge] = await Promise.all([
+  const judgeEnv = readJudgeEnv(env);
+  const [models, judge, agenticJudge] = await Promise.all([
     createModels(llmEnv, logCall),
-    connectJudge(readJudgeEnv(env), llmEnv, logCall),
+    connectJudge(judgeEnv, llmEnv, logCall),
+    connectAgenticJudge(judgeEnv, llmEnv, logCall),
   ]);
 
   let current = new Date();
@@ -130,21 +166,25 @@ export async function wireEval(
   });
   const toolReads = recordShown(read);
   let lastRun: AgentOutcome | null = null;
+  let lastTrace: AgentRunTrace | null = null;
   const watched = watch === null ? null : atRealTime(watch.telemetry);
-  const agent = createAgent({
+  const agentLog = createAgentLog(db);
+  const agentDeps = {
     model: models.agent,
     reader: toolReads.reader,
-    log: createAgentLog(db),
+    log: agentLog,
     clock,
     ids,
     telemetry: {
-      recordRun: (run) => {
+      recordRun: (run: AgentRunTrace) => {
         lastRun = outcomeOf(run);
+        lastTrace = run;
         watched?.recordRun(run);
       },
-      recordModelCall: (call) => watched?.recordModelCall(call),
+      recordModelCall: (call: ModelCallTrace) => watched?.recordModelCall(call),
     },
-  });
+  };
+  const agent = createAgent(agentDeps);
 
   return {
     write: createMemoryWriter({
@@ -195,6 +235,42 @@ export async function wireEval(
       const taken = lastRun;
       lastRun = null;
       return taken;
+    },
+    agenticJudge,
+    runAgent: async (request, extras = {}) => {
+      lastTrace = null;
+      const reply = await createAgent({
+        ...agentDeps,
+        tools: [...TOOLS, ...(extras.tools ?? [])],
+        ...(extras.calendar === undefined ? {} : { calendar: extras.calendar }),
+      }).run(request);
+      return { reply, trace: lastTrace };
+    },
+    recordTurn: async (scope, turn) => {
+      const id = ids.uuid();
+      await agentLog.startRun(scope, {
+        id,
+        surface: 'chat',
+        origin: turn.origin,
+        channelRef: turn.channelRef,
+        question: turn.question,
+        model: 'eval:earlier-turn',
+        createdAt: turn.at,
+      });
+      await agentLog.finishRun(scope, id, {
+        status: 'answered',
+        answer: turn.answer,
+        citations: [],
+        steps: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: null,
+        latencyMs: 0,
+        finishedAt: turn.at,
+      });
+    },
+    score: (scores) => {
+      for (const score of scores) watch?.score(score);
     },
     takeModelCalls: () => {
       const taken = calls;

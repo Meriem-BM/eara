@@ -114,7 +114,7 @@ export function createJudge({
 }
 
 /** A judge's miscount is worth asking again: one bad grade must not cost a whole run. */
-async function askAgain<S extends z.ZodType>(
+export async function askAgain<S extends z.ZodType>(
   model: PromptedModel,
   message: string,
   schema: S,

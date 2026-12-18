@@ -40,6 +40,8 @@ export interface Score {
 
 export interface LangfuseConnection {
   telemetry: Telemetry;
+  /** A score from outside the run, on its trace: an eval's checks and judges. */
+  score(score: Score): void;
   /** Sends what is queued now. */
   flush(): Promise<void>;
   /** Sends what is queued and stops; a short-lived command calls it before exiting. */
@@ -96,6 +98,7 @@ export function connectLangfuse(
       },
       recordModelCall,
     },
+    score: sendScore,
     flush: async () => {
       await Promise.all([provider.forceFlush(), flushScores()]);
     },

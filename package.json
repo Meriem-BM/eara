@@ -28,6 +28,8 @@
     "evals:email-ask": "pnpm --filter @eara/evals run email-ask",
     "evals:review": "pnpm --filter @eara/evals run review",
     "evals:agreement": "pnpm --filter @eara/evals run agreement",
+    "evals:promptfoo": "pnpm --filter @eara/evals run promptfoo",
+    "evals:view": "pnpm --filter @eara/evals run view",
     "observe:setup": "sh observability/setup.sh",
     "observe:up": "docker compose -f observability/docker-compose.yml up -d",
     "observe:down": "docker compose -f observability/docker-compose.yml down",
