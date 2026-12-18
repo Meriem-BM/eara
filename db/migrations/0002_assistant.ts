@@ -38,8 +38,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       -- answer given in private is never context for a reply others read.
       listener_ids  uuid[]
     );
-    -- Follow-ups read a person's latest turns in one chat.
-    CREATE INDEX ON agent_runs (workspace_id, person_id, channel_ref, created_at DESC);
+    -- Follow-ups read a person's latest turns, on any channel.
+    CREATE INDEX ON agent_runs (workspace_id, person_id, created_at DESC);
 
     CREATE TABLE agent_steps (
       run_id        uuid NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
