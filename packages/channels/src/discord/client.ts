@@ -13,6 +13,17 @@ const API = 'https://discord.com/api/v10';
 const MAX_LENGTH = 2000;
 
 const Channel = z.object({ id: z.string().min(1) });
+const Messages = z.array(
+  z.object({
+    content: z.string(),
+    timestamp: z.iso.datetime({ offset: true }),
+    author: z.object({
+      username: z.string(),
+      global_name: z.string().nullish(),
+      bot: z.boolean().optional(),
+    }),
+  }),
+);
 
 export function createDiscordClient(options: HttpOptions & { token: string }): DiscordClient {
   const call = (path: string, body: object) =>
@@ -33,6 +44,26 @@ export function createDiscordClient(options: HttpOptions & { token: string }): D
           throw new EaraError('channel_unavailable', 'Discord did not accept the message');
         }
       }
+    },
+    history: async (channelId, { before, limit }) => {
+      const query = new URLSearchParams({ before, limit: String(limit) });
+      const response = await request(options, `${API}/channels/${channelId}/messages?${query}`, {
+        method: 'GET',
+        headers: { authorization: `Bot ${options.token}` },
+      });
+      const messages = response?.ok ? Messages.safeParse(await jsonOf(response)) : null;
+      if (!messages?.success) throw new EaraError('channel_unavailable', 'Discord listed nothing');
+      // Discord lists newest first.
+      return messages.data
+        .filter((message) => message.content !== '')
+        .map((message) => ({
+          speaker: message.author.bot
+            ? 'A bot'
+            : (message.author.global_name ?? message.author.username),
+          text: message.content,
+          at: new Date(message.timestamp),
+        }))
+        .toReversed();
     },
     openDm: async (userId) => {
       const response = await call('/users/@me/channels', { recipient_id: userId });

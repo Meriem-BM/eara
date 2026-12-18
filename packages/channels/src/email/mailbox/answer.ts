@@ -13,27 +13,27 @@ const COULD_NOT_ANSWER = "I couldn't answer this just now. Please ask me again."
  */
 export async function answerEmail(deps: EaraMailboxDeps, opened: MemberEmail): Promise<void> {
   const { email, scope, eara } = opened;
-  const question = { question: email.note, threadRef: email.threadId };
+  const question = { question: email.note, threadRef: email.threadId, subject: email.subject };
   const toThread = (text: string) => deps.sender.send(replyAll(email, eara, text));
   const toAsker = (text: string) => deps.sender.send(privateReply(email, eara, text));
 
   const listenerIds = await listenersOf(deps, opened);
   if (listenerIds === null) {
-    await toAsker(formatAnswer(await deps.answer(scope, question)));
+    await toAsker(formatAnswer(await deps.answer(scope, question), 'email'));
     return;
   }
   if (listenerIds.length === 1) {
-    await toThread(formatAnswer(await deps.answer(scope, question)));
+    await toThread(formatAnswer(await deps.answer(scope, question), 'email'));
     return;
   }
   const shared = await deps.answer({ ...scope, listenerIds }, question);
   const own = shared.abstained ? await deps.answer(scope, question) : null;
   if (own === null || own.abstained) {
-    await toThread(formatAnswer(shared));
+    await toThread(formatAnswer(shared, 'email'));
     return;
   }
   await toThread(CANT_SHARE_HERE);
-  await toAsker(formatAnswer(own));
+  await toAsker(formatAnswer(own, 'email'));
 }
 
 /** Everyone who would read an answer on the thread; null when it can't go there. */

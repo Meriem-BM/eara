@@ -118,7 +118,7 @@ describe('telegram', () => {
   it('answers /ask in a 1:1 chat as its owner', async () => {
     await linkSaraDm();
     await send({ chat: DM, from: SARA_TG, text: '/ask when is the offsite?' });
-    expect(channels.sent.at(-1)?.text).toMatch(/don't know/i);
+    expect(channels.sent.at(-1)?.text).toBe("I don't have anything on that yet.");
     const asked = await admin
       .selectFrom('answers')
       .select(['asker_id', 'surface', 'question'])

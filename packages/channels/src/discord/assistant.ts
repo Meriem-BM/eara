@@ -1,4 +1,10 @@
-import { type Connection, type DiscordMessageJob, isEaraError } from '@eara/core';
+import {
+  type ChatContext,
+  type ChatLine,
+  type Connection,
+  type DiscordMessageJob,
+  isEaraError,
+} from '@eara/core';
 import type { DiscordAssistantDeps, DiscordOutcome } from '../common/types/discord.ts';
 import { formatAnswer } from '../common/utils/format-answer.ts';
 import { verifyLinkCode } from '../telegram/link-code.ts';
@@ -21,6 +27,9 @@ const REPLIES = {
 } as const;
 
 const LINK = /^!?link\s+(\S+)$/i;
+
+/** How many earlier messages in the chat the agent reads, to know what's going on. */
+const RECENT = 12;
 
 export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
   /** Links, or keeps the message and answers it when asked; `save` marks it kept. */
@@ -45,9 +54,9 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
     const ref = `discord:${message.channelId}`;
     if (direct) {
       const scope = { workspaceId: connection.workspaceId, personId: connection.ownerId };
-      const answer = await deps.reply(scope, message.text, ref);
+      const answer = await deps.reply(scope, message.text, await contextOf(deps, message, ref));
       if (answer === null) return 'remembered';
-      await deps.discord.send(message.channelId, formatAnswer(answer));
+      await deps.discord.send(message.channelId, formatAnswer(answer, 'discord'));
       return 'answered';
     }
     if (!message.mentionsEara) return 'remembered';
@@ -61,9 +70,12 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
       return 'remembered';
     }
     const scope = { workspaceId: connection.workspaceId, personId: askerId };
-    const answer = await deps.answer(scope, message.text, ref);
+    const answer = await deps.answer(scope, message.text, await contextOf(deps, message, ref));
     await deps.discord.send(message.channelId, REPLIES.sentPrivately);
-    await deps.discord.send(await deps.discord.openDm(message.author.id), formatAnswer(answer));
+    await deps.discord.send(
+      await deps.discord.openDm(message.author.id),
+      formatAnswer(answer, 'discord'),
+    );
     return 'answered';
   },
 });
@@ -113,4 +125,24 @@ async function remember(
     ...(direct ? {} : { keepEarlierAudience: true }),
     message: { externalId: message.messageId, sender: from, at: message.at, text: message.text },
   });
+}
+
+/**
+ * The answer is read by the asker alone (a mention is answered in a direct message), and
+ * they can already read the messages before it in the chat, so nothing widens.
+ */
+async function contextOf(
+  deps: DiscordAssistantDeps,
+  message: DiscordMessageJob,
+  ref: string,
+): Promise<ChatContext> {
+  const query = { before: message.messageId, limit: RECENT };
+  // Context, not the question: a chat Discord won't list for the bot is answered without it.
+  const recentMessages: ChatLine[] = await deps.discord
+    .history(message.channelId, query)
+    .catch((error: unknown) => {
+      if (isEaraError(error) && error.code === 'channel_unavailable') return [];
+      throw error;
+    });
+  return { channelRef: ref, place: { kind: 'direct', name: null }, recentMessages };
 }

@@ -1,4 +1,4 @@
-import type { AgentLog } from '@eara/core';
+import { type AgentLog, AgentOrigin } from '@eara/core';
 import { sql } from 'kysely';
 import type { Database } from '../connection/db.ts';
 import { runInScope } from '../connection/scope.ts';
@@ -75,8 +75,7 @@ export function createAgentLog(db: Database): AgentLog {
         const { listenerIds } = scope;
         const rows = await trx
           .selectFrom('agent_runs')
-          .select(['question', 'answer'])
-          .where('channel_ref', '=', query.channelRef)
+          .select(['question', 'answer', 'origin', 'channel_ref', 'created_at'])
           .where('status', '=', 'answered')
           .where('created_at', '>=', query.since)
           .where('answer', 'is not', null)
@@ -88,7 +87,17 @@ export function createAgentLog(db: Database): AgentLog {
           .limit(query.limit)
           .execute();
         return rows.flatMap((row) =>
-          row.answer === null ? [] : [{ question: row.question, answer: row.answer }],
+          row.answer === null
+            ? []
+            : [
+                {
+                  question: row.question,
+                  answer: row.answer,
+                  origin: AgentOrigin.parse(row.origin),
+                  channelRef: row.channel_ref,
+                  at: row.created_at,
+                },
+              ],
         );
       }),
   };

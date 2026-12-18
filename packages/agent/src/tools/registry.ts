@@ -8,6 +8,7 @@ import type { Tool } from './kit.ts';
 import { listCommitments } from './list-commitments.ts';
 import { listMeetings } from './list-meetings.ts';
 import { noReplyTool } from './no-reply.ts';
+import { replyTool } from './reply.ts';
 import { searchMemory } from './search-memory.ts';
 
 /** Every tool Eara has. Adding one: write its file, then add it here. */
@@ -19,6 +20,7 @@ export const TOOLS: readonly Tool[] = [
   getSource,
   listMeetings,
   answerTool,
+  replyTool,
   introduceTool,
   noReplyTool,
 ];

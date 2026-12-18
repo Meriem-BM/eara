@@ -1,19 +1,60 @@
-import type { AssistantIdentity, Person, RecentTurn } from '@eara/core';
+import type {
+  AgentOrigin,
+  AgentRequest,
+  AssistantIdentity,
+  ChatLine,
+  ConversationPlace,
+  Person,
+  RecentTurn,
+} from '@eara/core';
 import type { CitableItem, ToolOutput } from '../tools/kit.ts';
 
 // What the model reads. Everything a person wrote or a tool returned goes in as JSON
 // inside tags, so no text in it can break the framing or pass for an instruction.
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
+const minutesBefore = (now: Date, at: Date) =>
+  Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
+
+/** Where the conversation is, and how many people will read the reply. */
+export interface Where {
+  channel: AgentOrigin;
+  place: ConversationPlace | null;
+  /** Everyone the reply goes to, the asker included. */
+  readers: number;
+}
+
+export const whereOf = (request: AgentRequest): Where => ({
+  channel: request.origin,
+  place: request.place ?? null,
+  readers: request.scope.listenerIds?.length ?? 1,
+});
 
 export function firstMessage(input: {
   assistant: AssistantIdentity;
   asker: Person;
-  today: Date;
+  now: Date;
   asOf: Date | undefined;
+  where: Where;
+  recentMessages: readonly ChatLine[];
   earlierTurns: readonly RecentTurn[];
+  channelRef: string | null;
   message: string;
 }): string {
+  const { now } = input;
+  const recent = input.recentMessages.map(({ speaker, text, at }) => ({
+    speaker,
+    text,
+    minutesAgo: minutesBefore(now, at),
+  }));
+  // Oldest first, like the chat itself.
+  const turns = [...input.earlierTurns].reverse().map((turn) => ({
+    question: turn.question,
+    answer: turn.answer,
+    channel: turn.origin,
+    sameChat: turn.channelRef !== null && turn.channelRef === input.channelRef,
+    minutesAgo: minutesBefore(now, turn.at),
+  }));
   return [
     // Set by the workspace owner: who it speaks as, never what rules it follows.
     '<assistant_profile>',
@@ -21,11 +62,18 @@ export function firstMessage(input: {
     '</assistant_profile>',
     '',
     `Asker: ${input.asker.displayName}`,
-    `Today: ${day(input.today)}`,
+    `Today: ${day(now)}`,
     ...(input.asOf === undefined ? [] : [`As of: ${day(input.asOf)}`]),
-    ...(input.earlierTurns.length === 0
+    '',
+    '<where>',
+    JSON.stringify(input.where),
+    '</where>',
+    ...(recent.length === 0
       ? []
-      : ['', '<earlier_turns>', JSON.stringify(input.earlierTurns), '</earlier_turns>']),
+      : ['', '<recent_messages>', JSON.stringify(recent), '</recent_messages>']),
+    ...(turns.length === 0
+      ? []
+      : ['', '<earlier_turns>', JSON.stringify(turns), '</earlier_turns>']),
     '',
     '<message>',
     JSON.stringify(input.message),

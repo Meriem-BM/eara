@@ -159,6 +159,48 @@ describe('messages in Slack', () => {
     expect(await buffered()).toHaveLength(2);
   });
 
+  it('answers a mention knowing the channel and what was just said there', async () => {
+    let seen = '';
+    api = app({
+      agent: [
+        (input) => {
+          const first = input.messages[0];
+          seen = first?.role === 'user' ? first.content : '';
+          return [{ name: 'reply', input: { text: 'On it, Sara.' } }];
+        },
+      ],
+    });
+    slack.members.C1 = ['U_SARA', 'U_LINA', 'U0EARA'];
+    slack.history.C1 = [
+      { user: 'U0EARA', text: 'Morning!', ts: '1796115500.000002' },
+      { user: 'U_LINA', text: 'Can someone draft the client update?', ts: '1796115500.000001' },
+    ];
+
+    await say('U_SARA', '<@U0EARA> can you take that?', GENERAL);
+
+    expect(slack.posts.at(-1)).toMatchObject({ channel: 'C1', text: 'On it, Sara.' });
+    const tagged = (tag: string) =>
+      JSON.parse(seen.match(new RegExp(`<${tag}>\\n(.*)\\n</${tag}>`))?.[1] ?? 'null');
+    expect(tagged('where')).toEqual({
+      channel: 'slack',
+      place: { kind: 'group', name: '#general' },
+      readers: 2,
+    });
+    expect(tagged('recent_messages')).toMatchObject([
+      { speaker: 'Lina Haddad', text: 'Can someone draft the client update?' },
+      { speaker: 'You (the assistant)', text: 'Morning!' },
+    ]);
+    expect(tagged('message')).toBe('can you take that?');
+  });
+
+  it('says hello to a mention with nothing else in it', async () => {
+    slack.members.C1 = ['U_SARA', 'U0EARA'];
+    await say('U_SARA', '<@U0EARA>', GENERAL);
+    expect(slack.posts).toEqual([
+      { channel: 'C1', text: 'Hi! What can I do for you?', threadTs: expect.any(String) },
+    ]);
+  });
+
   it('never answers in a channel what a teammate there may not see', async () => {
     await saraKnowsTheBudget();
     slack.members.C1 = ['U_SARA', 'U_LINA', 'U0EARA'];

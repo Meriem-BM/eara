@@ -76,11 +76,15 @@ describe('agent log', () => {
     await log.startRun(scopes.sara, start(failed, 'And the budget?', 3));
     await log.finishRun(scopes.sara, failed, end('failed', null, 4));
 
-    const turns = await log.recentTurns(scopes.sara, {
-      channelRef: 'chat-1',
-      since: at(0),
-      limit: 3,
-    });
-    expect(turns).toEqual([{ question: 'When is the launch?', answer: 'February 3.' }]);
+    const turns = await log.recentTurns(scopes.sara, { since: at(0), limit: 3 });
+    expect(turns).toEqual([
+      {
+        question: 'When is the launch?',
+        answer: 'February 3.',
+        origin: 'telegram',
+        channelRef: 'chat-1',
+        at: at(1),
+      },
+    ]);
   });
 });

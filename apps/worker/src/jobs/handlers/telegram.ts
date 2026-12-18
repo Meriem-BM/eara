@@ -18,12 +18,15 @@ export function telegramReplyHandler(
         origin: 'telegram',
         channelRef: reply.chatId,
         question: reply.ask.text,
+        // Groups only collect messages: every question here is from a private chat.
+        place: { kind: 'direct', name: null },
       };
       // An /ask gets an answer; a plain message may have been only a note.
       const answer = reply.ask.command
         ? await answerQuestion(answering, question)
         : await replyToMessage(answering, question);
-      if (answer !== null) await telegram.sendMessage(reply.chatId, formatAnswer(answer));
+      if (answer !== null)
+        await telegram.sendMessage(reply.chatId, formatAnswer(answer, 'telegram'));
     },
     giveUp: async ({ payload: reply }) => {
       if ('ask' in reply) await telegram.sendMessage(reply.chatId, SORRY);

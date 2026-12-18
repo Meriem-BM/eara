@@ -1,5 +1,7 @@
 import type {
   Answer,
+  ChatContext,
+  ChatLine,
   Clock,
   Connection,
   ConnectionDirectory,
@@ -29,6 +31,8 @@ export interface DiscordClient {
   send(channelId: string, text: string): Promise<void>;
   /** The direct message channel with this user. */
   openDm(userId: string): Promise<string>;
+  /** The latest messages before `before` (a message id), oldest first. */
+  history(channelId: string, query: { before: string; limit: number }): Promise<ChatLine[]>;
 }
 
 /** What the assistant needs in Discord, passed in so this package never depends on memory. */
@@ -47,9 +51,9 @@ export interface DiscordAssistantDeps {
   ): Promise<unknown>;
   buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
   /** Always answers (or says it doesn't know). */
-  answer(scope: Scope, question: string, channelRef: string): Promise<Answer>;
+  answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
   /** A direct message: null when it was only a note. */
-  reply(scope: Scope, message: string, channelRef: string): Promise<Answer | null>;
+  reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
 }
 
 export type DiscordOutcome =

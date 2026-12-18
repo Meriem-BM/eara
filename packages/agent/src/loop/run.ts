@@ -16,7 +16,7 @@ import { type CheckedReply, checkReply } from './check.ts';
 import { type ConversationDeps, converse, type Finish } from './converse.ts';
 import { createLedger } from './ledger.ts';
 import { createTrace } from './trace.ts';
-import { firstMessage } from './transcript.ts';
+import { firstMessage, whereOf } from './transcript.ts';
 
 export interface AgentDeps extends ConversationDeps {
   reader: MemoryReader;
@@ -36,9 +36,9 @@ const UNNAMED_ASSISTANT: AssistantIdentity = {
   personality: DEFAULT_ASSISTANT.personality,
 };
 
-/** Earlier turns in the same chat are context for a follow-up for this long, this many at most. */
-const FOLLOW_UP_WINDOW_MS = 30 * 60_000;
-const FOLLOW_UP_TURNS = 3;
+/** Earlier turns with the asker, on any channel, are context for this long, this many at most. */
+const FOLLOW_UP_WINDOW_MS = 24 * 60 * 60_000;
+const FOLLOW_UP_TURNS = 6;
 
 /**
  * One run: the model picks tools step by step until it answers. Reads run in the
@@ -51,14 +51,10 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
   const assistant = request.assistant ?? UNNAMED_ASSISTANT;
   const started = deps.clock.now();
   const asker = await deps.reader.member(scope);
-  const earlierTurns =
-    request.channelRef === null
-      ? []
-      : await deps.log.recentTurns(scope, {
-          channelRef: request.channelRef,
-          since: new Date(started.getTime() - FOLLOW_UP_WINDOW_MS),
-          limit: FOLLOW_UP_TURNS,
-        });
+  const earlierTurns = await deps.log.recentTurns(scope, {
+    since: new Date(started.getTime() - FOLLOW_UP_WINDOW_MS),
+    limit: FOLLOW_UP_TURNS,
+  });
   const runId = deps.ids.uuid();
   await deps.log.startRun(scope, {
     id: runId,
@@ -104,6 +100,7 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
     if (finish.kind === 'introduce') {
       return { answer: introduction(assistant), abstained: false, citations: [] };
     }
+    if (finish.kind === 'reply') return { answer: finish.text, abstained: false, citations: [] };
     return checkReply(
       ledger,
       finish.kind === 'answer' ? finish.input : { answer: '', abstained: true, citations: [] },
@@ -119,9 +116,12 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
         content: firstMessage({
           assistant,
           asker,
-          today: started,
+          now: started,
           asOf: request.asOf,
+          where: whereOf(request),
+          recentMessages: request.recentMessages ?? [],
           earlierTurns,
+          channelRef: request.channelRef,
           message: request.question,
         }),
       },

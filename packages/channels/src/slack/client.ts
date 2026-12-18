@@ -49,6 +49,11 @@ const Members = z.object({
   response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
 });
 const Opened = z.object({ channel: z.object({ id: z.string().min(1) }) });
+const Messages = z.object({
+  messages: z.array(
+    z.object({ user: z.string().optional(), text: z.string().default(''), ts: z.string() }),
+  ),
+});
 
 async function call<T extends z.ZodType>(
   http: HttpOptions,
@@ -141,6 +146,30 @@ export function createSlackApi(http: HttpOptions): SlackApi {
     openDm: async (token, userId) => {
       const opened = await call(http, 'conversations.open', { users: userId }, Opened, token);
       return opened.channel.id;
+    },
+    history: async (token, channel, { before, threadTs, limit }) => {
+      // A thread lists oldest first, parent included; a channel lists newest first.
+      const { messages } =
+        threadTs === undefined
+          ? await call(
+              http,
+              'conversations.history',
+              { channel, latest: before, limit: String(limit) },
+              Messages,
+              token,
+            )
+          : await call(
+              http,
+              'conversations.replies',
+              { channel, ts: threadTs, latest: before, limit: String(limit + 1) },
+              Messages,
+              token,
+            );
+      const lines = messages
+        .filter((message) => Number(message.ts) < Number(before) && message.text !== '')
+        .map((message) => ({ user: message.user ?? null, text: message.text, ts: message.ts }))
+        .toSorted((a, b) => Number(a.ts) - Number(b.ts));
+      return lines.slice(-limit);
     },
   };
 }

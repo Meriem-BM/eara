@@ -1,4 +1,11 @@
-import type { ConversationParticipant, Scope, SlackMessageJob } from '@eara/core';
+import {
+  type ChatContext,
+  type ChatLine,
+  type ConversationParticipant,
+  isEaraError,
+  type Scope,
+  type SlackMessageJob,
+} from '@eara/core';
 import type {
   SlackAssistantDeps,
   SlackOutcome,
@@ -18,6 +25,10 @@ const MAX_ROOM = 25;
 const SENT_PRIVATELY = "I've sent you my answer in a direct message.";
 const CANT_SHARE_HERE = "I can't share that here; I've sent you what I know.";
 const MEMBERS_ONLY = 'I only work with the people of the company that added me to this Slack.';
+const HELLO = 'Hi! What can I do for you?';
+
+/** How many earlier messages in the chat the agent reads, to know what's going on. */
+const RECENT = 12;
 
 export const createSlackAssistant = (deps: SlackAssistantDeps) => ({
   /**
@@ -52,15 +63,30 @@ export const createSlackAssistant = (deps: SlackAssistantDeps) => ({
     const scope = { workspaceId, personId };
 
     if (direct) {
-      const answer = await deps.reply(scope, message.text, ref);
+      const text = message.text.replaceAll(`<@${install.botUserId}>`, '').trim();
+      if (text === '') {
+        await deps.slack.post(token, { channel: message.channel, text: HELLO });
+        return 'answered';
+      }
+      const context = await contextOf(deps, { token, botUserId: install.botUserId, message, ref });
+      const answer = await deps.reply(scope, text, context);
       if (answer === null) return 'remembered';
-      await deps.slack.post(token, { channel: message.channel, text: formatAnswer(answer) });
+      await deps.slack.post(token, {
+        channel: message.channel,
+        text: formatAnswer(answer, 'slack'),
+      });
       return 'answered';
     }
     const question = withoutMention(message.text, install.botUserId);
     if (question === null) return 'remembered';
     const botUserId = install.botUserId;
-    await answerInChannel(deps, { scope, token, botUserId, message, question, ref });
+    if (question === '') {
+      const threadTs = message.threadTs ?? message.ts;
+      await deps.slack.post(token, { channel: message.channel, text: HELLO, threadTs });
+      return 'answered';
+    }
+    const context = await contextOf(deps, { token, botUserId, message, ref });
+    await answerInChannel(deps, { scope, token, botUserId, message, question, context });
     return 'answered';
   },
 });
@@ -112,12 +138,64 @@ async function remember(
   );
 }
 
-/** The question, when the message mentions Eara; null when it doesn't. */
+/** The question, when the message mentions Eara ('' for a mention alone); null when it doesn't. */
 function withoutMention(text: string, botUserId: string): string | null {
   const mention = `<@${botUserId}>`;
   if (!text.includes(mention)) return null;
-  const question = text.replaceAll(mention, '').trim();
-  return question === '' ? null : question;
+  return text.replaceAll(mention, '').trim();
+}
+
+/**
+ * Where it's asked, and the messages just before it there. Everyone the answer goes to
+ * can already read those (the asker included, when it goes privately), so nothing widens.
+ */
+async function contextOf(
+  deps: SlackAssistantDeps,
+  asked: { token: string; botUserId: string; message: SlackMessageJob; ref: string },
+): Promise<ChatContext> {
+  const { token, botUserId, message, ref } = asked;
+  const direct = message.channelType === 'im';
+  const name = direct ? null : await deps.slack.channelName(token, message.channel);
+  return {
+    channelRef: ref,
+    place: direct
+      ? { kind: 'direct', name: null }
+      : { kind: 'group', name: `#${name ?? message.channel}` },
+    recentMessages: await recentLines(deps, token, botUserId, message),
+  };
+}
+
+async function recentLines(
+  deps: SlackAssistantDeps,
+  token: string,
+  botUserId: string,
+  message: SlackMessageJob,
+): Promise<ChatLine[]> {
+  const query = {
+    before: message.ts,
+    limit: RECENT,
+    ...(message.threadTs === null ? {} : { threadTs: message.threadTs }),
+  };
+  // Context, not the question: a chat Slack won't list for the bot is answered without it.
+  const lines = await deps.slack.history(token, message.channel, query).catch((error: unknown) => {
+    if (isEaraError(error) && error.code === 'channel_unavailable') return [];
+    throw error;
+  });
+  const names = new Map<string, string>([[botUserId, 'You (the assistant)']]);
+  const nameOf = async (userId: string | null) => {
+    if (userId === null) return 'An app';
+    const known = names.get(userId);
+    if (known !== undefined) return known;
+    const { name } = await deps.slack.user(token, userId);
+    names.set(userId, name);
+    return name;
+  };
+  const read: ChatLine[] = [];
+  for (const line of lines) {
+    const text = line.text.replaceAll(`<@${botUserId}>`, '@you').trim();
+    read.push({ speaker: await nameOf(line.user), text, at: new Date(Number(line.ts) * 1000) });
+  }
+  return read;
 }
 
 async function answerInChannel(
@@ -128,10 +206,10 @@ async function answerInChannel(
     botUserId: string;
     message: SlackMessageJob;
     question: string;
-    ref: string;
+    context: ChatContext;
   },
 ): Promise<void> {
-  const { scope, token, botUserId, message, question, ref } = asked;
+  const { scope, token, botUserId, message, question, context } = asked;
   const threadTs = message.threadTs ?? message.ts;
   const toThread = (text: string) =>
     deps.slack.post(token, { channel: message.channel, text, threadTs });
@@ -143,21 +221,21 @@ async function answerInChannel(
   const listenerIds = await listenersOf(deps, scope, token, message.channel, botUserId);
   if (listenerIds === null) {
     await toThread(SENT_PRIVATELY);
-    await toAsker(formatAnswer(await deps.answer(scope, question, ref)));
+    await toAsker(formatAnswer(await deps.answer(scope, question, context), 'slack'));
     return;
   }
   if (listenerIds.length === 1) {
-    await toThread(formatAnswer(await deps.answer(scope, question, ref)));
+    await toThread(formatAnswer(await deps.answer(scope, question, context), 'slack'));
     return;
   }
-  const shared = await deps.answer({ ...scope, listenerIds }, question, ref);
-  const own = shared.abstained ? await deps.answer(scope, question, ref) : null;
+  const shared = await deps.answer({ ...scope, listenerIds }, question, context);
+  const own = shared.abstained ? await deps.answer(scope, question, context) : null;
   if (own === null || own.abstained) {
-    await toThread(formatAnswer(shared));
+    await toThread(formatAnswer(shared, 'slack'));
     return;
   }
   await toThread(CANT_SHARE_HERE);
-  await toAsker(formatAnswer(own));
+  await toAsker(formatAnswer(own, 'slack'));
 }
 
 /** Everyone in the channel as members, the asker first; null when anyone there isn't one. */

@@ -205,11 +205,14 @@ export const slack = {
   token: 'xoxb-test',
   users: {} as Record<string, { name: string; email?: string; bot?: boolean }>,
   members: {} as Record<string, string[]>,
+  /** Each channel's messages, newest first, as Slack lists them. */
+  history: {} as Record<string, Array<{ user: string; text: string; ts: string }>>,
   posts: slackPosts,
   revoked: [] as string[],
   reset() {
     this.users = {};
     this.members = {};
+    this.history = {};
     slackPosts.length = 0;
     this.revoked.length = 0;
   },
@@ -244,6 +247,8 @@ const slackFetch = async (url: string, init: RequestInit): Promise<Response> => 
       return ok({ channel: { name: 'general' } });
     case 'conversations.members':
       return ok({ members: slack.members[field('channel')] ?? [] });
+    case 'conversations.history':
+      return ok({ messages: slack.history[field('channel')] ?? [] });
     case 'conversations.open':
       return ok({ channel: { id: `D-${field('users')}` } });
     case 'chat.postMessage': {
@@ -373,6 +378,7 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
             discord.sent.push({ channelId, text });
           },
           openDm: async (userId) => `dm-${userId}`,
+          history: async () => [],
         },
         linkSecret: channels.linkSecret,
       },

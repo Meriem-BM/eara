@@ -1,5 +1,6 @@
 import type {
   Answer,
+  ChatContext,
   Connection,
   ConnectionDirectory,
   InboundMessage,
@@ -42,6 +43,22 @@ export interface SlackApi {
   post(token: string, message: { channel: string; text: string; threadTs?: string }): Promise<void>;
   /** The direct message channel with this user. */
   openDm(token: string, userId: string): Promise<string>;
+  /**
+   * The latest messages before `before`, oldest first: the thread's replies when
+   * `threadTs` is set, else the channel's own.
+   */
+  history(
+    token: string,
+    channel: string,
+    query: { before: string; threadTs?: string; limit: number },
+  ): Promise<SlackLine[]>;
+}
+
+/** A message as Slack lists it; `user` is null for a bot or app that isn't a person. */
+export interface SlackLine {
+  user: string | null;
+  text: string;
+  ts: string;
 }
 
 /** What a Slack request to our webhook is. */
@@ -65,9 +82,9 @@ export interface SlackAssistantDeps {
   }>;
   buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
   /** Always answers (or says it doesn't know). */
-  answer(scope: Scope, question: string, channelRef: string): Promise<Answer>;
+  answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
   /** A direct message: null when it was only a note. */
-  reply(scope: Scope, message: string, channelRef: string): Promise<Answer | null>;
+  reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
 }
 
 export interface SlackProgress {

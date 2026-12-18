@@ -1,7 +1,7 @@
 import { type Answering, answerQuestion, replyToMessage } from '@eara/agent';
 import { createDiscordAssistant, type DiscordClient } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import type { ClaimedJob, Clock, Scope } from '@eara/core';
+import type { ChatContext, ClaimedJob, Clock, Scope } from '@eara/core';
 import { z } from 'zod';
 import type { JobHandler, MailboxDeps } from '../../common/types/jobs.ts';
 
@@ -11,12 +11,12 @@ export function discordMessageHandler(
   deps: Pick<MailboxDeps, 'write' | 'connections'> & { clock: Clock },
   answering: Answering,
 ): JobHandler<'discord_message'> {
-  const ask = (scope: Scope, question: string, channelRef: string) => ({
+  const ask = (scope: Scope, question: string, context: ChatContext) => ({
     scope,
     surface: 'chat' as const,
     origin: 'discord' as const,
-    channelRef,
     question,
+    ...context,
   });
   const assistant = createDiscordAssistant({
     discord: discord.client,
@@ -25,12 +25,12 @@ export function discordMessageHandler(
     connections: deps.connections,
     link: deps.write.linkChannel,
     buffer: deps.write.bufferMessage,
-    answer: (scope, question, ref) => answerQuestion(answering, ask(scope, question, ref)),
+    answer: (scope, question, context) => answerQuestion(answering, ask(scope, question, context)),
     // Without the agent, nothing can tell a note from a question: every message is one.
-    reply: (scope, message, ref) =>
+    reply: (scope, message, context) =>
       answering.agent === null
-        ? answerQuestion(answering, ask(scope, message, ref))
-        : replyToMessage(answering, ask(scope, message, ref)),
+        ? answerQuestion(answering, ask(scope, message, context))
+        : replyToMessage(answering, ask(scope, message, context)),
   });
   return {
     run: async (job, progress) => {

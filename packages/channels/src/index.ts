@@ -10,7 +10,7 @@ export type { NewBot, RecallClient, VoiceConfig } from './common/types/recall.ts
 export type { ReceivedEmail, ResendClient } from './common/types/resend.ts';
 export type { SlackApi, SlackOutcome, SlackSignIn } from './common/types/slack.ts';
 export type { TelegramClient } from './common/types/telegram.ts';
-export { formatAnswer } from './common/utils/format-answer.ts';
+export { type AnswerStyle, formatAnswer } from './common/utils/format-answer.ts';
 export { verifySvixWebhook } from './common/utils/svix.ts';
 export { createDiscordAssistant } from './discord/assistant.ts';
 export { createDiscordClient } from './discord/client.ts';

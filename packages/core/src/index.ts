@@ -10,10 +10,13 @@
 
 // ---- contracts -----------------------------------------------------------
 export {
-  type AgentOrigin,
+  AgentOrigin,
   AgentReply,
   type AgentRequest,
   type AgentSurface,
+  type ChatContext,
+  type ChatLine,
+  type ConversationPlace,
 } from './contracts/agent.ts';
 export {
   Answer,

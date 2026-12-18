@@ -27,13 +27,14 @@ export function createMailbox(
       const { name, company } = await assistants.get(scope);
       return { name, company };
     },
-    answer: (scope, { threadRef, question }) =>
+    answer: (scope, { threadRef, question, subject }) =>
       answerQuestion(answering, {
         scope,
         surface: 'email',
         origin: 'email',
         channelRef: threadRef,
         question,
+        place: { kind: 'email', name: subject },
       }),
   });
 }

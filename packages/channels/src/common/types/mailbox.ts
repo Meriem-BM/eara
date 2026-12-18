@@ -97,5 +97,8 @@ export interface EaraMailboxDeps {
   /** Who invited the assistant to a meeting: an outside organizer's changes go in their name. */
   inviters: MeetingInviteDirectory;
   /** The answer in that scope (a room scope for the thread); threadRef ties follow-ups. */
-  answer(scope: Scope, input: { question: string; threadRef: string }): Promise<Answer>;
+  answer(
+    scope: Scope,
+    input: { question: string; threadRef: string; subject: string | null },
+  ): Promise<Answer>;
 }
