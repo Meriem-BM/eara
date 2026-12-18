@@ -104,6 +104,8 @@ each run, so update the webhooks below when it does.
 | `pnpm evals` | Run the eval set and print scores |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
+| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
 | `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced |
 | `pnpm check` | What CI runs (typecheck, lint, test), plus the eval leak gate against real models |
@@ -177,10 +179,11 @@ eara/
 │   ├── seed/                Fernway workspace, people, identities
 │   └── common/              env, withOwner (the owner connection)
 ├── evals/                   Everything about evals, apart from their tests
-│   ├── fixtures/fernway/    people.json, meetings/*.json, questions.json, labels/*.json
+│   ├── fixtures/fernway/    people.json, meetings/*.json, questions.json, labels/*.json, cases/*.json
 │   ├── prompts/             The judge's prompts
 │   ├── src/                 commands/ (one per `pnpm evals…`), runner/, judge/, scoring/, review/, fixtures/,
-│   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/
+│   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/,
+│   │                        promptfoo/ (the agentic cases: loader, code checks, pretend tools, grading)
 │   └── results/             One JSON per run (git-ignored except baselines/)
 ├── tests/                   Every test, apart from the code.
 │   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
