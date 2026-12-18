@@ -78,7 +78,11 @@ function toolSet(specs: readonly ToolSpec[]): ToolSet {
   for (const spec of specs) {
     set[spec.name] = tool({
       description: spec.description,
-      inputSchema: jsonSchema<Record<string, unknown>>(z.toJSONSchema(spec.input, { io: 'input' })),
+      inputSchema: jsonSchema<Record<string, unknown>>(
+        // @ts-expect-error Zod types its output as JSON Schema 2020-12 (`exclusiveMaximum` may
+        // be a boolean) and the SDK types its input as draft 7; the schemas sent are valid either way.
+        z.toJSONSchema(spec.input, { io: 'input' }),
+      ),
     });
   }
   return set;
