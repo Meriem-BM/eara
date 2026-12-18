@@ -141,6 +141,7 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
       ledger,
       finish.kind === 'answer' ? finish.input : { answer: '', abstained: true, citations: [] },
       (cited) => deps.reader.cite(scope, cited),
+      { shared: scope.listenerIds !== undefined },
     );
   };
 

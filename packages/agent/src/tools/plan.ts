@@ -24,7 +24,7 @@ export const PlanInput = z.object({
 export const planTool = defineReadTool({
   name: 'plan',
   description:
-    'Before any tool that changes something (booking, sending, opening or closing), state your plan: the goal, every step in order (lookups and changes), each with why, and how you will finish. Then take the steps. Call it again only if what you found changes the plan.',
+    'Before any tool that changes something (booking, sending, opening or closing), state your plan: the goal, every step in order (lookups and changes), each with why, and how you will finish. Name each tool exactly as it is listed (`close_issue`), never a prefix or a wrapper. Then take the steps. Call it again only if what you found changes the plan. To finish, say what you did and what you found, with `answer`, citing what the tools returned (an issue, a booking, a meeting, a memory).',
   input: PlanInput,
   surfaces: ['chat', 'email'],
   run: async () => ({

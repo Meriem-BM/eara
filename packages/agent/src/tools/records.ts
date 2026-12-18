@@ -31,8 +31,8 @@ export function recordRef(ctx: ToolContext, ref: string): Receipt {
   if (receipt === undefined) {
     throw new EaraError('not_found', `No item ${ref} was returned in this conversation.`);
   }
-  if (receipt.type === 'calendar') {
-    throw new EaraError('invalid_input', `${ref} is on the calendar, not a record.`);
+  if (receipt.type === 'calendar' || receipt.type === 'live') {
+    throw new EaraError('invalid_input', `${ref} came from a tool outside memory, not a record.`);
   }
   if (receipt.type !== 'record') {
     throw new EaraError(

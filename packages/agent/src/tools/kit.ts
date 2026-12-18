@@ -23,8 +23,18 @@ export interface CalendarItem {
   text: string;
 }
 
+/**
+ * What a tool outside memory returned or did in this run (an issue, a booking), as the
+ * model read it. An answer may rest on it, but it isn't memory: never shown as a source.
+ */
+export interface LiveItem {
+  type: 'live';
+  id: string;
+  text: string;
+}
+
 /** What an answer may rest on. */
-export type CitableItem = Receipt | CalendarItem;
+export type CitableItem = Receipt | CalendarItem | LiveItem;
 
 /** What a tool may use: the asker's own scope and memory as they see it, nothing more. */
 export interface ToolContext {

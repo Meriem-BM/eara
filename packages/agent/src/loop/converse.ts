@@ -182,7 +182,10 @@ async function runCall(
   recordToolStep(run.trace, call, {
     output: fromCalendar ? null : output,
     found: refs.length,
-    receiptIds: refs.flatMap(({ receipt }) => (receipt.type === 'calendar' ? [] : [receipt.id])),
+    // Only memory has ids to keep; a calendar or another tool's item lives in this run.
+    receiptIds: refs.flatMap(({ receipt }) =>
+      receipt.type === 'calendar' || receipt.type === 'live' ? [] : [receipt.id],
+    ),
     errorCode: null,
     startedAt: calledAt,
     latencyMs,

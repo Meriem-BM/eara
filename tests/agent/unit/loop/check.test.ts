@@ -81,4 +81,37 @@ describe('checkReply', () => {
 
     expect(reply).toEqual({ answer: NOT_DECIDED, abstained: true, citations: [] });
   });
+
+  it('never says nobody has decided where others read along', async () => {
+    const ledger = createLedger();
+    ledger.add([question]);
+
+    const reply = await checkReply(ledger, { answer: '', abstained: true, citations: [] }, cite, {
+      shared: true,
+    });
+
+    expect(reply).toEqual({ answer: NOTHING_YET, abstained: true, citations: [] });
+  });
+
+  it('rests an answer on what an outside tool returned, quoted exactly', async () => {
+    const ledger = createLedger();
+    const [{ ref } = { ref: '' }] = ledger.add([
+      { type: 'live', id: 'issue#15', text: 'Issue #15 (open): Paylane payment review checklist' },
+    ]);
+    const answer = 'Open: #15, the Paylane payment review checklist.';
+
+    const quoted = await checkReply(
+      ledger,
+      { answer, abstained: false, citations: [{ ref, quote: 'Paylane payment review' }] },
+      cite,
+    );
+    const invented = await checkReply(
+      ledger,
+      { answer, abstained: false, citations: [{ ref, quote: 'Stripe review' }] },
+      cite,
+    );
+
+    expect(quoted).toEqual({ answer, abstained: false, citations: [] });
+    expect(invented.abstained).toBe(true);
+  });
 });

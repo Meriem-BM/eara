@@ -474,6 +474,60 @@ describe('the agent loop', () => {
     expect(runs[0]?.metrics).toMatchObject({ planned: true, planAdherence: 1, refusedCalls: 1 });
   });
 
+  it('answers from what an action returned, quoted exactly', async () => {
+    const h = await readHarness();
+    const close = defineActionTool({
+      name: 'close_issue',
+      description: 'Closes an issue.',
+      input: z.object({ number: z.number() }),
+      surfaces: ['chat'],
+      run: async () => ({
+        receipts: [{ type: 'live', id: 'issue#12', text: 'Closed issue #12: Launch countdown' }],
+      }),
+    });
+    const chat = scriptedChat(
+      [
+        {
+          name: 'plan',
+          input: {
+            goal: 'Close #12',
+            finish: 'answer',
+            steps: [{ tool: 'close_issue', why: 'asked' }],
+          },
+        },
+      ],
+      [{ name: 'close_issue', input: { number: 12 } }],
+      [
+        {
+          name: 'answer',
+          input: {
+            citations: [{ ref: 'm1', quote: 'Closed issue #12' }],
+            answer: 'Closed #12.',
+            abstained: false,
+          },
+        },
+      ],
+    );
+    const { telemetry, runs } = watched();
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: [close, ...TOOLS],
+      telemetry,
+    });
+
+    const reply = await agent.run(ask('Close issue 12'));
+
+    expect(reply).toMatchObject({ answer: 'Closed #12.', abstained: false, citations: [] });
+    expect((await loggedRun(reply.runId)).run.status).toBe('answered');
+    expect(runs[0]?.steps).toContainEqual(
+      expect.objectContaining({ tool: 'close_issue', receiptIds: [] }),
+    );
+  });
+
   it('answers from the calendar when the quote checks out, and never saves that answer', async () => {
     const h = await readHarness();
     const text = '2026-12-09, 10:00 to 10:30: Pricing review, with Omar Said.';
