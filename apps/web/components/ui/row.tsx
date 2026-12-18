@@ -15,6 +15,8 @@ export function Group({ title, children }: { title: ReactNode; children: ReactNo
 }
 
 interface RowProps {
+  /** Lets a link elsewhere on the page jump to this row. */
+  id?: string;
   icon?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
@@ -22,9 +24,12 @@ interface RowProps {
   children?: ReactNode;
 }
 
-export function Row({ icon, title, detail, children }: RowProps) {
+export function Row({ id, icon, title, detail, children }: RowProps) {
   return (
-    <div className="group flex min-h-14.5 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
+    <div
+      id={id}
+      className="group flex min-h-14.5 scroll-mt-6 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap"
+    >
       {icon && (
         <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-ink-2">
           {icon}

@@ -1,24 +1,38 @@
-import { Video } from 'lucide-react';
+import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 import { Row } from '@web/components/ui/row.tsx';
+import { Soon } from '@web/components/ui/status.tsx';
 import { JoinMeeting } from './join-meeting.tsx';
+import { detailFor, NotSetUp } from './not-set-up.tsx';
 
 interface MeetingsProps {
   assistantName: string;
   emailAddress: string | null;
+  ready: boolean;
+  missing: readonly string[];
 }
 
-export function Meetings({ assistantName, emailAddress }: MeetingsProps) {
+/** Google Meet now; Zoom and Teams next. */
+export function Meetings({ assistantName, emailAddress, ready, missing }: MeetingsProps) {
+  const detail =
+    emailAddress === null
+      ? `Paste a meeting's link to send ${assistantName} now`
+      : `Invite ${emailAddress} to a meeting, or paste its link to send ${assistantName} now`;
   return (
-    <Row
-      icon={<Video className="size-4.25" />}
-      title="Meetings"
-      detail={
-        emailAddress === null
-          ? `Paste a link to send ${assistantName} now`
-          : `Invite ${emailAddress} to a meeting, or paste a link to send ${assistantName} now`
-      }
-    >
-      <JoinMeeting />
-    </Row>
+    <>
+      <Row
+        id="meetings"
+        icon={<ServiceLogo name="googlemeet" />}
+        title="Google Meet"
+        detail={detailFor(missing, detail)}
+      >
+        {ready ? <JoinMeeting /> : <NotSetUp />}
+      </Row>
+      <Row icon={<ServiceLogo name="zoom" />} title="Zoom">
+        <Soon />
+      </Row>
+      <Row icon={<ServiceLogo name="teams" />} title="Microsoft Teams">
+        <Soon />
+      </Row>
+    </>
   );
 }

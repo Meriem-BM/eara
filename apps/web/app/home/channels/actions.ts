@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { GoogleStart } from '@eara/core';
 import { type FormState, failed, succeeded, textOf } from '@web/common/utils/form.ts';
 import { requireMembership } from '@web/data/membership.ts';
 import { api, apiNoContent } from '@web/lib/api.ts';
@@ -14,7 +13,7 @@ const Meeting = z.object({
   title: z.string().trim().min(1).max(200),
 });
 const MeetingJoined = z.object({ botId: z.string() });
-const NewAddress = z.object({ address: z.string() });
+const Started = z.object({ url: z.url() });
 
 export async function joinMeeting(_: FormState, form: FormData): Promise<FormState> {
   const meeting = Meeting.safeParse({
@@ -31,26 +30,15 @@ export async function joinMeeting(_: FormState, form: FormData): Promise<FormSta
   return succeeded('On its way: it joins in a minute or so.');
 }
 
-/** `done` is the address: only a hash of it is kept, so it can't be shown again. */
-export async function newForwardingAddress(_: FormState): Promise<FormState> {
+/** Off to Slack's consent screen, which comes back to /slack/callback. */
+export async function addSlack(): Promise<void> {
   const { workspaceId } = await requireMembership();
-  const created = await orNull(
-    api(NewAddress, '/channels/email/address', { method: 'POST', workspaceId }),
-  );
-  if (created === null) return failed('Email isn’t set up on this server yet.');
-  revalidatePath('/home/channels');
-  return succeeded(created.address);
-}
-
-/** Off to Google's sign-in, which comes back to /calendar/google/callback. */
-export async function connectCalendar(): Promise<void> {
-  const { workspaceId } = await requireMembership();
-  const { url } = await api(GoogleStart, '/calendar/google/start', { method: 'POST', workspaceId });
+  const { url } = await api(Started, '/slack/start', { method: 'POST', workspaceId });
   redirect(url);
 }
 
-export async function disconnectCalendar(): Promise<void> {
+export async function removeSlack(): Promise<void> {
   const { workspaceId } = await requireMembership();
-  await apiNoContent('/calendar/google', { method: 'DELETE', workspaceId });
-  redirect('/home/channels');
+  await apiNoContent('/slack', { method: 'DELETE', workspaceId });
+  revalidatePath('/home/channels');
 }
