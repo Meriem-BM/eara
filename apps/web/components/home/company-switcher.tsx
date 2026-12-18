@@ -1,34 +1,51 @@
 'use client';
 
+import { ChevronsUpDown } from 'lucide-react';
 import { useRef } from 'react';
 import type { Memberships } from '@eara/core';
 import { switchCompany } from '@web/app/actions/company.ts';
+import { Avatar } from '@web/components/icon-components/avatar.tsx';
 
 interface CompanySwitcherProps {
   companies: Memberships;
   currentId: string;
 }
 
-/** For people in more than one company. */
+/** The company you're in, at the top; a pick switches when you're in more than one. */
 export function CompanySwitcher({ companies, currentId }: CompanySwitcherProps) {
   const form = useRef<HTMLFormElement>(null);
+  const current = companies.find((company) => company.workspaceId === currentId);
+  const several = companies.length > 1;
   return (
-    <form ref={form} action={switchCompany} className="lg:-mx-2.5 lg:mt-4">
-      <select
-        // A new company shown means the last choice was saved: start again from it.
-        key={currentId}
-        name="workspaceId"
-        defaultValue={currentId}
-        onChange={() => form.current?.requestSubmit()}
-        aria-label="Company"
-        className="input h-9! max-w-44 truncate rounded-[10px]! px-3! pr-9! text-[14px]! font-medium lg:max-w-full"
-      >
-        {companies.map(({ workspaceId, name }) => (
-          <option key={workspaceId} value={workspaceId}>
-            {name}
-          </option>
-        ))}
-      </select>
+    <form
+      ref={form}
+      action={switchCompany}
+      className="relative flex min-w-0 items-center gap-2.5 rounded-[10px] px-1.5 py-1 hover:bg-white/4"
+    >
+      <Avatar size={30} />
+      <span className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.01em]">
+        {current?.name ?? 'Your company'}
+      </span>
+      {several && (
+        <>
+          <ChevronsUpDown className="size-4 shrink-0 text-muted" aria-hidden />
+          {/* The native list, laid over the row: the whole row opens it. */}
+          <select
+            key={currentId}
+            name="workspaceId"
+            defaultValue={currentId}
+            onChange={() => form.current?.requestSubmit()}
+            aria-label="Switch company"
+            className="absolute inset-0 cursor-pointer opacity-0"
+          >
+            {companies.map(({ workspaceId, name }) => (
+              <option key={workspaceId} value={workspaceId}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
     </form>
   );
 }
