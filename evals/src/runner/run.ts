@@ -104,6 +104,7 @@ export async function runEval(
     if (asker === undefined) throw new Error(`question ${question.id}: unknown asker`);
     wiring.takeShownItems();
     wiring.takePlan();
+    wiring.takeAgentRun();
     const started = performance.now();
     const answer = await wiring.ask(scopeOf(asker), {
       question: question.question,
@@ -112,6 +113,7 @@ export async function runEval(
     const latencyMs = Math.round(performance.now() - started);
     const shown = wiring.takeShownItems();
     const searchPlan = wiring.takePlan();
+    const agentRun = wiring.takeAgentRun();
     askCalls.push(...wiring.takeModelCalls());
 
     const reference = question.expected.reference;
@@ -149,6 +151,7 @@ export async function runEval(
       evidence: evidenceMap === null ? null : evidenceOf(question, evidenceMap, index),
       judged,
       plan: searchPlan,
+      agent: agentRun,
     };
     runs.push(run);
     options.onQuestion?.(run);

@@ -1,3 +1,4 @@
+import type { RunMetrics } from '@eara/core';
 import type { EvalQuestion } from '@evals/fixtures/questions.ts';
 import type { AnswerGrade } from '@evals/judge/judge.ts';
 import {
@@ -48,6 +49,24 @@ const run = (overrides: Partial<QuestionRun> = {}): QuestionRun => ({
   evidence: null,
   judged: graded(),
   plan: null,
+  agent: null,
+  ...overrides,
+});
+
+const agentMetrics = (overrides: Partial<RunMetrics> = {}): RunMetrics => ({
+  planned: true,
+  replans: 0,
+  planAdherence: 1,
+  unplannedLookups: 0,
+  finishedAsPlanned: true,
+  modelSteps: 2,
+  lookups: 2,
+  emptyLookups: 0,
+  repeatedLookups: 0,
+  refusedCalls: 0,
+  toolErrors: 0,
+  lookupMs: 300,
+  citationsDropped: 0,
   ...overrides,
 });
 
@@ -211,5 +230,59 @@ describe('metrics', () => {
   it('leaves a retrieval row null when no question has evidence', () => {
     expect(byName(metrics([run()], null), 'recall@10')).toMatchObject({ value: null });
     expect(byName(metrics([run()], null), 'citation support')).toMatchObject({ value: null });
+  });
+
+  it('reports how the agent planned, which tools it reached for, and how it finished', () => {
+    const labelled = question({ firstTools: ['list_commitments', 'search_memory'] });
+    const table = metrics(
+      [
+        run({
+          question: labelled,
+          agent: { finish: 'answer', firstLookups: ['list_commitments'], metrics: agentMetrics() },
+        }),
+        run({
+          question: labelled,
+          agent: {
+            finish: 'reply',
+            firstLookups: [],
+            metrics: agentMetrics({
+              planAdherence: 0.5,
+              finishedAsPlanned: false,
+              lookups: 4,
+              emptyLookups: 2,
+              repeatedLookups: 1,
+              refusedCalls: 1,
+              toolErrors: 1,
+            }),
+          },
+        }),
+        run({
+          agent: {
+            finish: 'out_of_steps',
+            firstLookups: ['get_source'],
+            metrics: agentMetrics({ planned: false, planAdherence: null, finishedAsPlanned: null }),
+          },
+        }),
+      ],
+      null,
+    );
+
+    expect(byName(table, 'plan made')?.value).toBeCloseTo(2 / 3);
+    expect(byName(table, 'plan adherence')?.value).toBe(0.75);
+    expect(byName(table, 'finished as planned')?.value).toBe(0.5);
+    // A question about the team ends in an answer or an abstention, nothing else.
+    expect(byName(table, 'right finish')?.value).toBeCloseTo(1 / 3);
+    // Only labelled questions count.
+    expect(byName(table, 'right first tool')?.value).toBe(0.5);
+    expect(byName(table, 'empty lookups')?.value).toBe(0.25);
+    expect(byName(table, 'lookups per question')?.value).toBeCloseTo(8 / 3);
+    expect(byName(table, 'repeats per question')?.value).toBeCloseTo(1 / 3);
+    expect(byName(table, 'bad calls per question')?.value).toBeCloseTo(2 / 3);
+    expect(byName(table, 'out of steps')?.value).toBeCloseTo(1 / 3);
+    expect(byName(table, 'plan made')).toMatchObject({ passed: null, target: 'report' });
+  });
+
+  it('has no agent rows for the pipeline', () => {
+    expect(byName(metrics([run()], null), 'plan made')).toBeUndefined();
   });
 });

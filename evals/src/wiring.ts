@@ -1,5 +1,14 @@
 import { createAgent } from '@eara/agent';
-import type { Answer, AnswerInput, AskInput, QueryPlan, RetrievedItem, Scope } from '@eara/core';
+import type {
+  AgentRunTrace,
+  Answer,
+  AnswerInput,
+  AskInput,
+  QueryPlan,
+  RetrievedItem,
+  Scope,
+  Telemetry,
+} from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
 import { createModels, type ModelCallLog, readLlmEnv } from '@eara/llm';
 import {
@@ -10,16 +19,21 @@ import {
 } from '@eara/memory';
 import { createAgentLog, createDatabase, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
-import { readJudgeEnv } from './config/env.ts';
+import { connectLangfuse, type LangfuseConnection } from '@eara/telemetry';
+import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
 import { connectJudge } from './judge/connect.ts';
 import type { Judge } from './judge/judge.ts';
+import { outcomeOf } from './runner/agent-outcome.ts';
 import { recordShown } from './runner/shown.ts';
+import type { AgentOutcome } from './scoring/metrics.ts';
 
 // The evals' composition root, the only evals file allowed to wire the system store
 // (see .dependency-cruiser.cjs). Same adapters as apps/api/src/main.ts, plus three
 // things only an eval needs: a clock it can move, a record of what the answerer was
-// shown, and a log of every model call for cost.
+// shown, and a log of every model call for cost. Runs and model calls also go to
+// Langfuse when its keys are set, words included: eval data is nobody's.
 
+/** Story time: set to a moment, then it runs on, so steps still take the time they take. */
 export interface EvalClock {
   now(): Date;
   set(date: Date): void;
@@ -53,6 +67,8 @@ export interface EvalWiring {
   takePlan(): QueryPlan | null;
   /** Model calls since the last take. */
   takeModelCalls(): ModelCallLog[];
+  /** How the last agent run went; null since the last take, or for the pipeline. */
+  takeAgentRun(): AgentOutcome | null;
   close(): Promise<void>;
 }
 
@@ -62,9 +78,11 @@ export async function wireEval(
 ): Promise<EvalWiring> {
   const dbEnv = readDbEnv();
   const llmEnv = readLlmEnv(env);
+  const watch = watchEvals(readTelemetryEnv(env));
   let calls: ModelCallLog[] = [];
   const logCall = (entry: ModelCallLog) => {
     calls.push(entry);
+    watch?.telemetry.recordModelCall(entry);
   };
   const [models, judge] = await Promise.all([
     createModels(llmEnv, logCall),
@@ -72,10 +90,12 @@ export async function wireEval(
   ]);
 
   let current = new Date();
+  let setAt = performance.now();
   const clock: EvalClock = {
-    now: () => current,
+    now: () => new Date(current.getTime() + Math.round(performance.now() - setAt)),
     set: (date) => {
       current = date;
+      setAt = performance.now();
     },
   };
   let shown: RetrievedItem[] = [];
@@ -109,12 +129,21 @@ export async function wireEval(
     ids,
   });
   const toolReads = recordShown(read);
+  let lastRun: AgentOutcome | null = null;
+  const watched = watch === null ? null : atRealTime(watch.telemetry);
   const agent = createAgent({
     model: models.agent,
     reader: toolReads.reader,
     log: createAgentLog(db),
     clock,
     ids,
+    telemetry: {
+      recordRun: (run) => {
+        lastRun = outcomeOf(run);
+        watched?.recordRun(run);
+      },
+      recordModelCall: (call) => watched?.recordModelCall(call),
+    },
   });
 
   return {
@@ -162,13 +191,40 @@ export async function wireEval(
       lastPlan = null;
       return taken;
     },
+    takeAgentRun: () => {
+      const taken = lastRun;
+      lastRun = null;
+      return taken;
+    },
     takeModelCalls: () => {
       const taken = calls;
       calls = [];
       return taken;
     },
     close: async () => {
-      await Promise.all([db.destroy(), workerDb.destroy()]);
+      await Promise.all([db.destroy(), workerDb.destroy(), watch?.shutdown()]);
     },
   };
 }
+
+function watchEvals(env: TelemetryEnv): LangfuseConnection | null {
+  const { LANGFUSE_BASE_URL: baseUrl, LANGFUSE_PUBLIC_KEY: publicKey } = env;
+  const secretKey = env.LANGFUSE_SECRET_KEY;
+  if (!baseUrl || !publicKey || !secretKey) return null;
+  return connectLangfuse({ baseUrl, publicKey, secretKey, environment: 'eval', content: 'full' });
+}
+
+/** Runs happen in story time (a day in 2026's Fernway story); Langfuse shows them when they ran. */
+const atRealTime = (telemetry: Telemetry): Telemetry => ({
+  ...telemetry,
+  recordRun: (run: AgentRunTrace) => {
+    const shift = Date.now() - run.finishedAt.getTime();
+    const moved = (date: Date) => new Date(date.getTime() + shift);
+    telemetry.recordRun({
+      ...run,
+      startedAt: moved(run.startedAt),
+      finishedAt: moved(run.finishedAt),
+      steps: run.steps.map((step) => ({ ...step, startedAt: moved(step.startedAt) })),
+    });
+  },
+});

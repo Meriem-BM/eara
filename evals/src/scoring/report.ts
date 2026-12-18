@@ -61,6 +61,7 @@ export function usageByTask(calls: readonly ModelCallLog[]): Record<string, Usag
 const formatValue = (metric: Metric) => {
   if (metric.value === null) return 'n/a';
   if (metric.name.includes('(ms)') || metric.name === 'leaks') return String(metric.value);
+  if (metric.name.includes('per question')) return metric.value.toFixed(2);
   return `${(metric.value * 100).toFixed(1)}%`;
 };
 
