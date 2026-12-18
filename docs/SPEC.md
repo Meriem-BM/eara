@@ -98,7 +98,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/llm` | Model adapters (Vercel AI SDK as the model client only), prompts, retries, cost. | Built |
 | `apps/api` | HTTP API (Hono): auth, validate, call memory, map out. | Built |
 | `packages/agent` | Read tools, citation checks, run logs and per-surface limits. | Built |
-| `packages/channels` | Email forwarding, Resend, Telegram and Recall.ai adapters. | Built |
+| `packages/channels` | The assistant's mailbox (Resend), Telegram and Recall.ai adapters. | Built |
 | `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
 | `apps/worker` | Drains buffered conversations and runs jobs for replies, meeting transcripts and daily briefings. | Built |
 | `apps/web` | Next.js web app: sign-up, onboarding (hire, interview, invite, Telegram) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
@@ -254,13 +254,13 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 |---|---|---|---|
 | Meeting transcripts (JSON) | API | The attendees | Built |
 | Meetings (Meet, Zoom, Teams) | Recall.ai bot invited by meeting URL | Meeting participants | Built (manual join) |
-| Meeting invitations | A member invites the assistant's own email address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
+| Meeting invitations | A member invites Eara's address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
 | Google Calendar | A member connects their own calendar, read-only (OAuth, `calendar.events.readonly`; the refresh token stored sealed). Read live for that member's briefing and private questions, never stored, never in memory | Only that member | Built |
 | Outlook calendar | Microsoft Graph | Only that member | Later |
-| Assistant mailbox | A verified member emails or copies the assistant’s Resend address | Thread replies use shared memory. Private answers go to the asker alone. | Built |
-| Email forwarding | Forward or CC a member's own `memory+<token>@…` address | Everyone on the thread who's in the workspace, and the member who forwarded it | Built |
+| Assistant mailbox | A verified member emails, copies or forwards to Eara's one address (`eara@<Eara's domain>`). It's filed with the sender's company, remembered, and answered only when asked | Everyone on the thread who's in the workspace, and the member who sent it. Thread replies use shared memory; private answers go to the asker alone | Built |
 | Telegram | Eara bot, 1:1 or in a group | 1:1: just you. Group: the members seen in it (the bot can't list members), and whoever linked it | Built |
-| Slack | Slack app, Events API, only channels it's invited to | Channel members | Later |
+| Slack | Slack app the owner adds, Events API: direct messages, and channels it's invited to | DM: just you. Channel: its members, and an answer they may not all see goes by DM | Built |
+| Discord | One bot added to a server; each member links with a code | DM: just you. A mention in a channel is answered by DM | Built |
 | Gmail | Google OAuth, user picks labels or threads | People on each thread | Later (needs CASA) |
 | Outlook | Microsoft Graph `Mail.Read` | People on each thread | Later |
 | WhatsApp | WhatsApp Cloud API, 1:1 first | The chat's members | Later |
@@ -268,7 +268,7 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 Rules per channel:
 
 - **Meetings:** the bot announces itself and shows as "Eara (recording)"; the host can remove it any time. Transcript chunks keep start and end times. Audio is not stored (§11.2).
-- **Email forwarding:** sender and everyone in To/CC are matched to people; personal mail is never touched because only forwarded threads come in. Quoted history is stripped; re-delivered messages are stored once (by Message-ID). A From: counts as that person only when our mail server's own Authentication-Results shows DKIM or SPF passing for its domain; otherwise the sender is a new, unmatched contact. A forwarded email keeps the forwarder's note and the original, the original's sender unverified.
+- **Email:** one address, Eara's, for every company. An email goes to the sender's company; for someone in several, to the one that already has the thread, else the one named in brackets in the subject (`[Acme] …`), else Eara asks them which and keeps nothing. Sender and everyone in To/CC are matched to people; personal mail is never touched because only threads the assistant is on come in. Quoted history is stripped; re-delivered messages are stored once (by Message-ID). Mail is kept only when the receiving server found the sender's domain passing DMARC, and the sender is a member. A forwarded email keeps the forwarder's note and the original, the original's sender unverified.
 - A member links Telegram with a 15-minute code. In a private chat, `/ask <question>` uses that member's memory. With `ASK_ENGINE=agent`, ordinary private messages may also get a reply. Groups collect messages without answering questions from personal memory.
 - The owner starts or resumes the company interview with `/onboard` and pauses with `/stop`, or answers it in the web app; both share where the interview is. Interview answers become company knowledge: their threads are marked `shared_with_company`, and someone who joins later is added to them (and to every record whose sources they can now all see) by a `share_company_knowledge` job. Other private messages stay private.
 - Removing a member is Later: what only they could see is offered to them as an export, then deleted; what was shared stays with the company.
@@ -332,10 +332,15 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 | GET | `/records/counts` | `?today=YYYY-MM-DD` | `{ current, openCommitments, lateCommitments }`, of what the asker can see | Built |
 | GET | `/records/:id/history` | | the chain, oldest → newest, with sources | Built |
 | DELETE | `/threads/:id` | | `{ retracted, kept }` | Built |
-| POST | `/channels/email/inbound` | raw email; `x-inbound-secret`, `x-envelope-to` | `{ ok }` (also for unknown addresses) | Built |
-| POST | `/channels/email/address` | | `{ address }`, shown once | Built |
 | POST | `/channels/telegram/webhook` | Telegram Update; secret-token header | `{ ok }` | Built |
 | POST | `/channels/telegram/link` | | `{ url, groupUrl }` with a 15-minute code | Built |
+| POST | `/channels/discord/link` | | `{ code, addUrl }`: a 15-minute code, and the link that adds the bot to a server | Built |
+| GET | `/channels/setup` | Any member | Per channel `{ ready, missing }`; `missing` names settings, for the owner only | Built |
+| POST | `/channels/slack/events` | Slack Events API; signed | `{ ok }`, or the URL check's challenge | Built |
+| GET | `/slack` | Any member | `{ teamName }`, null before it's added | Built |
+| POST | `/slack/start` | Owner only | `{ url }`: Slack's consent screen | Built |
+| POST | `/slack/connect` | `{ code, state }` from the callback | `{ teamName }`; 409 when that Slack belongs to another company | Built |
+| DELETE | `/slack` | Owner only | 204; the token is revoked | Built |
 | GET | `/workspaces` | Signed in, no workspace needed | The person's companies and role in each | Built |
 | POST | `/workspaces` | `{ companyName, yourName, assistant }`; signed in, no workspace needed | `{ workspaceId }`; the company, its owner and its assistant. Repeating it returns the same company | Built |
 | GET | `/invite` | Owner only | `{ code, expiresAt }` (7 days); 404 when none | Built |
@@ -381,7 +386,8 @@ Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 | Web app (onboarding) | Sign-up, hire the assistant, the company interview, the invite link, connect Telegram, a home page | Built |
 | Web app (daily use) | Ask box with receipts, decision timeline, edit or delete memory, workspace and seat settings | Later |
 | Telegram | Private questions, owner onboarding and daily briefings. Group chats only collect messages. | Built |
-| Slack | Ask in invited channels | Later |
+| Slack | Direct messages, and mentions in invited channels; remembers those channels | Built |
+| Discord | Direct messages, and mentions in linked servers | Built |
 | Voice in meetings | Answers when asked, speaks up on contradictions (§12) | Later |
 | MCP server | Read tools (`search_memory`, `get_record_history`, `list_commitments`) from Claude, ChatGPT, Cursor; OAuth per user, runs with their permissions | Later |
 | MCP client | Linear, Notion, Jira, GitHub, HubSpot with the user's own token, allowlisted tools, writes confirmed | Later |

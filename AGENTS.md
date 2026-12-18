@@ -42,6 +42,47 @@ Once per Clerk account, in its dashboard:
    ```
 2. Copy the publishable and secret keys to `.env`, and set `AUTH_ISSUER` to the Frontend API URL, `AUTH_JWKS_URL` to that URL plus `/.well-known/jwks.json`, and `AUTH_AUDIENCE` to `eara-api`.
 
+### Channels setup
+
+Each channel is off until its settings are in `.env`; the Channels page tells the owner which
+ones are missing. Restart the API and worker after adding any. All are free to start.
+
+**A public address first.** Telegram, Slack, Resend and Recall call the API, so it needs an
+https address. Locally, a free Cloudflare quick tunnel (no account):
+`cloudflared tunnel --url http://localhost:8787`. Call the address it prints `<api>`; it changes
+each run, so update the webhooks below when it does.
+
+- **`CHANNEL_LINK_SECRET`**: any 32+ random characters (`openssl rand -base64 32`). Telegram,
+  Discord and email need it.
+- **Telegram**: talk to @BotFather, `/newbot`. It gives `TELEGRAM_BOT_TOKEN`; the bot's name is
+  `TELEGRAM_BOT_USERNAME`. Pick any 16+ characters for `TELEGRAM_WEBHOOK_SECRET`, then point the
+  bot at the API once:
+  `curl "https://api.telegram.org/bot<token>/setWebhook?url=<api>/channels/telegram/webhook&secret_token=<secret>"`.
+- **Slack**: at api.slack.com/apps, *Create New App* → *From scratch*.
+  - *OAuth & Permissions*: add the redirect `http://localhost:3000/slack/callback`
+    (`SLACK_REDIRECT_URL`) and these bot scopes: `channels:history`, `channels:read`,
+    `groups:history`, `groups:read`, `im:history`, `im:write`, `mpim:history`, `mpim:read`,
+    `chat:write`, `users:read`, `users:read.email`.
+  - *Event Subscriptions*: on, request URL `<api>/channels/slack/events`, bot events
+    `message.channels`, `message.groups`, `message.im`, `message.mpim`.
+  - *App Home*: allow users to send messages from the Messages tab.
+  - *Basic Information* gives `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`.
+    `SLACK_TOKEN_KEY` is `openssl rand -base64 32`. Then the owner clicks *Add to Slack* on
+    Channels.
+- **Discord**: at discord.com/developers/applications, *New Application*. Its *Application ID*
+  is `DISCORD_APPLICATION_ID`. Under *Bot*: *Reset Token* gives `DISCORD_BOT_TOKEN`, and turn on
+  *Message Content Intent*. The worker holds the bot's connection, so no public address is
+  needed. Members add the bot to a server and link from Channels.
+- **Email**: at resend.com, add and verify the domain of `EMAIL_ADDRESS` for sending and
+  receiving. *API Keys* gives `RESEND_API_KEY`; *Webhooks* → add `<api>/channels/resend/webhook`
+  for `email.received`, and its signing secret is `RESEND_WEBHOOK_SECRET`.
+- **Google Meet, Zoom and Teams**: at recall.ai, *API Keys* gives `RECALL_API_KEY`, and
+  `RECALL_REGION` is the region in the dashboard's address (e.g. `us-west-2`). Add a webhook
+  `<api>/meetings/recall/webhook`; its secret is `RECALL_WEBHOOK_SECRET`. The voice settings
+  (`VOICE_*`, `DEEPGRAM_API_KEY`) are for Eara speaking in the meeting.
+- **Google Calendar**: in Google Cloud Console, an OAuth client of type *Web application* with
+  the redirect `http://localhost:3000/calendar/google/callback`. Enable the Google Calendar API.
+
 ## Commands
 
 | Command | What it does |
@@ -119,8 +160,9 @@ eara/
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
 │   ├── channels/            Channel adapters: a source in, core types out; memory is passed in as functions. email/
-│   │                        (parse/ raw mail, forwarding/ members' secret addresses, mailbox/ Eara's own inbox),
-│   │                        calendar/ (invitations), telegram/ (updates, commands, the bot), recall/ (meeting bots),
+│   │                        (parse/ raw mail, address (the assistant's own), mailbox/ its inbox),
+│   │                        calendar/ (invitations), telegram/ (updates, commands, the bot), slack/ (the app,
+│   │                        its events), discord/ (the bot's connection), recall/ (meeting bots),
 │   │                        google/ and resend/ (clients), interview/ (the founder's questions), web/ (sign-up and
 │   │                        joining). common/ has every type (types/) and helpers (utils/)
 │   └── config/              What every app needs to start: each outside service's settings (services.ts), reading
@@ -339,10 +381,16 @@ Run this on every change, whether you or an AI wrote it.
 | `OPENAI_API_KEY` | llm | |
 | `MODEL_EXTRACT`, `MODEL_RESOLVE`, `MODEL_PLAN`, `MODEL_ANSWER`, `MODEL_EMBED` | llm | Model names from config |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | api | The identity provider: its public keys URL, and the issuer and audience its tokens must name |
+| `EMAIL_ADDRESS` | api, worker | Eara's one address (`eara@<domain>`), shared by every company; Resend must receive and send for its domain |
 | `RESEND_WEBHOOK_SECRET` | api | Signing secret (`whsec_`) of Resend's `email.received` webhook |
 | `RESEND_API_KEY` | worker | Reads and answers the assistant's email (`re_`); its domain must be verified for sending |
 | `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | api | The bot's webhook |
 | `TELEGRAM_BOT_TOKEN` | worker | Sends Telegram replies and the daily briefings |
+| `CHANNEL_LINK_SECRET` | api, worker | Signs the codes that link a Telegram or Discord account to a person |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, `SLACK_REDIRECT_URL` | api | The Slack app: adding it to a company, and checking its events |
+| `SLACK_TOKEN_KEY` | api, worker | Seals each company's Slack token (32 bytes, base64) |
+| `DISCORD_APPLICATION_ID` | api | The link that adds the bot to a server |
+| `DISCORD_BOT_TOKEN` | worker | The bot's connection to Discord: hears messages, replies |
 | `RECALL_API_KEY`, `RECALL_REGION` | api, worker | The API sends meeting bots; the worker fetches finished transcripts |
 | `EARA_API_URL`, `NEXT_PUBLIC_APP_URL`, `CLERK_JWT_TEMPLATE` | web | Where the API is, the app's own address (for invite links), and the Clerk JWT template (`eara`) |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | web | Clerk's publishable key (`pk_test_`); the web also reads `CLERK_SECRET_KEY` (`sk_test_`). The API needs neither |
