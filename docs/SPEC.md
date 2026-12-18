@@ -284,11 +284,11 @@ Rules per channel:
 
 ### 9.1 The loop
 
-1. **Load context:** who is asking, workspace, audience sets, surface, the thread they're in.
+1. **Load context:** who is asking, workspace, audience sets, surface, and where they are: the channel, the place (a direct chat, a group or channel others read, an email thread) and how many will read the reply. Slack and Discord add the chat's latest messages, read live from the channel, which everyone the reply goes to can already read. The asker's own turns from the last day, on any channel, come too; in a group, only those everyone there could already read.
 2. **Plan:** a lookup, a history, a list of open commitments, or an action.
 3. **Call tools:** typed tools; read tools run freely, write tools need confirmation.
 4. **Check receipts:** a citation stands only if this run's tools returned the item and the quote is in it. An answer with none left becomes "I don't know". A quote from the asker's own calendar counts, but isn't shown as a source.
-5. **Answer or abstain:** short answer with sources, or "I don't know" / "not decided yet".
+5. **Answer, reply or abstain:** about the team's work, a short answer with sources, or "I don't know" / "not decided yet". Anything else (a greeting, thanks, a general question, help writing) gets a reply in its own words, with no facts about the company; the loop stops offering it once the run has read any memory. Each channel shows sources its own way: one short line in a chat, every quote in an email.
 6. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency). An answer that read a calendar is not saved, because calendars are never stored.
 
 ### 9.2 Limits per surface
@@ -311,6 +311,7 @@ Rules per channel:
 | `get_source` | Read | The exact quote and timestamp behind a record |
 | `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
 | `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
+| `reply` | Finish | Its own words, for what isn't about the team's work; never offered after the run read memory |
 | `flag_contradiction` | Write | Mark two records as conflicting and notify the owner |
 | `create_followup` | Write | Draft a follow-up message or task |
 | `correct_memory` | Write | Fix or delete a record |
