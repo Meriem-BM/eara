@@ -6,6 +6,7 @@
 import type { ColumnType } from 'kysely';
 
 export type ChannelKind =
+  | 'discord'
   | 'email'
   | 'meeting'
   | 'phone'
@@ -34,6 +35,7 @@ export type Generated<T> =
     : ColumnType<T, T | undefined, T>;
 
 export type IdentityKind =
+  | 'discord'
   | 'email'
   | 'meeting_name'
   | 'phone'
@@ -122,7 +124,6 @@ export interface Answers {
 
 export interface Assistants {
   briefing_hour: number | null;
-  email_address: string | null;
   interview_step: Generated<number>;
   interviewing: Generated<boolean>;
   languages: string[];
@@ -358,6 +359,16 @@ export interface RecordSources {
   record_id: string;
 }
 
+export interface SlackInstalls {
+  bot_token_sealed: string;
+  bot_user_id: string;
+  created_at: Generated<Timestamp>;
+  installed_by: string;
+  team_id: string;
+  team_name: string;
+  workspace_id: string;
+}
+
 export interface Threads {
   audience_set_id: string;
   channel: ChannelKind;
@@ -413,6 +424,7 @@ export interface DB {
   record_entities: RecordEntities;
   record_sources: RecordSources;
   records: Records;
+  slack_installs: SlackInstalls;
   threads: Threads;
   users: Users;
   workspaces: Workspaces;

@@ -250,26 +250,87 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     $$;
     -- Who first invited the assistant to a meeting: an outside organizer's update is
     -- applied in that member's name (see the mailbox).
-    CREATE FUNCTION app_meeting_inviter(p_workspace_id uuid, p_uid text) RETURNS uuid
+    CREATE FUNCTION app_meeting_inviters(p_uid text)
+      RETURNS TABLE (workspace_id uuid, inviter_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
-      SELECT inviter_id FROM meeting_invites WHERE workspace_id = p_workspace_id AND uid = p_uid
+      SELECT workspace_id, inviter_id FROM meeting_invites WHERE uid = p_uid
+      ORDER BY workspace_id
     $$;
-    REVOKE ALL ON FUNCTION app_meeting_inviter(uuid, text) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION app_meeting_inviter(uuid, text) TO app_user;
+    REVOKE ALL ON FUNCTION app_meeting_inviters(text) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_meeting_inviters(text) TO app_user;
+
+    -- Mail to Eara's one address: the companies its sender belongs to, each with whether
+    -- it already has this email thread or invitation. Only the sender's own companies,
+    -- and only ids and names.
+    CREATE FUNCTION app_sender_companies(p_email text, p_thread text, p_uid text)
+      RETURNS TABLE (workspace_id uuid, name text, known boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT w.id, w.name,
+             EXISTS (SELECT 1 FROM threads t WHERE t.workspace_id = w.id
+                       AND t.channel = 'email' AND t.external_id = p_thread)
+          OR EXISTS (SELECT 1 FROM meeting_invites i WHERE i.workspace_id = w.id
+                       AND i.uid = p_uid)
+      FROM users u
+      JOIN people p ON p.user_id = u.id AND p.merged_into IS NULL
+      JOIN workspaces w ON w.id = p.workspace_id
+      WHERE u.email = lower(p_email)
+      ORDER BY w.name, w.id
+    $$;
+    REVOKE ALL ON FUNCTION app_sender_companies(text, text, text) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_sender_companies(text, text, text) TO app_user;
 
     REVOKE ALL ON FUNCTION app_meeting_invites_to_book(timestamptz) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION app_meeting_invites_to_book(timestamptz) TO app_user;
+
+    -- The company's Slack, added by the owner: one Slack per company, one company per
+    -- Slack. The bot's token is sealed by the app before it gets here.
+    CREATE TABLE slack_installs (
+      workspace_id     uuid PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+      team_id          text NOT NULL UNIQUE,
+      team_name        text NOT NULL,
+      bot_user_id      text NOT NULL,
+      bot_token_sealed text NOT NULL,
+      installed_by     uuid NOT NULL,
+      created_at       timestamptz NOT NULL DEFAULT now(),
+      FOREIGN KEY (workspace_id, installed_by) REFERENCES people(workspace_id, id) ON DELETE CASCADE
+    );
+    ALTER TABLE slack_installs ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY slack_installs_visible ON slack_installs FOR SELECT TO app_user
+      USING (workspace_id = app_workspace_id());
+    CREATE POLICY slack_installs_owner_insert ON slack_installs FOR INSERT TO app_user
+      WITH CHECK (workspace_id = app_workspace_id() AND app_is_workspace_owner());
+    CREATE POLICY slack_installs_owner_update ON slack_installs FOR UPDATE TO app_user
+      USING (workspace_id = app_workspace_id() AND app_is_workspace_owner())
+      WITH CHECK (workspace_id = app_workspace_id() AND app_is_workspace_owner());
+    CREATE POLICY slack_installs_owner_delete ON slack_installs FOR DELETE TO app_user
+      USING (workspace_id = app_workspace_id() AND app_is_workspace_owner());
+    GRANT SELECT, INSERT, UPDATE, DELETE ON slack_installs TO app_user;
+
+    -- Slack's events name only the Slack: the worker finds its company this way.
+    CREATE FUNCTION app_slack_install(p_team_id text)
+      RETURNS TABLE (workspace_id uuid, installed_by uuid, bot_user_id text, bot_token_sealed text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT workspace_id, installed_by, bot_user_id, bot_token_sealed
+      FROM slack_installs WHERE team_id = p_team_id
+    $$;
+    REVOKE ALL ON FUNCTION app_slack_install(text) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_slack_install(text) TO app_user;
   `.execute(db);
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`
     DROP FUNCTION
-      app_meeting_invites_to_book(timestamptz), app_meeting_inviter(uuid, text),
+      app_slack_install(text), app_meeting_invites_to_book(timestamptz),
+      app_meeting_inviters(text), app_sender_companies(text, text, text),
       app_join_workspace(text, text, text, timestamptz), app_reset_invite(text, timestamptz),
       app_invite(timestamptz), app_workspaces_for(text), app_create_company(text, text, text);
-    DROP TABLE calendar_accounts, meeting_bots, meeting_invites;
+    DROP TABLE slack_installs, calendar_accounts, meeting_bots, meeting_invites;
   `.execute(db);
 }
