@@ -56,7 +56,8 @@ export interface JobRunnerDeps {
 
 export type Mailbox = ReturnType<typeof createEaraMailbox>;
 
-export interface MailboxDeps {
+/** Everything the handlers are built from; each takes only the part it uses. */
+export interface HandlerDeps {
   write: MemoryWriter;
   read: MemoryReader;
   assistants: AssistantStore;
@@ -65,12 +66,9 @@ export interface MailboxDeps {
   connections: ConnectionDirectory;
   /** Does an email ask the assistant something? */
   emailAsk: EmailAskChecker;
-  /** Meeting invitations it receives. */
+  /** Meeting invitations the assistant receives. */
   invites: MeetingInviteStore;
   inviters: MeetingInviteDirectory;
-}
-
-export interface HandlerDeps extends MailboxDeps {
   /** The services handlers answer through: null until their settings are there. */
   telegram: TelegramClient | null;
   /** Eara's mail: the Resend client, and its one address. */
@@ -89,4 +87,24 @@ export interface HandlerDeps extends MailboxDeps {
   /** Where reactions to replies go; null when Langfuse isn't set up. */
   telemetry: Telemetry | null;
   clock: Clock;
+}
+
+/** What Eara's mailbox reads, writes and files mail with. */
+export type MailboxDeps = Pick<
+  HandlerDeps,
+  | 'write'
+  | 'read'
+  | 'assistants'
+  | 'directory'
+  | 'members'
+  | 'connections'
+  | 'emailAsk'
+  | 'invites'
+  | 'inviters'
+>;
+
+/** What a chat channel's messages need: linking accounts and keeping what is said. */
+export interface ChatDeps {
+  write: Pick<MemoryWriter, 'linkChannel' | 'bufferMessage'>;
+  connections: ConnectionDirectory;
 }

@@ -3,13 +3,13 @@ import { createDiscordAssistant, type DiscordClient } from '@eara/channels';
 import { logInfo } from '@eara/config';
 import type { AgentLog, ChatContext, ClaimedJob, Clock, Scope } from '@eara/core';
 import { z } from 'zod';
-import type { JobHandler, MailboxDeps } from '../../common/types/jobs.ts';
+import type { ChatDeps, JobHandler } from '../../common/types/jobs.ts';
 import { type ReplySent, trackDelivery } from '../delivery.ts';
 
 /** A message in Discord: a link code, or remembered and answered when asked. */
 export function discordMessageHandler(
   discord: { client: DiscordClient; linkSecret: string },
-  deps: Pick<MailboxDeps, 'write' | 'connections'> & { clock: Clock },
+  deps: ChatDeps & { clock: Clock },
   answering: Answering,
   log: AgentLog,
 ): JobHandler<'discord_message'> {

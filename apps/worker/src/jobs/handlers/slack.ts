@@ -1,9 +1,16 @@
 import { type Answering, answerQuestion, replyToMessage } from '@eara/agent';
 import { createSlackAssistant, type SlackApi } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import type { AgentLog, ChatContext, ClaimedJob, Scope, SlackDirectory } from '@eara/core';
+import type {
+  AgentLog,
+  ChatContext,
+  ClaimedJob,
+  MemberDirectory,
+  Scope,
+  SlackDirectory,
+} from '@eara/core';
 import { z } from 'zod';
-import type { JobHandler, MailboxDeps } from '../../common/types/jobs.ts';
+import type { ChatDeps, JobHandler } from '../../common/types/jobs.ts';
 import { type ReplySent, trackDelivery } from '../delivery.ts';
 
 /**
@@ -12,7 +19,7 @@ import { type ReplySent, trackDelivery } from '../delivery.ts';
  */
 export function slackMessageHandler(
   slack: { api: SlackApi; installs: SlackDirectory },
-  deps: Pick<MailboxDeps, 'write' | 'members' | 'connections'>,
+  deps: ChatDeps & { members: MemberDirectory },
   answering: Answering,
   log: AgentLog,
 ): {
