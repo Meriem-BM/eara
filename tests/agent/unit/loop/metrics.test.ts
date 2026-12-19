@@ -93,4 +93,20 @@ describe('assessing a run from its steps', () => {
       finishedAsPlanned: false,
     });
   });
+
+  it('counts a call the loop refused as refused, never as a lookup, as the loop itself does', () => {
+    const search = { query: 'Omar owes' };
+    const steps: TracedStep[] = [
+      model({ name: 'search_memory', input: search }),
+      tool('search_memory', search, { errorCode: 'needs_plan', latencyMs: 0 }),
+      model({ name: 'reply', input: {} }),
+    ];
+
+    expect(assessRun(steps, 'reply', 0).metrics).toMatchObject({
+      lookups: 0,
+      emptyLookups: 0,
+      refusedCalls: 1,
+      toolErrors: 0,
+    });
+  });
 });

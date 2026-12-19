@@ -13,11 +13,14 @@ const REFUSED = new Set([
   'needs_plan',
 ]);
 
-/** A lookup that ran (whatever it found), as opposed to a plan or a call the loop refused. */
-export const isLookup = (step: TracedStep): boolean =>
-  step.kind === 'tool' &&
-  step.tool !== planTool.name &&
-  (step.errorCode === null || !REFUSED.has(step.errorCode));
+const refused = (step: TracedToolStep) => step.errorCode !== null && REFUSED.has(step.errorCode);
+
+/**
+ * A lookup that ran (whatever it found), as opposed to a plan or a call the loop refused.
+ * The loop decides with it whether the run looked, and the metrics count with it.
+ */
+export const isLookup = (step: TracedStep): step is TracedToolStep =>
+  step.kind === 'tool' && step.tool !== planTool.name && !refused(step);
 
 export function assessRun(
   steps: readonly TracedStep[],
@@ -35,7 +38,7 @@ export function assessRun(
   );
   const plan = plans[0] ?? null;
   const tools = steps.filter((step): step is TracedToolStep => step.kind === 'tool');
-  const lookups = tools.filter((step) => step.tool !== planTool.name);
+  const lookups = steps.filter(isLookup);
   const planned = new Set(plan?.steps.map((step) => step.tool) ?? []);
   const ran = new Set(lookups.map((step) => step.tool));
   const seen = new Set<string>();
@@ -45,7 +48,6 @@ export function assessRun(
     if (seen.has(key)) repeatedLookups += 1;
     seen.add(key);
   }
-  const failed = (step: TracedToolStep) => step.errorCode !== null && !REFUSED.has(step.errorCode);
 
   return {
     plan,
@@ -64,9 +66,8 @@ export function assessRun(
       lookups: lookups.length,
       emptyLookups: lookups.filter((step) => step.errorCode === null && step.found === 0).length,
       repeatedLookups,
-      refusedCalls: tools.filter((step) => step.errorCode !== null && REFUSED.has(step.errorCode))
-        .length,
-      toolErrors: lookups.filter(failed).length,
+      refusedCalls: tools.filter(refused).length,
+      toolErrors: lookups.filter((step) => step.errorCode !== null).length,
       lookupMs: lookups.reduce((sum, step) => sum + step.latencyMs, 0),
       citationsDropped,
     },
