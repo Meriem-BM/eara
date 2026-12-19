@@ -1,4 +1,9 @@
-import { createInterviewStore, createTelegramBot, TelegramUpdate } from '@eara/channels';
+import {
+  createInterviewStore,
+  createTelegramBot,
+  TelegramUpdate,
+  telegramReaction,
+} from '@eara/channels';
 import { logInfo } from '@eara/config';
 import {
   type AssistantStore,
@@ -35,6 +40,20 @@ export function telegramWebhook(
     // An update we can't read is answered 200 anyway, or Telegram retries it forever.
     const update = TelegramUpdate.safeParse(await c.req.json().catch(() => null));
     if (!update.success) return c.json({ ok: true });
+    const reaction = telegramReaction(update.data);
+    if (reaction !== null) {
+      const queued = await deps.jobs.enqueue(
+        {
+          kind: 'reply_reaction',
+          dedupeKey: `${telegram.botUsername}:${update.data.update_id}`,
+          workspaceId: null,
+          payload: reaction,
+        },
+        deps.clock.now(),
+      );
+      logInfo('telegram reaction', { queued });
+      return c.json({ ok: true });
+    }
     const handled = await bot.handle(update.data);
     // A redelivered update queues its reply once.
     const queued =

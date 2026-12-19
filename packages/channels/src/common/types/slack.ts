@@ -5,6 +5,7 @@ import type {
   ConnectionDirectory,
   InboundMessage,
   MemberDirectory,
+  ReplyReactionJob,
   Scope,
   SlackDirectory,
   SlackInstall,
@@ -40,7 +41,11 @@ export interface SlackApi {
   channelName(token: string, channel: string): Promise<string | null>;
   /** Everyone in the channel; null when there are more than `limit`. */
   members(token: string, channel: string, limit: number): Promise<string[] | null>;
-  post(token: string, message: { channel: string; text: string; threadTs?: string }): Promise<void>;
+  /** The message's ts, its id in the channel; null when Slack's reply didn't say. */
+  post(
+    token: string,
+    message: { channel: string; text: string; threadTs?: string },
+  ): Promise<string | null>;
   /** The direct message channel with this user. */
   openDm(token: string, userId: string): Promise<string>;
   /**
@@ -65,6 +70,7 @@ export interface SlackLine {
 export type SlackEvent =
   | { kind: 'challenge'; challenge: string }
   | { kind: 'message'; eventId: string; message: SlackMessageJob }
+  | { kind: 'reaction'; eventId: string; reaction: ReplyReactionJob }
   | { kind: 'ignore' };
 
 /** What the assistant needs in a Slack, passed in so this package never depends on memory. */
@@ -85,6 +91,8 @@ export interface SlackAssistantDeps {
   answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
   /** A direct message: null when it was only a note. */
   reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
+  /** The reply went out as `ref` (null when the channel didn't say): its run can learn it. */
+  sent(scope: Scope, answer: Answer, ref: string | null): Promise<void>;
 }
 
 export interface SlackProgress {

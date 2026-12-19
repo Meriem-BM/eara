@@ -38,5 +38,5 @@ export interface BriefingQueueDeps {
 
 export interface BriefingHandlerDeps extends BriefingDeps {
   directory: AssistantDirectory;
-  send(chatId: string, text: string): Promise<void>;
+  send(chatId: string, text: string): Promise<unknown>;
 }

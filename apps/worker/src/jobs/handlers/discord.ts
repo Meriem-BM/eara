@@ -4,12 +4,14 @@ import { logInfo } from '@eara/config';
 import type { ChatContext, ClaimedJob, Clock, Scope } from '@eara/core';
 import { z } from 'zod';
 import type { JobHandler, MailboxDeps } from '../../common/types/jobs.ts';
+import type { ReplySent } from '../reply-log.ts';
 
 /** A message in Discord: a link code, or remembered and answered when asked. */
 export function discordMessageHandler(
   discord: { client: DiscordClient; linkSecret: string },
   deps: Pick<MailboxDeps, 'write' | 'connections'> & { clock: Clock },
   answering: Answering,
+  sent: ReplySent,
 ): JobHandler<'discord_message'> {
   const ask = (scope: Scope, question: string, context: ChatContext) => ({
     scope,
@@ -31,6 +33,7 @@ export function discordMessageHandler(
       answering.agent === null
         ? answerQuestion(answering, ask(scope, message, context))
         : replyToMessage(answering, ask(scope, message, context)),
+    sent,
   });
   return {
     run: async (job, progress) => {

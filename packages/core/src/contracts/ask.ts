@@ -32,6 +32,8 @@ export const Answer = z.object({
   abstained: z.boolean(),
   latencyMs: z.number().nonnegative(),
   citations: z.array(Citation),
+  /** The agent run that wrote it, so feedback on the reply reaches the run; none from ask. */
+  runId: z.uuid().optional(),
 });
 export type Answer = z.infer<typeof Answer>;
 

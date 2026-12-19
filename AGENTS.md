@@ -56,15 +56,15 @@ each run, so update the webhooks below when it does.
   Discord and email need it.
 - **Telegram**: talk to @BotFather, `/newbot`. It gives `TELEGRAM_BOT_TOKEN`; the bot's name is
   `TELEGRAM_BOT_USERNAME`. Pick any 16+ characters for `TELEGRAM_WEBHOOK_SECRET`, then point the
-  bot at the API once:
-  `curl "https://api.telegram.org/bot<token>/setWebhook?url=<api>/channels/telegram/webhook&secret_token=<secret>"`.
+  bot at the API once (reactions are sent only when asked for):
+  `curl https://api.telegram.org/bot<token>/setWebhook -d url=<api>/channels/telegram/webhook -d secret_token=<secret> -d 'allowed_updates=["message","message_reaction"]'`.
 - **Slack**: at api.slack.com/apps, *Create New App* → *From scratch*.
   - *OAuth & Permissions*: add the redirect `http://localhost:3000/slack/callback`
     (`SLACK_REDIRECT_URL`) and these bot scopes: `channels:history`, `channels:read`,
     `groups:history`, `groups:read`, `im:history`, `im:write`, `mpim:history`, `mpim:read`,
-    `chat:write`, `users:read`, `users:read.email`.
+    `chat:write`, `users:read`, `users:read.email`, `reactions:read`.
   - *Event Subscriptions*: on, request URL `<api>/channels/slack/events`, bot events
-    `message.channels`, `message.groups`, `message.im`, `message.mpim`.
+    `message.channels`, `message.groups`, `message.im`, `message.mpim`, `reaction_added`.
   - *App Home*: allow users to send messages from the Messages tab.
   - *Basic Information* gives `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`.
     `SLACK_TOKEN_KEY` is `openssl rand -base64 32`. Then the owner clicks *Add to Slack* on
@@ -109,7 +109,7 @@ each run, so update the webhooks below when it does.
 | `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
-| `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced |
+| `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced; a 👍 or 👎 from the person a reply answered (Slack, Telegram, Discord DMs) is its run's `user_feedback` score |
 | `pnpm check` | What CI runs (typecheck, lint, test), plus the eval leak gate against real models |
 
 ---

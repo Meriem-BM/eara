@@ -16,6 +16,7 @@ import type {
   OutgoingEmail,
   QueryPlan,
   ReadyThread,
+  ReplyFeedback,
   ResolveInput,
   ResolveOutput,
   TranscriptInput,
@@ -90,6 +91,8 @@ export const models = {
 
 /** Channel settings for tests, and the Telegram replies the worker would have sent. */
 const sent: Array<{ chatId: string; text: string }> = [];
+/** What people thought of Eara's replies, as the worker hands it to Langfuse. */
+const feedback: ReplyFeedback[] = [];
 /** Every job the app queues is created on the app's clock: that day, before any real one. */
 const NOW = new Date('2026-12-08T10:00:00Z');
 let settle: (options?: { untilGivenUp?: boolean }) => Promise<void> = async () => {};
@@ -99,6 +102,7 @@ export const channels = {
   linkSecret: 'link-secret-for-tests-at-least-32-chars',
   botUsername: 'EaraTestBot',
   sent,
+  feedback,
   /**
    * Runs the work the app queued (replies, mail, meetings), as the worker would. With
    * untilGivenUp, the clock moves an hour whenever nothing is due, so retries run too.
@@ -258,7 +262,7 @@ const slackFetch = async (url: string, init: RequestInit): Promise<Response> => 
         text: field('text'),
         ...(threadTs === null ? {} : { threadTs }),
       });
-      return ok();
+      return ok({ ts: `1796115700.00${slackPosts.length}` });
     }
     default:
       return Response.json({ ok: false, error: 'unknown_method' });
@@ -355,6 +359,12 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
     handlers: createHandlers({
       write,
       read,
+      agentLog: createAgentLog(appDb),
+      telemetry: {
+        recordRun: () => {},
+        recordModelCall: () => {},
+        recordFeedback: (given) => feedback.push(given),
+      },
       agent,
       calendar: null,
       assistants,
@@ -368,6 +378,7 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
       telegram: {
         sendMessage: async (chatId, text) => {
           sent.push({ chatId, text });
+          return String(sent.length);
         },
       },
       email: { client: resend, address: mail.address },
@@ -376,6 +387,7 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
         client: {
           send: async (channelId, text) => {
             discord.sent.push({ channelId, text });
+            return `m-${discord.sent.length}`;
           },
           openDm: async (userId) => `dm-${userId}`,
           history: async () => [],
@@ -533,6 +545,7 @@ export async function seedWorkspace() {
   slack.reset();
   discord.sent.length = 0;
   sent.length = 0;
+  feedback.length = 0;
   created.length = 0;
   await admin
     .insertInto('users')

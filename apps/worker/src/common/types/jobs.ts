@@ -8,6 +8,7 @@ import type {
   TelegramClient,
 } from '@eara/channels';
 import type {
+  AgentLog,
   AssistantDirectory,
   AssistantStore,
   CalendarReader,
@@ -22,6 +23,7 @@ import type {
   MeetingInviteStore,
   MemberDirectory,
   SlackDirectory,
+  Telemetry,
 } from '@eara/core';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 
@@ -82,5 +84,9 @@ export interface HandlerDeps extends MailboxDeps {
   agent: Agent | null;
   /** Members' calendars for briefings; null when Google isn't set up. */
   calendar: CalendarReader | null;
+  /** The agent's runs: which message each reply went out as, for reactions to find. */
+  agentLog: AgentLog;
+  /** Where reactions to replies go; null when Langfuse isn't set up. */
+  telemetry: Telemetry | null;
   clock: Clock;
 }

@@ -70,6 +70,26 @@ export function createAgentLog(db: Database): AgentLog {
               .execute();
           }),
 
+    recordReply: (scope, runId, replyRef) =>
+      runInScope(db, scope, async (trx) => {
+        await trx
+          .updateTable('agent_runs')
+          .set({ reply_ref: replyRef })
+          .where('id', '=', runId)
+          .execute();
+      }),
+
+    runForReply: (scope, replyRef) =>
+      runInScope(db, scope, async (trx) => {
+        const row = await trx
+          .selectFrom('agent_runs')
+          .select('id')
+          .where('workspace_id', '=', scope.workspaceId)
+          .where('reply_ref', '=', replyRef)
+          .executeTakeFirst();
+        return row?.id ?? null;
+      }),
+
     recentTurns: (scope, query) =>
       runInScope(db, scope, async (trx) => {
         const { listenerIds } = scope;

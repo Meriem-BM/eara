@@ -179,4 +179,27 @@ describe('the Langfuse adapter', () => {
       ]),
     );
   });
+
+  it("puts a reaction on its run's trace as user_feedback, one per run so the latest wins", () => {
+    const scores: Score[] = [];
+    const langfuse = connectLangfuse(
+      {
+        publicKey: 'pk-lf-test',
+        secretKey: 'sk-lf-test',
+        baseUrl: 'http://localhost:3030',
+        environment: 'test',
+        content: 'metadata',
+      },
+      { exporter: new InMemorySpanExporter(), sendScore: (score) => scores.push(score) },
+    );
+    const traceId = RUN_ID.replaceAll('-', '');
+
+    langfuse.telemetry.recordFeedback({ runId: RUN_ID, helpful: true });
+    langfuse.telemetry.recordFeedback({ runId: RUN_ID, helpful: false });
+
+    expect(scores).toEqual([
+      { id: `feedback-${traceId}`, traceId, name: 'user_feedback', value: 1, dataType: 'BOOLEAN' },
+      { id: `feedback-${traceId}`, traceId, name: 'user_feedback', value: 0, dataType: 'BOOLEAN' },
+    ]);
+  });
 });

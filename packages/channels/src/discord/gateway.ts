@@ -8,8 +8,8 @@ import type { DiscordGatewayOptions, GatewaySocket } from '../common/types/disco
 
 const GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
 
-/** Servers, their messages, direct messages, and what the messages say. */
-export const INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15);
+/** Servers, their messages, direct messages and reactions to them, and what messages say. */
+export const INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 13) | (1 << 15);
 
 /** Bad token, or intents not allowed: reconnecting can't fix these. */
 const FATAL_CLOSES = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
@@ -25,6 +25,12 @@ const Payload = z.object({
 });
 const Hello = z.object({ heartbeat_interval: z.number().positive() });
 const Ready = z.object({ user: z.object({ id: z.string() }) });
+
+/** The events handed on, and to which option. */
+const HANDLERS: Partial<Record<string, 'onMessage' | 'onReaction'>> = {
+  MESSAGE_CREATE: 'onMessage',
+  MESSAGE_REACTION_ADD: 'onReaction',
+};
 
 const OP = { dispatch: 0, heartbeat: 1, identify: 2, reconnect: 7, invalid: 9, hello: 10, ack: 11 };
 
@@ -115,12 +121,14 @@ function session(
         botUserId = Ready.parse(d).user.id;
         ready();
         options.log('discord gateway ready', {});
-      } else if (op === OP.dispatch && t === 'MESSAGE_CREATE' && botUserId !== null) {
+      } else if (op === OP.dispatch && t !== undefined && t !== null && botUserId !== null) {
+        const handler = HANDLERS[t];
+        if (handler === undefined) return;
         const id = botUserId;
-        Promise.resolve(options.onMessage(d, id)).catch((error: unknown) => {
-          // A message that can't be queued (the database is down) ends the session; the
+        Promise.resolve(options[handler](d, id)).catch((error: unknown) => {
+          // An event that can't be queued (the database is down) ends the session; the
           // next one starts after a wait.
-          options.log('discord message not queued', { error: errorName(error) });
+          options.log('discord event not queued', { error: errorName(error), event: t });
           socket.close(4000);
         });
       }

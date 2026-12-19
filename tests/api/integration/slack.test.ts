@@ -79,6 +79,15 @@ const say = (user: string, text: string, where: { channel: string; type: string 
     },
   });
 };
+const reactTo = (user: string, reaction: string, channel: string, ts: string) => {
+  eventId += 1;
+  return post({
+    type: 'event_callback',
+    team_id: 'T1',
+    event_id: `Ev${eventId}`,
+    event: { type: 'reaction_added', user, reaction, item: { type: 'message', channel, ts } },
+  });
+};
 const DM = { channel: 'D1', type: 'im' };
 const GENERAL = { channel: 'C1', type: 'channel' };
 
@@ -139,6 +148,24 @@ describe('messages in Slack', () => {
 
     expect(await buffered()).toEqual([{ channel: 'slack', thread_external_id: 'T1:D1' }]);
     expect(slack.posts).toEqual([{ channel: 'D1', text: expect.stringMatching(/^40k\./) }]);
+  });
+
+  it("takes the asker's 👍 or 👎 on its reply as feedback on that run, and no one else's", async () => {
+    api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara!' } }]] });
+    await say('U_SARA', 'hello?', DM);
+    const [run] = await admin
+      .selectFrom('agent_runs')
+      .select('id')
+      .where('workspace_id', '=', W)
+      .execute();
+    // The fake Slack stamps each post with its number.
+    const ts = `1796115700.00${slack.posts.length}`;
+
+    await reactTo('U_LINA', 'thumbsup', DM.channel, ts);
+    await reactTo('U_SARA', '-1::skin-tone-3', DM.channel, ts);
+    await reactTo('U_SARA', 'tada', DM.channel, ts);
+
+    expect(channels.feedback).toEqual([{ runId: run?.id, helpful: false }]);
   });
 
   it('keeps nothing from someone outside the company who writes to it', async () => {

@@ -73,13 +73,14 @@ const write = createMemoryWriter({
   clock,
   ids,
 });
+const agentLog = createAgentLog(db);
 const read = createMemoryReader({ scopedStore, embedder, planner, answerer, clock, ids });
 const agent =
   env.ASK_ENGINE === 'agent'
     ? createAgent({
         model: models.agent,
         reader: read,
-        log: createAgentLog(db),
+        log: agentLog,
         clock,
         ids,
         ...(calendar === null ? {} : { calendar }),
@@ -120,6 +121,8 @@ const jobs: JobRunnerDeps = {
     write,
     read,
     agent,
+    agentLog,
+    telemetry: watch?.telemetry ?? null,
     assistants,
     directory,
     members: createPgMemberDirectory(db),

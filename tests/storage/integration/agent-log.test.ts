@@ -87,4 +87,19 @@ describe('agent log', () => {
       },
     ]);
   });
+
+  it('finds a run by the message its reply went out as, only for the person who asked', async () => {
+    const log = createAgentLog(app);
+    const run = testUuid(7003);
+    const ref = 'slack:T1:C1:1733650000.0001';
+    await log.startRun(scopes.sara, start(run, 'Who owns the rework?', 4));
+    await log.finishRun(scopes.sara, run, end('answered', 'Omar.', 5));
+
+    await log.recordReply(scopes.sara, run, ref);
+
+    expect(await log.runForReply(scopes.sara, ref)).toBe(run);
+    // Someone else reacting to Sara's answer, even in her workspace, finds nothing to rate.
+    expect(await log.runForReply(scopes.lina, ref)).toBeNull();
+    expect(await log.runForReply(scopes.sara, 'slack:T1:C1:other')).toBeNull();
+  });
 });

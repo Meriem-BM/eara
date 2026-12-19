@@ -65,6 +65,27 @@ const send = async (
   return response;
 };
 
+/** Someone's reaction on a message in the 1:1 chat, as Telegram sends it. */
+const react = async (messageId: number, emoji: string) => {
+  updateId += 1;
+  await api.request('/channels/telegram/webhook', {
+    method: 'POST',
+    headers: { 'x-telegram-bot-api-secret-token': channels.telegramSecret },
+    body: JSON.stringify({
+      update_id: updateId,
+      message_reaction: {
+        chat: DM,
+        message_id: messageId,
+        user: SARA_TG,
+        date: 1_796_115_700,
+        old_reaction: [],
+        new_reaction: [{ type: 'emoji', emoji }],
+      },
+    }),
+  });
+  await channels.settle();
+};
+
 const codeFor = (personId: string) =>
   signLinkCode({ workspaceId: W, personId }, channels.linkSecret, new Date('2026-12-08T10:00:00Z'));
 
@@ -197,6 +218,29 @@ describe('telegram', () => {
       await send({ chat: DM, from: SARA_TG, text: 'what did I promise Ana?' });
 
       expect(await runs()).toEqual([]);
+    });
+
+    it("puts the asker's 👍 or 👎 on the run behind the reply, and nothing for other messages", async () => {
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
+      await linkSaraDm();
+      await send({ chat: DM, from: SARA_TG, text: '/ask hello?' });
+      // The fake Telegram numbers what it sends 1, 2, 3…
+      const replyId = channels.sent.length;
+      const [run] = await admin
+        .selectFrom('agent_runs')
+        .select('id')
+        .where('workspace_id', '=', W)
+        .execute();
+
+      await react(replyId, '👍');
+      await react(replyId, '👎🏽');
+      await react(replyId - 1, '👍');
+      await react(replyId, '🎉');
+
+      expect(channels.feedback).toEqual([
+        { runId: run?.id, helpful: true },
+        { runId: run?.id, helpful: false },
+      ]);
     });
   });
 

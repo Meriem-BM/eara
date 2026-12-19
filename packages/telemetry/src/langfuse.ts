@@ -31,6 +31,8 @@ export interface LangfuseSettings {
 
 /** A number Langfuse keeps on a trace, charted and filtered by name. */
 export interface Score {
+  /** Given, a later score with the same id replaces it. */
+  id?: string;
   traceId: string;
   name: string;
   /** BOOLEAN is 1 or 0. */
@@ -97,6 +99,17 @@ export function connectLangfuse(
         for (const score of scoresOf(run)) sendScore(score);
       },
       recordModelCall,
+      // A changed mind replaces the earlier reaction rather than adding a second one.
+      recordFeedback: ({ runId, helpful }) => {
+        const traceId = runId.replaceAll('-', '');
+        sendScore({
+          id: `feedback-${traceId}`,
+          traceId,
+          name: 'user_feedback',
+          value: helpful ? 1 : 0,
+          dataType: 'BOOLEAN',
+        });
+      },
     },
     score: sendScore,
     flush: async () => {

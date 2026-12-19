@@ -61,6 +61,34 @@ export const JOBS = {
   /** The founder's briefing for one local day. */
   briefing: z.object({ scope: Scope, chatId: z.string().min(1), localDate: z.iso.date() }),
 
+  /**
+   * A 👍 or 👎 on a message Eara sent (`ref`, as saved on its run). Who reacted is matched
+   * to a member here; only the person the reply answered can rate it.
+   */
+  reply_reaction: z.discriminatedUnion('channel', [
+    z.object({
+      channel: z.literal('slack'),
+      teamId: z.string().min(1),
+      user: z.string().min(1),
+      ref: z.string().min(1),
+      helpful: z.boolean(),
+    }),
+    /** Only from a private chat, whose one person is the connection's owner. */
+    z.object({
+      channel: z.literal('telegram'),
+      chatId: z.string().min(1),
+      ref: z.string().min(1),
+      helpful: z.boolean(),
+    }),
+    /** Only from a direct message, whose one person is the connection's owner. */
+    z.object({
+      channel: z.literal('discord'),
+      channelId: z.string().min(1),
+      ref: z.string().min(1),
+      helpful: z.boolean(),
+    }),
+  ]),
+
   /** Someone joined: company knowledge written before they did is shared with them. */
   share_company_knowledge: z.object({ workspaceId: z.uuid(), personId: z.uuid() }),
 };
@@ -72,3 +100,4 @@ export type JobPayload<K extends JobKind> = z.infer<(typeof JOBS)[K]>;
 export type TelegramReplyJob = JobPayload<'telegram_reply'>;
 export type SlackMessageJob = JobPayload<'slack_message'>;
 export type DiscordMessageJob = JobPayload<'discord_message'>;
+export type ReplyReactionJob = JobPayload<'reply_reaction'>;

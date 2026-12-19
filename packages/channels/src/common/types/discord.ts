@@ -23,12 +23,15 @@ export interface DiscordGatewayOptions {
   connect(url: string): GatewaySocket;
   /** A message was written where the bot can read it; `botUserId` is the bot's own. */
   onMessage(data: unknown, botUserId: string): Promise<void> | void;
+  /** Someone reacted to a message the bot can read. */
+  onReaction(data: unknown, botUserId: string): Promise<void> | void;
   log(message: string, fields: Record<string, string | number>): void;
 }
 
 /** Writing as the bot. */
 export interface DiscordClient {
-  send(channelId: string, text: string): Promise<void>;
+  /** Sends it (in parts when long); the last part's message id, or null when Discord didn't say. */
+  send(channelId: string, text: string): Promise<string | null>;
   /** The direct message channel with this user. */
   openDm(userId: string): Promise<string>;
   /** The latest messages before `before` (a message id), oldest first. */
@@ -52,6 +55,8 @@ export interface DiscordAssistantDeps {
   buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
   /** Always answers (or says it doesn't know). */
   answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
+  /** The reply went out as `ref` (null when the channel didn't say): its run can learn it. */
+  sent(scope: Scope, answer: Answer, ref: string | null): Promise<void>;
   /** A direct message: null when it was only a note. */
   reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
 }

@@ -23,16 +23,15 @@ export function slackWebhook(deps: { signingSecret: string; jobs: JobQueue; cloc
     const event = classifySlackEvent(parseJson(body));
     if (event.kind === 'challenge') return c.json({ challenge: event.challenge });
     if (event.kind === 'ignore') return c.json({ ok: true });
+    const job =
+      event.kind === 'message'
+        ? { kind: 'slack_message' as const, payload: event.message }
+        : { kind: 'reply_reaction' as const, payload: event.reaction };
     const queued = await deps.jobs.enqueue(
-      {
-        kind: 'slack_message',
-        dedupeKey: event.eventId,
-        workspaceId: null,
-        payload: event.message,
-      },
+      { ...job, dedupeKey: event.eventId, workspaceId: null },
       deps.clock.now(),
     );
-    logInfo('slack message', { queued });
+    logInfo(event.kind === 'message' ? 'slack message' : 'slack reaction', { queued });
     return c.json({ ok: true });
   });
 }

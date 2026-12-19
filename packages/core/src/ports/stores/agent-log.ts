@@ -65,4 +65,8 @@ export interface AgentLog {
    * only those everyone listening now could already read.
    */
   recentTurns(scope: Scope, query: RecentTurnsQuery): Promise<RecentTurn[]>;
+  /** The message the run's reply went out as, so a reaction to it can find the run. */
+  recordReply(scope: Scope, runId: string, replyRef: string): Promise<void>;
+  /** The asker's run whose reply went out as that message; null for anyone else's. */
+  runForReply(scope: Scope, replyRef: string): Promise<string | null>;
 }

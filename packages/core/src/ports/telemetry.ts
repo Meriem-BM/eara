@@ -116,8 +116,15 @@ export interface ModelCallTrace {
   costUsd?: number;
 }
 
+/** What the person a reply answered thought of it: a 👍 or a 👎 on the message. */
+export interface ReplyFeedback {
+  runId: string;
+  helpful: boolean;
+}
+
 /** Recording never waits on the watcher and never fails the work it watches. */
 export interface Telemetry {
   recordRun(run: AgentRunTrace): void;
   recordModelCall(call: ModelCallTrace): void;
+  recordFeedback(feedback: ReplyFeedback): void;
 }

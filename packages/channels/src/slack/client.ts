@@ -31,6 +31,7 @@ const BOT_SCOPES = [
 ];
 
 const Ok = z.object({ ok: z.boolean() });
+const Posted = z.object({ ts: z.string().min(1).optional() });
 const Installed = z.object({
   access_token: z.string().min(1),
   bot_user_id: z.string().min(1),
@@ -141,7 +142,8 @@ export function createSlackApi(http: HttpOptions): SlackApi {
     },
     post: async (token, { channel, text, threadTs }) => {
       const fields = { channel, text, ...(threadTs === undefined ? {} : { thread_ts: threadTs }) };
-      await call(http, 'chat.postMessage', fields, Ok, token);
+      const posted = await call(http, 'chat.postMessage', fields, Posted, token);
+      return posted.ts ?? null;
     },
     openDm: async (token, userId) => {
       const opened = await call(http, 'conversations.open', { users: userId }, Opened, token);

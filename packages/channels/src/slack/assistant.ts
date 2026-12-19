@@ -1,4 +1,5 @@
 import {
+  type Answer,
   type ChatContext,
   type ChatLine,
   type ConversationParticipant,
@@ -13,6 +14,7 @@ import type {
   SlackUser,
 } from '../common/types/slack.ts';
 import { formatAnswer } from '../common/utils/format-answer.ts';
+import { replyRef } from '../common/utils/reaction.ts';
 
 // Eara in a company's Slack. Everything people write where it is invited is kept;
 // a direct message may be answered; in a channel, only a message that mentions it.
@@ -31,6 +33,8 @@ const HELLO = 'Hi! What can I do for you?';
 const RECENT = 12;
 
 export const createSlackAssistant = (deps: SlackAssistantDeps) => ({
+  /** Who reacted to a reply, as the member they are; null for anyone else. */
+  reactor: (teamId: string, user: string) => reactorOf(deps, teamId, user),
   /**
    * Keeps the message, then answers it when asked. `save` records that it was kept,
    * so a retry after a failure only answers.
@@ -71,9 +75,8 @@ export const createSlackAssistant = (deps: SlackAssistantDeps) => ({
       const context = await contextOf(deps, { token, botUserId: install.botUserId, message, ref });
       const answer = await deps.reply(scope, text, context);
       if (answer === null) return 'remembered';
-      await deps.slack.post(token, {
+      await postAnswer(deps, { scope, token, teamId: message.teamId }, answer, {
         channel: message.channel,
-        text: formatAnswer(answer, 'slack'),
       });
       return 'answered';
     }
@@ -90,6 +93,22 @@ export const createSlackAssistant = (deps: SlackAssistantDeps) => ({
     return 'answered';
   },
 });
+
+/** Who a Slack user is, as a member of the company with that Slack; null for anyone else. */
+async function reactorOf(
+  deps: SlackAssistantDeps,
+  teamId: string,
+  user: string,
+): Promise<Scope | null> {
+  const install = await deps.installs.find(teamId);
+  if (install === null) return null;
+  const personId = await memberOf(
+    deps,
+    install.workspaceId,
+    await deps.slack.user(install.botToken, user),
+  );
+  return personId === null ? null : { workspaceId: install.workspaceId, personId };
+}
 
 async function memberOf(
   deps: SlackAssistantDeps,
@@ -211,31 +230,53 @@ async function answerInChannel(
 ): Promise<void> {
   const { scope, token, botUserId, message, question, context } = asked;
   const threadTs = message.threadTs ?? message.ts;
+  const posting = { token, teamId: message.teamId };
   const toThread = (text: string) =>
     deps.slack.post(token, { channel: message.channel, text, threadTs });
-  const toAsker = async (text: string) => {
+  const answerInThread = (answer: Answer, answered: Scope) =>
+    postAnswer(deps, { ...posting, scope: answered }, answer, {
+      channel: message.channel,
+      threadTs,
+    });
+  const answerAsker = async (answer: Answer) => {
     const channel = await deps.slack.openDm(token, message.user);
-    await deps.slack.post(token, { channel, text });
+    await postAnswer(deps, { ...posting, scope }, answer, { channel });
   };
 
   const listenerIds = await listenersOf(deps, scope, token, message.channel, botUserId);
   if (listenerIds === null) {
     await toThread(SENT_PRIVATELY);
-    await toAsker(formatAnswer(await deps.answer(scope, question, context), 'slack'));
+    await answerAsker(await deps.answer(scope, question, context));
     return;
   }
   if (listenerIds.length === 1) {
-    await toThread(formatAnswer(await deps.answer(scope, question, context), 'slack'));
+    await answerInThread(await deps.answer(scope, question, context), scope);
     return;
   }
-  const shared = await deps.answer({ ...scope, listenerIds }, question, context);
+  const sharedScope = { ...scope, listenerIds };
+  const shared = await deps.answer(sharedScope, question, context);
   const own = shared.abstained ? await deps.answer(scope, question, context) : null;
   if (own === null || own.abstained) {
-    await toThread(formatAnswer(shared, 'slack'));
+    await answerInThread(shared, sharedScope);
     return;
   }
   await toThread(CANT_SHARE_HERE);
-  await toAsker(formatAnswer(own, 'slack'));
+  await answerAsker(own);
+}
+
+/** Posts an answer, then tells its run which message it went out as. */
+async function postAnswer(
+  deps: SlackAssistantDeps,
+  posting: { scope: Scope; token: string; teamId: string },
+  answer: Answer,
+  where: { channel: string; threadTs?: string },
+): Promise<void> {
+  const ts = await deps.slack.post(posting.token, {
+    ...where,
+    text: formatAnswer(answer, 'slack'),
+  });
+  const ref = ts === null ? null : replyRef.slack(posting.teamId, where.channel, ts);
+  await deps.sent(posting.scope, answer, ref);
 }
 
 /** Everyone in the channel as members, the asker first; null when anyone there isn't one. */

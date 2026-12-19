@@ -13,6 +13,7 @@ const API = 'https://discord.com/api/v10';
 const MAX_LENGTH = 2000;
 
 const Channel = z.object({ id: z.string().min(1) });
+const SentMessage = z.object({ id: z.string().min(1) });
 const Messages = z.array(
   z.object({
     content: z.string(),
@@ -34,6 +35,7 @@ export function createDiscordClient(options: HttpOptions & { token: string }): D
     });
   return {
     send: async (channelId, text) => {
+      let last: string | null = null;
       for (const part of splitText(text, MAX_LENGTH)) {
         const response = await call(`/channels/${channelId}/messages`, {
           content: part,
@@ -43,7 +45,10 @@ export function createDiscordClient(options: HttpOptions & { token: string }): D
         if (!response?.ok) {
           throw new EaraError('channel_unavailable', 'Discord did not accept the message');
         }
+        const sent = SentMessage.safeParse(await jsonOf(response));
+        last = sent.success ? sent.data.id : null;
       }
+      return last;
     },
     history: async (channelId, { before, limit }) => {
       const query = new URLSearchParams({ before, limit: String(limit) });

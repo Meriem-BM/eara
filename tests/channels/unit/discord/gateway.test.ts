@@ -25,6 +25,7 @@ describe('runDiscordGateway', () => {
       onMessage: (data, botUserId) => {
         heard.push([data, botUserId]);
       },
+      onReaction: () => {},
       log: () => {},
     });
 
@@ -42,6 +43,27 @@ describe('runDiscordGateway', () => {
     await gateway.stop();
   });
 
+  it('hands on reactions too, once ready', async () => {
+    const { socket } = fakeSocket();
+    const reactions: Array<[unknown, string]> = [];
+    const gateway = runDiscordGateway({
+      token: 'bot-token',
+      connect: () => socket,
+      onMessage: () => {},
+      onReaction: (data, botUserId) => {
+        reactions.push([data, botUserId]);
+      },
+      log: () => {},
+    });
+
+    socket.receive({ op: 10, d: { heartbeat_interval: 45_000 } });
+    socket.receive({ op: 0, t: 'READY', s: 1, d: { user: { id: 'bot-1' } } });
+    socket.receive({ op: 0, t: 'MESSAGE_REACTION_ADD', s: 2, d: { message_id: 'm1' } });
+
+    expect(reactions).toEqual([[{ message_id: 'm1' }, 'bot-1']]);
+    await gateway.stop();
+  });
+
   it('stops for good when Discord refuses the token', async () => {
     const { socket } = fakeSocket();
     let connections = 0;
@@ -52,6 +74,7 @@ describe('runDiscordGateway', () => {
         return socket;
       },
       onMessage: () => {},
+      onReaction: () => {},
       log: () => {},
     });
     socket.close(4004);

@@ -2,6 +2,7 @@ import {
   createDiscordClient,
   type DiscordClient,
   discordMessageOf,
+  discordReactionOf,
   type GatewaySocket,
   runDiscordGateway,
 } from '@eara/channels';
@@ -34,6 +35,21 @@ export function listenToDiscord(token: string, deps: { jobs: JobQueue; clock: Cl
           payload: message,
         },
         deps.clock.now(),
+      );
+    },
+    onReaction: async (data, botUserId) => {
+      const reaction = discordReactionOf(data, botUserId);
+      if (reaction === null) return;
+      const now = deps.clock.now();
+      await deps.jobs.enqueue(
+        {
+          kind: 'reply_reaction',
+          // The Gateway hands each event on once and gives it no id: when it came is enough.
+          dedupeKey: `${reaction.ref}:${now.toISOString()}`,
+          workspaceId: null,
+          payload: reaction,
+        },
+        now,
       );
     },
     log: logInfo,

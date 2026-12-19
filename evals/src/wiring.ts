@@ -182,6 +182,8 @@ export async function wireEval(
         watched?.recordRun(run);
       },
       recordModelCall: (call: ModelCallTrace) => watched?.recordModelCall(call),
+      // No one reacts to an eval's replies.
+      recordFeedback: () => {},
     },
   };
   const agent = createAgent(agentDeps);

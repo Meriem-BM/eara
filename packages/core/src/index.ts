@@ -46,6 +46,7 @@ export {
   JOBS,
   JobKind,
   type JobPayload,
+  type ReplyReactionJob,
   type SlackMessageJob,
   type TelegramReplyJob,
 } from './contracts/jobs.ts';
@@ -246,6 +247,7 @@ export type {
   AgentPlan,
   AgentRunTrace,
   ModelCallTrace,
+  ReplyFeedback,
   RunFinish,
   RunMetrics,
   Telemetry,

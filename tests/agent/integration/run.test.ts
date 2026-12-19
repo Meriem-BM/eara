@@ -99,7 +99,14 @@ const lastToolResults = (input: StepInput | undefined) => {
 /** Telemetry that keeps what it is handed. */
 function watched(): { telemetry: Telemetry; runs: AgentRunTrace[] } {
   const runs: AgentRunTrace[] = [];
-  return { telemetry: { recordRun: (run) => runs.push(run), recordModelCall: () => {} }, runs };
+  return {
+    telemetry: {
+      recordRun: (run) => runs.push(run),
+      recordModelCall: () => {},
+      recordFeedback: () => {},
+    },
+    runs,
+  };
 }
 
 async function loggedRun(runId: string) {

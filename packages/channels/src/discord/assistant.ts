@@ -1,12 +1,15 @@
 import {
+  type Answer,
   type ChatContext,
   type ChatLine,
   type Connection,
   type DiscordMessageJob,
   isEaraError,
+  type Scope,
 } from '@eara/core';
 import type { DiscordAssistantDeps, DiscordOutcome } from '../common/types/discord.ts';
 import { formatAnswer } from '../common/utils/format-answer.ts';
+import { replyRef } from '../common/utils/reaction.ts';
 import { verifyLinkCode } from '../telegram/link-code.ts';
 
 // Eara in Discord, as in Telegram: a member links their direct messages, or a server
@@ -56,7 +59,7 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
       const scope = { workspaceId: connection.workspaceId, personId: connection.ownerId };
       const answer = await deps.reply(scope, message.text, await contextOf(deps, message, ref));
       if (answer === null) return 'remembered';
-      await deps.discord.send(message.channelId, formatAnswer(answer, 'discord'));
+      await sendAnswer(deps, scope, message.channelId, answer);
       return 'answered';
     }
     if (!message.mentionsEara) return 'remembered';
@@ -72,10 +75,7 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
     const scope = { workspaceId: connection.workspaceId, personId: askerId };
     const answer = await deps.answer(scope, message.text, await contextOf(deps, message, ref));
     await deps.discord.send(message.channelId, REPLIES.sentPrivately);
-    await deps.discord.send(
-      await deps.discord.openDm(message.author.id),
-      formatAnswer(answer, 'discord'),
-    );
+    await sendAnswer(deps, scope, await deps.discord.openDm(message.author.id), answer);
     return 'answered';
   },
 });
@@ -145,4 +145,18 @@ async function contextOf(
       throw error;
     });
   return { channelRef: ref, place: { kind: 'direct', name: null }, recentMessages };
+}
+
+async function sendAnswer(
+  deps: DiscordAssistantDeps,
+  scope: Scope,
+  channelId: string,
+  answer: Answer,
+): Promise<void> {
+  const messageId = await deps.discord.send(channelId, formatAnswer(answer, 'discord'));
+  await deps.sent(
+    scope,
+    answer,
+    messageId === null ? null : replyRef.discord(channelId, messageId),
+  );
 }

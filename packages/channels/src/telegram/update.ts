@@ -39,7 +39,20 @@ const TelegramMessage = z
   })
   .loose();
 
+/** Someone changed their reactions to a message; sent only when the webhook asks for it. */
+const MessageReaction = z
+  .object({
+    chat: z.object({ id: z.number().int(), type: z.string() }).loose(),
+    message_id: z.number().int(),
+    new_reaction: z.array(z.object({ type: z.string(), emoji: z.string().optional() }).loose()),
+  })
+  .loose();
+
 export const TelegramUpdate = z
-  .object({ update_id: z.number().int(), message: TelegramMessage.optional() })
+  .object({
+    update_id: z.number().int(),
+    message: TelegramMessage.optional(),
+    message_reaction: MessageReaction.optional(),
+  })
   .loose();
 export type TelegramUpdate = z.infer<typeof TelegramUpdate>;
