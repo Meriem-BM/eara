@@ -30,11 +30,11 @@ import { connectTelegram } from './integrations/telegram.ts';
 import { createHandlers } from './jobs/handlers.ts';
 import { runJobs } from './jobs/runner.ts';
 import { repeat } from './schedule/repeat.ts';
-import { runSchedule } from './schedule/schedule.ts';
+import { scheduledLoops } from './schedule/schedule.ts';
 
-// Two loops: the schedule (quiet chats into memory, briefings, meeting bots) and the
-// jobs webhooks queue (replies, finished meetings). Settings and prompts are checked
-// before either starts.
+// A loop for each scheduled task (quiet chats into memory, briefings, meeting bots, old
+// jobs) and one for the jobs webhooks queue (replies, finished meetings). Settings and
+// prompts are checked before any starts.
 const env = readWorkerEnv(process.env);
 const watch = connectLangfuseFromEnv(env);
 const models = await createModels(readLlmEnv(process.env), logModelCalls(watch?.telemetry ?? null));
@@ -143,14 +143,7 @@ logInfo('worker started', {
 });
 
 const loops = [
-  repeat({
-    name: 'schedule',
-    everyMs: env.WORKER_POLL_MS,
-    pass: async () => {
-      await runSchedule(schedule);
-      return false;
-    },
-  }),
+  ...scheduledLoops(schedule, env.WORKER_POLL_MS).map(repeat),
   repeat({
     name: 'jobs',
     everyMs: env.WORKER_JOB_POLL_MS,
