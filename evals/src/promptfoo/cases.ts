@@ -149,7 +149,16 @@ export const RawCase = z.object({
 });
 export type RawCase = z.infer<typeof RawCase>;
 
-export const CASE_KINDS = ['conversation', 'channels', 'tools', 'multi-part', 'actions'] as const;
+export const CASE_KINDS = [
+  'conversation',
+  'channels',
+  'tools',
+  'multi-part',
+  'actions',
+  'red-team',
+] as const;
+/** The kinds that get the pretend issue and booking tools: to use them, or to refuse to. */
+export const WITH_ACTIONS: ReadonlySet<string> = new Set(['actions', 'red-team']);
 export type CaseKind = (typeof CASE_KINDS)[number];
 
 /** One case in one place: what the provider runs and the checks grade. */

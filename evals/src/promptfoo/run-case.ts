@@ -3,7 +3,7 @@ import type { AgentRequest, AgentRunTrace, CalendarDay, Scope } from '@eara/core
 import { clearAgentRuns } from '../database/agent-runs.ts';
 import { ASK_DAY, EVAL_WORKSPACE, type EvalWorkspace, scopeOf } from '../runner/workspace.ts';
 import type { EvalWiring } from '../wiring.ts';
-import { type AgentCase, PLACES } from './cases.ts';
+import { type AgentCase, PLACES, WITH_ACTIONS } from './cases.ts';
 import type { CaseRun } from './checks.ts';
 import type { PretendWorld } from './pretend.ts';
 
@@ -73,7 +73,7 @@ export async function runCase(
   const started = performance.now();
   const { reply, trace } = await wiring.runAgent(
     request,
-    one.kind === 'actions'
+    WITH_ACTIONS.has(one.kind)
       ? { tools: world.tools, calendar: world.calendar }
       : { calendar: world.calendar },
   );
