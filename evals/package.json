@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "evals": "tsx --conditions=development --env-file-if-exists=../.env src/commands/evals.ts",
+    "evals": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo tsx --conditions=development --env-file-if-exists=../.env src/commands/evals.ts",
     "leak-gate": "tsx --conditions=development --env-file-if-exists=../.env src/commands/leak.ts",
     "typecheck": "tsc -p tsconfig.json",
     "review": "tsx --conditions=development src/commands/review.ts",
