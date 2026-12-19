@@ -65,7 +65,8 @@ const formatValue = (metric: Metric) => {
   return `${(metric.value * 100).toFixed(1)}%`;
 };
 
-export function printReport(output: RunOutput, table: readonly Metric[]): void {
+/** The metric table alone: each row's value, target and result. */
+export function printMetrics(table: readonly Metric[]): void {
   console.log('\nmetric                 value      target             result');
   for (const metric of table) {
     const result = metric.passed === null ? '' : metric.passed ? 'PASS' : 'FAIL';
@@ -73,6 +74,10 @@ export function printReport(output: RunOutput, table: readonly Metric[]): void {
       `${metric.name.padEnd(22)} ${formatValue(metric).padEnd(10)} ${metric.target.padEnd(18)} ${result}`,
     );
   }
+}
+
+export function printReport(output: RunOutput, table: readonly Metric[]): void {
+  printMetrics(table);
   console.log(
     output.ingest.reused
       ? `ingest  reused snapshot ${output.ingest.key} (no model calls; --fresh to redo)`
