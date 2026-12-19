@@ -5,7 +5,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 - **What to build:** `docs/SPEC.md` (the whole product; each part marked Built, Next or Later)
 - **How the code is organized, the rules, and the checks:** this file
 - **Product, architecture, business:** Notion (Eara page)
-- **Current task:** milestone 1. Done = `docs/SPEC.md` §15.1.
+- **Current task:** the milestone marked Next in `docs/SPEC.md` §15 (Roadmap).
 - **Before saying anything is done:** run `pnpm check`.
 
 ---
@@ -20,7 +20,7 @@ pnpm db:seed             # Fernway test workspace
 pnpm dev                 # API on :8787
 ```
 
-Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
+Requires Node 24.15+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 
 Or run the API, worker and web app in Docker too: `docker compose --profile app up --build`
 (migrations run first; the web app on :3000, the API on :8787; `WEB_PORT` / `API_PORT` in
@@ -127,10 +127,13 @@ eara/
 │   ├── voice/               Eara in a live meeting. page/ is what the bot shows and plays; session/ is one
 │   │                        meeting: hearing/ (was that for Eara?), floor/ (may it talk?), answer/, room/;
 │   │                        common/constants/ has every number, word list and phrase
-│   ├── worker/              schedule/ is what runs every few seconds: inbox/ (quiet threads → memory), briefing/
-│   │                        (who is owed one, and its words), meetings/ (bots for invitations). jobs/ runs what
-│   │                        webhooks queue, with retries: a handler per kind. integrations/ connects each
-│   │                        outside service from its settings; main.ts builds everything from them. common/ has every type (types/), helpers (utils/) and errors/
+│   ├── worker/              schedule/ runs, every few seconds, inbox/ (quiet threads → memory), briefing/
+│   │                        (who is owed one, and its words) and meetings/ (bots for invitations). jobs/ runs
+│   │                        what webhooks queue, with retries: a handler per kind in handlers/, and delivery
+│   │                        (a reply is sent once, however often its job is retried). integrations/ connects
+│   │                        each outside service from its settings (Langfuse connects from @eara/telemetry);
+│   │                        main.ts builds everything from them. common/ has every type (types/), helpers
+│   │                        (utils/) and errors/
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
 │           ├── routes/      A folder per area (memory, workspace, channels, meetings,
@@ -163,6 +166,8 @@ eara/
 │   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
 │   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
+│   ├── agent/               The agent's own loop: loop/ (run, converse, citation check, trace, metrics),
+│   │                        tools/ (one file per tool the model may call), answering (agent or pipeline)
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
 │   ├── channels/            Channel adapters: a source in, core types out; memory is passed in as functions. email/
@@ -207,15 +212,16 @@ eara/
 ## Layers and borders
 
 ```
-apps/*  ──►  memory  ──►  core  ◄──  storage
-                              ▲   ▲
-                    llm  ─────┘   └─────  channels
+apps/*  ──►  agent  ──►  memory  ──►  core  ◄──  storage
+                                          ▲   ▲
+                                llm  ─────┘   └─────  channels
 ```
 
 | Package | May import | Must never import |
 |---|---|---|
 | `core` | `zod` only | anything internal, any I/O library |
 | `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
+| `agent` | `core`, `memory`, `zod` | `config`, `storage`, `llm`, `channels`, apps, any other npm package |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
 | `llm` | `core`, `config`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
 | `channels` | `core`, `zod`, `mailparser`, `ical.js` | `memory`, `storage`, `llm`, apps |
