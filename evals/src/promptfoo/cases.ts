@@ -2,12 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentOrigin, AgentSurface, ConversationPlace } from '@eara/core';
 import { z } from 'zod';
+import type { Company } from '../fixtures/company.ts';
 
-// The agentic cases: what the Fernway questions don't cover. Conversation, each channel
+// The agentic cases: what the memory questions don't cover. Conversation, each channel
 // and place, the right tool, requests in several parts, and actions with a plan. Each
 // file holds one kind; a case asked in several places runs once per place.
-
-const CASES_DIR = join(import.meta.dirname, '../../fixtures/fernway/cases');
 
 /** Where a case is asked: a channel, the kind of place, and how the reply is shown there. */
 export interface Place {
@@ -29,53 +28,37 @@ export const PLACE_IDS = [
 ] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 
-export const PLACES: Record<PlaceId, Place> = {
-  'slack-dm': {
-    id: 'slack-dm',
-    origin: 'slack',
-    surface: 'chat',
-    place: { kind: 'direct', name: null },
-    style: 'slack',
-  },
-  'slack-channel': {
-    id: 'slack-channel',
-    origin: 'slack',
-    surface: 'chat',
-    place: { kind: 'group', name: '#fernway' },
-    style: 'slack',
-  },
-  telegram: {
-    id: 'telegram',
-    origin: 'telegram',
-    surface: 'chat',
-    place: { kind: 'direct', name: null },
-    style: 'telegram',
-  },
-  discord: {
-    id: 'discord',
-    origin: 'discord',
-    surface: 'chat',
-    place: { kind: 'group', name: '#general' },
-    style: 'discord',
-  },
-  email: {
-    id: 'email',
-    origin: 'email',
-    surface: 'email',
-    place: { kind: 'email', name: 'Fernway' },
-    style: 'email',
-  },
-  app: {
-    id: 'app',
-    origin: 'api',
-    surface: 'chat',
-    place: { kind: 'app', name: null },
-    style: null,
-  },
+/** The channel each place is on: the same for every company. */
+export const ORIGINS: Record<PlaceId, AgentOrigin> = {
+  'slack-dm': 'slack',
+  'slack-channel': 'slack',
+  telegram: 'telegram',
+  discord: 'discord',
+  email: 'email',
+  app: 'api',
 };
 
-/** Everyone in a group who isn't the asker, when the case doesn't say. */
-const GROUP = ['Sara', 'Lina', 'Malik'];
+/** Every place, named as the company names its chats. */
+export function placesFor(company: Pick<Company, 'name' | 'channels'>): Record<PlaceId, Place> {
+  const place = (
+    id: PlaceId,
+    where: ConversationPlace,
+    style: Place['style'],
+    surface: AgentSurface = 'chat',
+  ): Place => ({ id, origin: ORIGINS[id], surface, place: where, style });
+  return {
+    'slack-dm': place('slack-dm', { kind: 'direct', name: null }, 'slack'),
+    'slack-channel': place(
+      'slack-channel',
+      { kind: 'group', name: company.channels.slack },
+      'slack',
+    ),
+    telegram: place('telegram', { kind: 'direct', name: null }, 'telegram'),
+    discord: place('discord', { kind: 'group', name: company.channels.discord }, 'discord'),
+    email: place('email', { kind: 'email', name: company.name }, 'email', 'email'),
+    app: place('app', { kind: 'app', name: null }, null),
+  };
+}
 
 const Finish = z.enum(['answer', 'abstain', 'reply', 'introduce', 'no_reply']);
 export type ExpectedFinish = z.infer<typeof Finish>;
@@ -171,13 +154,19 @@ export interface AgentCase extends Omit<RawCase, 'where' | 'readers' | 'expect'>
   expect: Omit<RawCase['expect'], 'finish'> & { finish: ExpectedFinish[] };
 }
 
-export function expandCase(kind: CaseKind, raw: RawCase): AgentCase[] {
+/** Where a company's cases are asked, and who reads a group chat by default. */
+export interface CaseSetting {
+  places: Record<PlaceId, Place>;
+  groupReaders: readonly string[];
+}
+
+export function expandCase(kind: CaseKind, raw: RawCase, setting: CaseSetting): AgentCase[] {
   const places = Array.isArray(raw.where) ? raw.where : [raw.where];
   const { where: _, readers: given, expect, ...rest } = raw;
   const finish = Array.isArray(expect.finish) ? expect.finish : [expect.finish];
   return places.map((id) => {
-    const place = PLACES[id];
-    const others = given ?? GROUP.filter((name) => name !== raw.askedBy);
+    const place = setting.places[id];
+    const others = given ?? setting.groupReaders.filter((name) => name !== raw.askedBy);
     const grouped = place.place.kind === 'group';
     return {
       ...rest,
@@ -192,13 +181,16 @@ export function expandCase(kind: CaseKind, raw: RawCase): AgentCase[] {
   });
 }
 
-/** Every case, in file order. Ids must be unique, and every person a Fernway member. */
-export function loadCases(members: readonly string[], dir = CASES_DIR): AgentCase[] {
+/** The company's cases, in file order. Ids must be unique, and every person one of its people. */
+export function loadCases(company: Company): AgentCase[] {
+  const dir = join(company.dir, 'cases');
+  const setting = { places: placesFor(company), groupReaders: company.groupReaders };
+  const members = company.people.map((person) => person.name);
   const files = readdirSync(dir).filter((file) => file.endsWith('.json'));
   const cases = files.flatMap((file) => {
     const kind = z.enum(CASE_KINDS).parse(file.replace(/\.json$/, ''));
     const raw = z.array(RawCase).parse(JSON.parse(readFileSync(join(dir, file), 'utf8')));
-    return raw.flatMap((one) => expandCase(kind, one));
+    return raw.flatMap((one) => expandCase(kind, one, setting));
   });
   const seen = new Set<string>();
   const known = new Set(members);

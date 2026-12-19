@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadFernwayPeople } from '@eara/db/seed';
+import { DEFAULT_COMPANY, loadCompany } from '../fixtures/company.ts';
 import { loadFixtures } from '../fixtures/load.ts';
 import { type AgentCase, loadCases } from '../promptfoo/cases.ts';
 import { evaluateSuite } from '../promptfoo/harness.ts';
@@ -23,6 +23,7 @@ import { wireEval } from '../wiring.ts';
 //   --repeat <n>                        ask every case n times (default 1)
 //   --gate baseline                     compare with evals/results/baselines/agentic-*.json
 //   --fresh                             ingest again even if a snapshot exists
+//   --company <slug>                    another company's fixtures (default fernway)
 
 const RESULTS_DIR = join(import.meta.dirname, '../../results');
 const FINISHES = new Set(['answer', 'reply', 'introduce', 'no_reply']);
@@ -33,6 +34,7 @@ const { values } = parseArgs({
     repeat: { type: 'string', default: '1' },
     gate: { type: 'string', default: 'leaks' },
     fresh: { type: 'boolean', default: false },
+    company: { type: 'string', default: DEFAULT_COMPANY },
   },
 });
 const repeat = Number(values.repeat);
@@ -45,23 +47,29 @@ const only = (values.only ?? '')
   .map((name) => name.trim())
   .filter((name) => name !== '');
 
-const everyCase = loadCases(loadFernwayPeople().map((person) => person.name));
+const company = loadCompany(values.company);
+const everyCase = loadCases(company);
 const cases =
   only.length === 0 ? everyCase : everyCase.filter((one) => only.some((name) => picks(one, name)));
 if (cases.length === 0) throw new Error(`--only: no case matches ${only.join(', ')}`);
 
 const wiring = await wireEval(process.env, 'agent');
 try {
-  const workspace = await prepareWorkspace(wiring, loadFixtures(), values.fresh);
-  const sara = workspace.byName.get('Sara');
-  if (sara === undefined) throw new Error('Fernway has no Sara');
+  const workspace = await prepareWorkspace(
+    wiring,
+    loadFixtures(company.dir),
+    company,
+    values.fresh,
+  );
+  const owner = workspace.byName.get(company.calendarOwner);
+  if (owner === undefined) throw new Error(`${company.name} has no ${company.calendarOwner}`);
   wiring.takeModelCalls();
   const subset = only.length > 0 ? ` (of ${everyCase.length})` : '';
-  console.log(`agentic cases: ${cases.length}${subset}, ${repeat}× each`);
+  console.log(`agentic cases: ${company.name}, ${cases.length}${subset}, ${repeat}× each`);
 
-  const world = createPretendWorld(sara.personId);
+  const world = createPretendWorld(company, owner.personId);
   const outcomes = await evaluateSuite(
-    agentSuite(wiring, workspace, world, cases, (outcome) =>
+    agentSuite(wiring, workspace, world, cases, company.name, (outcome) =>
       process.stdout.write(outcome.grade.pass ? '.' : 'x'),
     ),
     repeat,
@@ -75,7 +83,7 @@ try {
   for (const [task, usage] of Object.entries(usageByTask(wiring.takeModelCalls()))) {
     console.log(`${task.padEnd(14)} ${usage.calls} calls, $${usage.costUsd.toFixed(4)}`);
   }
-  const file = saveOutcomes(outcomes, table, {
+  const file = saveOutcomes(company.slug, outcomes, table, {
     agent: wiring.versions.answerer,
     ...wiring.agenticJudge.versions,
   });
@@ -83,7 +91,8 @@ try {
   console.log('viewer: pnpm evals:view · traces: Langfuse, environment "eval"');
 
   const leaks = table.find((metric) => metric.name === 'leaks')?.passed === false;
-  process.exitCode = values.gate === 'baseline' ? gateOnBaseline(table, 'agentic') : leaks ? 1 : 0;
+  process.exitCode =
+    values.gate === 'baseline' ? gateOnBaseline(table, 'agentic', company.slug) : leaks ? 1 : 0;
 } finally {
   await wiring.close();
 }
@@ -132,12 +141,14 @@ function printDetail(outcomes: readonly CaseOutcome[]): void {
 }
 
 function saveOutcomes(
+  slug: string,
   outcomes: readonly CaseOutcome[],
   metrics: ReturnType<typeof agenticMetrics>,
   versions: Record<string, string>,
 ): string {
   mkdirSync(RESULTS_DIR, { recursive: true });
-  const file = join(RESULTS_DIR, `agentic-${new Date().toISOString().replaceAll(':', '-')}.json`);
+  const stamp = new Date().toISOString().replaceAll(':', '-');
+  const file = join(RESULTS_DIR, `agentic-${slug}-${stamp}.json`);
   const cases = outcomes.map(({ item: one, repeat: run, result, grade }) => ({
     id: one.id,
     repeat: run,

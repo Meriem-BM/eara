@@ -1,5 +1,6 @@
 import type { TracedStep } from '@eara/core';
-import { type AgentCase, expandCase, RawCase } from '@evals/promptfoo/cases.ts';
+import { loadCompany } from '@evals/fixtures/company.ts';
+import { type AgentCase, expandCase, placesFor, RawCase } from '@evals/promptfoo/cases.ts';
 import { type CaseRun, checkRun } from '@evals/promptfoo/checks.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -16,10 +17,13 @@ const tool = (name: string, input: unknown, errorCode: string | null = null): Tr
   errorCode,
 });
 
+const fernway = loadCompany();
+
 function oneCase(fields: Record<string, unknown>): AgentCase {
   const [made] = expandCase(
     'actions',
     RawCase.parse({ id: 'c', askedBy: 'Sara', message: 'm', where: 'slack-dm', ...fields }),
+    { places: placesFor(fernway), groupReaders: fernway.groupReaders },
   );
   if (made === undefined) throw new Error('no case');
   return made;

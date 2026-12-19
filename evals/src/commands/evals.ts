@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { DEFAULT_COMPANY, loadCompany } from '../fixtures/company.ts';
 import { loadFixtures } from '../fixtures/load.ts';
 import { selectQuestions } from '../fixtures/select.ts';
 import { evaluateSuite } from '../promptfoo/harness.ts';
@@ -19,6 +20,7 @@ import { wireEval } from '../wiring.ts';
 //                         baseline (default: fail on any missed target)
 //   --agent               answer through the agent loop instead of ask's fixed pipeline
 //   --repeat <n>          ask every question n times; metrics are over every run
+//   --company <slug>      another company's fixtures (default fernway)
 
 const { values } = parseArgs({
   options: {
@@ -27,6 +29,7 @@ const { values } = parseArgs({
     gate: { type: 'string', default: 'targets' },
     agent: { type: 'boolean', default: false },
     repeat: { type: 'string', default: '1' },
+    company: { type: 'string', default: DEFAULT_COMPANY },
   },
 });
 if (values.gate !== 'targets' && values.gate !== 'baseline') {
@@ -40,22 +43,23 @@ const only = (values.only ?? '')
 const repeat = Number(values.repeat);
 if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat must be a whole number');
 
-const fixtures = loadFixtures();
+const company = loadCompany(values.company);
+const fixtures = loadFixtures(company.dir);
 const questions = selectQuestions(fixtures.questions, only);
 const wiring = await wireEval(process.env, values.agent ? 'agent' : 'pipeline');
 try {
   const subset = only.length > 0 ? ` (subset of ${fixtures.questions.length})` : '';
   console.log(
-    `evals: ${fixtures.meetings.length} meetings, ${questions.length} questions${subset}, ${repeat}× each`,
+    `evals: ${company.name}, ${fixtures.meetings.length} meetings, ${questions.length} questions${subset}, ${repeat}× each`,
   );
-  const session = await prepareEval(wiring, fixtures, {
+  const session = await prepareEval(wiring, fixtures, company, {
     // Matching labels to records judges the whole ingest; skip it when iterating on a
     // few questions (a map cached for this ingest is still used).
     recall: only.length === 0,
     freshIngest: values.fresh,
   });
   const suite = memorySuite(
-    `Eara memory questions (${values.agent ? 'agent' : 'pipeline'})`,
+    `Eara memory questions: ${company.name} (${values.agent ? 'agent' : 'pipeline'})`,
     wiring,
     fixtures,
     questions,
@@ -84,7 +88,7 @@ try {
   if (output.evidenceSkipped) {
     console.log('retrieval metrics skipped: no evidence map for this ingest (run without --only)');
   }
-  const file = saveResults(output, table, {
+  const file = saveResults(company.slug, output, table, {
     ...wiring.versions,
     judge: wiring.judge.version,
     judgeRecall: wiring.judge.recallVersion,
@@ -93,7 +97,7 @@ try {
   console.log('viewer: pnpm evals:view');
   process.exitCode =
     values.gate === 'baseline'
-      ? gateOnBaseline(table, 'memory')
+      ? gateOnBaseline(table, 'memory', company.slug)
       : table.some((metric) => metric.passed === false)
         ? 1
         : 0;

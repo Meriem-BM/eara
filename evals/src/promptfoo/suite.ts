@@ -29,10 +29,11 @@ export function agentSuite(
   workspace: EvalWorkspace,
   world: PretendWorld,
   cases: readonly AgentCase[],
+  companyName: string,
   onOutcome: (outcome: CaseOutcome) => void,
 ): SuiteSpec<AgentCase, CaseResult, BudgetedGrade> {
   return {
-    description: 'Eara agent: agentic cases',
+    description: `Eara agent: agentic cases, ${companyName}`,
     providerId: 'eara-agent',
     items: cases,
     message: (one) => one.message,

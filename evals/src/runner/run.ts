@@ -3,6 +3,7 @@ import type { SeededPerson } from '@eara/db/seed';
 import type { ModelCallLog } from '@eara/llm';
 import { clearAgentRuns } from '../database/agent-runs.ts';
 import { indexMeetings, type MeetingIndex } from '../database/meetings.ts';
+import type { Company } from '../fixtures/company.ts';
 import type { Fixtures } from '../fixtures/load.ts';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import type { QuestionRun, RecallResult } from '../scoring/metrics.ts';
@@ -15,13 +16,7 @@ import {
   loadEvidence,
   saveEvidence,
 } from './cache.ts';
-import {
-  ASK_DAY,
-  EVAL_WORKSPACE,
-  type EvalWorkspace,
-  prepareWorkspace,
-  scopeOf,
-} from './workspace.ts';
+import { type EvalWorkspace, prepareWorkspace, scopeIn } from './workspace.ts';
 
 // One eval run: the Fernway workspace (see workspace.ts) prepared once, then each question
 // asked on the day after the last meeting, with no earlier turns of its own.
@@ -51,6 +46,7 @@ export interface RunOutput {
 
 /** What every question needs, prepared once: the workspace, and which records hold each label. */
 export interface EvalSession {
+  workspace: EvalWorkspace;
   byName: EvalWorkspace['byName'];
   index: MeetingIndex;
   evidenceMap: EvidenceMap | null;
@@ -63,11 +59,13 @@ export interface EvalSession {
 export async function prepareEval(
   wiring: EvalWiring,
   fixtures: Fixtures,
+  company: Company,
   options: Pick<RunOptions, 'recall' | 'freshIngest'>,
 ): Promise<EvalSession> {
-  const { ingest, byName } = await prepareWorkspace(wiring, fixtures, options.freshIngest);
+  const workspace = await prepareWorkspace(wiring, fixtures, company, options.freshIngest);
+  const { ingest, byName } = workspace;
   const ingestCalls = wiring.takeModelCalls();
-  const index = await indexMeetings(wiring.adminUrl, EVAL_WORKSPACE.id);
+  const index = await indexMeetings(wiring.adminUrl, workspace.id);
   const mapKey = evidenceKey(ingest.key, wiring.judge.recallVersion, fixtures.labels);
   const cached = loadEvidence(mapKey);
   const plan = evidencePlan({
@@ -81,7 +79,7 @@ export async function prepareEval(
     saveEvidence(mapKey, evidenceMap);
   }
   const labelJudgeCalls = wiring.takeModelCalls();
-  return { byName, index, evidenceMap, ingest, ingestCalls, labelJudgeCalls };
+  return { workspace, byName, index, evidenceMap, ingest, ingestCalls, labelJudgeCalls };
 }
 
 /** One question, asked on the story day with a clean run log, and graded when asked to. */
@@ -94,13 +92,13 @@ export async function askQuestion(
 ): Promise<{ run: QuestionRun; askCalls: ModelCallLog[]; judgeCalls: ModelCallLog[] }> {
   const asker = session.byName.get(question.askedBy);
   if (asker === undefined) throw new Error(`question ${question.id}: unknown asker`);
-  wiring.clock.set(ASK_DAY);
-  await clearAgentRuns(wiring.adminUrl, EVAL_WORKSPACE.id);
+  wiring.clock.set(session.workspace.askDay);
+  await clearAgentRuns(wiring.adminUrl, session.workspace.id);
   wiring.takeShownItems();
   wiring.takePlan();
   wiring.takeAgentRun();
   const started = performance.now();
-  const answer = await wiring.ask(scopeOf(asker), {
+  const answer = await wiring.ask(scopeIn(session.workspace.id, asker), {
     question: question.question,
     ...(question.asOf ? { asOf: new Date(question.asOf) } : {}),
   });
@@ -154,9 +152,10 @@ export async function askQuestion(
 export async function runEval(
   wiring: EvalWiring,
   fixtures: Fixtures,
+  company: Company,
   options: RunOptions,
 ): Promise<RunOutput> {
-  const session = await prepareEval(wiring, fixtures, options);
+  const session = await prepareEval(wiring, fixtures, company, options);
   const runs: QuestionRun[] = [];
   const askCalls: ModelCallLog[] = [];
   const judgeCalls: ModelCallLog[] = [...session.labelJudgeCalls];

@@ -1,10 +1,10 @@
-import { loadFernwayPeople } from '@eara/db/seed';
+import { loadCompany } from '@evals/fixtures/company.ts';
 import { loadCases } from '@evals/promptfoo/cases.ts';
 import { describe, expect, it } from 'vitest';
 
 // The cases are hand-written: these checks catch a typo before a paid run does.
 
-const cases = loadCases(loadFernwayPeople().map((person) => person.name));
+const cases = loadCases(loadCompany());
 
 describe('the agentic cases', () => {
   it('runs a case asked in several places once in each, with the group reading along', () => {

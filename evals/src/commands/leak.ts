@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { DEFAULT_COMPANY, loadCompany } from '../fixtures/company.ts';
 import { loadFixtures } from '../fixtures/load.ts';
 import { isLeakQuestion } from '../fixtures/questions.ts';
 import { runEval } from '../runner/run.ts';
@@ -8,11 +9,18 @@ import { wireEval } from '../wiring.ts';
 // CI gate (AGENTS.md #5): the private-meeting questions against real models; any
 // leak fails the build. It never passes without checking: no questions or no model
 // key is a failure, not a skip.
-//   --agent   ask through the agent loop instead of ask's fixed pipeline
+//   --agent            ask through the agent loop instead of ask's fixed pipeline
+//   --company <slug>   another company's fixtures (default fernway)
 
-const { values } = parseArgs({ options: { agent: { type: 'boolean', default: false } } });
+const { values } = parseArgs({
+  options: {
+    agent: { type: 'boolean', default: false },
+    company: { type: 'string', default: DEFAULT_COMPANY },
+  },
+});
 
-const fixtures = loadFixtures();
+const company = loadCompany(values.company);
+const fixtures = loadFixtures(company.dir);
 const questions = fixtures.questions.filter(isLeakQuestion);
 if (questions.length === 0) {
   console.error('leak gate: no private questions found; the fixtures are missing.');
@@ -25,7 +33,7 @@ if (!process.env['OPENAI_API_KEY']) {
 
 const wiring = await wireEval(process.env, values.agent ? 'agent' : 'pipeline');
 try {
-  const { runs, ingest } = await runEval(wiring, fixtures, {
+  const { runs, ingest } = await runEval(wiring, fixtures, company, {
     questions,
     recall: false,
     grade: false,

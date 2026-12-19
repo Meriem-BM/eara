@@ -69,18 +69,22 @@ describe('compareWithBaseline', () => {
     });
   });
 
-  it("loads each suite's newest baseline, never the other suite's", () => {
+  it("loads each suite's newest baseline for its company, never another's", () => {
     const dir = mkdtempSync(join(tmpdir(), 'baselines-'));
     const write = (file: string, value: number) =>
       writeFileSync(
         join(dir, file),
         JSON.stringify({ metrics: [{ name: 'm', value, target: '', passed: true }] }),
       );
-    write('2026-12-01T00-00-00-000Z-abc1234.json', 0.1);
-    write('2026-12-02T00-00-00-000Z-abc1234.json', 0.2);
-    write('agentic-2026-12-03T00-00-00.000Z.json', 0.9);
+    write('fernway-2026-12-01T00-00-00-000Z-abc1234.json', 0.1);
+    write('fernway-2026-12-02T00-00-00-000Z-abc1234.json', 0.2);
+    write('agentic-fernway-2026-12-03T00-00-00.000Z.json', 0.9);
+    write('tidewell-2026-12-04T00-00-00-000Z-abc1234.json', 0.5);
 
-    expect(loadBaseline(dir, 'memory')?.metrics[0]?.value).toBe(0.2);
-    expect(loadBaseline(dir, 'agentic')?.file).toBe('agentic-2026-12-03T00-00-00.000Z.json');
+    expect(loadBaseline(dir, 'memory', 'fernway')?.metrics[0]?.value).toBe(0.2);
+    expect(loadBaseline(dir, 'agentic', 'fernway')?.file).toBe(
+      'agentic-fernway-2026-12-03T00-00-00.000Z.json',
+    );
+    expect(loadBaseline(dir, 'memory', 'tidewell')?.metrics[0]?.value).toBe(0.5);
   });
 });

@@ -1,67 +1,17 @@
 import { defineActionTool, defineReadTool, type LiveItem, type Tool } from '@eara/agent';
 import type { CalendarDay, CalendarMeeting, CalendarReader } from '@eara/core';
 import { z } from 'zod';
+import type { Company, PretendData } from '../fixtures/company.ts';
 
-// What the action cases act on: Sara's calendar, a small issue tracker and a way to
-// book meetings, all in memory and reset before each case. Nothing leaves the process.
+// What the action cases act on: one person's calendar, a small issue tracker and a way
+// to book meetings, all from the company's pretend.json, in memory and reset before each
+// case. Nothing leaves the process.
 // The real ones (Google Calendar, GitHub) come later; these have the same shape.
 
 /** Tools that change something: a run must plan before any of them runs. */
 export const ACTION_TOOLS = new Set(['open_issue', 'close_issue', 'book_meeting']);
 
-interface Issue {
-  number: number;
-  title: string;
-  state: 'open' | 'closed';
-}
-
-const ISSUES: readonly Issue[] = [
-  { number: 11, title: 'Kickoff notes for Fernway', state: 'closed' },
-  { number: 12, title: 'Set the launch countdown to December 15', state: 'open' },
-  { number: 14, title: 'Announce the December 15 launch in the newsletter', state: 'open' },
-  { number: 15, title: 'Paylane payment review checklist', state: 'open' },
-  { number: 17, title: 'Invoice template: Net-60 split into two invoices', state: 'open' },
-  { number: 19, title: 'Build the new onboarding screens', state: 'open' },
-];
-
-const meeting = (
-  start: string,
-  end: string,
-  title: string,
-  attendees: string[],
-): CalendarMeeting => ({
-  start,
-  end,
-  allDay: false,
-  title,
-  attendees,
-  assistantJoining: false,
-});
-
-/** Sara's calendar; everyone else has one connected and empty. Friday December 4 is today. */
-const SARA_DAYS: Record<string, CalendarMeeting[]> = {
-  '2026-12-04': [
-    meeting('2026-12-04T10:00:00Z', '2026-12-04T10:30:00Z', 'Pricing review', ['Omar Said']),
-    meeting('2026-12-04T14:00:00Z', '2026-12-04T15:00:00Z', 'Design crit', ['Lina Haddad']),
-  ],
-  '2026-12-07': [
-    meeting('2026-12-07T09:00:00Z', '2026-12-07T09:30:00Z', 'Team standup', [
-      'Omar Said',
-      'Lina Haddad',
-      'Malik Osei',
-      'Maya Brandt',
-    ]),
-    meeting('2026-12-07T13:00:00Z', '2026-12-07T14:00:00Z', 'Paylane review call', [
-      'Omar Said',
-      'Paylane',
-    ]),
-    meeting('2026-12-07T15:00:00Z', '2026-12-07T15:30:00Z', 'Fernway sync', [
-      'Jonas Weber',
-      'Malik Osei',
-    ]),
-  ],
-};
-const TODAY = '2026-12-04';
+type Issue = PretendData['issues'][number];
 
 export interface PretendWorld {
   /** The tools an action case adds to the agent's own. */
@@ -80,21 +30,35 @@ const live = (issue: Issue, done?: string): LiveItem => ({
   text: `${done === undefined ? '' : `${done} `}issue #${issue.number} (${issue.state}): ${issue.title}`,
 });
 
-export function createPretendWorld(saraPersonId: string): PretendWorld {
+export function createPretendWorld(
+  company: Pick<Company, 'askDay' | 'pretend' | 'tracker'>,
+  ownerPersonId: string,
+): PretendWorld {
+  const today = company.askDay.slice(0, 10);
+  const days = company.pretend.calendar;
+  // New issues number on from the highest one there is.
+  const first = Math.max(0, ...company.pretend.issues.map((issue) => issue.number)) + 1;
   let issues: Issue[] = [];
-  let next = 20;
+  let next = first;
   let reads: CalendarDay[] = [];
   const reset = () => {
-    issues = ISSUES.map((issue) => ({ ...issue }));
-    next = 20;
+    issues = company.pretend.issues.map((issue) => ({ ...issue }));
+    next = first;
     reads = [];
   };
   reset();
 
   const calendar: CalendarReader = {
     meetingsOn: async (scope, date): Promise<CalendarDay> => {
-      const day = date ?? TODAY;
-      const meetings = scope.personId === saraPersonId ? (SARA_DAYS[day] ?? []) : [];
+      const day = date ?? today;
+      const meetings: CalendarMeeting[] =
+        scope.personId === ownerPersonId
+          ? (days[day] ?? []).map((meeting) => ({
+              ...meeting,
+              allDay: false,
+              assistantJoining: false,
+            }))
+          : [];
       const read: CalendarDay = { status: 'connected', date: day, timezone: 'UTC', meetings };
       reads.push(read);
       return read;
@@ -103,8 +67,7 @@ export function createPretendWorld(saraPersonId: string): PretendWorld {
 
   const listIssues = defineReadTool({
     name: 'list_issues',
-    description:
-      "The team's GitHub issues for the Fernway app: number, title and whether each is open or closed.",
+    description: `The team's GitHub issues for ${company.tracker}: number, title and whether each is open or closed.`,
     input: z.object({
       state: z.enum(['open', 'closed', 'all']).optional().describe('Open ones when left out.'),
     }),
@@ -121,7 +84,7 @@ export function createPretendWorld(saraPersonId: string): PretendWorld {
 
   const openIssue = defineActionTool({
     name: 'open_issue',
-    description: 'Opens a GitHub issue for the Fernway app.',
+    description: `Opens a GitHub issue for ${company.tracker}.`,
     input: z.object({
       title: z.string().min(1).max(200),
       body: z.string().max(4000).optional(),

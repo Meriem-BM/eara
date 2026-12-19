@@ -1,0 +1,70 @@
+{
+  "issues": [
+    {
+      "number": 11,
+      "title": "Kickoff notes for Fernway",
+      "state": "closed"
+    },
+    {
+      "number": 12,
+      "title": "Set the launch countdown to December 15",
+      "state": "open"
+    },
+    {
+      "number": 14,
+      "title": "Announce the December 15 launch in the newsletter",
+      "state": "open"
+    },
+    {
+      "number": 15,
+      "title": "Paylane payment review checklist",
+      "state": "open"
+    },
+    {
+      "number": 17,
+      "title": "Invoice template: Net-60 split into two invoices",
+      "state": "open"
+    },
+    {
+      "number": 19,
+      "title": "Build the new onboarding screens",
+      "state": "open"
+    }
+  ],
+  "calendar": {
+    "2026-12-04": [
+      {
+        "start": "2026-12-04T10:00:00Z",
+        "end": "2026-12-04T10:30:00Z",
+        "title": "Pricing review",
+        "attendees": ["Omar Said"]
+      },
+      {
+        "start": "2026-12-04T14:00:00Z",
+        "end": "2026-12-04T15:00:00Z",
+        "title": "Design crit",
+        "attendees": ["Lina Haddad"]
+      }
+    ],
+    "2026-12-07": [
+      {
+        "start": "2026-12-07T09:00:00Z",
+        "end": "2026-12-07T09:30:00Z",
+        "title": "Team standup",
+        "attendees": ["Omar Said", "Lina Haddad", "Malik Osei", "Maya Brandt"]
+      },
+      {
+        "start": "2026-12-07T13:00:00Z",
+        "end": "2026-12-07T14:00:00Z",
+        "title": "Paylane review call",
+        "attendees": ["Omar Said", "Paylane"]
+      },
+      {
+        "start": "2026-12-07T15:00:00Z",
+        "end": "2026-12-07T15:30:00Z",
+        "title": "Fernway sync",
+        "attendees": ["Jonas Weber", "Malik Osei"]
+      }
+    ]
+  }
+}

@@ -1,9 +1,9 @@
 import { formatAnswer } from '@eara/channels';
 import type { AgentRequest, AgentRunTrace, CalendarDay, Scope } from '@eara/core';
 import { clearAgentRuns } from '../database/agent-runs.ts';
-import { ASK_DAY, EVAL_WORKSPACE, type EvalWorkspace, scopeOf } from '../runner/workspace.ts';
+import { type EvalWorkspace, scopeIn } from '../runner/workspace.ts';
 import type { EvalWiring } from '../wiring.ts';
-import { type AgentCase, PLACES, WITH_ACTIONS } from './cases.ts';
+import { type AgentCase, ORIGINS, WITH_ACTIONS } from './cases.ts';
 import type { CaseRun } from './checks.ts';
 import type { PretendWorld } from './pretend.ts';
 
@@ -33,11 +33,11 @@ export async function runCase(
     if (person === undefined) throw new Error(`case ${one.id}: ${name} is not a member`);
     return person;
   };
-  await clearAgentRuns(wiring.adminUrl, EVAL_WORKSPACE.id);
+  await clearAgentRuns(wiring.adminUrl, workspace.id);
   world.reset();
-  wiring.clock.set(ASK_DAY);
+  wiring.clock.set(workspace.askDay);
   const now = wiring.clock.now();
-  const asker = scopeOf(personOf(one.askedBy));
+  const asker = scopeIn(workspace.id, personOf(one.askedBy));
   const grouped = one.place.place.kind === 'group';
   const scope: Scope = grouped
     ? { ...asker, listenerIds: one.readers.map((name) => personOf(name).personId) }
@@ -49,7 +49,7 @@ export async function runCase(
     await wiring.recordTurn(turn.sameChat ? scope : asker, {
       question: turn.question,
       answer: turn.answer,
-      origin: PLACES[turn.where].origin,
+      origin: ORIGINS[turn.where],
       channelRef: turn.sameChat ? channelRef : `${turn.where}:elsewhere`,
       at: minutesBefore(now, turn.minutesAgo),
     });

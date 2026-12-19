@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { QueryPlan } from '@eara/core';
 import type { ModelCallLog } from '@eara/llm';
 import type { RunOutput } from '../runner/run.ts';
+import { resultsPrefix } from './baseline.ts';
 import { isCorrect, leaksIn, type Metric, type QuestionRun, scoresOf } from './metrics.ts';
 
 // The fixtures are invented, so printing answers and retrieved items here is fine:
@@ -149,6 +150,7 @@ function commitSha(): string {
 }
 
 export function saveResults(
+  company: string,
   output: RunOutput,
   table: readonly Metric[],
   versions: Record<string, string>,
@@ -156,7 +158,7 @@ export function saveResults(
   const dir = join(import.meta.dirname, '../../results');
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const file = join(dir, `${stamp}-${commitSha()}.json`);
+  const file = join(dir, `${resultsPrefix('memory', company)}${stamp}-${commitSha()}.json`);
   const usage = Object.fromEntries(
     Object.entries(output.modelCalls).map(([phase, calls]) => [phase, usageOf(calls)]),
   );
