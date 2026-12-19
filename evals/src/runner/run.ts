@@ -15,10 +15,16 @@ import {
   loadEvidence,
   saveEvidence,
 } from './cache.ts';
-import { ASK_DAY, EVAL_WORKSPACE, prepareWorkspace, scopeOf } from './workspace.ts';
+import {
+  ASK_DAY,
+  EVAL_WORKSPACE,
+  type EvalWorkspace,
+  prepareWorkspace,
+  scopeOf,
+} from './workspace.ts';
 
-// One eval run: the Fernway workspace (see workspace.ts), then every question asked on
-// the day after the last meeting, each with no earlier turns of its own.
+// One eval run: the Fernway workspace (see workspace.ts) prepared once, then each question
+// asked on the day after the last meeting, with no earlier turns of its own.
 
 export interface RunOptions {
   questions: readonly EvalQuestion[];
@@ -43,11 +49,22 @@ export interface RunOutput {
   modelCalls: { ingest: ModelCallLog[]; ask: ModelCallLog[]; judge: ModelCallLog[] };
 }
 
-export async function runEval(
+/** What every question needs, prepared once: the workspace, and which records hold each label. */
+export interface EvalSession {
+  byName: EvalWorkspace['byName'];
+  index: MeetingIndex;
+  evidenceMap: EvidenceMap | null;
+  ingest: EvalWorkspace['ingest'];
+  /** Model calls made preparing it: the ingest, and the label judging. */
+  ingestCalls: ModelCallLog[];
+  labelJudgeCalls: ModelCallLog[];
+}
+
+export async function prepareEval(
   wiring: EvalWiring,
   fixtures: Fixtures,
-  options: RunOptions,
-): Promise<RunOutput> {
+  options: Pick<RunOptions, 'recall' | 'freshIngest'>,
+): Promise<EvalSession> {
   const { ingest, byName } = await prepareWorkspace(wiring, fixtures, options.freshIngest);
   const ingestCalls = wiring.takeModelCalls();
   const index = await indexMeetings(wiring.adminUrl, EVAL_WORKSPACE.id);
@@ -64,78 +81,108 @@ export async function runEval(
     saveEvidence(mapKey, evidenceMap);
   }
   const labelJudgeCalls = wiring.takeModelCalls();
-
-  wiring.clock.set(ASK_DAY);
-  const runs: QuestionRun[] = [];
-  const judgeCalls: ModelCallLog[] = [...labelJudgeCalls];
-  const askCalls: ModelCallLog[] = [];
-  for (const question of options.questions) {
-    const asker = byName.get(question.askedBy);
-    if (asker === undefined) throw new Error(`question ${question.id}: unknown asker`);
-    await clearAgentRuns(wiring.adminUrl, EVAL_WORKSPACE.id);
-    wiring.takeShownItems();
-    wiring.takePlan();
-    wiring.takeAgentRun();
-    const started = performance.now();
-    const answer = await wiring.ask(scopeOf(asker), {
-      question: question.question,
-      ...(question.asOf ? { asOf: new Date(question.asOf) } : {}),
-    });
-    const latencyMs = Math.round(performance.now() - started);
-    const shown = wiring.takeShownItems();
-    const searchPlan = wiring.takePlan();
-    const agentRun = wiring.takeAgentRun();
-    askCalls.push(...wiring.takeModelCalls());
-
-    const reference = question.expected.reference;
-    const judged =
-      options.grade && !answer.abstained && reference !== undefined
-        ? await wiring.judge.gradeAnswer({
-            question: question.question,
-            reference,
-            answer: answer.answer,
-            citations: answer.citations.map((citation, position) => ({
-              index: position,
-              itemId: citation.id,
-              quote: citation.quote,
-            })),
-            shown: shown.map((item) => ({ id: item.id, type: item.type, text: item.text })),
-          })
-        : null;
-    judgeCalls.push(...wiring.takeModelCalls());
-
-    const run: QuestionRun = {
-      question,
-      attended: attendedBy(asker, fixtures.meetings),
-      answer: answer.answer,
-      abstained: answer.abstained,
-      shown: shown.map((item) => ({
-        id: item.id,
-        type: item.type,
-        meetings: index.sourceMeetings.get(item.id) ?? [],
-        firstLine: item.text.split('\n')[0] ?? '',
-      })),
-      citedMeetings: answer.citations.map(
-        (citation) => index.threadMeeting.get(citation.source.threadId) ?? 'unknown',
-      ),
-      latencyMs,
-      evidence: evidenceMap === null ? null : evidenceOf(question, evidenceMap, index),
-      judged,
-      plan: searchPlan,
-      agent: agentRun,
-    };
-    runs.push(run);
-    options.onQuestion?.(run);
-  }
-
-  return {
-    runs,
-    recall: evidenceMap === null ? null : recallOf(fixtures, evidenceMap),
-    evidenceSkipped: evidenceMap === null,
-    ingest,
-    modelCalls: { ingest: ingestCalls, ask: askCalls, judge: judgeCalls },
-  };
+  return { byName, index, evidenceMap, ingest, ingestCalls, labelJudgeCalls };
 }
+
+/** One question, asked on the story day with a clean run log, and graded when asked to. */
+export async function askQuestion(
+  wiring: EvalWiring,
+  fixtures: Fixtures,
+  session: EvalSession,
+  question: EvalQuestion,
+  grade: boolean,
+): Promise<{ run: QuestionRun; askCalls: ModelCallLog[]; judgeCalls: ModelCallLog[] }> {
+  const asker = session.byName.get(question.askedBy);
+  if (asker === undefined) throw new Error(`question ${question.id}: unknown asker`);
+  wiring.clock.set(ASK_DAY);
+  await clearAgentRuns(wiring.adminUrl, EVAL_WORKSPACE.id);
+  wiring.takeShownItems();
+  wiring.takePlan();
+  wiring.takeAgentRun();
+  const started = performance.now();
+  const answer = await wiring.ask(scopeOf(asker), {
+    question: question.question,
+    ...(question.asOf ? { asOf: new Date(question.asOf) } : {}),
+  });
+  const latencyMs = Math.round(performance.now() - started);
+  const shown = wiring.takeShownItems();
+  const searchPlan = wiring.takePlan();
+  const agentRun = wiring.takeAgentRun();
+  const askCalls = wiring.takeModelCalls();
+
+  const reference = question.expected.reference;
+  const judged =
+    grade && !answer.abstained && reference !== undefined
+      ? await wiring.judge.gradeAnswer({
+          question: question.question,
+          reference,
+          answer: answer.answer,
+          citations: answer.citations.map((citation, position) => ({
+            index: position,
+            itemId: citation.id,
+            quote: citation.quote,
+          })),
+          shown: shown.map((item) => ({ id: item.id, type: item.type, text: item.text })),
+        })
+      : null;
+  const judgeCalls = wiring.takeModelCalls();
+  const { index, evidenceMap } = session;
+  const run: QuestionRun = {
+    question,
+    attended: attendedBy(asker, fixtures.meetings),
+    answer: answer.answer,
+    abstained: answer.abstained,
+    shown: shown.map((item) => ({
+      id: item.id,
+      type: item.type,
+      meetings: index.sourceMeetings.get(item.id) ?? [],
+      firstLine: item.text.split('\n')[0] ?? '',
+    })),
+    citedMeetings: answer.citations.map(
+      (citation) => index.threadMeeting.get(citation.source.threadId) ?? 'unknown',
+    ),
+    latencyMs,
+    evidence: evidenceMap === null ? null : evidenceOf(question, evidenceMap, index),
+    judged,
+    plan: searchPlan,
+    agent: agentRun,
+  };
+  return { run, askCalls, judgeCalls };
+}
+
+/** Every question in turn (the leak gate); `pnpm evals` asks them through Promptfoo. */
+export async function runEval(
+  wiring: EvalWiring,
+  fixtures: Fixtures,
+  options: RunOptions,
+): Promise<RunOutput> {
+  const session = await prepareEval(wiring, fixtures, options);
+  const runs: QuestionRun[] = [];
+  const askCalls: ModelCallLog[] = [];
+  const judgeCalls: ModelCallLog[] = [...session.labelJudgeCalls];
+  for (const question of options.questions) {
+    const asked = await askQuestion(wiring, fixtures, session, question, options.grade);
+    runs.push(asked.run);
+    askCalls.push(...asked.askCalls);
+    judgeCalls.push(...asked.judgeCalls);
+    options.onQuestion?.(asked.run);
+  }
+  return outputOf(fixtures, session, runs, { ask: askCalls, judge: judgeCalls });
+}
+
+/** The run's output from its questions, as the report and results file want it. */
+export const outputOf = (
+  fixtures: Fixtures,
+  session: EvalSession,
+  runs: QuestionRun[],
+  calls: { ask: ModelCallLog[]; judge: ModelCallLog[] },
+): RunOutput => ({
+  runs,
+  recall: session.evidenceMap === null ? null : recallOf(fixtures, session.evidenceMap),
+  evidenceSkipped: session.evidenceMap === null,
+  ingest: session.ingest,
+  modelCalls: { ingest: session.ingestCalls, ask: calls.ask, judge: calls.judge },
+});
 
 /** Which stored records express each hand label: judged once per ingest and matching model. */
 async function judgeEvidence(
