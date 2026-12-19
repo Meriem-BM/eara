@@ -9,6 +9,7 @@ import {
   type ResendClient,
 } from '@eara/channels';
 import type {
+  AgentLog,
   AnswerInput,
   AnswerOutput,
   DiscordMessageJob,
@@ -103,6 +104,8 @@ export const channels = {
   botUsername: 'EaraTestBot',
   sent,
   feedback,
+  /** How many times saving which message a reply went out as fails next, as a database might. */
+  failReplyRecords: 0,
   /**
    * Runs the work the app queued (replies, mail, meetings), as the worker would. With
    * untilGivenUp, the clock moves an hour whenever nothing is due, so retries run too.
@@ -359,7 +362,7 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
     handlers: createHandlers({
       write,
       read,
-      agentLog: createAgentLog(appDb),
+      agentLog: failingReplyRecords(createAgentLog(appDb)),
       telemetry: {
         recordRun: () => {},
         recordModelCall: () => {},
@@ -546,6 +549,7 @@ export async function seedWorkspace() {
   discord.sent.length = 0;
   sent.length = 0;
   feedback.length = 0;
+  channels.failReplyRecords = 0;
   created.length = 0;
   await admin
     .insertInto('users')
@@ -582,4 +586,18 @@ export async function seedWorkspace() {
 export async function closeDatabases() {
   await removeWorkspace();
   await databases.close();
+}
+
+/** The run log, with `recordReply` failing as many times as the test asks. */
+function failingReplyRecords(log: AgentLog): AgentLog {
+  return {
+    ...log,
+    recordReply: async (scope, runId, replyRef) => {
+      if (channels.failReplyRecords > 0) {
+        channels.failReplyRecords -= 1;
+        throw new Error('the database went away');
+      }
+      await log.recordReply(scope, runId, replyRef);
+    },
+  };
 }

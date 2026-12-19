@@ -242,6 +242,24 @@ describe('telegram', () => {
         { runId: run?.id, helpful: false },
       ]);
     });
+
+    it('sends a reply once, even when saving which message it went out as fails', async () => {
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
+      await linkSaraDm();
+      const before = channels.sent.length;
+      channels.failReplyRecords = 1;
+
+      await send({ chat: DM, from: SARA_TG, text: '/ask hello?' });
+      await channels.settle({ untilGivenUp: true });
+
+      expect(channels.sent).toHaveLength(before + 1);
+      const runs = await admin
+        .selectFrom('agent_runs')
+        .select('reply_ref')
+        .where('workspace_id', '=', W)
+        .execute();
+      expect(runs).toEqual([{ reply_ref: `telegram:1001:${channels.sent.length}` }]);
+    });
   });
 
   describe('the onboarding interview', () => {

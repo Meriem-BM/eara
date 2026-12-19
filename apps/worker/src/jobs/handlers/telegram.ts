@@ -1,7 +1,8 @@
 import { type Answering, answerQuestion, type Question, replyToMessage } from '@eara/agent';
 import { formatAnswer, replyRef, type TelegramClient } from '@eara/channels';
+import type { AgentLog } from '@eara/core';
 import type { JobHandler } from '../../common/types/jobs.ts';
-import type { ReplySent } from '../reply-log.ts';
+import { trackDelivery } from '../delivery.ts';
 
 const SORRY = "I couldn't answer that just now. Please ask me again.";
 
@@ -9,10 +10,13 @@ const SORRY = "I couldn't answer that just now. Please ask me again.";
 export function telegramReplyHandler(
   telegram: TelegramClient,
   answering: Answering,
-  sent: ReplySent,
+  log: AgentLog,
 ): JobHandler<'telegram_reply'> {
   return {
-    run: async ({ payload: reply }) => {
+    run: async (job, progress) => {
+      const reply = job.payload;
+      const delivery = trackDelivery(log, job, progress);
+      if (await delivery.resume()) return;
       if ('text' in reply) {
         await telegram.sendMessage(reply.chatId, reply.text);
         return;
@@ -33,7 +37,7 @@ export function telegramReplyHandler(
       if (answer === null) return;
       const messageId = await telegram.sendMessage(reply.chatId, formatAnswer(answer, 'telegram'));
       const ref = messageId === null ? null : replyRef.telegram(reply.chatId, messageId);
-      await sent(question.scope, answer, ref);
+      await delivery.sent(question.scope, answer, ref);
     },
     giveUp: async ({ payload: reply }) => {
       if ('ask' in reply) await telegram.sendMessage(reply.chatId, SORRY);
