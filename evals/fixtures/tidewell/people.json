@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Nora",
+    "displayName": "Nora Quist",
+    "email": "nora@tidewell.test",
+    "role": "owner"
+  },
+  {
+    "name": "Kofi",
+    "displayName": "Kofi Mensah",
+    "email": "kofi@tidewell.test",
+    "role": "member"
+  },
+  {
+    "name": "Ines",
+    "displayName": "Ines Moreau",
+    "email": "ines@tidewell.test",
+    "role": "member"
+  },
+  {
+    "name": "Tomás",
+    "displayName": "Tomás Ruiz",
+    "email": "tomas@tidewell.test",
+    "role": "member"
+  },
+  {
+    "name": "Hana",
+    "displayName": "Hana Sato",
+    "email": "hana@tidewell.test",
+    "role": "member"
+  },
+  {
+    "name": "Pieter",
+    "displayName": "Pieter de Vries",
+    "email": "pieter@hollummill.test",
+    "role": null
+  }
+]

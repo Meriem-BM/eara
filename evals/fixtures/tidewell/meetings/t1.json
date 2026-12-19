@@ -1,0 +1,192 @@
+{
+  "externalId": "t1",
+  "title": "Tidewell weekly",
+  "seriesKey": "tidewell-weekly",
+  "startedAt": "2026-11-09T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Nora Quist",
+      "email": "nora@tidewell.test"
+    },
+    {
+      "name": "Kofi Mensah",
+      "email": "kofi@tidewell.test"
+    },
+    {
+      "name": "Ines Moreau",
+      "email": "ines@tidewell.test"
+    },
+    {
+      "name": "Tomás Ruiz",
+      "email": "tomas@tidewell.test"
+    },
+    {
+      "name": "Hana Sato",
+      "email": "hana@tidewell.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Nora Quist",
+      "startMs": 0,
+      "endMs": 7180,
+      "text": "Morning everyone. Coffee in hand? Good. Let's keep it to half an hour, I have the bank at ten."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 7880,
+      "endMs": 10580,
+      "text": "Morning. I'm here, just about."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 11611,
+      "endMs": 12701,
+      "text": "Hi all."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 14063,
+      "endMs": 19283,
+      "text": "First thing, the spring collection. Saltmarsh. Hana, where are we?"
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 20976,
+      "endMs": 32216,
+      "text": "Samples are in from Hollum Mill and they're lovely. The washed sage is the best one. If the fabric lands in early January we can photograph mid January."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 32940,
+      "endMs": 39420,
+      "text": "Then let's lock the date. Saltmarsh launches on February 2. Everyone okay with that?"
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 40475,
+      "endMs": 45205,
+      "text": "February 2 works for me. It's a Monday, good for the email."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 46591,
+      "endMs": 51321,
+      "text": "Fine by me, as long as stock is here by the end of January."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 53038,
+      "endMs": 55248,
+      "text": "Good. February 2 it is."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 55996,
+      "endMs": 63666,
+      "text": "I'll draft the launch email plan, the sequence and the subject lines. I can have that by November 20."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 64745,
+      "endMs": 66535,
+      "text": "Great, thank you."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 67945,
+      "endMs": 72885,
+      "text": "Next, the warehouse. Kofi, we keep saying we'll look at a 3PL."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 74626,
+      "endMs": 88246,
+      "text": "Yeah. Packing in the back room doesn't scale past Christmas. I've talked to Northbay Fulfilment, they do a lot of small homeware brands. I'll get a proper quote from them by November 16."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 89018,
+      "endMs": 92698,
+      "text": "Please do. No decision until we see numbers."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 93801,
+      "endMs": 102731,
+      "text": "Can I add something on that? Whatever we pick, returns have to go through them too. Right now returns are half my week."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 104165,
+      "endMs": 110225,
+      "text": "Noted. Our returns window is 30 days, and I don't want to change that lightly."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 111990,
+      "endMs": 119660,
+      "text": "Thirty days, yes. People are asking about Christmas gifts though. Whether they can return in January."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 120456,
+      "endMs": 125466,
+      "text": "A lot of shops offer free returns over the holidays. Should we?"
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 126593,
+      "endMs": 132513,
+      "text": "I don't know yet. Let's leave free holiday returns open and come back to it."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 133971,
+      "endMs": 137301,
+      "text": "Okay. I'll collect how many people ask."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 139090,
+      "endMs": 142070,
+      "text": "Stock. Hana, the Dune duvet cover?"
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 142890,
+      "endMs": 150840,
+      "text": "We're down to about sixty in the queen size. It's our best seller. I'd reorder four hundred across sizes."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 151991,
+      "endMs": 156791,
+      "text": "Four hundred fits on the shelves if we clear the old throws."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 158273,
+      "endMs": 162373,
+      "text": "Then reorder four hundred Dune covers from Hollum."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 164186,
+      "endMs": 167306,
+      "text": "I'll place it with Pieter this week."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 168150,
+      "endMs": 173160,
+      "text": "Small thing, the photographer can only do Thursdays in January."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 174335,
+      "endMs": 179975,
+      "text": "That's fine, book a Thursday. Anything else? No? Then see you next week."
+    }
+  ]
+}

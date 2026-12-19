@@ -1,0 +1,70 @@
+{
+  "issues": [
+    {
+      "number": 31,
+      "title": "Returns page: 30-day window",
+      "state": "open"
+    },
+    {
+      "number": 32,
+      "title": "Saltmarsh launch banner for February 2",
+      "state": "open"
+    },
+    {
+      "number": 33,
+      "title": "Shipping labels for Northbay Fulfilment",
+      "state": "open"
+    },
+    {
+      "number": 34,
+      "title": "Restock alert for the Dune duvet cover",
+      "state": "open"
+    },
+    {
+      "number": 35,
+      "title": "Gift wrap option at checkout",
+      "state": "open"
+    },
+    {
+      "number": 30,
+      "title": "Black Friday banner",
+      "state": "closed"
+    }
+  ],
+  "calendar": {
+    "2026-12-08": [
+      {
+        "start": "2026-12-08T10:00:00Z",
+        "end": "2026-12-08T10:30:00Z",
+        "title": "Bank call",
+        "attendees": []
+      },
+      {
+        "start": "2026-12-08T15:00:00Z",
+        "end": "2026-12-08T15:45:00Z",
+        "title": "Photo shoot planning",
+        "attendees": ["Ines Moreau"]
+      }
+    ],
+    "2026-12-14": [
+      {
+        "start": "2026-12-14T09:00:00Z",
+        "end": "2026-12-14T09:30:00Z",
+        "title": "Tidewell weekly",
+        "attendees": ["Kofi Mensah", "Ines Moreau", "Tomás Ruiz", "Hana Sato"]
+      },
+      {
+        "start": "2026-12-14T11:00:00Z",
+        "end": "2026-12-14T12:00:00Z",
+        "title": "Northbay onboarding",
+        "attendees": ["Kofi Mensah", "Northbay Fulfilment"]
+      },
+      {
+        "start": "2026-12-14T14:00:00Z",
+        "end": "2026-12-14T14:30:00Z",
+        "title": "Support agent interviews",
+        "attendees": ["Tomás Ruiz"]
+      }
+    ]
+  }
+}

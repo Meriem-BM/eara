@@ -101,7 +101,7 @@ each run, so update the webhooks below when it does.
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times |
+| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell` (also on `evals:promptfoo` and `evals:leak`) asks the second company |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
 | `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
@@ -181,7 +181,8 @@ eara/
 │   ├── seed/                Fernway workspace, people, identities
 │   └── common/              env, withOwner (the owner connection)
 ├── evals/                   Everything about evals, apart from their tests
-│   ├── fixtures/fernway/    people.json, meetings/*.json, questions.json, labels/*.json, cases/*.json
+│   ├── fixtures/<company>/  One folder per company the evals ask in (fernway, tidewell): company.json,
+│   │                        people.json, meetings/, labels/, questions.json, cases/, pretend.json
 │   ├── prompts/             The judge's prompts
 │   ├── src/                 commands/ (one per `pnpm evals…`), runner/, judge/, scoring/, review/, fixtures/,
 │   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/,

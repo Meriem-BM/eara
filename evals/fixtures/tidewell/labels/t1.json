@@ -1,0 +1,32 @@
+[
+  {
+    "id": "t1-1",
+    "kind": "decision",
+    "description": "The Saltmarsh spring collection launches on February 2."
+  },
+  {
+    "id": "t1-2",
+    "kind": "commitment",
+    "description": "Kofi will get a quote from Northbay Fulfilment by November 16."
+  },
+  {
+    "id": "t1-3",
+    "kind": "decision",
+    "description": "Reorder 400 Dune duvet covers from Hollum Mill."
+  },
+  {
+    "id": "t1-4",
+    "kind": "commitment",
+    "description": "Ines will draft the launch email plan by November 20."
+  },
+  {
+    "id": "t1-5",
+    "kind": "claim",
+    "description": "The returns window is 30 days."
+  },
+  {
+    "id": "t1-6",
+    "kind": "question",
+    "description": "Whether to offer free returns over the holidays is open."
+  }
+]
