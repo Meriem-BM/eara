@@ -36,10 +36,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       finished_at   timestamptz,
       -- Everyone who read the answer, the asker included; null when only the asker did. An
       -- answer given in private is never context for a reply others read.
-      listener_ids  uuid[]
+      listener_ids  uuid[],
+      -- The message the reply went out as (slack:<team>:<channel>:<ts>, telegram:<chat>:<id>,
+      -- discord:<channel>:<id>), so a reaction to it finds the run; null until it is sent.
+      reply_ref     text
     );
     -- Follow-ups read a person's latest turns, on any channel.
     CREATE INDEX ON agent_runs (workspace_id, person_id, created_at DESC);
+    -- A reaction finds the reply it was on.
+    CREATE UNIQUE INDEX ON agent_runs (workspace_id, reply_ref) WHERE reply_ref IS NOT NULL;
 
     CREATE TABLE agent_steps (
       run_id        uuid NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,

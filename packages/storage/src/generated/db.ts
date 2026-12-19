@@ -85,6 +85,7 @@ export interface AgentRuns {
   output_tokens: Generated<number>;
   person_id: string;
   question: string;
+  reply_ref: string | null;
   status: string;
   steps: Generated<number>;
   surface: string;
