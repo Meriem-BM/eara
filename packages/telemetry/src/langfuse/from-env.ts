@@ -1,4 +1,4 @@
-import { connectLangfuse, type LangfuseConnection, type TraceContent } from './langfuse.ts';
+import { connectLangfuse, type LangfuseConnection, type TraceContent } from './connection.ts';
 
 /** Langfuse's settings as an app reads them: all three keys, or none. */
 export interface LangfuseEnv {

@@ -1,10 +1,10 @@
 // @eara/telemetry: where agent runs and model calls are watched from (Langfuse).
 
-export { connectLangfuseFromEnv, type LangfuseEnv } from './from-env.ts';
 export {
   connectLangfuse,
   type LangfuseConnection,
   type LangfuseSettings,
-  type Score,
   type TraceContent,
-} from './langfuse.ts';
+} from './langfuse/connection.ts';
+export { connectLangfuseFromEnv, type LangfuseEnv } from './langfuse/from-env.ts';
+export type { Score } from './langfuse/scores.ts';
