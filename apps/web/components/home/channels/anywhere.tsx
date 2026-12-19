@@ -1,20 +1,14 @@
 import type { ReactNode } from 'react';
+import type { ChatConnections } from '@web/common/utils/chat-connections.ts';
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 
 interface AnywhereProps {
   assistantName: string;
-  /** Which of the chat apps this person can already ask it from. */
-  connected: { slack: boolean; discord: boolean; telegram: boolean };
+  connections: ChatConnections;
 }
 
-const APPS = [
-  { id: 'slack', label: 'Slack' },
-  { id: 'discord', label: 'Discord' },
-  { id: 'telegram', label: 'Telegram' },
-] as const;
-
 /** The top of the Channels page: the assistant is reachable from the chat apps people use. */
-export function Anywhere({ assistantName, connected }: AnywhereProps) {
+export function Anywhere({ assistantName, connections }: AnywhereProps) {
   return (
     <section className="mt-6 flex flex-col overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--color-line)] sm:flex-row">
       <ChatPreview assistantName={assistantName} />
@@ -25,11 +19,11 @@ export function Anywhere({ assistantName, connected }: AnywhereProps) {
           already talks.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {APPS.map(({ id, label }) => (
+          {connections.map(({ id, label, connected }) => (
             <a key={id} href={`#${id}`} className="btn btn-white h-8.5 gap-2 px-3.5 text-[13.5px]">
               <ServiceLogo name={id} size={15} />
               {label}
-              {connected[id] && (
+              {connected && (
                 <>
                   <span className="size-1.75 rounded-full bg-mint-ink" aria-hidden />
                   <span className="sr-only">connected</span>

@@ -10,8 +10,7 @@ import { Group } from '@web/components/ui/row.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import {
   getChannelSetup,
-  getMyChannels,
-  getSlack,
+  getChatConnections,
   newDiscordLink,
   newTelegramLink,
 } from '@web/data/channels.ts';
@@ -19,39 +18,31 @@ import { requireMembership } from '@web/data/membership.ts';
 
 export default async function ChannelsPage() {
   const { workspaceId } = await requireMembership();
-  const [assistant, mine, setup, slack] = await Promise.all([
+  const [assistant, { member, slack, connections }, setup] = await Promise.all([
     getAssistant(workspaceId),
-    getMyChannels(workspaceId),
+    getChatConnections(workspaceId),
     getChannelSetup(workspaceId),
-    getSlack(workspaceId),
   ]);
   const { name, emailAddress, canEdit: isOwner } = assistant;
   // Only when they're needed: each is a 15-minute code.
   const [telegramLink, discordLink] = await Promise.all([
-    mine.telegram ? null : newTelegramLink(workspaceId),
-    mine.discord ? null : newDiscordLink(workspaceId),
+    member.telegram ? null : newTelegramLink(workspaceId),
+    member.discord ? null : newDiscordLink(workspaceId),
   ]);
 
   return (
     <Page title="Channels" lead={`Where you talk to ${name}, and where it learns from.`}>
-      <Anywhere
-        assistantName={name}
-        connected={{
-          slack: slack?.teamName != null,
-          discord: mine.discord,
-          telegram: mine.telegram,
-        }}
-      />
+      <Anywhere assistantName={name} connections={connections} />
       <Group title={`Talk to ${name}`}>
         <Slack assistantName={name} slack={slack} isOwner={isOwner} missing={setup.slack.missing} />
         <Discord
           assistantName={name}
-          connected={mine.discord}
+          connected={member.discord}
           link={discordLink}
           missing={setup.discord.missing}
         />
         <Telegram
-          connected={mine.telegram}
+          connected={member.telegram}
           url={telegramLink?.url ?? null}
           missing={setup.telegram.missing}
           isOwner={isOwner}
