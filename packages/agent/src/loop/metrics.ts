@@ -1,19 +1,12 @@
 import type { AgentPlan, RunFinish, RunMetrics, TracedStep, TracedToolStep } from '@eara/core';
 import { PlanInput, planTool } from '../tools/plan.ts';
+import { REFUSAL_CODES } from './policy.ts';
 
 // How a run went, from its steps alone: what it planned against what it did, and how
 // its lookups went. Nothing here reads words, so these are kept for every run.
 
-/** Codes the loop itself gives a call it won't run. */
-const REFUSED = new Set([
-  'unknown_tool',
-  'invalid_input',
-  'not_offered',
-  'too_many_calls',
-  'needs_plan',
-]);
-
-const refused = (step: TracedToolStep) => step.errorCode !== null && REFUSED.has(step.errorCode);
+const refused = (step: TracedToolStep) =>
+  step.errorCode !== null && REFUSAL_CODES.has(step.errorCode);
 
 /**
  * A lookup that ran (whatever it found), as opposed to a plan or a call the loop refused.

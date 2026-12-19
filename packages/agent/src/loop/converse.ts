@@ -1,9 +1,8 @@
 import type { AgentRequest, ChatMessage, ChatModel, Clock, ToolCall, ToolResult } from '@eara/core';
-import { z } from 'zod';
 import { LIMITS } from '../limits.ts';
 import { answerTool } from '../tools/answer.ts';
 import { introduceTool } from '../tools/introduce.ts';
-import type { Tool, ToolContext, ToolOutcome } from '../tools/kit.ts';
+import type { ActionTool, ReadTool, Tool, ToolContext, ToolOutcome } from '../tools/kit.ts';
 import { noReplyTool } from '../tools/no-reply.ts';
 import { planTool } from '../tools/plan.ts';
 import { TOOLS, toolsetFor } from '../tools/registry.ts';
@@ -11,6 +10,7 @@ import { ReplyInput, replyTool } from '../tools/reply.ts';
 import { AnswerInput } from './check.ts';
 import type { Ledger } from './ledger.ts';
 import { isLookup } from './metrics.ts';
+import { offeredFinishes, type Refusal, verdictOn } from './policy.ts';
 import { recordModelStep, recordToolStep, type Trace } from './trace.ts';
 import { errorText, toolOutputText } from './transcript.ts';
 
@@ -51,21 +51,15 @@ export async function converse(
   );
   const byName = new Map(toolset.map((tool) => [tool.name, tool]));
   const finishing = toolset.filter((tool) => tool.effect === 'terminal').map((tool) => tool.name);
-  // By the last step it was looking something up: an introduction would be no answer.
-  const ending = finishing.filter((name) => name !== introduceTool.name);
 
   for (let step = 1; step <= limits.maxSteps; step += 1) {
     const elapsed = deps.clock.now().getTime() - run.started.getTime();
-    // The last step may only finish, so a run never just stops.
     const last = step === limits.maxSteps || elapsed >= limits.timeMs;
-    // Once memory was read, an uncited reply could repeat it: only `answer` may finish.
-    const readMemory = run.ledger.all().length > 0;
-    // An answer, an abstention too, comes after a look: "nothing found" must mean it looked.
-    const looked = run.trace.steps.some(isLookup);
-    const offered = (last ? ending : finishing).filter(
-      (name) =>
-        !(readMemory && name === replyTool.name) && !(!looked && !last && name === answerTool.name),
-    );
+    const offered = offeredFinishes(finishing, {
+      last,
+      readMemory: run.ledger.all().length > 0,
+      looked: run.trace.steps.some(isLookup),
+    });
     const calledAt = deps.clock.now();
     const output = await deps.model.step({
       messages: run.messages,
@@ -80,18 +74,21 @@ export async function converse(
     if (finish !== null) return finish;
     if (last) return { kind: 'out_of_steps' };
 
+    const planned = run.trace.steps.some(
+      (traced) =>
+        traced.kind === 'tool' && traced.tool === planTool.name && traced.errorCode === null,
+    );
     const results = await Promise.all(
-      output.toolCalls.map((call, position) =>
-        position >= limits.maxCallsPerStep
-          ? refused(
-              run.trace,
-              deps.clock.now(),
-              call,
-              'too_many_calls',
-              `At most ${limits.maxCallsPerStep} calls a step.`,
-            )
-          : runCall(deps.clock, run, byName.get(call.name), call),
-      ),
+      output.toolCalls.map((call, position) => {
+        const verdict = verdictOn(byName.get(call.name), call, {
+          position,
+          maxCallsPerStep: limits.maxCallsPerStep,
+          planned,
+        });
+        return 'refuse' in verdict
+          ? refused(run.trace, deps.clock.now(), call, verdict.refuse)
+          : runCall(deps.clock, run, verdict.run, call);
+      }),
     );
     run.messages.push({ role: 'tool', results });
   }
@@ -118,49 +115,14 @@ function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): 
   return null;
 }
 
+/** Runs a call the policy allowed, and keeps what it found. */
 async function runCall(
   clock: Clock,
   run: RunState,
-  tool: Tool | undefined,
+  tool: ReadTool | ActionTool,
   call: ToolCall,
 ): Promise<ToolResult> {
   const calledAt = clock.now();
-  if (tool === undefined) {
-    return refused(
-      run.trace,
-      calledAt,
-      call,
-      'unknown_tool',
-      `There is no tool named "${call.name}".`,
-    );
-  }
-  if (tool.effect === 'terminal') {
-    // A well-formed one gets here only when it wasn't offered at this step.
-    const issues = tool.input.safeParse(call.input).error;
-    if (issues === undefined) {
-      const why =
-        tool.name === replyTool.name
-          ? 'You looked up the team memory in this conversation: finish with `answer`, citing what you found, or abstain.'
-          : tool.name === answerTool.name
-            ? 'Look it up first: search memory (or use a more specific tool) before you answer or abstain.'
-            : 'Not offered at this step.';
-      return refused(run.trace, calledAt, call, 'not_offered', why);
-    }
-    return refused(run.trace, calledAt, call, 'invalid_input', z.prettifyError(issues));
-  }
-  // Nothing changes outside Eara before the run has said what it will do.
-  const planned = run.trace.steps.some(
-    (step) => step.kind === 'tool' && step.tool === planTool.name && step.errorCode === null,
-  );
-  if (tool.effect === 'action' && !planned) {
-    return refused(
-      run.trace,
-      calledAt,
-      call,
-      'needs_plan',
-      'Plan first: call `plan` with the steps you will take, then take them.',
-    );
-  }
   const outcome: ToolOutcome = await tool.call(run.ctx, call.input);
   const latencyMs = clock.now().getTime() - calledAt.getTime();
   if (!outcome.ok) {
@@ -193,13 +155,7 @@ async function runCall(
   return { callId: call.id, name: call.name, output, isError: false };
 }
 
-function refused(
-  trace: Trace,
-  at: Date,
-  call: ToolCall,
-  code: string,
-  message: string,
-): ToolResult {
+function refused(trace: Trace, at: Date, call: ToolCall, { code, message }: Refusal): ToolResult {
   const output = errorText({ code, message });
   recordToolStep(trace, call, {
     output,
