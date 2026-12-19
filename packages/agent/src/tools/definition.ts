@@ -3,38 +3,11 @@ import {
   type CalendarReader,
   isEaraError,
   type Person,
-  type Receipt,
   type Scope,
 } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import { z } from 'zod';
-
-// What every tool is made of. A tool is one file: a name, what it's for, the input it
-// takes, where it may be used, and what it does. The loop knows nothing about any
-// tool in particular, so adding one never touches the loop.
-
-/**
- * Something on the asker's own calendar, as the model read it. It may be cited like a
- * receipt, but it isn't memory: it is never saved, and never shown as a source.
- */
-export interface CalendarItem {
-  type: 'calendar';
-  id: string;
-  text: string;
-}
-
-/**
- * What a tool outside memory returned or did in this run (an issue, a booking), as the
- * model read it. An answer may rest on it, but it isn't memory: never shown as a source.
- */
-export interface LiveItem {
-  type: 'live';
-  id: string;
-  text: string;
-}
-
-/** What an answer may rest on. */
-export type CitableItem = Receipt | CalendarItem | LiveItem;
+import type { CitableItem } from './citable.ts';
 
 /** What a tool may use: the asker's own scope and memory as they see it, nothing more. */
 export interface ToolContext {
@@ -48,18 +21,6 @@ export interface ToolContext {
   resolve(ref: string): CitableItem | undefined;
   /** The asker's own calendar; null when calendars aren't set up. */
   calendar: CalendarReader | null;
-}
-
-/** The input of a tool that can look at a past day. */
-export const PastDay = z.iso
-  .date()
-  .optional()
-  .describe('How things stood on this past day (YYYY-MM-DD).');
-
-/** When to look: the past day the model named (its end), else the one the question is about. */
-export function pointInTime(ctx: ToolContext, day: string | undefined): { asOf?: Date } {
-  if (day !== undefined) return { asOf: new Date(`${day}T23:59:59Z`) };
-  return ctx.asOf === undefined ? {} : { asOf: ctx.asOf };
 }
 
 /**
@@ -76,12 +37,12 @@ export type ToolOutcome =
   | { ok: true; output: ToolOutput }
   | { ok: false; error: { code: string; message: string } };
 
-interface ToolBase {
+interface ToolBase<Input extends z.ZodObject = z.ZodObject> {
   readonly name: string;
   /** What the model reads to decide when to use it. */
   readonly description: string;
   /** An object schema; every field described for the model. */
-  readonly input: z.ZodObject;
+  readonly input: Input;
   readonly surfaces: readonly AgentSurface[];
   /** Only when the conversation is the asker's alone (no one else listening). */
   readonly privateOnly?: true;
@@ -110,24 +71,19 @@ export interface TerminalTool extends ToolBase {
 
 export type Tool = ReadTool | ActionTool | TerminalTool;
 
-interface RunnableDefinition<I extends z.ZodObject> {
-  name: string;
-  description: string;
-  input: I;
-  surfaces: readonly AgentSurface[];
-  privateOnly?: true;
-  run(ctx: ToolContext, input: z.infer<I>): Promise<ToolOutput>;
+interface RunnableDefinition<Input extends z.ZodObject> extends ToolBase<Input> {
+  run(ctx: ToolContext, input: z.infer<Input>): Promise<ToolOutput>;
 }
 
-export const defineReadTool = <I extends z.ZodObject>(
-  definition: RunnableDefinition<I>,
+export const defineReadTool = <Input extends z.ZodObject>(
+  definition: RunnableDefinition<Input>,
 ): ReadTool => ({ ...runnable(definition), effect: 'read' });
 
-export const defineActionTool = <I extends z.ZodObject>(
-  definition: RunnableDefinition<I>,
+export const defineActionTool = <Input extends z.ZodObject>(
+  definition: RunnableDefinition<Input>,
 ): ActionTool => ({ ...runnable(definition), effect: 'action' });
 
-function runnable<I extends z.ZodObject>(definition: RunnableDefinition<I>) {
+function runnable<Input extends z.ZodObject>(definition: RunnableDefinition<Input>) {
   const { run, ...spec } = definition;
   return {
     ...spec,

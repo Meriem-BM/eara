@@ -1,7 +1,12 @@
 import { EaraError, type Receipt, type RecordView } from '@eara/core';
-import type { ToolContext } from './kit.ts';
+import { z } from 'zod';
+import type { ToolContext } from '../definition.ts';
 
-// How records are shown to the model, the same way by every tool.
+// Records as the model reads them: a receipt it may cite, found again by its ref.
+
+export const RecordRefInput = z.object({
+  ref: z.string().min(1).describe('The ref of a record found in this conversation.'),
+});
 
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -26,7 +31,7 @@ export function recordReceipt(record: RecordView): Receipt {
 }
 
 /** The record a ref the model used stands for; only refs this run returned count. */
-export function recordRef(ctx: ToolContext, ref: string): Receipt {
+export function resolveRecordRef(ctx: ToolContext, ref: string): Receipt {
   const receipt = ctx.resolve(ref);
   if (receipt === undefined) {
     throw new EaraError('not_found', `No item ${ref} was returned in this conversation.`);
@@ -42,3 +47,7 @@ export function recordRef(ctx: ToolContext, ref: string): Receipt {
   }
   return receipt;
 }
+
+/** When in the conversation it was said: its start plus how far in. */
+export const saidAt = (occurredAt: Date, startMs: number | null): string =>
+  new Date(occurredAt.getTime() + (startMs ?? 0)).toISOString();

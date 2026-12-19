@@ -1,13 +1,11 @@
 import { RecordKind } from '@eara/core';
 import { z } from 'zod';
-import { defineReadTool } from './kit.ts';
+import { defineReadTool } from '../definition.ts';
+import { dayEnd, dayStart, PastDay } from '../utils/days.ts';
 
 const day = z.iso.date();
-/** A day as the plan's time bounds: its first or its last second, in UTC. */
-const dayStart = (date: string) => `${date}T00:00:00Z`;
-const dayEnd = (date: string) => `${date}T23:59:59Z`;
 
-export const searchMemory = defineReadTool({
+export const searchMemoryTool = defineReadTool({
   name: 'search_memory',
   description:
     'Search what the team said, decided, promised and asked, in meetings, emails and chats the asker can see. Returns records and, when few match or wording is asked for, transcript excerpts.',
@@ -20,7 +18,7 @@ export const searchMemory = defineReadTool({
     kinds: z.array(RecordKind).optional().describe('Only these kinds of record.'),
     from: day.optional().describe('Only things from this day on (YYYY-MM-DD).'),
     to: day.optional().describe('Only things up to this day (YYYY-MM-DD).'),
-    asOf: day.optional().describe('How things stood on this past day (YYYY-MM-DD).'),
+    asOf: PastDay,
     wantsHistory: z
       .boolean()
       .optional()
@@ -39,7 +37,6 @@ export const searchMemory = defineReadTool({
       conversations: [],
       kinds: input.kinds ?? [],
       timeRef: {
-        // "As things stood on the 20th" includes what was said that day.
         ...(input.asOf === undefined ? {} : { asOf: dayEnd(input.asOf) }),
         ...(input.from === undefined ? {} : { from: dayStart(input.from) }),
         ...(input.to === undefined ? {} : { to: dayEnd(input.to) }),

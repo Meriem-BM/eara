@@ -1,33 +1,11 @@
 import { CommitmentState } from '@eara/core';
 import { z } from 'zod';
-import { defineReadTool, PastDay, pointInTime } from './kit.ts';
-import { recordReceipt } from './records.ts';
+import { defineReadTool } from '../definition.ts';
+import { dueAndState } from '../utils/commitments.ts';
+import { PastDay, pointInTime } from '../utils/days.ts';
+import { recordReceipt } from '../utils/records.ts';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Overdue is worked out, not stored: still open, and due before today. "Today" is the
- * UTC day the model was given, or the past day asked about, so the two never disagree.
- */
-function dueAndState(
-  now: Date,
-  { dueBy, state }: { dueBy?: string | undefined; state?: CommitmentState | undefined },
-): { dueBy?: Date; commitmentState?: CommitmentState } {
-  const asked = dueBy === undefined ? undefined : new Date(`${dueBy}T00:00:00Z`);
-  if (state !== 'overdue') {
-    return {
-      ...(asked === undefined ? {} : { dueBy: asked }),
-      ...(state === undefined ? {} : { commitmentState: state }),
-    };
-  }
-  const yesterday = new Date(now.getTime() - DAY_MS);
-  return {
-    dueBy: asked === undefined || asked > yesterday ? yesterday : asked,
-    commitmentState: 'open',
-  };
-}
-
-export const listCommitments = defineReadTool({
+export const listCommitmentsTool = defineReadTool({
   name: 'list_commitments',
   description:
     'Promises people made, the newest first: by who owes them, project, due date or state. For "what did X promise", "what is overdue", "what is due this week".',

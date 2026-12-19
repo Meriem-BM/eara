@@ -1,6 +1,4 @@
-import { createAgent } from '@agent/index.ts';
-import { defineActionTool, defineReadTool } from '@agent/tools/kit.ts';
-import { TOOLS } from '@agent/tools/registry.ts';
+import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
 import {
   type AgentRequest,
   type AgentRunTrace,

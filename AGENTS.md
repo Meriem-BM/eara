@@ -167,7 +167,7 @@ eara/
 │   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
 │   ├── agent/               The agent's own loop: loop/ (run, converse, citation check, trace, metrics),
-│   │                        tools/ (one file per tool the model may call), answering (agent or pipeline)
+│   │                        tools/ (memory/, calendar/, run/: a file per subject; their helpers in utils/), answering (agent or pipeline)
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
 │   ├── channels/            Channel adapters: a source in, core types out; memory is passed in as functions. email/
@@ -233,6 +233,7 @@ apps/*  ──►  agent  ──►  memory  ──►  core  ◄──  storage
 - A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
 - Callers use memory only through `MemoryWriter` and `MemoryReader` (`createMemoryWriter(deps)` / `createMemoryReader(deps)`), built once in a composition root (`apps/api/src/main.ts`, `evals/src/wiring.ts`). Routes, evals and agent tools depend on those interfaces, never on the adapters behind them. The reader never holds the system store.
 - Adding to it:
+  - **an agent tool**: in the file of its subject under `packages/agent/src/tools/<area>/` (`memory/commitments.ts`), with its input schema, or a new file for a new subject. Register it in `tools/registry.ts` and test which surfaces may use it.
   - **a job**: its data in `JOBS` (`packages/core/src/contracts/jobs.ts`), a handler in `apps/worker/src/jobs/handlers/`, and a line in `jobs/handlers.ts`;
   - **an outside service**: its settings in `packages/config/src/services.ts`, named in the `config/env.ts` of each app that uses it, and a file in that app's `integrations/`;
   - **a route**: a file in `apps/api/src/routes/<area>/` and a line in `mount.ts`.

@@ -1,12 +1,15 @@
 import type { AgentRequest, ChatMessage, ChatModel, Clock, ToolCall } from '@eara/core';
 import { LIMITS } from '../limits.ts';
-import { answerTool } from '../tools/answer.ts';
-import { introduceTool } from '../tools/introduce.ts';
-import type { Tool, ToolContext } from '../tools/kit.ts';
-import { noReplyTool } from '../tools/no-reply.ts';
+import type { Tool, ToolContext } from '../tools/definition.ts';
 import { TOOLS, toolsetFor } from '../tools/registry.ts';
-import { ReplyInput, replyTool } from '../tools/reply.ts';
-import { AnswerInput } from './check.ts';
+import {
+  AnswerInput,
+  answerTool,
+  introduceTool,
+  noReplyTool,
+  ReplyInput,
+  replyTool,
+} from '../tools/run/finish.ts';
 import { executeCalls } from './execute.ts';
 import type { Ledger } from './ledger.ts';
 import { isLookup, offeredFinishes } from './policy.ts';

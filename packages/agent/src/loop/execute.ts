@@ -1,6 +1,6 @@
 import type { Clock, ToolCall, ToolResult } from '@eara/core';
-import type { Tool, ToolContext, ToolOutcome } from '../tools/kit.ts';
-import { planTool } from '../tools/plan.ts';
+import type { Tool, ToolContext, ToolOutcome } from '../tools/definition.ts';
+import { planTool } from '../tools/run/plan.ts';
 import type { Ledger } from './ledger.ts';
 import { type CallVerdict, verdictOn } from './policy.ts';
 import { recordToolStep, type Trace } from './trace.ts';

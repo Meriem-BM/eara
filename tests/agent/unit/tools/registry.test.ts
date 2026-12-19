@@ -1,5 +1,4 @@
-import { defineActionTool } from '@agent/tools/kit.ts';
-import { TOOLS, toolsetFor } from '@agent/tools/registry.ts';
+import { defineActionTool, TOOLS, toolsetFor } from '@eara/agent';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 

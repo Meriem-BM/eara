@@ -1,26 +1,25 @@
 import type { AgentSurface } from '@eara/core';
-import { answerTool } from './answer.ts';
-import { getProjectState } from './get-project-state.ts';
-import { getRecordHistory } from './get-record-history.ts';
-import { getSource } from './get-source.ts';
-import { introduceTool } from './introduce.ts';
-import type { Tool } from './kit.ts';
-import { listCommitments } from './list-commitments.ts';
-import { listMeetings } from './list-meetings.ts';
-import { noReplyTool } from './no-reply.ts';
-import { planTool } from './plan.ts';
-import { replyTool } from './reply.ts';
-import { searchMemory } from './search-memory.ts';
+import { listMeetingsTool } from './calendar/meetings.ts';
+import type { Tool } from './definition.ts';
+import { listCommitmentsTool } from './memory/commitments.ts';
+import { getProjectStateTool } from './memory/projects.ts';
+import { getRecordHistoryTool, getSourceTool } from './memory/records.ts';
+import { searchMemoryTool } from './memory/search.ts';
+import { answerTool, introduceTool, noReplyTool, replyTool } from './run/finish.ts';
+import { planTool } from './run/plan.ts';
 
-/** Every tool Eara has. Adding one: write its file, then add it here. */
+/** Every tool Eara has. Adding one: put it in the file of its subject, then add it here. */
 export const TOOLS: readonly Tool[] = [
   planTool,
-  searchMemory,
-  listCommitments,
-  getRecordHistory,
-  getProjectState,
-  getSource,
-  listMeetings,
+
+  searchMemoryTool,
+  listCommitmentsTool,
+  getRecordHistoryTool,
+  getProjectStateTool,
+  getSourceTool,
+
+  listMeetingsTool,
+
   answerTool,
   replyTool,
   introduceTool,

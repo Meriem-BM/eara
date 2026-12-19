@@ -1,4 +1,4 @@
-import type { CitableItem } from '../tools/kit.ts';
+import type { CitableItem } from '../tools/citable.ts';
 
 /**
  * Everything the run's tools returned that an answer may cite. The model sees short

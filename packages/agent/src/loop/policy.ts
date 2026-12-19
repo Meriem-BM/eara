@@ -1,10 +1,8 @@
 import type { ToolCall, TracedStep, TracedToolStep } from '@eara/core';
 import { z } from 'zod';
-import { answerTool } from '../tools/answer.ts';
-import { introduceTool } from '../tools/introduce.ts';
-import type { ActionTool, ReadTool, Tool } from '../tools/kit.ts';
-import { planTool } from '../tools/plan.ts';
-import { replyTool } from '../tools/reply.ts';
+import type { ActionTool, ReadTool, Tool } from '../tools/definition.ts';
+import { answerTool, introduceTool, replyTool } from '../tools/run/finish.ts';
+import { planTool } from '../tools/run/plan.ts';
 
 // What the loop allows at each step: which tools may end the run, and which calls it
 // refuses to run. Pure decisions; converse.ts and execute.ts carry them out.

@@ -1,29 +1,9 @@
 import type { Citation, Receipt } from '@eara/core';
-import { z } from 'zod';
+import type { AnswerInput } from '../tools/run/finish.ts';
 import type { Ledger } from './ledger.ts';
 
 export const NOTHING_YET = "I don't have anything on that yet.";
 export const NOT_DECIDED = 'Nobody has decided that yet.';
-
-/** The `answer` tool's input: how the model finishes a run. */
-export const AnswerInput = z.object({
-  citations: z
-    .array(
-      z.object({
-        ref: z
-          .string()
-          .describe('The ref of an item a tool returned in this conversation, e.g. m3.'),
-        quote: z
-          .string()
-          .min(1)
-          .describe("A short excerpt copied character for character from that item's text."),
-      }),
-    )
-    .describe('One per fact in the answer. Empty when abstaining.'),
-  answer: z.string().describe('One to three plain sentences; the direct answer first.'),
-  abstained: z.boolean().describe('True only when nothing found states what was asked.'),
-});
-export type AnswerInput = z.infer<typeof AnswerInput>;
 
 export interface CheckedReply {
   answer: string;

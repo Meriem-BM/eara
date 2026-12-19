@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { defineReadTool, PastDay, pointInTime } from './kit.ts';
-import { recordReceipt } from './records.ts';
+import { defineReadTool } from '../definition.ts';
+import { PastDay, pointInTime } from '../utils/days.ts';
+import { recordReceipt } from '../utils/records.ts';
 
-export const getProjectState = defineReadTool({
+export const getProjectStateTool = defineReadTool({
   name: 'get_project_state',
   description:
     'Where a project stands: its current decisions, statuses and risks, its open commitments, and conflicts nobody has settled. For "where are we on X".',

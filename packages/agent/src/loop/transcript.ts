@@ -7,7 +7,8 @@ import type {
   Person,
   RecentTurn,
 } from '@eara/core';
-import type { CitableItem, ToolOutput } from '../tools/kit.ts';
+import type { CitableItem } from '../tools/citable.ts';
+import type { ToolOutput } from '../tools/definition.ts';
 
 // What the model reads. Everything a person wrote or a tool returned goes in as JSON
 // inside tags, so no text in it can break the framing or pass for an instruction.

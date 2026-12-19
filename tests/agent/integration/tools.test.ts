@@ -1,6 +1,5 @@
 import { createLedger, type Ledger } from '@agent/loop/ledger.ts';
-import type { ReadTool, ToolContext, ToolOutput } from '@agent/tools/kit.ts';
-import { TOOLS } from '@agent/tools/registry.ts';
+import { type ReadTool, TOOLS, type ToolContext, type ToolOutput } from '@eara/agent';
 import { createCalendarReader, type GoogleClient } from '@eara/channels';
 import { EaraError } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';

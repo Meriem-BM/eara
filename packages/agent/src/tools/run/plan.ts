@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineReadTool } from './kit.ts';
+import { defineReadTool } from '../definition.ts';
 
 export const PlanInput = z.object({
   goal: z.string().min(1).max(300).describe('What the person wants, in a few words.'),

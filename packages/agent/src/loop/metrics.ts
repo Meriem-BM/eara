@@ -1,5 +1,5 @@
 import type { AgentPlan, RunFinish, RunMetrics, TracedStep, TracedToolStep } from '@eara/core';
-import { PlanInput, planTool } from '../tools/plan.ts';
+import { PlanInput, planTool } from '../tools/run/plan.ts';
 import { isLookup, refused } from './policy.ts';
 
 // How a run went, from its steps alone: what it planned against what it did, and how

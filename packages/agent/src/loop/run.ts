@@ -11,8 +11,8 @@ import type {
 } from '@eara/core';
 import { DEFAULT_ASSISTANT } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { introduction } from '../tools/introduce.ts';
-import type { ToolContext } from '../tools/kit.ts';
+import type { ToolContext } from '../tools/definition.ts';
+import { introduction } from '../tools/run/finish.ts';
 import { type CheckedReply, checkReply } from './check.ts';
 import { type ConversationDeps, converse, type Finish } from './converse.ts';
 import { createLedger } from './ledger.ts';
