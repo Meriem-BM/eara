@@ -1,7 +1,7 @@
 import { createAgent } from '@eara/agent';
 import { createCalendarReader } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import { createModels, readLlmEnv } from '@eara/llm';
+import { createModels, logModelCalls, readLlmEnv } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createAgentLog,
@@ -17,6 +17,7 @@ import {
   createPgScopedStore,
 } from '@eara/storage';
 import { createPgInboundQueue, createPgJobStore, createPgSystemStore } from '@eara/storage/system';
+import { connectLangfuseFromEnv } from '@eara/telemetry';
 import type { JobRunnerDeps } from './common/types/jobs.ts';
 import type { ScheduleDeps } from './common/types/schedule.ts';
 import { readWorkerEnv } from './config/env.ts';
@@ -26,7 +27,6 @@ import { connectRecall, voiceConfig } from './integrations/recall.ts';
 import { connectResend } from './integrations/resend.ts';
 import { connectSlack } from './integrations/slack.ts';
 import { connectTelegram } from './integrations/telegram.ts';
-import { connectTelemetry, logModelCalls } from './integrations/telemetry.ts';
 import { createHandlers } from './jobs/handlers.ts';
 import { runJobs } from './jobs/runner.ts';
 import { repeat } from './schedule/repeat.ts';
@@ -36,8 +36,8 @@ import { runSchedule } from './schedule/schedule.ts';
 // jobs webhooks queue (replies, finished meetings). Settings and prompts are checked
 // before either starts.
 const env = readWorkerEnv(process.env);
-const watch = connectTelemetry(env);
-const models = await createModels(readLlmEnv(process.env), logModelCalls(watch));
+const watch = connectLangfuseFromEnv(env);
+const models = await createModels(readLlmEnv(process.env), logModelCalls(watch?.telemetry ?? null));
 
 const db = createDatabase(env.DATABASE_URL);
 const workerDb = createDatabase(env.DATABASE_WORKER_URL);

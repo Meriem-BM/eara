@@ -24,7 +24,7 @@ import {
 } from '@eara/memory';
 import { createAgentLog, createDatabase, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
-import { connectLangfuse, type LangfuseConnection, type Score } from '@eara/telemetry';
+import { connectLangfuseFromEnv, type LangfuseConnection, type Score } from '@eara/telemetry';
 import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
 import type { AgenticJudge } from './judge/agentic.ts';
 import { connectAgenticJudge, connectJudge } from './judge/connect.ts';
@@ -285,12 +285,9 @@ export async function wireEval(
   };
 }
 
-function watchEvals(env: TelemetryEnv): LangfuseConnection | null {
-  const { LANGFUSE_BASE_URL: baseUrl, LANGFUSE_PUBLIC_KEY: publicKey } = env;
-  const secretKey = env.LANGFUSE_SECRET_KEY;
-  if (!baseUrl || !publicKey || !secretKey) return null;
-  return connectLangfuse({ baseUrl, publicKey, secretKey, environment: 'eval', content: 'full' });
-}
+/** Eval runs carry their words: the data is the fixtures', nobody's real data. */
+const watchEvals = (env: TelemetryEnv): LangfuseConnection | null =>
+  connectLangfuseFromEnv({ ...env, TELEMETRY_ENVIRONMENT: 'eval', TELEMETRY_CONTENT: 'full' });
 
 /** Runs happen in story time (a day in 2026's Fernway story); Langfuse shows them when they ran. */
 const atRealTime = (telemetry: Telemetry): Telemetry => ({

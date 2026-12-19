@@ -36,6 +36,7 @@ export { type LlmEnv, ModelRef, readLlmEnv } from './runtime/config.ts';
 export type { PromptedModel } from './runtime/prompted-model.ts';
 export { loadPrompt } from './runtime/prompts.ts';
 export {
+  logModelCalls,
   logModelCallToConsole,
   type ModelCallLog,
   type ModelCallLogger,

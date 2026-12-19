@@ -1,7 +1,7 @@
 import { createAgent } from '@eara/agent';
 import { createCalendarReader } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import { createModels, readLlmEnv } from '@eara/llm';
+import { createModels, logModelCalls, readLlmEnv } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createAgentLog,
@@ -17,6 +17,7 @@ import {
   pingDatabase,
 } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
+import { connectLangfuseFromEnv } from '@eara/telemetry';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { cachedKeys, fetchJwks } from './auth/jwks.ts';
@@ -27,14 +28,13 @@ import { connectChannels } from './integrations/channels.ts';
 import { connectRecall } from './integrations/recall.ts';
 import { missingSettings } from './integrations/setup.ts';
 import { connectSlack } from './integrations/slack.ts';
-import { connectTelemetry, logModelCalls } from './integrations/telemetry.ts';
 
 // Composition root: everything the app runs on is built and wired together here. An
 // outside service whose settings are missing is null, and its routes don't exist.
 // Env and prompts are checked before anything listens: bad config stops startup.
 const env = readApiEnv(process.env);
-const watch = connectTelemetry(env);
-const models = await createModels(readLlmEnv(process.env), logModelCalls(watch));
+const watch = connectLangfuseFromEnv(env);
+const models = await createModels(readLlmEnv(process.env), logModelCalls(watch?.telemetry ?? null));
 const db = createDatabase(env.DATABASE_URL);
 const workerDb = createDatabase(env.DATABASE_WORKER_URL);
 
