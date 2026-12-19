@@ -316,6 +316,8 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/ingestion/ingest.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Shared helpers come from `@support/...` (`tests/support`); a helper used by one test file stays in that file. Nothing outside `tests/` may import from it (dependency-cruiser).
 
+Integration tests run on a database of their own on the same server: `eara_test` beside `eara`, made new and migrated before every run. A running app or worker never touches it, and `pnpm db:migrate` isn't needed for tests.
+
 Rules:
 - Every bug fix starts with a failing test.
 - Unit tests don't hit the network or the DB. Integration tests don't call real models (use the fake models with set outputs).
