@@ -166,7 +166,7 @@ eara/
 │   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
 │   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
-│   ├── agent/               The agent's own loop: loop/ (run, converse, citation check, trace, metrics),
+│   ├── agent/               The agent's own loop: loop/ (run; steps/, answer/ (citations), record/ (trace, metrics); utils/),
 │   │                        tools/ (memory/, calendar/, run/: a file per subject; their helpers in utils/), answering (agent or pipeline)
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...

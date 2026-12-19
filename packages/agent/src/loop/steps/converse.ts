@@ -1,7 +1,7 @@
 import type { AgentRequest, ChatMessage, ChatModel, Clock, ToolCall } from '@eara/core';
-import { LIMITS } from '../limits.ts';
-import type { Tool, ToolContext } from '../tools/definition.ts';
-import { TOOLS, toolsetFor } from '../tools/registry.ts';
+import { LIMITS } from '../../limits.ts';
+import type { Tool, ToolContext } from '../../tools/definition.ts';
+import { TOOLS, toolsetFor } from '../../tools/registry.ts';
 import {
   AnswerInput,
   answerTool,
@@ -9,11 +9,11 @@ import {
   noReplyTool,
   ReplyInput,
   replyTool,
-} from '../tools/run/finish.ts';
-import { executeCalls } from './execute.ts';
-import type { Ledger } from './ledger.ts';
-import { isLookup, offeredFinishes } from './policy.ts';
-import { recordModelStep, type Trace } from './trace.ts';
+} from '../../tools/run/finish.ts';
+import type { Ledger } from '../answer/ledger.ts';
+import { recordModelStep, type Trace } from '../record/trace.ts';
+import { executeCalls } from './calls.ts';
+import { isLookup, offeredFinishes } from './rules.ts';
 
 /** How a run ends: an answer, a reply in its own words, an introduction, nothing to reply, or no steps left. */
 export type Finish =

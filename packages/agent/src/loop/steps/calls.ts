@@ -1,10 +1,10 @@
 import type { Clock, ToolCall, ToolResult } from '@eara/core';
-import type { Tool, ToolContext, ToolOutcome } from '../tools/definition.ts';
-import { planTool } from '../tools/run/plan.ts';
-import type { Ledger } from './ledger.ts';
-import { type CallVerdict, verdictOn } from './policy.ts';
-import { recordToolStep, type Trace } from './trace.ts';
-import { errorText, toolOutputText } from './transcript.ts';
+import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
+import { planTool } from '../../tools/run/plan.ts';
+import type { Ledger } from '../answer/ledger.ts';
+import { errorText, toolOutputText } from '../messages.ts';
+import { recordToolStep, type Trace } from '../record/trace.ts';
+import { type CallVerdict, verdictOn } from './rules.ts';
 
 interface ToolRun {
   ctx: ToolContext;

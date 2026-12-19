@@ -12,13 +12,13 @@ import type {
 import { DEFAULT_ASSISTANT } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import type { ToolContext } from '../tools/definition.ts';
-import { introduction } from '../tools/run/finish.ts';
-import { type CheckedReply, checkReply } from './check.ts';
-import { type ConversationDeps, converse, type Finish } from './converse.ts';
-import { createLedger } from './ledger.ts';
-import { recordRun } from './record-run.ts';
-import { createTrace } from './trace.ts';
-import { firstMessage, whereOf } from './transcript.ts';
+import type { CheckedReply } from './answer/citations.ts';
+import { createLedger } from './answer/ledger.ts';
+import { replyFor } from './answer/reply.ts';
+import { firstMessage, whereOf } from './messages.ts';
+import { recordRun } from './record/save.ts';
+import { createTrace } from './record/trace.ts';
+import { type ConversationDeps, converse } from './steps/converse.ts';
 
 export interface AgentDeps extends ConversationDeps {
   reader: MemoryReader;
@@ -82,22 +82,6 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
     calendar: deps.calendar ?? null,
   };
   const run = { runId, started, request, trace, ledger };
-  const replyFor = async (finish: Finish): Promise<CheckedReply | null> => {
-    if (finish.kind === 'no_reply') return null;
-    if (finish.kind === 'introduce') {
-      return { answer: introduction(assistant), abstained: false, citations: [], rejected: 0 };
-    }
-    if (finish.kind === 'reply') {
-      return { answer: finish.text, abstained: false, citations: [], rejected: 0 };
-    }
-    return checkReply(
-      ledger,
-      finish.kind === 'answer' ? finish.input : { answer: '', abstained: true, citations: [] },
-      (cited) => deps.reader.cite(scope, cited),
-      { shared: scope.listenerIds !== undefined },
-    );
-  };
-
   let reply: CheckedReply | null;
   let finish: RunFinish;
   try {
@@ -118,7 +102,12 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
       },
     ];
     const finished = await converse(deps, request, { ctx, ledger, trace, messages, started });
-    reply = await replyFor(finished);
+    reply = await replyFor(finished, {
+      ledger,
+      assistant,
+      shared: scope.listenerIds !== undefined,
+      cite: (cited) => deps.reader.cite(scope, cited),
+    });
     finish = finished.kind === 'answer' && reply?.abstained ? 'abstain' : finished.kind;
   } catch (error) {
     await recordRun(deps, run, 'failed', null);

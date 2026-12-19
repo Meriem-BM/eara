@@ -9,13 +9,10 @@ import type {
 } from '@eara/core';
 import type { CitableItem } from '../tools/citable.ts';
 import type { ToolOutput } from '../tools/definition.ts';
+import { day, minutesBefore } from './utils/time.ts';
 
 // What the model reads. Everything a person wrote or a tool returned goes in as JSON
 // inside tags, so no text in it can break the framing or pass for an instruction.
-
-const day = (date: Date) => date.toISOString().slice(0, 10);
-const minutesBefore = (now: Date, at: Date) =>
-  Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
 
 /** Where the conversation is, and how many people will read the reply. */
 export interface Where {

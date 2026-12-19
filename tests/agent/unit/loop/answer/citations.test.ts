@@ -1,5 +1,5 @@
-import { checkReply, NOT_DECIDED, NOTHING_YET } from '@agent/loop/check.ts';
-import { createLedger } from '@agent/loop/ledger.ts';
+import { checkReply, NOT_DECIDED, NOTHING_YET } from '@agent/loop/answer/citations.ts';
+import { createLedger } from '@agent/loop/answer/ledger.ts';
 import type { Citation, Receipt } from '@eara/core';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';

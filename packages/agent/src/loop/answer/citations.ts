@@ -1,5 +1,5 @@
 import type { Citation, Receipt } from '@eara/core';
-import type { AnswerInput } from '../tools/run/finish.ts';
+import type { AnswerInput } from '../../tools/run/finish.ts';
 import type { Ledger } from './ledger.ts';
 
 export const NOTHING_YET = "I don't have anything on that yet.";

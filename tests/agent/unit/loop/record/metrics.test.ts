@@ -1,4 +1,4 @@
-import { assessRun } from '@agent/loop/metrics.ts';
+import { assessRun } from '@agent/loop/record/metrics.ts';
 import type { TracedModelStep, TracedStep, TracedToolStep } from '@eara/core';
 import { describe, expect, it } from 'vitest';
 

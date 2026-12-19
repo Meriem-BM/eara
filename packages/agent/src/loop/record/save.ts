@@ -1,6 +1,6 @@
 import type { AgentLog, AgentRequest, AgentRunEnd, Clock, RunFinish, Telemetry } from '@eara/core';
-import type { CheckedReply } from './check.ts';
-import type { Ledger } from './ledger.ts';
+import type { CheckedReply } from '../answer/citations.ts';
+import type { Ledger } from '../answer/ledger.ts';
 import { assessRun } from './metrics.ts';
 import { stepLogs, type Trace } from './trace.ts';
 
