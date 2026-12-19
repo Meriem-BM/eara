@@ -29,6 +29,11 @@ export interface CheckedReply {
   answer: string;
   abstained: boolean;
   citations: Citation[];
+  /**
+   * The model's citations that failed the check. A calendar or live one that passed
+   * isn't shown, but isn't rejected either.
+   */
+  rejected: number;
 }
 
 /**
@@ -54,15 +59,17 @@ export async function checkReply(
     receipt.type === 'calendar' || receipt.type === 'live' ? [] : [{ receipt, quote }],
   );
   // Read live moments ago, in this run: what the tool returned is all there is to check.
-  const readLive = cited.some(
+  const readLive = cited.filter(
     ({ receipt, quote }) =>
       (receipt.type === 'calendar' || receipt.type === 'live') && receipt.text.includes(quote),
-  );
+  ).length;
   const citations = remembered.length === 0 ? [] : await cite(remembered);
-  if (citations.length === 0 && !readLive) {
-    return { answer: abstention(ledger, where.shared), abstained: true, citations: [] };
+  const proposed = output.abstained ? 0 : output.citations.length;
+  const rejected = Math.max(0, proposed - citations.length - readLive);
+  if (citations.length === 0 && readLive === 0) {
+    return { answer: abstention(ledger, where.shared), abstained: true, citations: [], rejected };
   }
-  return { answer: output.answer, abstained: false, citations };
+  return { answer: output.answer, abstained: false, citations, rejected };
 }
 
 /**

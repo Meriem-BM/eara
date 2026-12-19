@@ -101,12 +101,7 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
       finishedAt,
     });
     const finish = status === 'failed' ? 'failed' : finishOf(finished, reply);
-    const proposed = finished?.kind === 'answer' ? finished.input.citations.length : 0;
-    const { plan, metrics } = assessRun(
-      trace.steps,
-      finish,
-      proposed - (reply?.citations.length ?? 0),
-    );
+    const { plan, metrics } = assessRun(trace.steps, finish, reply?.rejected ?? 0);
     deps.telemetry?.recordRun({
       runId,
       workspaceId: scope.workspaceId,
@@ -134,9 +129,11 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
   const replyFor = async (finish: Finish): Promise<CheckedReply | null> => {
     if (finish.kind === 'no_reply') return null;
     if (finish.kind === 'introduce') {
-      return { answer: introduction(assistant), abstained: false, citations: [] };
+      return { answer: introduction(assistant), abstained: false, citations: [], rejected: 0 };
     }
-    if (finish.kind === 'reply') return { answer: finish.text, abstained: false, citations: [] };
+    if (finish.kind === 'reply') {
+      return { answer: finish.text, abstained: false, citations: [], rejected: 0 };
+    }
     return checkReply(
       ledger,
       finish.kind === 'answer' ? finish.input : { answer: '', abstained: true, citations: [] },
@@ -183,7 +180,8 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
     };
   }
   await end(reply.abstained ? 'abstained' : 'answered', reply);
-  return { ...reply, latencyMs: latency(), runId, noReply: false };
+  const { answer, abstained, citations } = reply;
+  return { answer, abstained, citations, latencyMs: latency(), runId, noReply: false };
 }
 
 function finishOf(finished: Finish | null, reply: CheckedReply | null): RunFinish {

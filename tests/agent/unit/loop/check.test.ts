@@ -58,6 +58,7 @@ describe('checkReply', () => {
 
     expect(reply.abstained).toBe(false);
     expect(reply.citations.map((citation) => citation.id)).toEqual([decision.id]);
+    expect(reply.rejected).toBe(1);
   });
 
   it('abstains when no citation is left, whatever the model said', async () => {
@@ -70,7 +71,7 @@ describe('checkReply', () => {
       cite,
     );
 
-    expect(reply).toEqual({ answer: NOTHING_YET, abstained: true, citations: [] });
+    expect(reply).toEqual({ answer: NOTHING_YET, abstained: true, citations: [], rejected: 1 });
   });
 
   it('says nobody has decided when an open question on it was found', async () => {
@@ -79,7 +80,7 @@ describe('checkReply', () => {
 
     const reply = await checkReply(ledger, { answer: '', abstained: true, citations: [] }, cite);
 
-    expect(reply).toEqual({ answer: NOT_DECIDED, abstained: true, citations: [] });
+    expect(reply).toEqual({ answer: NOT_DECIDED, abstained: true, citations: [], rejected: 0 });
   });
 
   it('never says nobody has decided where others read along', async () => {
@@ -90,7 +91,7 @@ describe('checkReply', () => {
       shared: true,
     });
 
-    expect(reply).toEqual({ answer: NOTHING_YET, abstained: true, citations: [] });
+    expect(reply).toEqual({ answer: NOTHING_YET, abstained: true, citations: [], rejected: 0 });
   });
 
   it('rests an answer on what an outside tool returned, quoted exactly', async () => {
@@ -111,7 +112,8 @@ describe('checkReply', () => {
       cite,
     );
 
-    expect(quoted).toEqual({ answer, abstained: false, citations: [] });
-    expect(invented.abstained).toBe(true);
+    // Not a source to show, but checked and kept: nothing was rejected.
+    expect(quoted).toEqual({ answer, abstained: false, citations: [], rejected: 0 });
+    expect(invented).toMatchObject({ abstained: true, rejected: 1 });
   });
 });
