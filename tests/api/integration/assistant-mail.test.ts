@@ -306,13 +306,20 @@ describe("the assistant's mailbox", () => {
 });
 
 describe('a sender in two companies', () => {
-  const company = (name: string) =>
-    admin.selectFrom('workspaces').select('id').where('name', '=', name).executeTakeFirstOrThrow();
-  const threadsOf = async (name: string) =>
+  // By id: other test files leave workspaces named Fernway too. Only this one makes Beta.
+  const beta = async () =>
+    (
+      await admin
+        .selectFrom('workspaces')
+        .select('id')
+        .where('name', '=', 'Beta')
+        .executeTakeFirstOrThrow()
+    ).id;
+  const threadsOf = async (workspaceId: string | Promise<string>) =>
     admin
       .selectFrom('threads')
       .select('title')
-      .where('workspace_id', '=', (await company(name)).id)
+      .where('workspace_id', '=', await workspaceId)
       .execute();
   /** Sara is in a second company, Beta. */
   async function joinBeta() {
@@ -343,8 +350,8 @@ describe('a sender in two companies', () => {
 
     await deliver(fromSara(`Nova <${NOVA}>`, 'Nova, when do we launch?'));
 
-    expect(await threadsOf('Fernway')).toEqual([]);
-    expect(await threadsOf('Beta')).toEqual([]);
+    expect(await threadsOf(W)).toEqual([]);
+    expect(await threadsOf(beta())).toEqual([]);
     expect(mail.outbox).toEqual([
       expect.objectContaining({
         to: ['api-sara@example.test'],
@@ -372,7 +379,7 @@ describe('a sender in two companies', () => {
     );
     await deliver(reply);
 
-    expect(await threadsOf('Beta')).toEqual([]);
+    expect(await threadsOf(beta())).toEqual([]);
     expect(mail.outbox).toEqual([
       expect.objectContaining({ text: expect.stringMatching(/AI assistant at Fernway$/) }),
     ]);
@@ -392,8 +399,8 @@ describe('a sender in two companies', () => {
     );
     await deliver(tagged);
 
-    expect(await threadsOf('Fernway')).toEqual([]);
-    expect(await threadsOf('Beta')).toHaveLength(1);
+    expect(await threadsOf(W)).toEqual([]);
+    expect(await threadsOf(beta())).toHaveLength(1);
     expect(mail.outbox).toEqual([]);
   });
 });
