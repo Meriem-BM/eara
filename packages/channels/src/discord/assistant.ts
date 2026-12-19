@@ -9,8 +9,8 @@ import {
 } from '@eara/core';
 import type { DiscordAssistantDeps, DiscordOutcome } from '../common/types/discord.ts';
 import { formatAnswer } from '../common/utils/format-answer.ts';
+import { verifyLinkCode } from '../common/utils/link-code.ts';
 import { replyRef } from '../common/utils/reaction.ts';
-import { verifyLinkCode } from '../telegram/link-code.ts';
 
 // Eara in Discord, as in Telegram: a member links their direct messages, or a server
 // channel, with the code from Eara's Channels page. What is said there is kept. A

@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Scope } from '@eara/core';
 
-// A one-time link from Eara to Telegram: t.me/<bot>?start=<code>. The code says who
-// is linking and until when, signed, so no table is needed. Telegram allows 64
-// characters of [A-Za-z0-9_-]: two uuids, a 4-byte expiry and a 10-byte signature
-// make 46 bytes, 62 characters of base64url.
+// A one-time code that links a chat account to a member: Telegram's t.me/<bot>?start=<code>,
+// Discord's `link <code>`. The code says who is linking and until when, signed, so no
+// table is needed. Telegram's start parameter, the strictest, allows 64 characters of
+// [A-Za-z0-9_-]: two uuids, a 4-byte expiry and a 10-byte signature make 46 bytes, 62
+// characters of base64url.
 
 const TTL_SECONDS = 15 * 60;
 const MAC_BYTES = 10;

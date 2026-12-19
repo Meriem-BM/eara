@@ -1,7 +1,7 @@
+import { signLinkCode, verifyLinkCode } from '@channels/common/utils/link-code.ts';
 import { answeredInterview, startInterview } from '@channels/interview/interview.ts';
 import { INTERVIEW } from '@channels/interview/questions.ts';
 import { createTelegramClient } from '@channels/telegram/client.ts';
-import { signLinkCode, verifyLinkCode } from '@channels/telegram/link-code.ts';
 import { classifyUpdate } from '@channels/telegram/route-update.ts';
 import { TelegramUpdate } from '@channels/telegram/update.ts';
 import { testUuid } from '@support/mocks/runtime.ts';

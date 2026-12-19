@@ -1,8 +1,8 @@
 import { isEaraError, type TelegramReplyJob } from '@eara/core';
 import type { TelegramBotDeps, TelegramCommand } from '../common/types/telegram.ts';
+import { verifyLinkCode } from '../common/utils/link-code.ts';
 import { ownerScope } from './connection.ts';
 import { pauseInterview, runInterview } from './interview.ts';
-import { verifyLinkCode } from './link-code.ts';
 import { REPLIES, reply } from './replies.ts';
 
 export async function answerCommand(
