@@ -1,19 +1,9 @@
 import type { AgentPlan, RunFinish, RunMetrics, TracedStep, TracedToolStep } from '@eara/core';
 import { PlanInput, planTool } from '../tools/plan.ts';
-import { REFUSAL_CODES } from './policy.ts';
+import { isLookup, refused } from './policy.ts';
 
 // How a run went, from its steps alone: what it planned against what it did, and how
 // its lookups went. Nothing here reads words, so these are kept for every run.
-
-const refused = (step: TracedToolStep) =>
-  step.errorCode !== null && REFUSAL_CODES.has(step.errorCode);
-
-/**
- * A lookup that ran (whatever it found), as opposed to a plan or a call the loop refused.
- * The loop decides with it whether the run looked, and the metrics count with it.
- */
-export const isLookup = (step: TracedStep): step is TracedToolStep =>
-  step.kind === 'tool' && step.tool !== planTool.name && !refused(step);
 
 export function assessRun(
   steps: readonly TracedStep[],

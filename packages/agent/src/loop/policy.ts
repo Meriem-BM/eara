@@ -1,15 +1,16 @@
-import type { ToolCall } from '@eara/core';
+import type { ToolCall, TracedStep, TracedToolStep } from '@eara/core';
 import { z } from 'zod';
 import { answerTool } from '../tools/answer.ts';
 import { introduceTool } from '../tools/introduce.ts';
 import type { ActionTool, ReadTool, Tool } from '../tools/kit.ts';
+import { planTool } from '../tools/plan.ts';
 import { replyTool } from '../tools/reply.ts';
 
 // What the loop allows at each step: which tools may end the run, and which calls it
-// refuses to run. Pure decisions; converse.ts carries them out.
+// refuses to run. Pure decisions; converse.ts and execute.ts carry them out.
 
 /** Codes the loop gives a call it won't run. The metrics count these as refused. */
-export const REFUSAL_CODES: ReadonlySet<string> = new Set([
+const REFUSAL_CODES: ReadonlySet<string> = new Set([
   'unknown_tool',
   'invalid_input',
   'not_offered',
@@ -17,7 +18,17 @@ export const REFUSAL_CODES: ReadonlySet<string> = new Set([
   'needs_plan',
 ]);
 
-export interface Refusal {
+export const refused = (step: TracedToolStep) =>
+  step.errorCode !== null && REFUSAL_CODES.has(step.errorCode);
+
+/**
+ * A lookup that ran (whatever it found), as opposed to a plan or a call the loop refused.
+ * The loop decides with it whether the run looked, and the metrics count with it.
+ */
+export const isLookup = (step: TracedStep): step is TracedToolStep =>
+  step.kind === 'tool' && step.tool !== planTool.name && !refused(step);
+
+interface Refusal {
   code: string;
   /** Told to the model, so it can do otherwise. */
   message: string;

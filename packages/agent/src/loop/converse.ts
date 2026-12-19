@@ -1,18 +1,16 @@
-import type { AgentRequest, ChatMessage, ChatModel, Clock, ToolCall, ToolResult } from '@eara/core';
+import type { AgentRequest, ChatMessage, ChatModel, Clock, ToolCall } from '@eara/core';
 import { LIMITS } from '../limits.ts';
 import { answerTool } from '../tools/answer.ts';
 import { introduceTool } from '../tools/introduce.ts';
-import type { ActionTool, ReadTool, Tool, ToolContext, ToolOutcome } from '../tools/kit.ts';
+import type { Tool, ToolContext } from '../tools/kit.ts';
 import { noReplyTool } from '../tools/no-reply.ts';
-import { planTool } from '../tools/plan.ts';
 import { TOOLS, toolsetFor } from '../tools/registry.ts';
 import { ReplyInput, replyTool } from '../tools/reply.ts';
 import { AnswerInput } from './check.ts';
+import { executeCalls } from './execute.ts';
 import type { Ledger } from './ledger.ts';
-import { isLookup } from './metrics.ts';
-import { offeredFinishes, type Refusal, verdictOn } from './policy.ts';
-import { recordModelStep, recordToolStep, type Trace } from './trace.ts';
-import { errorText, toolOutputText } from './transcript.ts';
+import { isLookup, offeredFinishes } from './policy.ts';
+import { recordModelStep, type Trace } from './trace.ts';
 
 /** How a run ends: an answer, a reply in its own words, an introduction, nothing to reply, or no steps left. */
 export type Finish =
@@ -74,21 +72,12 @@ export async function converse(
     if (finish !== null) return finish;
     if (last) return { kind: 'out_of_steps' };
 
-    const planned = run.trace.steps.some(
-      (traced) =>
-        traced.kind === 'tool' && traced.tool === planTool.name && traced.errorCode === null,
-    );
-    const results = await Promise.all(
-      output.toolCalls.map((call, position) => {
-        const verdict = verdictOn(byName.get(call.name), call, {
-          position,
-          maxCallsPerStep: limits.maxCallsPerStep,
-          planned,
-        });
-        return 'refuse' in verdict
-          ? refused(run.trace, deps.clock.now(), call, verdict.refuse)
-          : runCall(deps.clock, run, verdict.run, call);
-      }),
+    const results = await executeCalls(
+      deps.clock,
+      run,
+      byName,
+      output.toolCalls,
+      limits.maxCallsPerStep,
     );
     run.messages.push({ role: 'tool', results });
   }
@@ -113,57 +102,4 @@ function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): 
     }
   }
   return null;
-}
-
-/** Runs a call the policy allowed, and keeps what it found. */
-async function runCall(
-  clock: Clock,
-  run: RunState,
-  tool: ReadTool | ActionTool,
-  call: ToolCall,
-): Promise<ToolResult> {
-  const calledAt = clock.now();
-  const outcome: ToolOutcome = await tool.call(run.ctx, call.input);
-  const latencyMs = clock.now().getTime() - calledAt.getTime();
-  if (!outcome.ok) {
-    const output = errorText(outcome.error);
-    recordToolStep(run.trace, call, {
-      output,
-      found: 0,
-      receiptIds: [],
-      errorCode: outcome.error.code,
-      startedAt: calledAt,
-      latencyMs,
-    });
-    return { callId: call.id, name: call.name, output, isError: true };
-  }
-  const refs = run.ledger.add(outcome.output.receipts);
-  const output = toolOutputText(outcome.output, refs);
-  // Nothing from a calendar is kept, not even which meetings were read.
-  const fromCalendar = refs.some(({ receipt }) => receipt.type === 'calendar');
-  recordToolStep(run.trace, call, {
-    output: fromCalendar ? null : output,
-    found: refs.length,
-    // Only memory has ids to keep; a calendar or another tool's item lives in this run.
-    receiptIds: refs.flatMap(({ receipt }) =>
-      receipt.type === 'calendar' || receipt.type === 'live' ? [] : [receipt.id],
-    ),
-    errorCode: null,
-    startedAt: calledAt,
-    latencyMs,
-  });
-  return { callId: call.id, name: call.name, output, isError: false };
-}
-
-function refused(trace: Trace, at: Date, call: ToolCall, { code, message }: Refusal): ToolResult {
-  const output = errorText({ code, message });
-  recordToolStep(trace, call, {
-    output,
-    found: 0,
-    receiptIds: [],
-    errorCode: code,
-    startedAt: at,
-    latencyMs: 0,
-  });
-  return { callId: call.id, name: call.name, output, isError: true };
 }

@@ -132,6 +132,50 @@ const answering = (quoteFrom: string) => (input: StepInput) => [
 ];
 
 describe('the agent loop', () => {
+  it('assigns refs and logs parallel calls in request order even when the second finishes first', async () => {
+    const h = await readHarness();
+    const completed: string[] = [];
+    const lookup = defineReadTool({
+      name: 'lookup',
+      description: 'Return a live item.',
+      input: z.object({ key: z.string() }),
+      surfaces: ['chat'],
+      run: async (_, { key }) => {
+        if (key === 'first') await Promise.resolve();
+        completed.push(key);
+        return { receipts: [{ type: 'live', id: key, text: key }] };
+      },
+    });
+    const chat = scriptedChat(
+      ['first', 'second'].map((key) => ({ name: 'lookup', input: { key } })),
+      [
+        {
+          name: 'answer',
+          input: { citations: [{ ref: 'm1', quote: 'first' }], answer: 'first', abstained: false },
+        },
+      ],
+    );
+    const { telemetry, runs } = watched();
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: [lookup, ...TOOLS],
+      telemetry,
+    });
+
+    expect(await agent.run(ask('Which came first?'))).toMatchObject({
+      answer: 'first',
+      abstained: false,
+    });
+    expect(completed).toEqual(['second', 'first']);
+    expect(runs[0]?.steps.filter((step) => step.kind === 'tool').map((step) => step.input)).toEqual(
+      [{ key: 'first' }, { key: 'second' }],
+    );
+  });
+
   it('requires a valid, offered no_reply call before staying silent', async () => {
     const h = await readHarness();
     const { agent, inputs } = agentWith(
@@ -342,7 +386,10 @@ describe('the agent loop', () => {
 
   it('fails the run on an unexpected tool error, without showing it to the model', async () => {
     const h = await readHarness();
-    const { agent, inputs } = agentWith(h, [{ name: 'broken', input: {} }]);
+    const { agent, inputs } = agentWith(h, [
+      { name: 'broken', input: {} },
+      { name: 'look_up', input: { query: 'launch' } },
+    ]);
     const runs = await withAdmin((client) =>
       client.query<{ n: number }>(
         'SELECT count(*)::int AS n FROM agent_runs WHERE workspace_id = $1',
@@ -354,11 +401,18 @@ describe('the agent loop', () => {
 
     expect(inputs).toHaveLength(1);
     const failed = await withAdmin((client) =>
-      client.query("SELECT status FROM agent_runs WHERE workspace_id = $1 AND status = 'failed'", [
-        workspaceId,
-      ]),
+      client.query<{ id: string }>(
+        "SELECT id FROM agent_runs WHERE workspace_id = $1 AND status = 'failed'",
+        [workspaceId],
+      ),
     );
     expect(failed.rows).toHaveLength(1);
+    const { steps } = await loggedRun(failed.rows[0]?.id ?? '');
+    expect(steps).toMatchObject([
+      { kind: 'model' },
+      { tool: 'broken', error_code: 'unexpected_error' },
+      { tool: 'look_up', error_code: null },
+    ]);
     expect(runs.rows[0]?.n).toBe(0);
   });
 

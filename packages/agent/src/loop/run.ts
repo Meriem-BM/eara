@@ -2,7 +2,6 @@ import type {
   AgentLog,
   AgentReply,
   AgentRequest,
-  AgentRunEnd,
   AssistantIdentity,
   CalendarReader,
   ChatMessage,
@@ -17,8 +16,8 @@ import type { ToolContext } from '../tools/kit.ts';
 import { type CheckedReply, checkReply } from './check.ts';
 import { type ConversationDeps, converse, type Finish } from './converse.ts';
 import { createLedger } from './ledger.ts';
-import { assessRun } from './metrics.ts';
-import { createTrace, stepLogs } from './trace.ts';
+import { recordRun } from './record-run.ts';
+import { createTrace } from './trace.ts';
 import { firstMessage, whereOf } from './transcript.ts';
 
 export interface AgentDeps extends ConversationDeps {
@@ -82,50 +81,7 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
     resolve: (ref) => ledger.get(ref),
     calendar: deps.calendar ?? null,
   };
-  let finished: Finish | null = null;
-  const end = async (status: AgentRunEnd['status'], reply: CheckedReply | null) => {
-    await deps.log.addSteps(scope, runId, stepLogs(trace));
-    const finishedAt = deps.clock.now();
-    // Calendars are read live and never stored, so neither is an answer that saw one.
-    const sawCalendar = ledger.all().some((item) => item.type === 'calendar');
-    const answer = sawCalendar ? null : (reply?.answer ?? null);
-    await deps.log.finishRun(scope, runId, {
-      status,
-      answer,
-      citations: reply?.citations ?? [],
-      steps: trace.modelSteps,
-      inputTokens: trace.inputTokens,
-      outputTokens: trace.outputTokens,
-      costUsd: trace.costUsd,
-      latencyMs: finishedAt.getTime() - started.getTime(),
-      finishedAt,
-    });
-    const finish = status === 'failed' ? 'failed' : finishOf(finished, reply);
-    const { plan, metrics } = assessRun(trace.steps, finish, reply?.rejected ?? 0);
-    deps.telemetry?.recordRun({
-      runId,
-      workspaceId: scope.workspaceId,
-      personId: scope.personId,
-      surface: request.surface,
-      origin: request.origin,
-      channelRef: request.channelRef,
-      model: deps.model.version,
-      status,
-      finish,
-      plan,
-      metrics,
-      startedAt: started,
-      finishedAt,
-      question: request.question,
-      answer,
-      citations: reply?.citations.length ?? 0,
-      steps: trace.steps,
-      inputTokens: trace.inputTokens,
-      outputTokens: trace.outputTokens,
-      costUsd: trace.costUsd,
-    });
-  };
-
+  const run = { runId, started, request, trace, ledger };
   const replyFor = async (finish: Finish): Promise<CheckedReply | null> => {
     if (finish.kind === 'no_reply') return null;
     if (finish.kind === 'introduce') {
@@ -143,6 +99,7 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
   };
 
   let reply: CheckedReply | null;
+  let finish: RunFinish;
   try {
     const messages: ChatMessage[] = [
       {
@@ -160,32 +117,21 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
         }),
       },
     ];
-    finished = await converse(deps, request, { ctx, ledger, trace, messages, started });
+    const finished = await converse(deps, request, { ctx, ledger, trace, messages, started });
     reply = await replyFor(finished);
+    finish = finished.kind === 'answer' && reply?.abstained ? 'abstain' : finished.kind;
   } catch (error) {
-    await end('failed', null);
+    await recordRun(deps, run, 'failed', null);
     throw error;
   }
 
-  const latency = () => deps.clock.now().getTime() - started.getTime();
-  if (reply === null) {
-    await end('no_reply', null);
-    return {
-      answer: '',
-      abstained: false,
-      citations: [],
-      latencyMs: latency(),
-      runId,
-      noReply: true,
-    };
-  }
-  await end(reply.abstained ? 'abstained' : 'answered', reply);
-  const { answer, abstained, citations } = reply;
-  return { answer, abstained, citations, latencyMs: latency(), runId, noReply: false };
-}
-
-function finishOf(finished: Finish | null, reply: CheckedReply | null): RunFinish {
-  if (finished === null) return 'failed';
-  if (finished.kind === 'answer') return reply?.abstained === true ? 'abstain' : 'answer';
-  return finished.kind;
+  await recordRun(deps, run, finish, reply);
+  return {
+    runId,
+    latencyMs: deps.clock.now().getTime() - started.getTime(),
+    noReply: reply === null,
+    answer: reply?.answer ?? '',
+    abstained: reply?.abstained ?? false,
+    citations: reply?.citations ?? [],
+  };
 }
