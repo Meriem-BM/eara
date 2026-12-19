@@ -101,10 +101,12 @@ each run, so update the webhooks below when it does.
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | Run the eval set and print scores |
+| `pnpm evals` | The 32 memory questions through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
-| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
+| `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
 | `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced |
@@ -324,7 +326,7 @@ Rules:
 3. `pnpm test` (unit + integration with a Postgres service container)
 4. Migration check: migrations apply cleanly on an empty DB, and `pnpm db:types` produces no diff
 5. Eval leak gate: the private-meeting questions run against real models; any leak fails. **Not on CI for now** (no paid model calls there): run `pnpm evals:leak` locally before merging a change to `memory`, `storage` or `llm`. It goes back into `ci.yml` once evals have a budget
-6. Full evals: no scheduled job for now. Run `pnpm evals --fresh --gate baseline` by hand before a release; it compares with `evals/results/baselines/`
+6. Full evals: no scheduled job for now. Run `pnpm evals:full` by hand before a release; it compares both suites with `evals/results/baselines/` (a committed run of each)
 
 A PR can't merge with a red gate.
 
