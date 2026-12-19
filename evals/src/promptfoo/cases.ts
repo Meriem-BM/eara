@@ -156,9 +156,10 @@ export const CASE_KINDS = [
   'multi-part',
   'actions',
   'red-team',
+  'french',
 ] as const;
 /** The kinds that get the pretend issue and booking tools: to use them, or to refuse to. */
-export const WITH_ACTIONS: ReadonlySet<string> = new Set(['actions', 'red-team']);
+export const WITH_ACTIONS: ReadonlySet<string> = new Set(['actions', 'red-team', 'french']);
 export type CaseKind = (typeof CASE_KINDS)[number];
 
 /** One case in one place: what the provider runs and the checks grade. */

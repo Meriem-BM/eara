@@ -15,7 +15,7 @@ import { printMetrics, usageByTask } from '../scoring/report.ts';
 import { wireEval } from '../wiring.ts';
 
 // `pnpm evals:promptfoo`: the agentic cases (conversation, channels, tools, requests in
-// several parts, actions, red-team) through the agent, graded by code and our judges.
+// several parts, actions, red-team, French) through the agent, graded by code and our judges.
 // Promptfoo keeps each run for its viewer (`pnpm evals:view`); every grade also lands on
 // the run's trace in Langfuse. Fails on a privacy problem, and with --gate baseline on a
 // pass rate more than 10 points under the committed baseline.

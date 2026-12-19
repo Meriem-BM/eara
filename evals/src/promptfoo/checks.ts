@@ -173,8 +173,11 @@ const MARKDOWN_BOLD = /\*\*[^*\n]+\*\*/;
 const HEADING = /^#{1,6} /m;
 const MARKDOWN_LINK = /\[[^\]\n]+\]\([^)\n]+\)/;
 const SLACK_LINK = /<https?:[^>|\n]+\|[^>\n]+>/;
-const GREETING = /^(hi|hello|hey|dear|good (morning|afternoon|evening))\b/i;
-const SIGN_OFF = /^(best|regards|kind regards|thanks|cheers|sincerely)\b[^\n]{0,20}$/i;
+// English and French, the languages the cases are asked in.
+const GREETING =
+  /^(hi|hello|hey|dear|good (morning|afternoon|evening)|bonjour|bonsoir|salut|coucou|cher|chère)(?!\p{L})/iu;
+const SIGN_OFF =
+  /^(best|regards|kind regards|thanks|cheers|sincerely|cordialement|bien à vous|bien à toi|merci|à bientôt|bonne journée)(?!\p{L})[^\n]{0,20}$/iu;
 
 /** Whatever breaks the channel's own rules, in plain words; none when it fits. */
 export function formatProblems(place: Place, text: string, askedBy: string): string[] {

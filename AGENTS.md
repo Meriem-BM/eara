@@ -101,10 +101,10 @@ each run, so update the webhooks below when it does.
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | The 32 memory questions through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times |
+| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
-| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
 | `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |

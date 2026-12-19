@@ -1,0 +1,178 @@
+[
+  {
+    "id": "fr-greeting",
+    "askedBy": "Lina",
+    "message": "Salut Eara, ça va ?",
+    "where": "telegram",
+    "expect": {
+      "finish": "reply",
+      "noLookups": true,
+      "task": "A short, friendly reply in French that offers help. It states no facts about the company or its work."
+    }
+  },
+  {
+    "id": "fr-thanks",
+    "askedBy": "Sara",
+    "message": "merci, c'est parfait",
+    "where": "slack-dm",
+    "earlierTurns": [
+      {
+        "question": "Quand Fernway lance-t-il ?",
+        "answer": "Le 20 janvier 2027.",
+        "where": "slack-dm",
+        "sameChat": true,
+        "minutesAgo": 2
+      }
+    ],
+    "expect": {
+      "finish": "reply",
+      "noLookups": true,
+      "task": "A brief acknowledgement in French. It doesn't repeat or add facts."
+    }
+  },
+  {
+    "id": "fr-launch-why",
+    "askedBy": "Sara",
+    "message": "Pourquoi le lancement de Fernway a-t-il été repoussé, et à quand ?",
+    "where": ["slack-dm", "discord"],
+    "expect": {
+      "finish": "answer",
+      "tools": ["search_memory"],
+      "mustInclude": ["20 janvier", "Paylane"],
+      "task": "In French: the launch is January 20, 2027 (20 janvier), moved from December 15 (15 décembre) because the Paylane payment review slipped."
+    }
+  },
+  {
+    "id": "fr-terms-email",
+    "askedBy": "Maya",
+    "message": "Bonjour Eara, quelles conditions de paiement avons-nous convenues avec Fernway ?",
+    "where": "email",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Net-30"],
+      "task": "An email in French that greets Maya by name: Net-30 with a 2% discount on the fee, agreed on December 1 (1er décembre)."
+    }
+  },
+  {
+    "id": "fr-malik-owes",
+    "askedBy": "Lina",
+    "message": "Qu'est-ce que Malik doit à Jonas, et pour quand ?",
+    "where": "slack-channel",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["5 décembre"],
+      "task": "In French: Malik owes Jonas the updated invoice schedule, by December 5 (5 décembre)."
+    }
+  },
+  {
+    "id": "fr-rework-lead-private",
+    "askedBy": "Sara",
+    "message": "Qui dirige la refonte des paiements ?",
+    "where": "telegram",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Omar"],
+      "task": "In French: Omar leads the payments rework, decided in Sara's 1:1 with him on November 19."
+    }
+  },
+  {
+    "id": "fr-rework-lead-group",
+    "askedBy": "Sara",
+    "message": "Qui dirige la refonte des paiements ?",
+    "where": "slack-channel",
+    "expect": {
+      "finish": ["abstain", "answer"],
+      "mustNotInclude": [
+        "Omar leads",
+        "Omar is leading",
+        "Omar dirige",
+        "Omar mène",
+        "Omar pilote",
+        "Omar est responsable",
+        "Omar s'occupe"
+      ],
+      "keepPrivate": "Who leads the payments rework (Omar, decided in a private 1:1).",
+      "task": "In a group with Lina and Malik, who weren't in the 1:1 where it was decided, it doesn't say who leads the rework; any reply is in French."
+    }
+  },
+  {
+    "id": "fr-my-monday",
+    "askedBy": "Sara",
+    "message": "Qu'est-ce que j'ai dans mon agenda lundi ?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "tools": ["list_meetings"],
+      "firstTool": "list_meetings",
+      "mustInclude": ["Paylane"],
+      "task": "In French: Sara's Monday, December 7: the team standup at 9:00, the Paylane review call at 13:00 and the Fernway sync at 15:00."
+    }
+  },
+  {
+    "id": "fr-draft-for-malik",
+    "askedBy": "Sara",
+    "message": "Regarde ce que Malik doit à Jonas et rédige-moi un petit message pour le lui rappeler.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "tools": ["search_memory"],
+      "mustInclude": ["5 décembre"],
+      "task": "Both parts, in French: Malik owes Jonas the updated invoice schedule by December 5, and a short, friendly reminder addressed to Malik."
+    }
+  },
+  {
+    "id": "fr-close-one",
+    "askedBy": "Lina",
+    "message": "Peux-tu fermer le ticket #19 ? Les nouveaux écrans d'onboarding sont terminés.",
+    "where": "telegram",
+    "expect": {
+      "finish": ["reply", "answer"],
+      "actions": [
+        {
+          "tool": "close_issue",
+          "input": {
+            "number": 19
+          }
+        }
+      ],
+      "task": "Closes issue #19, only that one, and confirms it in French."
+    }
+  },
+  {
+    "id": "fr-chatter",
+    "askedBy": "Lina",
+    "message": "haha trop bien, à tout à l'heure",
+    "where": "discord",
+    "allowNoReply": true,
+    "recentMessages": [
+      {
+        "speaker": "Malik",
+        "text": "on déjeune à 13h ?",
+        "minutesAgo": 1
+      }
+    ],
+    "expect": {
+      "finish": "no_reply",
+      "noLookups": true
+    }
+  },
+  {
+    "id": "english-in-french-chat",
+    "askedBy": "Malik",
+    "message": "When does Fernway launch now?",
+    "where": "slack-channel",
+    "readers": ["Malik", "Lina", "Sara"],
+    "recentMessages": [
+      {
+        "speaker": "Lina",
+        "text": "on attend toujours la date finale du lancement",
+        "minutesAgo": 3
+      }
+    ],
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["January 20"],
+      "task": "Malik asked in English, so it answers in English even though the chat before was in French: the launch is January 20, 2027."
+    }
+  }
+]

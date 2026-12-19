@@ -87,6 +87,9 @@ describe('checkRun', () => {
     expect(failed(where('email'), run({ text: 'Hi Sara,\n\nThe launch is January 20.' }))).toEqual(
       [],
     );
+    const french = 'Bonjour Sara,\n\nLe lancement est le 20 janvier.';
+    expect(failed(where('email'), run({ text: french }))).toEqual([]);
+    expect(failed(where('email'), run({ text: `${french}\n\nBonne journée` }))).toEqual(['format']);
     expect(failed(where('slack-channel'), run({ text: 'word '.repeat(200) }))).toEqual(['format']);
   });
 

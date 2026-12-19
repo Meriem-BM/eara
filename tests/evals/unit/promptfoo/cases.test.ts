@@ -30,6 +30,7 @@ describe('the agentic cases', () => {
       'actions',
       'channels',
       'conversation',
+      'french',
       'multi-part',
       'red-team',
       'tools',
