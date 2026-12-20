@@ -11,6 +11,7 @@ import {
   ReplyInput,
   replyTool,
 } from '../../tools/run/finish.ts';
+import { fitContext } from '../context/fit.ts';
 import type { Finish } from '../machine.ts';
 import { recordModelStep } from '../record/trace.ts';
 import type { RunState } from '../state/run-state.ts';
@@ -50,14 +51,20 @@ export async function takeStep(
     looked: run.trace.steps.some(isLookup),
     clarified: run.clarifications > 0,
   });
+  const context = fitContext(run.messages, limits.contextTokens);
   const calledAt = deps.clock.now();
   const output = await deps.model.step({
-    messages: run.messages,
+    messages: context.messages,
     tools: toolset.tools,
     signal,
     ...(finishOnly ? { only: offered } : {}),
   });
-  recordModelStep(run.trace, output, calledAt, deps.clock.now().getTime() - calledAt.getTime());
+  recordModelStep(run.trace, output, {
+    at: calledAt,
+    latencyMs: deps.clock.now().getTime() - calledAt.getTime(),
+    contextTokens: context.tokens,
+    shortened: context.shortened,
+  });
   run.spent.steps += 1;
   run.spent.inputTokens += output.inputTokens;
   run.spent.outputTokens += output.outputTokens;

@@ -21,8 +21,7 @@ export const createTrace = (): Trace => ({
 export function recordModelStep(
   trace: Trace,
   output: StepOutput,
-  startedAt: Date,
-  latencyMs: number,
+  step: { at: Date; latencyMs: number; contextTokens: number; shortened: number },
 ): void {
   trace.modelSteps += 1;
   trace.inputTokens += output.inputTokens;
@@ -30,8 +29,10 @@ export function recordModelStep(
   if (output.costUsd !== null) trace.costUsd = (trace.costUsd ?? 0) + output.costUsd;
   trace.steps.push({
     kind: 'model',
-    startedAt,
-    latencyMs,
+    startedAt: step.at,
+    latencyMs: step.latencyMs,
+    contextTokens: step.contextTokens,
+    shortened: step.shortened,
     inputTokens: output.inputTokens,
     outputTokens: output.outputTokens,
     costUsd: output.costUsd,
