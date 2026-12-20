@@ -1,4 +1,5 @@
 import type { AgentSurface } from '@eara/core';
+import { bookMeetingTool } from './calendar/booking.ts';
 import { listMeetingsTool } from './calendar/meetings.ts';
 import type { Tool } from './definition.ts';
 import { listCommitmentsTool } from './memory/commitments.ts';
@@ -19,6 +20,7 @@ export const TOOLS: readonly Tool[] = [
   getSourceTool,
 
   listMeetingsTool,
+  bookMeetingTool,
 
   answerTool,
   replyTool,
@@ -42,7 +44,10 @@ export function toolsetFor(
     (tool) =>
       tool.surfaces.includes(surface) &&
       (tool.name !== noReplyTool.name || options.allowNoReply) &&
-      (tool.name !== clarifyTool.name || options.askBack !== false) &&
+      // A question back, or a change that waits for a yes, needs the answer to come here.
+      ((tool.name !== clarifyTool.name && !asksFirst(tool)) || options.askBack !== false) &&
       (tool.privateOnly !== true || options.private),
   );
 }
+
+const asksFirst = (tool: Tool) => tool.effect === 'action' && tool.approval === 'ask';
