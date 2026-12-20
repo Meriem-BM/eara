@@ -1,14 +1,15 @@
 import { EaraError } from '@eara/core';
 import { z } from 'zod';
-import type { GoogleEvent } from '../common/types/google.ts';
+import type { GoogleEvent, NewEvent } from '../common/types/google.ts';
 import type { HttpOptions } from '../common/types/http.ts';
 import { jsonOf } from '../common/utils/http.ts';
-import { askGoogle, unavailable } from './api.ts';
+import { askGoogle, askGoogleOnce, unavailable } from './api.ts';
 
 const EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
 const When = z.object({ dateTime: z.string().optional(), date: z.string().optional() });
 const Item = z.looseObject({
+  id: z.string().optional(),
   status: z.string().optional(),
   summary: z.string().optional(),
   iCalUID: z.string().optional(),
@@ -47,6 +48,56 @@ export async function eventsBetween(
     .toSorted((a, b) => a.start.getTime() - b.start.getTime());
 }
 
+/** Adds an event under its id; a 409 means one with that id exists: that one is returned. */
+export async function insertEvent(
+  http: HttpOptions,
+  accessToken: string,
+  event: NewEvent,
+): Promise<GoogleEvent> {
+  const response = await askGoogleOnce(http, `${EVENTS_URL}?sendUpdates=all`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id: event.id,
+      summary: event.title,
+      start: { dateTime: event.start.toISOString() },
+      end: { dateTime: event.end.toISOString() },
+      attendees: event.attendees.map((email) => ({ email })),
+    }),
+  });
+  if (response.status === 401) throw new EaraError('forbidden', 'Calendar access was revoked');
+  if (response.status === 409) {
+    const made = await eventById(http, accessToken, event.id);
+    if (made === null) throw unavailable();
+    return made;
+  }
+  if (!response.ok) throw unavailable();
+  const made = eventOf(await jsonOf(response));
+  if (made === null) throw unavailable();
+  return made;
+}
+
+/** The event with that id, or null when there is none (or it was cancelled). */
+export async function eventById(
+  http: HttpOptions,
+  accessToken: string,
+  id: string,
+): Promise<GoogleEvent | null> {
+  const response = await askGoogle(http, `${EVENTS_URL}/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  if (response.status === 401) throw new EaraError('forbidden', 'Calendar access was revoked');
+  if (response.status === 404 || response.status === 410) return null;
+  if (!response.ok) throw unavailable();
+  return eventOf(await jsonOf(response));
+}
+
+const eventOf = (body: unknown): GoogleEvent | null => {
+  const parsed = Item.safeParse(body);
+  return parsed.success ? (toEvent(parsed.data)[0] ?? null) : null;
+};
+
 /** Nothing for a cancelled event, or one without a time. */
 function toEvent(item: z.infer<typeof Item>): GoogleEvent[] {
   const start = instantOf(item.start);
@@ -54,6 +105,7 @@ function toEvent(item: z.infer<typeof Item>): GoogleEvent[] {
   if (item.status === 'cancelled' || start === null || end === null) return [];
   return [
     {
+      id: item.id ?? '',
       start,
       end,
       allDay: item.start?.dateTime === undefined,

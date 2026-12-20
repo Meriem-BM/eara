@@ -26,6 +26,13 @@ describe('the tool registry', () => {
     expect(elsewhere.map((tool) => tool.name)).not.toContain('clarify');
   });
 
+  it("offers a change that asks first only where the asker's yes comes back", () => {
+    const names = (askBack: boolean) =>
+      toolsetFor('chat', { allowNoReply: false, private: true, askBack }).map((tool) => tool.name);
+    expect(names(true)).toContain('book_meeting');
+    expect(names(false)).not.toContain('book_meeting');
+  });
+
   it('offers plan on every surface, with or without tools that change something', () => {
     const book = defineActionTool({
       name: 'book_meeting',

@@ -69,6 +69,23 @@ export type RecordKind =
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AgentOperations {
+  created_at: Timestamp;
+  decided_at: Timestamp | null;
+  description: string;
+  expires_at: Timestamp;
+  id: string;
+  input: Json;
+  person_id: string;
+  receipt: Json | null;
+  run_id: string;
+  settled_at: Timestamp | null;
+  started_at: Timestamp | null;
+  status: string;
+  tool: string;
+  workspace_id: string;
+}
+
 export interface AgentRuns {
   answer: string | null;
   channel_ref: string | null;
@@ -158,6 +175,7 @@ export interface AudienceSets {
 
 export interface CalendarAccounts {
   account_email: string;
+  can_write: Generated<boolean>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   person_id: string;
@@ -407,6 +425,7 @@ export interface Workspaces {
 }
 
 export interface DB {
+  agent_operations: AgentOperations;
   agent_runs: AgentRuns;
   agent_steps: AgentSteps;
   answers: Answers;

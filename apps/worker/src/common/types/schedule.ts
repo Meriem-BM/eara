@@ -2,6 +2,7 @@ import type { AgentRunExpiry, Clock, JobStore } from '@eara/core';
 import type { BriefingQueueDeps } from './briefing.ts';
 import type { InboxDeps } from './inbox.ts';
 import type { BookingDeps } from './meetings.ts';
+import type { ReconcileDeps } from './operations.ts';
 
 export interface Loop {
   name: string;
@@ -18,6 +19,8 @@ export interface ScheduleDeps {
   /** Null when meetings aren't set up. */
   booking: BookingDeps | null;
   jobs: Pick<JobStore, 'prune'>;
+  /** Changes whose outcome nobody knows; null without an agent. */
+  operations: ReconcileDeps | null;
   /** Agent runs whose saved state outlived its expiry. */
   savedRuns: AgentRunExpiry;
   clock: Clock;

@@ -4,7 +4,7 @@ import { EaraError } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog } from '@support/harnesses/workspace.ts';
+import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
@@ -61,6 +61,7 @@ function agentOver(h: ReadHarness, model: ChatModel, tools = [launches]) {
     model,
     reader: createMemoryReader(h.readDeps),
     log: agentLog,
+    operations: agentOperations,
     clock: h.deps.clock,
     ids: h.deps.ids,
     tools: [...tools, ...TOOLS],

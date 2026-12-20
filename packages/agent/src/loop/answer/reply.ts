@@ -34,6 +34,13 @@ export async function replyFor(
     const answer = escalationReply(run.ledger.entries().length);
     return { answer, abstained: false, citations: [], rejected: 0, claims: [] };
   }
+  if (finish.kind === 'declined') {
+    return { answer: "Okay, I won't.", abstained: false, citations: [], rejected: 0, claims: [] };
+  }
+  if (finish.kind === 'approve') {
+    const answer = `${finish.description}\n\nShall I go ahead? Reply yes or no.`;
+    return { answer, abstained: false, citations: [], rejected: 0, claims: [] };
+  }
   if (finish.kind === 'clarify') {
     return { answer: finish.question, abstained: false, citations: [], rejected: 0, claims: [] };
   }

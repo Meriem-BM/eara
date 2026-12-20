@@ -1,0 +1,338 @@
+import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
+import type { AgentRequest, ChatModel, StepInput } from '@eara/core';
+import { EaraError } from '@eara/core';
+import { createMemoryReader } from '@eara/memory';
+import { withAdmin } from '@support/db.ts';
+import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
+import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
+import { people, scopeOf } from '@support/harnesses/write.ts';
+import { scriptedChat } from '@support/mocks/models.ts';
+import type { FixedClock } from '@support/mocks/runtime.ts';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+// Changing something outside Eara: through the gate, asked first when it must be, once.
+
+const DESCRIPTION = 'Book "Pricing review" on Tue 13 Jan, 15:00–15:30 (Europe/Paris).';
+
+const ask = (overrides: Partial<AgentRequest> = {}): AgentRequest => ({
+  scope: scopeOf(people.sara),
+  surface: 'chat',
+  origin: 'telegram',
+  channelRef: 'telegram:chat-actions',
+  question: 'Book the pricing review',
+  allowNoReply: false,
+  ...overrides,
+});
+
+/** An action that counts its runs; it asks first unless told not to. */
+function action(options: { approval?: 'ask' | 'none'; refuse?: string; down?: boolean } = {}) {
+  let runs = 0;
+  const tool = defineActionTool({
+    name: 'make_booking',
+    description: 'Books it.',
+    input: z.object({ title: z.string() }),
+    surfaces: ['chat'],
+    approval: options.approval ?? 'ask',
+    authorize: async () => options.refuse ?? null,
+    describe: async () => DESCRIPTION,
+    run: async () => {
+      runs += 1;
+      if (options.down) throw new EaraError('unavailable', 'The calendar is unavailable');
+      return { receipts: [{ type: 'live', id: 'event-1', text: 'Booked "Pricing review".' }] };
+    },
+  });
+  return { tool, runs: () => runs };
+}
+
+const planned = {
+  name: 'plan',
+  input: { goal: 'Book it', finish: 'answer', steps: [{ tool: 'make_booking', why: 'asked' }] },
+};
+const book = { name: 'make_booking', input: { title: 'Pricing review' } };
+const reply = (text: string) => [{ name: 'reply', input: { text } }];
+const booked = [
+  {
+    name: 'answer',
+    input: { citations: [{ ref: 'm1', quote: 'Booked' }], answer: 'Booked.', abstained: false },
+  },
+];
+const abstain = [{ name: 'answer', input: { citations: [], answer: '', abstained: true } }];
+const lastResults = (input: StepInput | undefined) => {
+  const last = input?.messages.findLast((m) => m.role === 'tool');
+  return last?.role === 'tool' ? last.results : [];
+};
+const lastUser = (input: StepInput | undefined) =>
+  input?.messages.findLast((m) => m.role === 'user');
+
+function agentOver(
+  h: ReadHarness,
+  model: ChatModel,
+  tools: Parameters<typeof createAgent>[0]['tools'],
+  operations = agentOperations,
+) {
+  return createAgent({
+    model,
+    reader: createMemoryReader(h.readDeps),
+    log: agentLog,
+    operations,
+    clock: h.deps.clock,
+    ids: h.deps.ids,
+    tools: [...(tools ?? []), ...TOOLS],
+  });
+}
+
+const operationsOf = (runId: string) =>
+  withAdmin(async (client) => {
+    const { rows } = await client.query(
+      'SELECT status, input, description FROM agent_operations WHERE run_id = $1',
+      [runId],
+    );
+    return rows;
+  });
+const operationIdOf = (runId: string) =>
+  withAdmin(async (client) => {
+    const { rows } = await client.query('SELECT id FROM agent_operations WHERE run_id = $1', [
+      runId,
+    ]);
+    return String(rows[0]?.id);
+  });
+const runRow = (id: string) =>
+  withAdmin(async (client) => {
+    const { rows } = await client.query('SELECT status, outcome FROM agent_runs WHERE id = $1', [
+      id,
+    ]);
+    return rows[0];
+  });
+
+describe('actions', () => {
+  it('an action that asks first ends with what will happen, its operation proposed', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const out = await agentOver(h, scriptedChat([planned], [book]).model, [booking.tool]).run(
+      ask(),
+    );
+    expect(out).toMatchObject({
+      outcome: 'needs_approval',
+      answer: `${DESCRIPTION}\n\nShall I go ahead? Reply yes or no.`,
+    });
+    expect(booking.runs()).toBe(0);
+    expect(await runRow(out.runId)).toMatchObject({ status: 'waiting_for_approval' });
+    expect(await operationsOf(out.runId)).toEqual([
+      { status: 'proposed', input: { title: 'Pricing review' }, description: DESCRIPTION },
+    ]);
+  });
+
+  it('an action that needs no approval runs once, recorded as applied', async () => {
+    const h = await readHarness();
+    const booking = action({ approval: 'none' });
+    const chat = scriptedChat([planned], [book], reply('Booked.'));
+    const out = await agentOver(h, chat.model, [booking.tool]).run(ask());
+    expect(booking.runs()).toBe(1);
+    expect(await operationsOf(out.runId)).toMatchObject([{ status: 'applied' }]);
+  });
+
+  it("an action its tool won't allow is told why, and nothing is proposed", async () => {
+    const h = await readHarness();
+    const booking = action({ refuse: 'Connect your Google Calendar first.' });
+    const chat = scriptedChat([planned], [book], reply('You need to connect it.'));
+    const out = await agentOver(h, chat.model, [booking.tool]).run(ask());
+    const results = chat.inputs[2]?.messages.findLast((m) => m.role === 'tool');
+    expect(results?.role === 'tool' && results.results[0]?.output).toContain(
+      'Connect your Google Calendar first.',
+    );
+    expect(await operationsOf(out.runId)).toEqual([]);
+  });
+
+  it('one change a step: a second action in the step is not done', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const out = await agentOver(h, scriptedChat([planned], [book, book]).model, [booking.tool]).run(
+      ask(),
+    );
+    expect(out.outcome).toBe('needs_approval');
+    expect(await operationsOf(out.runId)).toHaveLength(1);
+  });
+
+  async function proposedBooking(h: ReadHarness, booking: ReturnType<typeof action>) {
+    return agentOver(h, scriptedChat([planned], [book]).model, [booking.tool]).run(ask());
+  }
+
+  it('yes runs the action once, and the run answers from its receipt', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const out = await agentOver(h, scriptedChat(booked).model, [booking.tool]).run(
+      ask({ question: 'Yes' }),
+    );
+    expect(out).toMatchObject({ runId: asked.runId, outcome: 'answered', answer: 'Booked.' });
+    expect(booking.runs()).toBe(1);
+    expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'applied' }]);
+  });
+
+  it('a yes sent twice books once', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const broken: ChatModel = {
+      version: 'agent@fake',
+      step: async () => {
+        throw new Error('the model broke after the booking');
+      },
+    };
+    await expect(
+      agentOver(h, broken, [booking.tool]).run(ask({ question: 'yes' })),
+    ).rejects.toThrow();
+    await agentOver(h, scriptedChat(abstain).model, [booking.tool]).run(ask({ question: 'yes' }));
+    expect(booking.runs()).toBe(1);
+    expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'applied' }]);
+  });
+
+  it("only the asker's yes approves", async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const linas = await agentOver(h, scriptedChat(reply('Hi')).model, [booking.tool]).run(
+      ask({ scope: scopeOf(people.lina), question: 'yes' }),
+    );
+    expect(linas.runId).not.toBe(asked.runId);
+    expect(booking.runs()).toBe(0);
+    expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'proposed' }]);
+  });
+
+  it('no ends the run declined, nothing done', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const chat = scriptedChat(reply('unused'));
+    const out = await agentOver(h, chat.model, [booking.tool]).run(ask({ question: 'No' }));
+    expect(out).toMatchObject({
+      runId: asked.runId,
+      outcome: 'declined',
+      answer: "Okay, I won't.",
+    });
+    expect(chat.inputs).toHaveLength(0);
+    expect(booking.runs()).toBe(0);
+    expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'declined' }]);
+  });
+
+  it("a different reply goes to the model, and the proposal can't be approved after", async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const chat = scriptedChat(abstain);
+    await agentOver(h, chat.model, [booking.tool]).run(ask({ question: 'make it 3 pm' }));
+    expect(lastResults(chat.inputs[0])[0]?.output).toContain('Not done');
+    expect(lastUser(chat.inputs[0])).toEqual({
+      role: 'user',
+      content: '<reply_from_asker>"make it 3 pm"</reply_from_asker>',
+    });
+    expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'declined' }]);
+    expect(booking.runs()).toBe(0);
+  });
+
+  it('a yes after a day books nothing, and says it ran out', async () => {
+    const h = await readHarness();
+    const booking = action();
+    await proposedBooking(h, booking);
+    (h.deps.clock as FixedClock).advanceMs(25 * 60 * 60_000);
+    const out = await agentOver(h, scriptedChat(reply('Hi')).model, [booking.tool]).run(
+      ask({ question: 'yes' }),
+    );
+    expect(out.answer).toBe(
+      'That approval ran out: nothing was done. Ask again if you still want it.',
+    );
+    expect(booking.runs()).toBe(0);
+  });
+
+  it('a yes sent again after the booking says it is booked, and books nothing more', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    await agentOver(h, scriptedChat(booked).model, [booking.tool]).run(ask({ question: 'yes' }));
+    const chat = scriptedChat(reply('unused'));
+    const again = await agentOver(h, chat.model, [booking.tool]).run(ask({ question: 'yes' }));
+    expect(again).toMatchObject({ runId: asked.runId, answer: 'Booked "Pricing review".' });
+    expect(chat.inputs).toHaveLength(0);
+    expect(booking.runs()).toBe(1);
+    expect(await operationsOf(asked.runId)).toHaveLength(1);
+  });
+
+  it('a yes that lost the race to another is carried out, not told it ran out', async () => {
+    const h = await readHarness();
+    const booking = action();
+    await proposedBooking(h, booking);
+    // Another job, with the same yes, approves it just before this one does.
+    const racing: typeof agentOperations = {
+      ...agentOperations,
+      decide: async (scope, id, decision, now) => {
+        await agentOperations.decide(scope, id, decision, now);
+        return agentOperations.decide(scope, id, decision, now);
+      },
+    };
+    const chat = scriptedChat(abstain);
+    await agentOver(h, chat.model, [booking.tool], racing).run(ask({ question: 'yes' }));
+    expect(booking.runs()).toBe(1);
+    expect(lastResults(chat.inputs[0])[0]?.output).not.toContain('ran out');
+  });
+
+  it('a no to something already booked says it was booked', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const id = await operationIdOf(asked.runId);
+    const scope = scopeOf(people.sara);
+    const now = h.deps.clock.now();
+    // A yes booked it, then the run died before it was saved.
+    await agentOperations.decide(scope, id, 'approved', now);
+    await agentOperations.begin(scope, id, now);
+    const receipt = {
+      receipts: [{ type: 'live', id: 'event-1', text: 'Booked "Pricing review".' }],
+    };
+    await agentOperations.settle(scope, id, { status: 'applied', receipt }, now);
+    const out = await agentOver(h, scriptedChat(abstain).model, [booking.tool]).run(
+      ask({ question: 'no' }),
+    );
+    expect(out.answer).not.toBe("Okay, I won't.");
+    expect(out.answer).toContain('Booked "Pricing review".');
+  });
+
+  it('a booking cut off is never tried again', async () => {
+    const h = await readHarness();
+    const booking = action({ down: true });
+    const asked = await proposedBooking(h, booking);
+    const chat = scriptedChat(abstain);
+    await agentOver(h, chat.model, [booking.tool]).run(ask({ question: 'yes' }));
+    expect(lastResults(chat.inputs[0])[0]?.output).toContain('may or may not have happened');
+    expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'executing' }]);
+    await agentOver(h, scriptedChat(abstain).model, [booking.tool]).run(ask({ question: 'yes' }));
+    expect(booking.runs()).toBe(1);
+  });
+
+  it('with nothing saved, a yes still carries it out, and says so', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const day = defineReadTool({
+      name: 'calendar_day',
+      description: 'A day.',
+      input: z.object({}),
+      surfaces: ['chat'],
+      run: async () => ({
+        receipts: [{ type: 'calendar', id: '2026-12-09#0', text: 'Free at 15:00.' }],
+      }),
+    });
+    const tools = [booking.tool, day];
+    const asked = await agentOver(
+      h,
+      scriptedChat([planned, { name: 'calendar_day', input: {} }], [book]).model,
+      tools,
+    ).run(ask());
+    expect(asked.outcome).toBe('needs_approval');
+    const chat = scriptedChat(reply('unused'));
+    const out = await agentOver(h, chat.model, tools).run(ask({ question: 'yes' }));
+    expect(out).toMatchObject({ runId: asked.runId, outcome: 'answered' });
+    expect(out.answer).toContain('Booked "Pricing review".');
+    expect(booking.runs()).toBe(1);
+    expect(await runRow(asked.runId)).toMatchObject({ status: 'completed', outcome: 'answered' });
+  });
+});

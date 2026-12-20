@@ -2,7 +2,7 @@ import { createAgent, defineReadTool, TOOLS } from '@eara/agent';
 import type { AgentRequest, ChatModel, StepInput, ToolResult } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog } from '@support/harnesses/workspace.ts';
+import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
@@ -69,6 +69,7 @@ function agentOver(h: ReadHarness, model: ChatModel) {
     model,
     reader: createMemoryReader(h.readDeps),
     log: agentLog,
+    operations: agentOperations,
     clock: h.deps.clock,
     ids: h.deps.ids,
     tools: [issues, ...TOOLS],
@@ -149,6 +150,7 @@ describe('the completion check', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [nothing, ...TOOLS],
@@ -188,6 +190,7 @@ describe('the completion check', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [fresh, ...TOOLS],
@@ -217,6 +220,7 @@ describe('the completion check', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [nothing, ...TOOLS],

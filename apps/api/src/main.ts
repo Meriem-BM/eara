@@ -1,10 +1,11 @@
 import { createAgent } from '@eara/agent';
-import { createCalendarReader } from '@eara/channels';
+import { createCalendarBooking, createCalendarReader } from '@eara/channels';
 import { logInfo } from '@eara/config';
 import { createModels, logModelCalls, readLlmEnv } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createAgentLog,
+  createAgentOperations,
   createDatabase,
   createPgAssistantStore,
   createPgConnectionDirectory,
@@ -61,25 +62,28 @@ const read = createMemoryReader({
   clock,
   ids,
 });
+/** The asker's calendar for the agent: read, and booked on. */
+function calendarFor(google: NonNullable<typeof calendar>) {
+  const deps = {
+    ...google,
+    assistants,
+    clock,
+    team: createPgTeamStore(db),
+    assistantAddress: env.EMAIL_ADDRESS ?? null,
+  };
+  return { calendar: createCalendarReader(deps), booking: createCalendarBooking(deps) };
+}
 const agent =
   env.ASK_ENGINE === 'agent'
     ? createAgent({
         model: models.agent,
         reader: read,
         log: createAgentLog(db),
+        operations: createAgentOperations(db),
         clock,
         ids,
         ...(watch === null ? {} : { telemetry: watch.telemetry }),
-        ...(calendar === null
-          ? {}
-          : {
-              calendar: createCalendarReader({
-                ...calendar,
-                assistants,
-                clock,
-                assistantAddress: env.EMAIL_ADDRESS ?? null,
-              }),
-            }),
+        ...(calendar === null ? {} : calendarFor(calendar)),
       })
     : null;
 

@@ -1,0 +1,57 @@
+import { type CalendarBooking, isEaraError, type Scope } from '@eara/core';
+import type { FindByKey, ReconcileDeps } from '../common/types/operations.ts';
+
+// A change whose call was cut off (the provider didn't answer) stays executing: nobody
+// knows whether it happened. The provider is asked, by the operation's key, and the
+// operation settled from what it says. Never called again: only looked up.
+
+/** A booking's event, kept as the item the booking itself would have returned. */
+export function calendarFinder(booking: Pick<CalendarBooking, 'findByKey'>): FindByKey {
+  return async (scope, key) => {
+    const event = await booking.findByKey(scope, key);
+    if (event === null) return null;
+    const text = 'The meeting was booked on the calendar.';
+    return { receipt: { receipts: [{ type: 'calendar', id: event.id, text }] } };
+  };
+}
+
+/** An operation executing this long has had its call time out. */
+const STUCK_AFTER_MS = 5 * 60_000;
+
+export async function reconcileOperations(
+  deps: ReconcileDeps,
+): Promise<{ applied: number; failed: number; left: number }> {
+  const now = deps.clock.now();
+  const stuck = await deps.reconcile.stuck(new Date(now.getTime() - STUCK_AFTER_MS));
+  const counts = { applied: 0, failed: 0, left: 0 };
+  for (const operation of stuck) {
+    const scope: Scope = { workspaceId: operation.workspaceId, personId: operation.personId };
+    const find = deps.finders[operation.tool];
+    const found = find === undefined ? undefined : await lookUp(find, scope, operation.id);
+    if (found === undefined) {
+      counts.left += 1;
+      continue;
+    }
+    const settled: { status: 'applied' | 'failed'; receipt: unknown } =
+      found === null
+        ? { status: 'failed', receipt: null }
+        : { status: 'applied', receipt: found.receipt };
+    await deps.operations.settle(scope, operation.id, settled, deps.clock.now());
+    counts[settled.status] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Undefined when the provider can't say now, or refused this one lookup: asked again next
+ * time, and the other operations still go on. Null when it never can (the calendar's
+ * sign-in was taken back): nothing will be found, so it settles as failed.
+ */
+async function lookUp(find: FindByKey, scope: Scope, key: string) {
+  try {
+    return await find(scope, key);
+  } catch (error) {
+    if (!isEaraError(error)) throw error;
+    return error.code === 'forbidden' || error.code === 'invalid_input' ? null : undefined;
+  }
+}

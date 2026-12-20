@@ -38,6 +38,8 @@ const tool = (
   retries: result.retries ?? 0,
 });
 
+const NO_ACTIONS: ReadonlySet<string> = new Set();
+
 const PLAN = {
   goal: 'Find what Omar owes',
   finish: 'answer',
@@ -60,7 +62,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'answer', input: {} }),
     ];
 
-    const { plan, metrics } = assessRun(steps, 'abstain', 1);
+    const { plan, metrics } = assessRun(steps, 'abstain', 1, NO_ACTIONS);
 
     expect(plan).toEqual(PLAN);
     expect(metrics).toEqual({
@@ -85,12 +87,42 @@ describe('assessing a run from its steps', () => {
       retries: 0,
       escalated: false,
       clarified: false,
+      approvalAsked: false,
+      actionsApplied: 0,
     });
   });
 
   it('notes when the run asked what they meant', () => {
     const steps: TracedStep[] = [model({ name: 'clarify', input: { question: 'Which launch?' } })];
-    expect(assessRun(steps, 'clarify', 0).metrics.clarified).toBe(true);
+    expect(assessRun(steps, 'clarify', 0, NO_ACTIONS).metrics.clarified).toBe(true);
+  });
+
+  it('notes a change put to the asker, and counts the changes made', () => {
+    const actions = new Set(['book_meeting']);
+    const proposed: TracedStep[] = [
+      { ...tool('book_meeting', { title: 'Review' }), output: 'proposed' },
+      {
+        kind: 'state',
+        startedAt: at,
+        latencyMs: 0,
+        from: 'act',
+        to: 'finish',
+        reason: 'approval needed',
+      },
+    ];
+    expect(assessRun(proposed, 'approve', 0, actions).metrics).toMatchObject({
+      approvalAsked: true,
+      actionsApplied: 0,
+    });
+    const applied: TracedStep[] = [
+      tool('book_meeting', { title: 'Review' }, { found: 1 }),
+      tool('book_meeting', { title: 'Again' }, { errorCode: 'forbidden' }),
+      tool('search_memory', { query: 'launch' }, { found: 1 }),
+    ];
+    expect(assessRun(applied, 'answer', 0, actions).metrics).toMatchObject({
+      approvalAsked: false,
+      actionsApplied: 1,
+    });
   });
 
   it('counts retries, and whether the run stopped to tell the asker', () => {
@@ -106,7 +138,10 @@ describe('assessing a run from its steps', () => {
         reason: 'escalate: model unavailable',
       },
     ];
-    expect(assessRun(steps, 'escalate', 0).metrics).toMatchObject({ retries: 2, escalated: true });
+    expect(assessRun(steps, 'escalate', 0, NO_ACTIONS).metrics).toMatchObject({
+      retries: 2,
+      escalated: true,
+    });
   });
 
   it('counts the parts asked for and blocked, repairs, stalls and lookups served from the cache', () => {
@@ -146,7 +181,7 @@ describe('assessing a run from its steps', () => {
       model(answer('blocked')),
     ];
 
-    expect(assessRun(steps, 'answer', 0).metrics).toMatchObject({
+    expect(assessRun(steps, 'answer', 0, NO_ACTIONS).metrics).toMatchObject({
       parts: 2,
       partsBlocked: 1,
       repairs: 1,
@@ -160,7 +195,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'plan', input: { goal: 'no steps or finish' } }, { name: 'reply', input: {} }),
       tool('plan', {}, { errorCode: 'invalid_input' }),
     ];
-    expect(assessRun(steps, 'reply', 0)).toMatchObject({
+    expect(assessRun(steps, 'reply', 0, NO_ACTIONS)).toMatchObject({
       plan: null,
       metrics: { planned: false, planAdherence: null, finishedAsPlanned: null, refusedCalls: 1 },
     });
@@ -169,7 +204,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'plan', input: { ...PLAN, finish: 'reply', steps: [] } }),
       model({ name: 'plan', input: PLAN }, { name: 'answer', input: {} }),
     ];
-    expect(assessRun(replanned, 'answer', 0).metrics).toMatchObject({
+    expect(assessRun(replanned, 'answer', 0, NO_ACTIONS).metrics).toMatchObject({
       planned: true,
       replans: 1,
       planAdherence: null,
@@ -185,7 +220,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'reply', input: {} }),
     ];
 
-    expect(assessRun(steps, 'reply', 0).metrics).toMatchObject({
+    expect(assessRun(steps, 'reply', 0, NO_ACTIONS).metrics).toMatchObject({
       lookups: 0,
       emptyLookups: 0,
       refusedCalls: 1,

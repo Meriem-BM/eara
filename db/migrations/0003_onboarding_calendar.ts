@@ -215,6 +215,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       account_email        text NOT NULL,
       refresh_token_sealed text NOT NULL,
       status               text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
+      -- Granted adding events, not only reading them: the agent may book on it.
+      can_write            boolean NOT NULL DEFAULT false,
       created_at           timestamptz NOT NULL DEFAULT now(),
       UNIQUE (workspace_id, person_id, provider),
       FOREIGN KEY (workspace_id, person_id) REFERENCES people(workspace_id, id) ON DELETE CASCADE
@@ -229,6 +231,20 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE POLICY meeting_bots_workspace ON meeting_bots TO app_user
       USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
     GRANT SELECT, INSERT, UPDATE, DELETE ON meeting_bots TO app_user;
+
+    -- Members' names and sign-in addresses, in the caller's workspace only: the agent
+    -- invites teammates by these, never by an address a model wrote.
+    CREATE FUNCTION app_member_addresses() RETURNS TABLE (person_id uuid, name text, email text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT p.id, p.display_name, lower(u.email)
+      FROM people p JOIN users u ON u.id = p.user_id
+      WHERE p.workspace_id = app_workspace_id() AND p.merged_into IS NULL
+      ORDER BY p.created_at, p.id
+    $$;
+    REVOKE ALL ON FUNCTION app_member_addresses() FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_member_addresses() TO app_user;
 
     ALTER TABLE calendar_accounts ENABLE ROW LEVEL SECURITY;
     CREATE POLICY calendar_accounts_own ON calendar_accounts TO app_user
@@ -327,6 +343,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`
     DROP FUNCTION
+      app_member_addresses(),
       app_slack_install(text), app_meeting_invites_to_book(timestamptz),
       app_meeting_inviters(text), app_sender_companies(text, text, text),
       app_join_workspace(text, text, text, timestamptz), app_reset_invite(text, timestamptz),

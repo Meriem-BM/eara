@@ -20,6 +20,7 @@ it('runs each task in its own loop: an inbox that hangs holds up nothing else', 
     booking: { invites: { invitesToBook }, clock },
     jobs: { prune },
     savedRuns: { expireBefore },
+    operations: null,
     clock,
   } as unknown as ScheduleDeps;
 

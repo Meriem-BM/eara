@@ -1,4 +1,5 @@
 export { createAgentLog } from './agent/agent-log.ts';
+export { createAgentOperations } from './agent/agent-operations.ts';
 export { createPgAssistantDirectory } from './assistants/directory.ts';
 export { createPgAssistantStore } from './assistants/store.ts';
 export { createPgCalendarAccounts } from './calendar/accounts.ts';

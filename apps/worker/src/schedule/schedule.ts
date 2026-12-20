@@ -3,10 +3,12 @@ import { queueBriefings } from '../briefing/queue.ts';
 import type { BriefingQueueDeps } from '../common/types/briefing.ts';
 import type { InboxDeps } from '../common/types/inbox.ts';
 import type { BookingDeps } from '../common/types/meetings.ts';
+import type { ReconcileDeps } from '../common/types/operations.ts';
 import type { Loop, ScheduleDeps } from '../common/types/schedule.ts';
 import { before, DAY_MS } from '../common/utils/time.ts';
 import { drainInbox } from '../inbox/drain.ts';
 import { bookMeetings } from '../meetings/book.ts';
+import { reconcileOperations } from './operations.ts';
 
 /** Finished jobs are kept this long, past every redelivery of their event. */
 const KEEP_JOBS_MS = 14 * DAY_MS;
@@ -16,7 +18,7 @@ const KEEP_JOBS_MS = 14 * DAY_MS;
  * up no booking or briefing. A pass that fails is logged and runs again next time.
  */
 export function scheduledLoops(deps: ScheduleDeps, everyMs: number): Loop[] {
-  const { inbox, briefings, booking } = deps;
+  const { inbox, briefings, booking, operations } = deps;
   const loop = (name: string, task: () => Promise<void>): Loop => ({
     name,
     everyMs,
@@ -31,6 +33,7 @@ export function scheduledLoops(deps: ScheduleDeps, everyMs: number): Loop[] {
     ...(booking === null ? [] : [loop('meeting bots', () => bookingTask(booking))]),
     loop('old jobs', () => pruneTask(deps)),
     loop('saved runs', () => expireTask(deps)),
+    ...(operations === null ? [] : [loop('operations', () => reconcileTask(operations))]),
   ];
 }
 
@@ -49,6 +52,11 @@ async function briefingTask(briefings: BriefingQueueDeps): Promise<void> {
 async function bookingTask(booking: BookingDeps): Promise<void> {
   const result = await bookMeetings(booking);
   if (result.booked + result.removed > 0) logInfo('meeting bots', { ...result });
+}
+
+async function reconcileTask(deps: ReconcileDeps): Promise<void> {
+  const result = await reconcileOperations(deps);
+  if (result.applied + result.failed + result.left > 0) logInfo('operations reconciled', result);
 }
 
 async function expireTask({ savedRuns, clock }: ScheduleDeps): Promise<void> {

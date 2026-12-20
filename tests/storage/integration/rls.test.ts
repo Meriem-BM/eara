@@ -47,7 +47,7 @@ const USER_DATA_TABLES = [
 ] as const;
 
 /** The agent's log and the hired assistant: app_user's alone, no business of the memory worker. */
-const APP_ONLY_TABLES = ['agent_runs', 'agent_steps', 'assistants'] as const;
+const APP_ONLY_TABLES = ['agent_runs', 'agent_steps', 'agent_operations', 'assistants'] as const;
 
 async function countRows(db: Database | Tx, table: string): Promise<number> {
   const result = await sql<{

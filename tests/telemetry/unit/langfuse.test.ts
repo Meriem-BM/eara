@@ -49,6 +49,8 @@ const run: AgentRunTrace = {
     retries: 1,
     escalated: false,
     clarified: true,
+    approvalAsked: true,
+    actionsApplied: 1,
   },
   startedAt: at(0),
   finishedAt: at(4),
@@ -207,6 +209,8 @@ describe('the Langfuse adapter', () => {
         { traceId, name: 'retries', value: 1, dataType: 'NUMERIC' },
         { traceId, name: 'escalated', value: 0, dataType: 'BOOLEAN' },
         { traceId, name: 'clarified', value: 1, dataType: 'BOOLEAN' },
+        { traceId, name: 'approval_asked', value: 1, dataType: 'BOOLEAN' },
+        { traceId, name: 'actions_applied', value: 1, dataType: 'NUMERIC' },
       ]),
     );
   });

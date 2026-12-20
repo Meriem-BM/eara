@@ -34,6 +34,15 @@ export function createPgTeamStore(db: Database): TeamStore {
           joinedAt: row.created_at.toISOString(),
         }));
       }),
+    memberAddresses: (scope) =>
+      runInScope(db, scope, async (trx) => {
+        const { rows } = await sql<{
+          person_id: string;
+          name: string;
+          email: string;
+        }>`SELECT * FROM app_member_addresses()`.execute(trx);
+        return rows.map((row) => ({ personId: row.person_id, name: row.name, email: row.email }));
+      }),
     myChannels: (scope) =>
       runInScope(db, scope, async (trx): Promise<MyChannels> => {
         const row = await trx

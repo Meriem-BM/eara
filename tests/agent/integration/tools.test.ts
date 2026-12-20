@@ -34,6 +34,7 @@ async function contextFor(h: ReadHarness, personId: string) {
     now: h.deps.clock.now(),
     resolve: (ref) => ledger.get(ref),
     calendar: null,
+    booking: null,
     signal: new AbortController().signal,
   };
   /** Calls a tool and files what it returned, as the loop does; fails on an error outcome. */
@@ -216,12 +217,16 @@ describe('list_meetings', () => {
   let refused = false;
   const google: GoogleClient = {
     authUrl: () => '',
-    exchange: async () => ({ refreshToken: '', email: '' }),
+    exchange: async () => ({ refreshToken: '', email: '', canWrite: false }),
     accessToken: async () => {
       if (refused) throw new EaraError('forbidden', 'revoked');
       return 'access';
     },
     revoke: async () => {},
+    insertEvent: async () => {
+      throw new Error('not in these tests');
+    },
+    eventById: async () => null,
     events: async (_token, from, to) => {
       asked.push({ from, to });
       return [
@@ -237,6 +242,7 @@ describe('list_meetings', () => {
             { name: null, email: 'sara@gmail.test' },
           ],
           iCalUid: 'u1',
+          id: 'e1',
         },
       ];
     },
@@ -249,7 +255,7 @@ describe('list_meetings', () => {
       name: 'Nova',
       timezone: 'Europe/Paris',
     });
-    await accounts.save(scope, { email: 'sara@gmail.test', refreshToken: 'r-1' });
+    await accounts.save(scope, { email: 'sara@gmail.test', refreshToken: 'r-1', canWrite: false });
     const { ctx } = await contextFor(h, people.sara);
     const calendar = createCalendarReader({
       accounts,

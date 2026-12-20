@@ -133,6 +133,23 @@ export function createAgentLog(db: Database): AgentLog {
         return row === undefined ? null : toSavedRun(row);
       }),
 
+    settlePaused: (scope, runId, end) =>
+      runInScope(db, scope, async (trx) => {
+        await trx
+          .updateTable('agent_runs')
+          .set({
+            status: 'completed',
+            outcome: end.outcome,
+            finished_at: end.finishedAt,
+            state: null,
+            state_version: null,
+            expires_at: null,
+          })
+          .where('id', '=', runId)
+          .where('status', 'in', ['waiting_for_input', 'waiting_for_approval'])
+          .execute();
+      }),
+
     findPaused: (scope, channelRef, since) =>
       runInScope(db, scope, async (trx) => {
         const { listenerIds } = scope;

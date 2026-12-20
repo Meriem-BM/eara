@@ -17,11 +17,15 @@ export type Finish =
   | { kind: 'out_of_budget' }
   /** One question back; the call's id, so the asker's answer can be its result. */
   | { kind: 'clarify'; question: string; callId: string }
+  /** A change that waits for the asker's yes: the operation, and the call it answers. */
+  | { kind: 'approve'; operationId: string; callId: string; description: string }
+  /** The asker said no to it: nothing was done. */
+  | { kind: 'declined' }
   /** It can't go on (the model isn't answering): it stops, to resume at `resumeAt`. */
   | { kind: 'escalate'; failed: 'model'; resumeAt: StepState };
 
 /** Why a run waits for the person. */
-export type WaitReason = 'clarify' | 'escalate';
+export type WaitReason = 'clarify' | 'escalate' | 'approve';
 
 /** A model step, where a paused run picks up again. */
 export type StepState = { phase: 'step'; finishOnly: boolean };
@@ -60,6 +64,8 @@ export type MachineEvent =
   /** The reply went out, and the run waits for the person. */
   | { type: 'paused'; outcome: AgentOutcome }
   | { type: 'calls_ran' }
+  /** A call proposed a change that waits for the asker's yes. */
+  | { type: 'approval_needed'; finish: Finish }
   | { type: 'evaluated'; budget: BudgetCheck; progress: Progress }
   | { type: 'replied'; outcome: AgentOutcome }
   /** The answer falls short in a way the model can fix: it goes back, once. */
@@ -112,6 +118,9 @@ export function next(state: MachineState, event: MachineEvent): Transition {
       break;
     case 'act':
       if (event.type === 'calls_ran') return { state: { phase: 'evaluate' }, reason: 'calls ran' };
+      if (event.type === 'approval_needed') {
+        return { state: { phase: 'finish', finish: event.finish }, reason: 'approval needed' };
+      }
       break;
     case 'finish':
       if (event.type === 'replied') {
@@ -121,6 +130,11 @@ export function next(state: MachineState, event: MachineEvent): Transition {
       if (event.type === 'paused' && state.finish.kind === 'escalate') {
         const { resumeAt } = state.finish;
         return { state: waiting('escalate', resumeAt, event.outcome), reason: 'paused' };
+      }
+      if (event.type === 'paused' && state.finish.kind === 'approve') {
+        // The asker's yes runs it; the model then goes on from the result.
+        const resumeAt: StepState = { phase: 'step', finishOnly: false };
+        return { state: waiting('approve', resumeAt, event.outcome), reason: 'paused' };
       }
       if (event.type === 'paused' && state.finish.kind === 'clarify') {
         // The answer comes back as the next message, for a step that may do anything.

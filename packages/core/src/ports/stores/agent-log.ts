@@ -31,7 +31,7 @@ export interface AgentRunStart {
 /** A completed run drops its saved state; a failed one keeps it, so a retry can resume it. */
 export interface AgentRunEnd {
   /** Waiting: it ended this request, and keeps its state for the person's reply. */
-  status: 'completed' | 'failed' | 'waiting_for_input';
+  status: 'completed' | 'failed' | 'waiting_for_input' | 'waiting_for_approval';
   /** Null exactly when the run failed. */
   outcome: AgentOutcome | null;
   answer: string | null;
@@ -93,6 +93,12 @@ export interface RecentTurnsQuery {
 export interface AgentLog {
   startRun(scope: Scope, run: AgentRunStart): Promise<void>;
   finishRun(scope: Scope, runId: string, end: AgentRunEnd): Promise<void>;
+  /** A paused run settled by the asker's answer alone (no state to go on): completed. */
+  settlePaused(
+    scope: Scope,
+    runId: string,
+    end: { outcome: AgentOutcome; finishedAt: Date },
+  ): Promise<void>;
   addSteps(scope: Scope, runId: string, steps: readonly AgentStepLog[]): Promise<void>;
   /**
    * Where the run has got to; it is running again, if it had failed. False, and nothing

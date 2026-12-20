@@ -13,6 +13,8 @@ import { assessRun } from './metrics.ts';
 import { stepLogs, type Trace } from './trace.ts';
 
 interface RunRecord {
+  /** The run's tools that change something. */
+  actions: ReadonlySet<string>;
   runId: string;
   started: Date;
   request: AgentRequest;
@@ -22,6 +24,7 @@ interface RunRecord {
 
 const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outcome'> => {
   if (outcome === null) return { status: 'failed', outcome: null };
+  if (outcome === 'needs_approval') return { status: 'waiting_for_approval', outcome };
   const waits = outcome === 'escalated' || outcome === 'needs_clarification';
   return { status: waits ? 'waiting_for_input' : 'completed', outcome };
 };
@@ -32,7 +35,7 @@ const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outc
  */
 export async function recordRun(
   deps: { log: AgentLog; clock: Clock; model: { version: string }; telemetry?: Telemetry },
-  { runId, started, request, trace, ledger }: RunRecord,
+  { actions, runId, started, request, trace, ledger }: RunRecord,
   { finish, outcome }: { finish: RunFinish; outcome: AgentOutcome | null },
   reply: CheckedReply | null,
 ): Promise<void> {
@@ -59,7 +62,7 @@ export async function recordRun(
   if (!deps.telemetry) return;
   deps.telemetry.recordRun({
     ...common,
-    ...assessRun(trace.steps, finish, reply?.rejected ?? 0),
+    ...assessRun(trace.steps, finish, reply?.rejected ?? 0, actions),
     runId,
     workspaceId: scope.workspaceId,
     personId: scope.personId,

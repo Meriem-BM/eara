@@ -111,7 +111,16 @@ export {
 } from './domain/memory/records.ts';
 // ---- errors --------------------------------------------------------------
 export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
-export type { CalendarDay, CalendarMeeting, CalendarReader } from './ports/calendar.ts';
+export type {
+  AttendeeMatch,
+  BookedEvent,
+  Booking,
+  BookResult,
+  CalendarBooking,
+  CalendarDay,
+  CalendarMeeting,
+  CalendarReader,
+} from './ports/calendar.ts';
 export type { AddressChecker, AddressCheckInput } from './ports/models/address-checker.ts';
 // ---- ports: models -------------------------------------------------------
 export {
@@ -168,6 +177,14 @@ export {
   type RecentTurnsQuery,
   type SavedRun,
 } from './ports/stores/agent-log.ts';
+export {
+  type AgentOperation,
+  type AgentOperations,
+  type OperationProposal,
+  type OperationReconcile,
+  OperationStatus,
+  type StuckOperation,
+} from './ports/stores/agent-operations.ts';
 export type { AgentRunExpiry } from './ports/stores/agent-run-expiry.ts';
 export type {
   AssistantDirectory,

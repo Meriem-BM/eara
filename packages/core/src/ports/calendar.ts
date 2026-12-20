@@ -23,3 +23,49 @@ export interface CalendarReader {
   /** The asker's own meetings on a day (YYYY-MM-DD, the assistant's time zone); today when null. */
   meetingsOn(scope: Scope, date: string | null): Promise<CalendarDay>;
 }
+
+/** A meeting to put on the asker's own calendar. */
+export interface Booking {
+  title: string;
+  start: Date;
+  end: Date;
+  /** Members, each by their sign-in address. */
+  attendees: { name: string; email: string }[];
+}
+
+/** What the calendar holds after booking: compared with what was asked. */
+export interface BookedEvent {
+  id: string;
+  /** ISO instants. */
+  start: string;
+  end: string;
+  /** Addresses invited. */
+  attendees: string[];
+}
+
+export type BookResult =
+  | { status: 'booked'; event: BookedEvent }
+  /** Connected before booking was possible, or reading only: they reconnect once. */
+  | { status: 'not_connected' | 'read_only' | 'revoked' };
+
+/** Members named in words, matched to their sign-in addresses. */
+export interface AttendeeMatch {
+  found: { name: string; email: string }[];
+  /** Names that match no member. */
+  unknown: string[];
+  /** Names that match more than one. */
+  ambiguous: string[];
+}
+
+/** Adding to the asker's own calendar, once per key. */
+export interface CalendarBooking {
+  /** Whether the asker's calendar can take a booking now. */
+  access(scope: Scope): Promise<'ok' | 'not_connected' | 'read_only' | 'revoked'>;
+  attendees(scope: Scope, names: readonly string[]): Promise<AttendeeMatch>;
+  /** The key makes it once: booking again under it returns the event already made. */
+  book(scope: Scope, booking: Booking, key: string): Promise<BookResult>;
+  /** The event made under that key, or null when none was. */
+  findByKey(scope: Scope, key: string): Promise<BookedEvent | null>;
+  /** The time zone meetings are booked in: the assistant's. */
+  timezone(scope: Scope): Promise<string>;
+}

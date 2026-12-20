@@ -1,5 +1,6 @@
 import {
   type AgentSurface,
+  type CalendarBooking,
   type CalendarReader,
   isEaraError,
   type Person,
@@ -21,6 +22,8 @@ export interface ToolContext {
   resolve(ref: string): CitableItem | undefined;
   /** The asker's own calendar; null when calendars aren't set up. */
   calendar: CalendarReader | null;
+  /** Booking on that calendar; null when calendars aren't set up. */
+  booking: CalendarBooking | null;
   /** Aborts when the run is out of time: a call still running then comes back out_of_time. */
   signal: AbortSignal;
 }
@@ -57,13 +60,23 @@ export interface ReadTool extends ToolBase {
   call(ctx: ToolContext, input: unknown): Promise<ToolOutcome>;
 }
 
+/** Whether an action may go ahead, and what it will do, in fixed words. */
+export type ActionCheck =
+  | { ok: true; description: string }
+  | { ok: false; error: { code: string; message: string } };
+
 /**
- * Changes something outside Eara (books a meeting, closes an issue). Runs like a read,
- * but only once the run has a plan.
+ * Changes something outside Eara (books a meeting, closes an issue). Only once the run
+ * has a plan, and only once per operation: the loop gives each call a key, which the
+ * provider gets, so a retry can't make the change twice.
  */
 export interface ActionTool extends ToolBase {
   readonly effect: 'action';
-  call(ctx: ToolContext, input: unknown): Promise<ToolOutcome>;
+  /** 'ask': the asker says yes first. */
+  readonly approval: 'ask' | 'none';
+  /** Parses and authorizes the input; what it will do, or why it can't. */
+  check(ctx: ToolContext, input: unknown): Promise<ActionCheck>;
+  call(ctx: ToolContext, input: unknown, key: string): Promise<ToolOutcome>;
 }
 
 /** Ends the run (answer, no reply). The loop handles these itself. */
@@ -81,9 +94,44 @@ export const defineReadTool = <Input extends z.ZodObject>(
   definition: RunnableDefinition<Input>,
 ): ReadTool => ({ ...runnable(definition), effect: 'read' });
 
-export const defineActionTool = <Input extends z.ZodObject>(
-  definition: RunnableDefinition<Input>,
-): ActionTool => ({ ...runnable(definition), effect: 'action' });
+interface ActionDefinition<Input extends z.ZodObject> extends ToolBase<Input> {
+  /** 'ask' when the asker must say yes first; 'none' by default. */
+  approval?: 'ask' | 'none';
+  /** Null when it may go ahead; otherwise why not, told to the model. */
+  authorize?(ctx: ToolContext, input: z.infer<Input>): Promise<string | null>;
+  /** Exactly what it will do, in fixed words: what the asker says yes to. */
+  describe?(ctx: ToolContext, input: z.infer<Input>): Promise<string>;
+  run(ctx: ToolContext, input: z.infer<Input>, key: string): Promise<ToolOutput>;
+}
+
+export function defineActionTool<Input extends z.ZodObject>(
+  definition: ActionDefinition<Input>,
+): ActionTool {
+  const { run, authorize, describe, approval, ...spec } = definition;
+  const parse = (raw: unknown) => spec.input.safeParse(raw);
+  return {
+    ...spec,
+    effect: 'action',
+    approval: approval ?? 'none',
+    check: async (ctx, raw) => {
+      const parsed = parse(raw);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          error: { code: 'invalid_input', message: z.prettifyError(parsed.error) },
+        };
+      }
+      const refusal = authorize === undefined ? null : await authorize(ctx, parsed.data);
+      if (refusal !== null)
+        return { ok: false, error: { code: 'not_authorized', message: refusal } };
+      const description =
+        describe === undefined ? `Run ${spec.name}.` : await describe(ctx, parsed.data);
+      return { ok: true, description };
+    },
+    call: (ctx, raw, key) =>
+      runnable({ ...spec, run: (c, input) => run(c, input, key) }).call(ctx, raw),
+  };
+}
 
 function runnable<Input extends z.ZodObject>(definition: RunnableDefinition<Input>) {
   const { run, ...spec } = definition;

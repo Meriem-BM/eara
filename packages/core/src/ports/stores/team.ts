@@ -6,4 +6,6 @@ export interface TeamStore {
   /** The members (not contacts), oldest first. */
   members(scope: Scope): Promise<Members>;
   myChannels(scope: Scope): Promise<MyChannels>;
+  /** Every member's name and sign-in address, for inviting them. */
+  memberAddresses(scope: Scope): Promise<{ personId: string; name: string; email: string }[]>;
 }

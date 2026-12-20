@@ -75,6 +75,8 @@ const agentMetrics = (overrides: Partial<RunMetrics> = {}): RunMetrics => ({
   retries: 0,
   escalated: false,
   clarified: false,
+  approvalAsked: false,
+  actionsApplied: 0,
   ...overrides,
 });
 
