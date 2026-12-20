@@ -12,6 +12,11 @@ describe('removing secrets from text', () => {
       'key: [removed: private_key] done',
     ],
     ['use sk-proj-abcdefghijklmnopqrstuvwx now', 'use [removed: api_key] now'],
+    [
+      'key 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 ok',
+      'key [removed: api_key] ok',
+    ],
+    ['resend re_ab12cd34_ef56gh78ij90kl12mn34op56', 'resend [removed: api_key]'],
     ['token ghp_abcdefghijklmnopqrstuvwxyz0123', 'token [removed: api_key]'],
     ['slack xoxb-1234567890-abcdefghij', 'slack [removed: api_key]'],
     ['aws AKIAIOSFODNN7EXAMPLE.', 'aws [removed: api_key].'],

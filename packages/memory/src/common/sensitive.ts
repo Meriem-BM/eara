@@ -12,8 +12,9 @@ interface Span {
 
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g;
 const API_KEYS = [
-  // Not a name made of lowercase words (re_index_all_documents, sk-learn-pipeline-…).
-  /\b(?:sk-|sk_live_|sk_test_|rk_live_|pk_live_|re_|whsec_)(?![a-z0-9]+(?:[_-][a-z0-9]+){2,}\b)[A-Za-z0-9_-]{20,}/g,
+  // Not a name made of short lowercase words (re_index_all_documents, sk-learn-pipeline-…):
+  // a key always has a long random run (sk-or-v1-<64 hex>), a name never does.
+  /\b(?:sk-|sk_live_|sk_test_|rk_live_|pk_live_|re_|whsec_)(?![a-z0-9]{1,15}(?:[_-][a-z0-9]{1,15}){2,}\b)[A-Za-z0-9_-]{20,}/g,
   /\b(?:ghp_|gho_|ghs_|ghu_|github_pat_)[A-Za-z0-9_]{20,}/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
