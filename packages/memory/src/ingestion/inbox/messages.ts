@@ -5,13 +5,17 @@ import type {
   InboundRow,
   ReadyThread,
 } from '@eara/core';
+import { redactSensitive } from '../../common/sensitive.ts';
 import type { WriteDeps } from '../../deps.ts';
 import { ingestConversation } from '../ingest.ts';
 import { dueRows } from './retries.ts';
 
 // Chat and email wait here until their thread goes quiet, then become memory together.
 
-/** Keeps a message until its thread is ready. Channels redeliver: the second copy is dropped. */
+/**
+ * Keeps a message until its thread is ready, its secrets already out: it waits here, and
+ * stays a week after. Channels redeliver: the second copy is dropped.
+ */
 export function bufferMessage(
   deps: WriteDeps,
   connection: Connection,
@@ -24,11 +28,19 @@ export function bufferMessage(
       channel: message.channel,
       threadExternalId: message.threadExternalId,
       messageExternalId: message.message.externalId,
-      payload: message,
+      payload: withoutSecrets(message),
       receivedAt: deps.clock.now(),
     }),
   );
 }
+
+const clean = (text: string) => redactSensitive(text).text;
+
+const withoutSecrets = (inbound: InboundMessage): InboundMessage => ({
+  ...inbound,
+  title: inbound.title === null ? null : clean(inbound.title),
+  message: { ...inbound.message, text: clean(inbound.message.text) },
+});
 
 const MAX_BATCH = 30;
 const KEEP_PROCESSED_MS = 7 * 24 * 60 * 60 * 1000;

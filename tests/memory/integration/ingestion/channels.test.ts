@@ -73,6 +73,21 @@ const connections = () =>
 const MINUTE = 60_000;
 
 describe('buffering and draining', () => {
+  it('a secret in a message is out before the message is kept', async () => {
+    await bufferMessage(h.deps, connection(), note(1, 'wifi password: Tr0ub4dor&3'));
+    const payloads = await withOwner(async (db) =>
+      JSON.stringify(
+        (
+          await sql`SELECT payload FROM inbound_messages WHERE workspace_id = ${workspaceId}`.execute(
+            db,
+          )
+        ).rows,
+      ),
+    );
+    expect(payloads).not.toContain('Tr0ub4dor');
+    expect(payloads).toContain('wifi password: [removed: password]');
+  });
+
   it('extracts a message once, however often it was delivered', async () => {
     expect(await bufferMessage(h.deps, connection(), note(1, 'Deck goes to Ana on Friday.'))).toBe(
       'buffered',
