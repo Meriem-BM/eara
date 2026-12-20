@@ -37,6 +37,8 @@ export function scoresOf(run: AgentRunTrace): Score[] {
     actions_applied: metrics.actionsApplied,
     peak_context_tokens: metrics.peakContextTokens,
     shortened_results: metrics.shortenedResults,
+    secrets_removed: metrics.secretsRemoved,
+    inputs_flagged: metrics.inputsFlagged,
   };
   const flags: Record<string, boolean | null> = {
     planned: metrics.planned,
@@ -44,6 +46,7 @@ export function scoresOf(run: AgentRunTrace): Score[] {
     escalated: metrics.escalated,
     clarified: metrics.clarified,
     approval_asked: metrics.approvalAsked,
+    output_changed: metrics.outputChanged,
   };
   return [
     { traceId, name: 'finish', value: run.finish, dataType: 'CATEGORICAL' },

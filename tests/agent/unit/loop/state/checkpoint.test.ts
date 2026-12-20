@@ -67,6 +67,8 @@ function stateWithCalendar(): RunState {
       input: { answer: 'Feb 3.', abstained: false, citations: [] },
       callId: 'c3',
     },
+    checks: { removed: ['password'], hidden: 1, flagged: 1 },
+    calendarReads: [],
   };
 }
 
@@ -91,6 +93,7 @@ describe('the checkpoint', () => {
       clarifications: 0,
       pending: null,
       fallback: state.fallback,
+      checks: state.checks,
     });
     expect(restored?.messages.slice(0, 2)).toEqual(state.messages.slice(0, 2));
     expect(restored?.ledger.get('m1')).toEqual(memory);

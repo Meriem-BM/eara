@@ -36,6 +36,8 @@ export async function gateAction(
   tool: ActionTool,
   call: ToolCall,
   first: boolean,
+  /** Something in the run tried to give orders: the change is put to the asker anyway. */
+  cautious: boolean,
 ): Promise<Gated> {
   if (!first) return { outcome: ONE_ACTION };
   const checked = await tool.check(ctx, call.input);
@@ -52,7 +54,7 @@ export async function gateAction(
     createdAt: now,
     expiresAt: new Date(now.getTime() + APPROVAL_FOR_MS),
   });
-  if (tool.approval === 'ask')
+  if (tool.approval === 'ask' || cautious)
     return { proposal: { operationId: id, callId: call.id, description } };
   await deps.operations.decide(ctx.scope, id, 'approved', now);
   return { outcome: await executeOnce(deps, ctx, tool, { id, input: call.input }) };

@@ -45,5 +45,7 @@ export const IngestResult = z.object({
   extractor: z.string(),
   resolver: z.string(),
   ms: z.number().nonnegative(),
+  /** Secrets taken out of it before it was remembered: a count, never what. */
+  redacted: z.number().int().nonnegative(),
 });
 export type IngestResult = z.infer<typeof IngestResult>;

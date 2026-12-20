@@ -9,6 +9,7 @@ import type {
 } from '@eara/core';
 import type { CheckedReply } from '../answer/citations.ts';
 import type { Ledger } from '../answer/ledger.ts';
+import type { RunChecks } from '../state/run-state.ts';
 import { assessRun } from './metrics.ts';
 import { stepLogs, type Trace } from './trace.ts';
 
@@ -20,6 +21,7 @@ interface RunRecord {
   request: AgentRequest;
   trace: Trace;
   ledger: Ledger;
+  checks: RunChecks;
 }
 
 const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outcome'> => {
@@ -35,7 +37,7 @@ const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outc
  */
 export async function recordRun(
   deps: { log: AgentLog; clock: Clock; model: { version: string }; telemetry?: Telemetry },
-  { actions, runId, started, request, trace, ledger }: RunRecord,
+  { actions, runId, started, request, trace, ledger, checks }: RunRecord,
   { finish, outcome }: { finish: RunFinish; outcome: AgentOutcome | null },
   reply: CheckedReply | null,
 ): Promise<void> {
@@ -62,7 +64,7 @@ export async function recordRun(
   if (!deps.telemetry) return;
   deps.telemetry.recordRun({
     ...common,
-    ...assessRun(trace.steps, finish, reply?.rejected ?? 0, actions),
+    ...assessRun(trace.steps, finish, reply?.rejected ?? 0, actions, checks),
     runId,
     workspaceId: scope.workspaceId,
     personId: scope.personId,

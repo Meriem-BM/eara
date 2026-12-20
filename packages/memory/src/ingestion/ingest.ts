@@ -2,7 +2,7 @@ import type { ConversationInput, IngestResult, Scope, Thread, TranscriptInput } 
 import type { SystemTx } from '@eara/core/system-store';
 import { assertMember } from '../common/members.ts';
 import type { WriteDeps } from '../deps.ts';
-import { type Batch, conversationBatch, transcriptBatch } from './batch.ts';
+import { type Batch, conversationBatch, transcriptBatch, withoutSecrets } from './batch.ts';
 import { findKnownPeople, nameKnownSpeakers } from './people/matching.ts';
 import { linesOfEpisode } from './prepare/chunks.ts';
 import { prepareBatch } from './prepare/prepare.ts';
@@ -34,10 +34,11 @@ export const ingestConversation = (
 async function ingest(
   deps: WriteDeps,
   scope: Scope,
-  arrived: Batch,
+  received: Batch,
   alongside?: (tx: SystemTx) => Promise<void>,
 ): Promise<IngestResult> {
   const started = deps.clock.now();
+  const { batch: arrived, redacted } = withoutSecrets(received);
   await assertMember(deps, scope);
   const findThread = (tx: SystemTx) =>
     tx.findThreadByExternalId(arrived.channel, arrived.externalId);
@@ -69,7 +70,10 @@ async function ingest(
       broughtBy: batch.arrives === 'in-parts' ? scope.personId : null,
     });
     await alongside?.(tx);
-    return ingestResult(deps, started, written.threadId, prepared.episodes.length, written.records);
+    return {
+      ...ingestResult(deps, started, written.threadId, prepared.episodes.length, written.records),
+      redacted,
+    };
   });
 }
 
@@ -87,6 +91,7 @@ function ingestResult(
     extractor: deps.extractor.version,
     resolver: deps.resolver.version,
     ms: deps.clock.now().getTime() - started.getTime(),
+    redacted: 0,
   };
 }
 

@@ -53,6 +53,21 @@ describe('a new chat', () => {
   });
 });
 
+describe('a secret in a chat', () => {
+  it('a pasted password never reaches memory', async () => {
+    const line = 'my password: hunter2 and card 4111 1111 1111 1111';
+    const kept = 'my password: [removed: password] and card [removed: card]';
+    h.extracts(said({ quote: kept, speaker: 'Sara Lindqvist' }));
+    const result = await ingest(chat('chat-secret', [sara], [[sara, line, 0]]));
+    const stored = JSON.stringify(await h.read());
+    expect(stored).not.toContain('hunter2');
+    expect(stored).not.toContain('4111');
+    expect(JSON.stringify(h.extractorCalls)).not.toContain('hunter2');
+    expect(stored).toContain(kept);
+    expect(result).toMatchObject({ redacted: 2, records: { created: 1 } });
+  });
+});
+
 describe('a chat that grows', () => {
   it('extracts only the new messages, with the last stored episode as context', async () => {
     await ingest(chat('chat-1001', [sara], [[sara, 'Budget review is on Monday.', 0]]));
