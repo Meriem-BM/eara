@@ -63,6 +63,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- A retried request finds its run.
     CREATE INDEX ON agent_runs (workspace_id, person_id, request_key, created_at DESC)
       WHERE request_key IS NOT NULL;
+    -- "Try again" finds the asker's paused run in that conversation.
+    CREATE INDEX ON agent_runs (workspace_id, person_id, channel_ref, created_at DESC)
+      WHERE status IN ('waiting_for_input', 'waiting_for_approval');
 
     CREATE TABLE agent_steps (
       run_id        uuid NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
