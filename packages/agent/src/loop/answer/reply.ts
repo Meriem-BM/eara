@@ -1,6 +1,6 @@
 import type { AssistantIdentity, Citation, Receipt } from '@eara/core';
 import { introduction } from '../../tools/run/finish.ts';
-import type { Finish } from '../steps/converse.ts';
+import type { Finish } from '../machine.ts';
 import { type CheckedReply, checkReply } from './citations.ts';
 import type { Ledger } from './ledger.ts';
 

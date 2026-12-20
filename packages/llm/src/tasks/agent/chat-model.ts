@@ -32,7 +32,7 @@ export function createChatModel(options: ChatModelOptions): ChatModel {
     version: taskVersion('agent', options.promptVersion, options.prompt, options.modelRef),
     step: async (input) => {
       const startedAt = performance.now();
-      const result = await withRetries(options, (abortSignal) =>
+      const result = await withRetries({ ...options, signal: input.signal }, (abortSignal) =>
         generateText({
           model: options.model,
           system: options.prompt,

@@ -16,7 +16,12 @@ import {
   createPgMemberDirectory,
   createPgScopedStore,
 } from '@eara/storage';
-import { createPgInboundQueue, createPgJobStore, createPgSystemStore } from '@eara/storage/system';
+import {
+  createAgentRunExpiry,
+  createPgInboundQueue,
+  createPgJobStore,
+  createPgSystemStore,
+} from '@eara/storage/system';
 import { connectLangfuseFromEnv } from '@eara/telemetry';
 import type { JobRunnerDeps } from './common/types/jobs.ts';
 import type { ScheduleDeps } from './common/types/schedule.ts';
@@ -106,6 +111,7 @@ const schedule: ScheduleDeps = {
       clock,
     },
   jobs: jobStore,
+  savedRuns: createAgentRunExpiry(workerDb),
   clock,
 };
 

@@ -1,6 +1,7 @@
 import type { StepInput } from '@eara/core';
 import { createChatModel } from '@llm/tasks/agent/chat-model.ts';
 import { callingTools, captureLogs } from '@support/mocks/ai-sdk.ts';
+import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -89,5 +90,27 @@ describe('createChatModel', () => {
     const prompt = model.doGenerateCalls[0]?.prompt ?? [];
     expect(prompt.map((message) => message.role)).toEqual(['system', 'user', 'assistant', 'tool']);
     expect(JSON.stringify(prompt[3])).toContain('"toolCallId":"c1"');
+  });
+
+  it('stops at once without retrying when the run is cancelled', async () => {
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => {
+        calls += 1;
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      },
+    });
+    const { chat } = chatModelOver(model);
+    const cancelled = new AbortController();
+    cancelled.abort();
+
+    await expect(
+      chat.step({
+        messages: [{ role: 'user', content: 'When?' }],
+        tools,
+        signal: cancelled.signal,
+      }),
+    ).rejects.toThrow();
+    expect(calls).toBe(1);
   });
 });

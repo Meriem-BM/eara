@@ -37,6 +37,8 @@ export interface StepInput {
   tools: readonly ToolSpec[];
   /** The tools the model may call this step; all of them when unset. */
   only?: readonly string[];
+  /** Cancels the step: the run is out of time. It is not retried. */
+  signal?: AbortSignal;
 }
 
 export interface StepOutput {

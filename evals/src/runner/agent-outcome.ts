@@ -13,7 +13,7 @@ function firstLookups(run: AgentRunTrace): string[] {
     if (step.kind === 'model') {
       if (current.length > 0) return current;
       current = [];
-    } else if (step.tool !== 'plan') {
+    } else if (step.kind === 'tool' && step.tool !== 'plan') {
       current.push(step.tool);
     }
   }

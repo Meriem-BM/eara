@@ -133,10 +133,10 @@ describe('POST /ask with the agent on', () => {
     expect(body.answer).toBe("I don't have anything on that yet.");
     const runs = await admin
       .selectFrom('agent_runs')
-      .select(['id', 'origin', 'status'])
+      .select(['id', 'origin', 'outcome'])
       .where('workspace_id', '=', W)
       .execute();
-    expect(runs).toEqual([{ id: body.runId, origin: 'api', status: 'abstained' }]);
+    expect(runs).toEqual([{ id: body.runId, origin: 'api', outcome: 'insufficient_evidence' }]);
   });
 });
 

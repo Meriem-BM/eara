@@ -11,6 +11,7 @@
 // ---- contracts -----------------------------------------------------------
 export {
   AgentOrigin,
+  AgentOutcome,
   AgentReply,
   type AgentRequest,
   type AgentSurface,
@@ -156,15 +157,18 @@ export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/voice-answe
 // ---- ports: runtime and stores -------------------------------------------
 export type { Clock, Ids } from './ports/runtime.ts';
 export type { EmailSender, OutgoingEmail } from './ports/senders/email-sender.ts';
-export type {
-  AgentLog,
-  AgentRunEnd,
-  AgentRunStart,
+export {
+  type AgentCheckpoint,
+  type AgentLog,
+  type AgentRunEnd,
+  type AgentRunStart,
   AgentRunStatus,
-  AgentStepLog,
-  RecentTurn,
-  RecentTurnsQuery,
+  type AgentStepLog,
+  type RecentTurn,
+  type RecentTurnsQuery,
+  type SavedRun,
 } from './ports/stores/agent-log.ts';
+export type { AgentRunExpiry } from './ports/stores/agent-run-expiry.ts';
 export type {
   AssistantDirectory,
   AssistantStore,
@@ -252,6 +256,7 @@ export type {
   RunMetrics,
   Telemetry,
   TracedModelStep,
+  TracedStateStep,
   TracedStep,
   TracedToolStep,
 } from './ports/telemetry.ts';

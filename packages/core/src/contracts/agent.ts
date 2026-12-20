@@ -22,6 +22,26 @@ export const AgentOrigin = z.enum([
 ]);
 export type AgentOrigin = z.infer<typeof AgentOrigin>;
 
+/**
+ * How a run ended. Answered; partly answered; nothing found to answer with; a source it
+ * needed was out of reach; out of time, steps or money; waiting on the asker (a question
+ * to answer, an action to approve); the asker said no; handed back to the asker; or
+ * nothing to say.
+ */
+export const AgentOutcome = z.enum([
+  'answered',
+  'partial',
+  'insufficient_evidence',
+  'unavailable',
+  'budget_exhausted',
+  'needs_clarification',
+  'needs_approval',
+  'declined',
+  'escalated',
+  'no_reply',
+]);
+export type AgentOutcome = z.infer<typeof AgentOutcome>;
+
 /** Where the conversation is happening, so the reply fits it. */
 export interface ConversationPlace {
   /** A chat with the asker alone; a channel or group others read; an email thread; the web app. */
@@ -64,11 +84,17 @@ export interface AgentRequest {
    * what everyone the reply goes to already saw there, so nothing is widened.
    */
   recentMessages?: readonly ChatLine[];
+  /**
+   * Set by a caller that may send the same request again (a retried job): the same key
+   * resumes that run instead of starting over.
+   */
+  requestKey?: string;
 }
 
-/** An answer with its receipts, the run that produced it, and whether to say anything. */
+/** An answer with its receipts, the run that produced it, whether to say anything, and how it ended. */
 export const AgentReply = Answer.extend({
   runId: z.uuid(),
   noReply: z.boolean(),
+  outcome: AgentOutcome,
 });
 export type AgentReply = z.infer<typeof AgentReply>;

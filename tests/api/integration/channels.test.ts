@@ -181,7 +181,7 @@ describe('telegram', () => {
     const runs = () =>
       admin
         .selectFrom('agent_runs')
-        .select(['origin', 'status'])
+        .select(['origin', 'outcome'])
         .where('workspace_id', '=', W)
         .execute();
 
@@ -198,7 +198,7 @@ describe('telegram', () => {
         chatId: '1001',
         text: expect.stringMatching(/don't/i),
       });
-      expect(await runs()).toEqual([{ origin: 'telegram', status: 'abstained' }]);
+      expect(await runs()).toEqual([{ origin: 'telegram', outcome: 'insufficient_evidence' }]);
     });
 
     it('sends nothing when the agent finds the message is only a note', async () => {
@@ -209,7 +209,7 @@ describe('telegram', () => {
       await send({ chat: DM, from: SARA_TG, text: 'Ana confirmed the venue for the 12th.' });
 
       expect(channels.sent).toHaveLength(repliesBefore);
-      expect(await runs()).toEqual([{ origin: 'telegram', status: 'no_reply' }]);
+      expect(await runs()).toEqual([{ origin: 'telegram', outcome: 'no_reply' }]);
     });
 
     it('starts no run for a chat nobody linked', async () => {

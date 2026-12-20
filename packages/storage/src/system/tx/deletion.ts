@@ -1,5 +1,6 @@
 import type { SourceLocation } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
+import { sql } from 'kysely';
 import { expectOneRow, RECORD_COLUMNS, toRecord } from '../../common/rows.ts';
 import type { Tx } from '../../connection/scope.ts';
 
@@ -10,6 +11,7 @@ type DeletionMethods = Pick<
   | 'removeRecordSources'
   | 'findPreviousVersion'
   | 'reopenRecord'
+  | 'expireAgentRuns'
 >;
 
 export function deletionMethods(trx: Tx, workspaceId: string): DeletionMethods {
@@ -94,6 +96,13 @@ export function deletionMethods(trx: Tx, workspaceId: string): DeletionMethods {
         .where('id', '=', recordId)
         .executeTakeFirst();
       expectOneRow(result, 'reopenRecord');
+    },
+
+    expireAgentRuns: async () => {
+      const { rows } = await sql<{
+        expired: number;
+      }>`SELECT app_expire_agent_runs(${workspaceId}, now()) AS expired`.execute(trx);
+      return rows[0]?.expired ?? 0;
     },
   };
 }

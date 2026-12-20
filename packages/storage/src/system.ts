@@ -3,6 +3,7 @@ import type { Database } from './connection/db.ts';
 import { runInSystemScope } from './connection/scope.ts';
 import { pgSystemTx } from './system/tx/index.ts';
 
+export { createAgentRunExpiry } from './system/agent-run-expiry.ts';
 export { createPgInboundQueue } from './system/inbound-queue.ts';
 export { createPgJobStore } from './system/job-store.ts';
 

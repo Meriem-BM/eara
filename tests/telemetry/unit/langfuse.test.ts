@@ -16,7 +16,8 @@ const run: AgentRunTrace = {
   origin: 'slack',
   channelRef: 'slack:T1:C1',
   model: 'agent@v1-3fa9c2/openai:gpt-test',
-  status: 'answered',
+  status: 'completed',
+  outcome: 'answered',
   finish: 'answer',
   plan: {
     goal: 'SECRET-GOAL the launch date',
@@ -47,6 +48,14 @@ const run: AgentRunTrace = {
   answer: 'SECRET-ANSWER January 20.',
   citations: 1,
   steps: [
+    {
+      kind: 'state',
+      from: 'intake',
+      to: 'step',
+      reason: 'admitted',
+      startedAt: at(0),
+      latencyMs: 0,
+    },
     {
       kind: 'model',
       startedAt: at(0),
@@ -132,7 +141,7 @@ describe('the Langfuse adapter', () => {
     const byName = (name: string) => inRun.find((span) => span.name === name);
 
     expect(inRun.map((span) => span.name).sort()).toEqual(
-      ['agent run', 'model step 1', 'model step 2', 'search_memory'].sort(),
+      ['agent run', 'intake → step', 'model step 1', 'model step 2', 'search_memory'].sort(),
     );
     const root = byName('agent run');
     expect(attribute(root, 'langfuse.observation.type')).toBe('agent');
@@ -141,6 +150,10 @@ describe('the Langfuse adapter', () => {
     expect(attribute(byName('model step 2'), 'langfuse.observation.type')).toBe('generation');
     expect(attribute(byName('model step 2'), 'langfuse.observation.model.name')).toBe('gpt-test');
     expect(attribute(byName('search_memory'), 'langfuse.observation.type')).toBe('tool');
+    const moved = byName('intake → step');
+    expect(attribute(moved, 'langfuse.observation.type')).toBe('event');
+    expect(JSON.stringify(moved?.attributes)).toContain('admitted');
+    expect(JSON.stringify(root?.attributes)).toContain('answered');
     expect(attribute(byName('search_memory'), 'langfuse.observation.output')).toContain(
       'SECRET-OUTPUT',
     );

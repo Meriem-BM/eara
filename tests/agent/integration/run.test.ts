@@ -48,7 +48,20 @@ const notAllowed = defineReadTool({
   },
 });
 
-const TEST_TOOLS = [lookUp, broken, notAllowed, ...TOOLS];
+/** A read that never comes back, as a stuck calendar call; says when it was called. */
+let stuckCalled: () => void = () => {};
+const stuck = defineReadTool({
+  name: 'stuck',
+  description: 'Never returns.',
+  input: z.object({}),
+  surfaces: ['chat'],
+  run: () => {
+    stuckCalled();
+    return new Promise(() => {});
+  },
+});
+
+const TEST_TOOLS = [lookUp, broken, notAllowed, stuck, ...TOOLS];
 
 const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequest => ({
   scope: scopeOf(people.sara),
@@ -109,9 +122,11 @@ function watched(): { telemetry: Telemetry; runs: AgentRunTrace[] } {
 
 async function loggedRun(runId: string) {
   return withAdmin(async (client) => {
-    const run = await client.query('SELECT status, steps FROM agent_runs WHERE id = $1', [runId]);
+    const run = await client.query('SELECT status, outcome, steps FROM agent_runs WHERE id = $1', [
+      runId,
+    ]);
     const steps = await client.query(
-      'SELECT kind, tool, error_code FROM agent_steps WHERE run_id = $1 ORDER BY position',
+      "SELECT kind, tool, error_code FROM agent_steps WHERE run_id = $1 AND kind <> 'state' ORDER BY position",
       [runId],
     );
     return { run: run.rows[0], steps: steps.rows };
@@ -202,9 +217,11 @@ describe('the agent loop', () => {
 
     await expect(agent.run(ask('Launch?'))).rejects.toThrow('citation lookup failed');
     const runs = await withAdmin((client) =>
-      client.query('SELECT status, steps FROM agent_runs WHERE workspace_id = $1', [workspaceId]),
+      client.query('SELECT status, outcome, steps FROM agent_runs WHERE workspace_id = $1', [
+        workspaceId,
+      ]),
     );
-    expect(runs.rows).toEqual([{ status: 'failed', steps: 2 }]);
+    expect(runs.rows).toEqual([{ status: 'failed', outcome: null, steps: 2 }]);
   });
 
   it('searches, then answers with a citation checked against what the search returned', async () => {
@@ -221,7 +238,7 @@ describe('the agent loop', () => {
     expect(reply).toMatchObject({ answer: 'January 20.', abstained: false, noReply: false });
     expect(reply.citations.map((citation) => citation.quote)).toEqual([MOVED]);
     expect(await loggedRun(reply.runId)).toEqual({
-      run: { status: 'answered', steps: 2 },
+      run: { status: 'completed', outcome: 'answered', steps: 2 },
       steps: [
         { kind: 'model', tool: null, error_code: null },
         { kind: 'tool', tool: 'look_up', error_code: null },
@@ -266,9 +283,11 @@ describe('the agent loop', () => {
       question: 'When do we launch?',
       model: 'agent@fake',
       createdAt: now,
+      requestKey: null,
     });
     await agentLog.finishRun(scope, earlierRun, {
-      status: 'answered',
+      status: 'completed',
+      outcome: 'answered',
       answer: MOVED,
       citations: [],
       steps: 2,
@@ -314,9 +333,11 @@ describe('the agent loop', () => {
         question,
         model: 'agent@fake',
         createdAt: now,
+        requestKey: null,
       });
       await agentLog.finishRun(scope, id, {
-        status: 'answered',
+        status: 'completed',
+        outcome: 'answered',
         answer,
         citations: [],
         steps: 1,
@@ -355,7 +376,11 @@ describe('the agent loop', () => {
     expect(inputs[4]?.only).toBeUndefined();
     expect(inputs[5]?.only).toEqual(['answer']);
     expect(reply.abstained).toBe(true);
-    expect((await loggedRun(reply.runId)).run).toEqual({ status: 'abstained', steps: 6 });
+    expect((await loggedRun(reply.runId)).run).toEqual({
+      status: 'completed',
+      outcome: 'budget_exhausted',
+      steps: 6,
+    });
   });
 
   it("runs a step's reads together and answers bad input or a refusal with an error result", async () => {
@@ -438,7 +463,7 @@ describe('the agent loop', () => {
       personId: people.sara,
       surface: 'chat',
       origin: 'api',
-      status: 'answered',
+      status: 'completed',
       finish: 'answer',
       plan: null,
       metrics: {
@@ -455,11 +480,12 @@ describe('the agent loop', () => {
       inputTokens: 200,
       costUsd: 0.002,
     });
-    const steps = runs[0]?.steps.map((step) =>
-      step.kind === 'model'
-        ? { model: step.calls.map((call) => call.name) }
-        : { tool: step.tool, input: step.input, read: step.output?.includes(MOVED) },
-    );
+    const steps = runs[0]?.steps.flatMap((step): object[] => {
+      if (step.kind === 'model') return [{ model: step.calls.map((call) => call.name) }];
+      if (step.kind === 'tool')
+        return [{ tool: step.tool, input: step.input, read: step.output?.includes(MOVED) }];
+      return [];
+    });
     expect(steps).toEqual([
       { model: ['look_up'] },
       { tool: 'look_up', input: { query: 'launch' }, read: true },
@@ -581,7 +607,7 @@ describe('the agent loop', () => {
     const reply = await agent.run(ask('Close issue 12'));
 
     expect(reply).toMatchObject({ answer: 'Closed #12.', abstained: false, citations: [] });
-    expect((await loggedRun(reply.runId)).run.status).toBe('answered');
+    expect((await loggedRun(reply.runId)).run.outcome).toBe('answered');
     expect(runs[0]?.steps).toContainEqual(
       expect.objectContaining({ tool: 'close_issue', receiptIds: [] }),
     );
@@ -623,9 +649,9 @@ describe('the agent loop', () => {
     const reply = await agent.run(ask("What's on tomorrow?"));
     expect(reply).toMatchObject({ answer: 'Pricing at 10:00.', abstained: false, citations: [] });
     const saved = await withAdmin((client) =>
-      client.query('SELECT status, answer FROM agent_runs WHERE id = $1', [reply.runId]),
+      client.query('SELECT status, outcome, answer FROM agent_runs WHERE id = $1', [reply.runId]),
     );
-    expect(saved.rows).toEqual([{ status: 'answered', answer: null }]);
+    expect(saved.rows).toEqual([{ status: 'completed', outcome: 'answered', answer: null }]);
     // Nor is it sent anywhere: neither the answer nor what the calendar said.
     expect(calendarWatch.runs[0]).toMatchObject({ answer: null });
     expect(calendarWatch.runs[0]?.steps).toContainEqual(
@@ -647,7 +673,7 @@ describe('the agent loop', () => {
       citations: [],
       noReply: false,
     });
-    expect((await loggedRun(reply.runId)).run.status).toBe('answered');
+    expect((await loggedRun(reply.runId)).run.outcome).toBe('answered');
   });
 
   it('once it has read memory, only a cited answer may finish', async () => {
@@ -709,9 +735,11 @@ describe('the agent loop', () => {
       question: 'Remind me who owns the deck?',
       model: 'agent@fake',
       createdAt: now,
+      requestKey: null,
     });
     await agentLog.finishRun(scope, earlierRun, {
-      status: 'answered',
+      status: 'completed',
+      outcome: 'answered',
       answer: 'Lina owns it.',
       citations: [],
       steps: 1,
@@ -763,5 +791,33 @@ describe('the agent loop', () => {
     expect(reply).toMatchObject({ abstained: false, citations: [], noReply: false });
     expect(reply.answer).toContain("I'm Nova, an AI working as Executive Assistant for Fernway.");
     expect(reply.answer).not.toContain('May 1');
+  });
+
+  it('a read still running at the reserve comes back out_of_time', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const h = await readHarness();
+      const { agent, inputs } = agentWith(
+        h,
+        [{ name: 'stuck', input: {} }],
+        [{ name: 'answer', input: { answer: '', abstained: true, citations: [] } }],
+      );
+      const called = new Promise<void>((resolve) => {
+        stuckCalled = resolve;
+      });
+      const running = agent.run(ask('Is the board meeting on?'));
+      await called;
+      await vi.advanceTimersByTimeAsync(15_000);
+      const reply = await running;
+
+      expect(reply.abstained).toBe(true);
+      const shown = inputs[1]?.messages.at(-1);
+      expect(shown).toMatchObject({
+        role: 'tool',
+        results: [{ name: 'stuck', isError: true, output: expect.stringContaining('out_of_time') }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -245,6 +245,6 @@ function agentMetrics(runs: readonly QuestionRun[]): [string, number | null][] {
       sum((metrics) => metrics.refusedCalls + metrics.toolErrors) / all.length,
     ],
     ['dropped cites per question', sum((metrics) => metrics.citationsDropped) / all.length],
-    ['out of steps', share(agent.map((run) => run.finish === 'out_of_steps'))],
+    ['out of budget', share(agent.map((run) => run.finish === 'out_of_budget'))],
   ];
 }

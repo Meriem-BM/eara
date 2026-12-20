@@ -75,6 +75,7 @@ export interface AgentRuns {
   citations: Generated<Json>;
   cost_usd: Numeric | null;
   created_at: Timestamp;
+  expires_at: Timestamp | null;
   finished_at: Timestamp | null;
   id: string;
   input_tokens: Generated<number>;
@@ -82,10 +83,14 @@ export interface AgentRuns {
   listener_ids: string[] | null;
   model: string;
   origin: string;
+  outcome: string | null;
   output_tokens: Generated<number>;
   person_id: string;
   question: string;
   reply_ref: string | null;
+  request_key: string | null;
+  state: Json | null;
+  state_version: number | null;
   status: string;
   steps: Generated<number>;
   surface: string;

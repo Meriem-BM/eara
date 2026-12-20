@@ -1,4 +1,11 @@
-import { type AgentLog, AgentOrigin } from '@eara/core';
+import {
+  type AgentLog,
+  AgentOrigin,
+  AgentOutcome,
+  AgentRunStatus,
+  Citation,
+  type SavedRun,
+} from '@eara/core';
 import { sql } from 'kysely';
 import type { Database } from '../connection/db.ts';
 import { runInScope } from '../connection/scope.ts';
@@ -22,6 +29,7 @@ export function createAgentLog(db: Database): AgentLog {
             question: run.question,
             model: run.model,
             created_at: run.createdAt,
+            request_key: run.requestKey,
           })
           .execute();
       }),
@@ -32,6 +40,7 @@ export function createAgentLog(db: Database): AgentLog {
           .updateTable('agent_runs')
           .set({
             status: end.status,
+            outcome: end.outcome,
             answer: end.answer,
             citations: JSON.stringify(end.citations),
             steps: end.steps,
@@ -40,6 +49,10 @@ export function createAgentLog(db: Database): AgentLog {
             cost_usd: end.costUsd === null ? null : String(end.costUsd),
             latency_ms: Math.round(end.latencyMs),
             finished_at: end.finishedAt,
+            // What it read was only kept so it could resume.
+            ...(end.status === 'completed'
+              ? { state: null, state_version: null, expires_at: null }
+              : {}),
           })
           .where('id', '=', runId)
           .execute();
@@ -67,8 +80,58 @@ export function createAgentLog(db: Database): AgentLog {
                   latency_ms: Math.round(step.latencyMs),
                 })),
               )
+              // A resumed run logs again the steps it had logged when it failed.
+              .onConflict((conflict) => conflict.columns(['run_id', 'position']).doNothing())
               .execute();
           }),
+
+    saveCheckpoint: (scope, runId, checkpoint) =>
+      runInScope(db, scope, async (trx) => {
+        const result = await trx
+          .updateTable('agent_runs')
+          .set({
+            status: 'running',
+            state: JSON.stringify(checkpoint.state),
+            state_version: checkpoint.version,
+            expires_at: checkpoint.expiresAt,
+          })
+          .where('id', '=', runId)
+          // An expired run stays ended: what it read may be what a deletion removed.
+          .where('status', 'not in', ['completed', 'expired'])
+          .executeTakeFirst();
+        return result.numUpdatedRows > 0n;
+      }),
+
+    dropCheckpoint: (scope, runId) =>
+      runInScope(db, scope, async (trx) => {
+        await trx
+          .updateTable('agent_runs')
+          .set({ state: null, state_version: null, expires_at: null })
+          .where('id', '=', runId)
+          .execute();
+      }),
+
+    findRun: (scope, requestKey) =>
+      runInScope(db, scope, async (trx) => {
+        const { listenerIds } = scope;
+        const row = await trx
+          .selectFrom('agent_runs')
+          .select(['id', 'status', 'outcome', 'answer', 'citations'])
+          .select(['state', 'state_version', 'expires_at'])
+          .where('workspace_id', '=', scope.workspaceId)
+          .where('person_id', '=', scope.personId)
+          .where('request_key', '=', requestKey)
+          // Only a run heard by the same people: a room's run never resumes in private.
+          .where(
+            listenerIds === undefined
+              ? sql<boolean>`listener_ids IS NULL`
+              : sql<boolean>`listener_ids = ${listenerIds}::uuid[]`,
+          )
+          .orderBy('created_at', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        return row === undefined ? null : toSavedRun(row);
+      }),
 
     recordReply: (scope, runId, replyRef) =>
       runInScope(db, scope, async (trx) => {
@@ -96,7 +159,7 @@ export function createAgentLog(db: Database): AgentLog {
         const rows = await trx
           .selectFrom('agent_runs')
           .select(['question', 'answer', 'origin', 'channel_ref', 'created_at'])
-          .where('status', '=', 'answered')
+          .where('outcome', '=', 'answered')
           .where('created_at', '>=', query.since)
           .where('answer', 'is not', null)
           // Null, for an answer only the asker read, contains nobody.
@@ -120,5 +183,29 @@ export function createAgentLog(db: Database): AgentLog {
               ],
         );
       }),
+  };
+}
+
+function toSavedRun(row: {
+  id: string;
+  status: string;
+  outcome: string | null;
+  answer: string | null;
+  citations: unknown;
+  state: unknown;
+  state_version: number | null;
+  expires_at: Date | null;
+}): SavedRun {
+  const { state, state_version: version, expires_at: expiresAt } = row;
+  return {
+    id: row.id,
+    status: AgentRunStatus.parse(row.status),
+    outcome: row.outcome === null ? null : AgentOutcome.parse(row.outcome),
+    answer: row.answer,
+    citations: Citation.array().parse(row.citations),
+    checkpoint:
+      state === null || version === null || expiresAt === null
+        ? null
+        : { state, version, expiresAt },
   };
 }

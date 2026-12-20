@@ -10,26 +10,44 @@ export interface Ledger {
   add(receipts: readonly CitableItem[]): { ref: string; receipt: CitableItem }[];
   get(ref: string): CitableItem | undefined;
   all(): CitableItem[];
+  /** In ref order, for saving: a calendar item is never kept, so its ref stays taken by nothing. */
+  entries(): LedgerEntry[];
 }
 
-export function createLedger(): Ledger {
+export interface LedgerEntry {
+  ref: string;
+  item: CitableItem | null;
+}
+
+export const createLedger = (): Ledger => restoreLedger([]);
+
+/** A ledger as it was saved: refs left empty stay taken, so numbering carries on. */
+export function restoreLedger(saved: readonly LedgerEntry[]): Ledger {
   const byRef = new Map<string, CitableItem>();
   const refByItem = new Map<string, string>();
+  const keyOf = (item: CitableItem) =>
+    item.type === 'live' ? `live:${item.id}:${item.text}` : `${item.type}:${item.id}`;
+  let taken = 0;
+  const entries: LedgerEntry[] = [];
+  const file = (ref: string, item: CitableItem | null) => {
+    taken += 1;
+    entries.push({ ref, item: item?.type === 'calendar' ? null : item });
+    if (item === null) return;
+    byRef.set(ref, item);
+    refByItem.set(keyOf(item), ref);
+  };
+  for (const entry of saved) file(entry.ref, entry.item);
   return {
     add: (receipts) =>
       receipts.map((receipt) => {
-        const key =
-          receipt.type === 'live'
-            ? `live:${receipt.id}:${receipt.text}`
-            : `${receipt.type}:${receipt.id}`;
-        const known = refByItem.get(key);
+        const known = refByItem.get(keyOf(receipt));
         if (known !== undefined) return { ref: known, receipt };
-        const ref = `m${byRef.size + 1}`;
-        byRef.set(ref, receipt);
-        refByItem.set(key, ref);
+        const ref = `m${taken + 1}`;
+        file(ref, receipt);
         return { ref, receipt };
       }),
     get: (ref) => byRef.get(ref),
     all: () => [...byRef.values()],
+    entries: () => [...entries],
   };
 }

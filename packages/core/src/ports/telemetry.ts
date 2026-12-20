@@ -1,5 +1,4 @@
-import type { AgentOrigin, AgentSurface } from '../contracts/agent.ts';
-import type { AgentRunStatus } from './stores/agent-log.ts';
+import type { AgentOrigin, AgentOutcome, AgentSurface } from '../contracts/agent.ts';
 
 // Where runs and model calls are watched from outside the app: timings, tokens and
 // costs always; their words only where the adapter is set to keep them.
@@ -31,7 +30,17 @@ export interface TracedToolStep {
   errorCode: string | null;
 }
 
-export type TracedStep = TracedModelStep | TracedToolStep;
+/** A move from one state of the run to the next, and why: no words, so kept everywhere. */
+export interface TracedStateStep {
+  kind: 'state';
+  startedAt: Date;
+  latencyMs: number;
+  from: string;
+  to: string;
+  reason: string;
+}
+
+export type TracedStep = TracedModelStep | TracedToolStep | TracedStateStep;
 
 /** How a run ended: `abstain` is an answer that stated nothing found. */
 export type RunFinish =
@@ -40,7 +49,7 @@ export type RunFinish =
   | 'reply'
   | 'introduce'
   | 'no_reply'
-  | 'out_of_steps'
+  | 'out_of_budget'
   | 'failed';
 
 /** What the model said it would do, in its first step. */
@@ -88,7 +97,9 @@ export interface AgentRunTrace {
   channelRef: string | null;
   /** The chat model's version: prompt, its hash, model. */
   model: string;
-  status: Exclude<AgentRunStatus, 'running'>;
+  status: 'completed' | 'failed';
+  /** Null when it failed. */
+  outcome: AgentOutcome | null;
   finish: RunFinish;
   /** The first plan; null when it made none. */
   plan: AgentPlan | null;

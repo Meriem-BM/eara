@@ -73,6 +73,8 @@ export async function deleteThread(
 
   return deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
     await tx.lockWorkspaceForWrite();
+    // A paused or failed run may hold what this thread said: it can't resume with it.
+    await tx.expireAgentRuns();
     const now = deps.clock.now();
     const plan = planThreadDeletion(threadId, await tx.listRecordsSourcedFromThread(threadId));
     const episodes = await tx.softDeleteThreadEpisodes(threadId, now);

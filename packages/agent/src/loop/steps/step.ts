@@ -1,0 +1,84 @@
+import type { ChatModel, Clock, ToolCall } from '@eara/core';
+import type { Limits } from '../../limits.ts';
+import type { Tool } from '../../tools/definition.ts';
+import {
+  AnswerInput,
+  answerTool,
+  introduceTool,
+  noReplyTool,
+  ReplyInput,
+  replyTool,
+} from '../../tools/run/finish.ts';
+import type { Finish } from '../machine.ts';
+import { recordModelStep } from '../record/trace.ts';
+import type { RunState } from '../state/run-state.ts';
+import { isLookup, offeredFinishes } from './rules.ts';
+
+/** The tools on offer for this request, and the ones that end the run. */
+export interface Toolset {
+  tools: readonly Tool[];
+  byName: ReadonlyMap<string, Tool>;
+  finishing: readonly string[];
+}
+
+/**
+ * One model step: what it may call, the call, what it spent. Ends the run when it made
+ * a well-formed finishing call that was offered; otherwise its calls are to be run.
+ */
+export async function takeStep(
+  deps: { model: ChatModel; clock: Clock },
+  run: RunState,
+  {
+    toolset,
+    limits,
+    finishOnly,
+    signal,
+  }: {
+    toolset: Toolset;
+    limits: Limits;
+    finishOnly: boolean;
+    signal: AbortSignal;
+  },
+): Promise<{ finish: Finish | null; calls: ToolCall[] }> {
+  const offered = offeredFinishes(toolset.finishing, {
+    last: finishOnly,
+    readMemory: run.ledger.all().length > 0,
+    looked: run.trace.steps.some(isLookup),
+  });
+  const calledAt = deps.clock.now();
+  const output = await deps.model.step({
+    messages: run.messages,
+    tools: toolset.tools,
+    signal,
+    ...(finishOnly ? { only: offered } : {}),
+  });
+  recordModelStep(run.trace, output, calledAt, deps.clock.now().getTime() - calledAt.getTime());
+  run.spent.steps += 1;
+  run.spent.inputTokens += output.inputTokens;
+  run.spent.outputTokens += output.outputTokens;
+  if (output.costUsd !== null) run.spent.costUsd = (run.spent.costUsd ?? 0) + output.costUsd;
+  run.messages.push({ role: 'assistant', toolCalls: output.toolCalls });
+
+  const finish = finishingCall(output.toolCalls.slice(0, limits.maxCallsPerStep), offered);
+  return { finish, calls: output.toolCalls };
+}
+
+/** The first well-formed finishing call that is offered ends the run; the step's other calls are dropped. */
+function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): Finish | null {
+  for (const call of calls) {
+    if (!offered.includes(call.name)) continue;
+    if (call.name === noReplyTool.name && noReplyTool.input.safeParse(call.input).success)
+      return { kind: 'no_reply' };
+    if (call.name === introduceTool.name && introduceTool.input.safeParse(call.input).success)
+      return { kind: 'introduce' };
+    if (call.name === replyTool.name) {
+      const parsed = ReplyInput.safeParse(call.input);
+      if (parsed.success) return { kind: 'reply', text: parsed.data.text };
+    }
+    if (call.name === answerTool.name) {
+      const parsed = AnswerInput.safeParse(call.input);
+      if (parsed.success) return { kind: 'answer', input: parsed.data };
+    }
+  }
+  return null;
+}
