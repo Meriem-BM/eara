@@ -1,7 +1,10 @@
 import { deleteThread } from '@memory/consolidation/deletion.ts';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
+import { withAdmin } from '@support/db.ts';
 import { meeting, said } from '@support/fixtures/conversations.ts';
+import { agentLog } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, writeHarness } from '@support/harnesses/write.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 
 const SARA = { name: 'Sara Lindqvist' };
@@ -151,5 +154,34 @@ describe('deleteThread', () => {
     const again = await deleteThread(h.deps, scopeOf(people.sara), threadId);
 
     expect(again).toEqual({ threadId, episodes: 0, retracted: 0, detached: 0, reopened: 0 });
+  });
+
+  it('deleting a thread ends the runs that still hold saved state', async () => {
+    const h = await writeHarness();
+    h.extracts(launch);
+    const { threadId } = await ingestTranscript(h.deps, scopeOf(people.sara), weekly);
+    const run = testUuid(0x5e1);
+    await agentLog.startRun(scopeOf(people.lina), {
+      id: run,
+      surface: 'email',
+      origin: 'email',
+      channelRef: null,
+      question: 'When do we launch?',
+      model: 'agent@test',
+      createdAt: h.deps.clock.now(),
+      requestKey: 'k-deleted',
+    });
+    await agentLog.saveCheckpoint(scopeOf(people.lina), run, {
+      state: { read: 'We launch on December 1.' },
+      version: 1,
+      expiresAt: new Date(h.deps.clock.now().getTime() + 60_000),
+    });
+
+    await deleteThread(h.deps, scopeOf(people.sara), threadId);
+
+    const rows = await withAdmin((client) =>
+      client.query('SELECT status, state FROM agent_runs WHERE id = $1', [run]),
+    );
+    expect(rows.rows).toEqual([{ status: 'expired', state: null }]);
   });
 });

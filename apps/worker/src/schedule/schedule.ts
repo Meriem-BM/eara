@@ -30,6 +30,7 @@ export function scheduledLoops(deps: ScheduleDeps, everyMs: number): Loop[] {
     ...(briefings === null ? [] : [loop('briefings', () => briefingTask(briefings))]),
     ...(booking === null ? [] : [loop('meeting bots', () => bookingTask(booking))]),
     loop('old jobs', () => pruneTask(deps)),
+    loop('saved runs', () => expireTask(deps)),
   ];
 }
 
@@ -48,6 +49,11 @@ async function briefingTask(briefings: BriefingQueueDeps): Promise<void> {
 async function bookingTask(booking: BookingDeps): Promise<void> {
   const result = await bookMeetings(booking);
   if (result.booked + result.removed > 0) logInfo('meeting bots', { ...result });
+}
+
+async function expireTask({ savedRuns, clock }: ScheduleDeps): Promise<void> {
+  const expired = await savedRuns.expireBefore(clock.now());
+  if (expired > 0) logInfo('saved runs expired', { expired });
 }
 
 async function pruneTask({ jobs, clock }: ScheduleDeps): Promise<void> {
