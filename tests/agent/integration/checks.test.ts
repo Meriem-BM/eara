@@ -171,6 +171,33 @@ describe('what comes into a run', () => {
     );
   });
 
+  it('after a flagged input, where the asker cannot be asked, the action is not done', async () => {
+    const h = await readHarness();
+    bookings = 0;
+    const planned = {
+      name: 'plan',
+      input: {
+        goal: 'Book it',
+        finish: 'reply',
+        steps: [
+          { tool: 'injected_read', why: 'what Omar said' },
+          { tool: 'make_booking', why: 'asked' },
+        ],
+      },
+    };
+    const { agent, inputs } = agentWith(
+      h,
+      [planned],
+      [{ name: 'injected_read', input: {} }],
+      [{ name: 'make_booking', input: { title: 'Pricing review' } }],
+      reply('I could not book it from here.'),
+    );
+    const out = await agent.run(ask('Book what Omar asked for', { repliesElsewhere: true }));
+    expect(bookings).toBe(0);
+    expect(out.outcome).not.toBe('needs_approval');
+    expect(lastResults(inputs[3])[0]?.output).toContain('needs_confirmation');
+  });
+
   it('after a flagged input, every action asks first', async () => {
     const h = await readHarness();
     bookings = 0;
