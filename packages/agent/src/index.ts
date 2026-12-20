@@ -5,7 +5,7 @@
 export { type Agent, createAgent } from './agent.ts';
 export { type Answering, answerQuestion, type Question, replyToMessage } from './answering.ts';
 export { LIMITS, type Limits } from './limits.ts';
-export type { AgentDeps } from './loop/run.ts';
+export type { AgentDeps } from './loop/deps.ts';
 export type { LiveItem } from './tools/citable.ts';
 export {
   type ActionTool,
