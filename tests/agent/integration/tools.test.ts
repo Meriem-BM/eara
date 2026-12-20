@@ -34,6 +34,7 @@ async function contextFor(h: ReadHarness, personId: string) {
     now: h.deps.clock.now(),
     resolve: (ref) => ledger.get(ref),
     calendar: null,
+    signal: new AbortController().signal,
   };
   /** Calls a tool and files what it returned, as the loop does; fails on an error outcome. */
   const call = async (name: string, input: unknown): Promise<ToolOutput> => {

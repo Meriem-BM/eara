@@ -15,7 +15,7 @@ afterAll(async () => {
 async function addRun(workspace: { id: string }, personId: string | undefined) {
   await withOwner((db) =>
     sql`INSERT INTO agent_runs (id, workspace_id, person_id, surface, origin, status, question, model, created_at)
-        VALUES (gen_random_uuid(), ${workspace.id}, ${personId}, 'chat', 'eval', 'answered', 'Q?', 'agent@fake', now())`.execute(
+        VALUES (gen_random_uuid(), ${workspace.id}, ${personId}, 'chat', 'eval', 'completed', 'Q?', 'agent@fake', now())`.execute(
       db,
     ),
   );

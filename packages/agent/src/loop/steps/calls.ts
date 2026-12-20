@@ -4,24 +4,41 @@ import { planTool } from '../../tools/run/plan.ts';
 import type { Ledger } from '../answer/ledger.ts';
 import { errorText, toolOutputText } from '../messages.ts';
 import { recordToolStep, type Trace } from '../record/trace.ts';
+import type { Spent } from '../state/budget.ts';
 import { type CallVerdict, verdictOn } from './rules.ts';
 
 interface ToolRun {
   ctx: ToolContext;
   trace: Trace;
   ledger: Ledger;
+  spent: Spent;
+  /** Calls whose results came from a calendar: never saved in a checkpoint. */
+  unkeptCalls: Set<string>;
 }
 
 type Result = { outcome: ToolOutcome } | { failure: unknown };
 
+const OUT_OF_TIME: ToolOutcome = {
+  ok: false,
+  error: { code: 'out_of_time', message: 'This took too long; finish with what you have.' },
+};
+
+/** Settles when the run runs out of time; a read still going then is left behind. */
+function outOfTime(signal: AbortSignal): Promise<Result> {
+  if (signal.aborted) return Promise.resolve({ outcome: OUT_OF_TIME });
+  return new Promise((resolve) =>
+    signal.addEventListener('abort', () => resolve({ outcome: OUT_OF_TIME }), { once: true }),
+  );
+}
+
 async function invoke(ctx: ToolContext, verdict: CallVerdict, input: unknown): Promise<Result> {
   if ('refuse' in verdict) return { outcome: { ok: false, error: verdict.refuse } };
-  try {
-    return { outcome: await verdict.run.call(ctx, input) };
-  } catch (failure) {
+  const running = verdict.run.call(ctx, input).then(
+    (outcome): Result => ({ outcome }),
     // Let sibling calls finish before closing the failed run.
-    return { failure };
-  }
+    (failure: unknown): Result => ({ failure }),
+  );
+  return Promise.race([running, outOfTime(ctx.signal)]);
 }
 
 export async function executeCalls(
@@ -37,6 +54,7 @@ export async function executeCalls(
   const completed = await Promise.all(
     calls.map(async (call, position) => {
       const verdict = verdictOn(tools.get(call.name), call, { position, maxCallsPerStep, planned });
+      if (!('refuse' in verdict)) run.spent.toolCalls += 1;
       const startedAt = clock.now();
       const result = await invoke(run.ctx, verdict, call.input);
       const latencyMs = 'refuse' in verdict ? 0 : clock.now().getTime() - startedAt.getTime();
@@ -63,6 +81,7 @@ export async function executeCalls(
     const output = outcome.ok ? toolOutputText(outcome.output, refs) : errorText(outcome.error);
     // Nothing from a calendar is kept, not even which meetings were read.
     const fromCalendar = refs.some(({ receipt }) => receipt.type === 'calendar');
+    if (fromCalendar) run.unkeptCalls.add(call.id);
     recordToolStep(run.trace, call, {
       output: fromCalendar ? null : output,
       found: refs.length,

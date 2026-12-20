@@ -10,6 +10,8 @@ export interface RetryOptions {
   retryDelayMs?: number | undefined;
   /** At most MAX_RETRIES. Live voice sets 0: an answer late by a retry is too late to say. */
   retries?: number | undefined;
+  /** The caller's own end: once aborted, nothing more is tried. */
+  signal?: AbortSignal | undefined;
 }
 
 /** A fresh timeout lets a subsequent attempt recover from a stalled request. */
@@ -19,9 +21,12 @@ export async function withRetries<T>(
 ): Promise<T> {
   for (let tries = 0; ; tries += 1) {
     try {
-      return await attempt(AbortSignal.timeout(options.timeoutMs));
+      const timeout = AbortSignal.timeout(options.timeoutMs);
+      const { signal } = options;
+      return await attempt(signal === undefined ? timeout : AbortSignal.any([timeout, signal]));
     } catch (error) {
-      if (tries >= Math.min(options.retries ?? MAX_RETRIES, MAX_RETRIES) || !isRetryable(error)) {
+      const last = tries >= Math.min(options.retries ?? MAX_RETRIES, MAX_RETRIES);
+      if (last || options.signal?.aborted === true || !isRetryable(error)) {
         if (APICallError.isInstance(error)) {
           const status = error.statusCode;
           const detail = status === undefined ? '' : ` (HTTP ${status})`;

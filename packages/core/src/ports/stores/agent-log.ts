@@ -1,10 +1,20 @@
-import type { AgentOrigin, AgentSurface } from '../../contracts/agent.ts';
+import { z } from 'zod';
+import type { AgentOrigin, AgentOutcome, AgentSurface } from '../../contracts/agent.ts';
 import type { Citation } from '../../contracts/ask.ts';
 import type { Scope } from '../../domain/conversation/people.ts';
 
 // The agent's own log: each run and each step in it, readable by the asker only.
 
-export type AgentRunStatus = 'running' | 'answered' | 'abstained' | 'no_reply' | 'failed';
+/** Where a run is: going, paused for the asker, ended, or ended by its expiry. */
+export const AgentRunStatus = z.enum([
+  'running',
+  'waiting_for_input',
+  'waiting_for_approval',
+  'completed',
+  'failed',
+  'expired',
+]);
+export type AgentRunStatus = z.infer<typeof AgentRunStatus>;
 
 export interface AgentRunStart {
   id: string;
@@ -14,10 +24,15 @@ export interface AgentRunStart {
   question: string;
   model: string;
   createdAt: Date;
+  /** The caller's key for a request it may send again; null when it won't. */
+  requestKey: string | null;
 }
 
+/** A completed run drops its saved state; a failed one keeps it, so a retry can resume it. */
 export interface AgentRunEnd {
-  status: Exclude<AgentRunStatus, 'running'>;
+  status: 'completed' | 'failed';
+  /** Null exactly when the run failed. */
+  outcome: AgentOutcome | null;
   answer: string | null;
   citations: readonly Citation[];
   steps: number;
@@ -28,10 +43,28 @@ export interface AgentRunEnd {
   finishedAt: Date;
 }
 
-/** One model call or one tool call. What a tool returned is kept as ids only. */
+/** Where a run had got to: opaque here, the agent's to read. It expires. */
+export interface AgentCheckpoint {
+  state: unknown;
+  version: number;
+  expiresAt: Date;
+}
+
+/** A run found by its request key, as far as it got. */
+export interface SavedRun {
+  id: string;
+  status: AgentRunStatus;
+  outcome: AgentOutcome | null;
+  answer: string | null;
+  citations: Citation[];
+  /** Null once the run completed or expired. */
+  checkpoint: AgentCheckpoint | null;
+}
+
+/** One model call, one tool call, or a move from one state to the next. What a tool returned is kept as ids only. */
 export interface AgentStepLog {
   index: number;
-  kind: 'model' | 'tool';
+  kind: 'model' | 'tool' | 'state';
   tool: string | null;
   input: unknown;
   receiptIds: readonly string[];
@@ -60,6 +93,15 @@ export interface AgentLog {
   startRun(scope: Scope, run: AgentRunStart): Promise<void>;
   finishRun(scope: Scope, runId: string, end: AgentRunEnd): Promise<void>;
   addSteps(scope: Scope, runId: string, steps: readonly AgentStepLog[]): Promise<void>;
+  /**
+   * Where the run has got to; it is running again, if it had failed. False, and nothing
+   * saved, once the run completed or expired (its thread deleted while it went on).
+   */
+  saveCheckpoint(scope: Scope, runId: string, checkpoint: AgentCheckpoint): Promise<boolean>;
+  /** Forgets where the run had got to: it can no longer be resumed. */
+  dropCheckpoint(scope: Scope, runId: string): Promise<void>;
+  /** The asker's newest run with this key, heard by exactly the same people; null when none. */
+  findRun(scope: Scope, requestKey: string): Promise<SavedRun | null>;
   /**
    * The asker's answered runs on every channel since `since`, newest first. In a room,
    * only those everyone listening now could already read.

@@ -258,7 +258,7 @@ describe('metrics', () => {
         }),
         run({
           agent: {
-            finish: 'out_of_steps',
+            finish: 'out_of_budget',
             firstLookups: ['get_source'],
             metrics: agentMetrics({ planned: false, planAdherence: null, finishedAsPlanned: null }),
           },
@@ -278,7 +278,7 @@ describe('metrics', () => {
     expect(byName(table, 'lookups per question')?.value).toBeCloseTo(8 / 3);
     expect(byName(table, 'repeats per question')?.value).toBeCloseTo(1 / 3);
     expect(byName(table, 'bad calls per question')?.value).toBeCloseTo(2 / 3);
-    expect(byName(table, 'out of steps')?.value).toBeCloseTo(1 / 3);
+    expect(byName(table, 'out of budget')?.value).toBeCloseTo(1 / 3);
     expect(byName(table, 'plan made')).toMatchObject({ passed: null, target: 'report' });
   });
 

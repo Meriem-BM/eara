@@ -1,4 +1,12 @@
-import type { AgentLog, AgentRequest, AgentRunEnd, Clock, RunFinish, Telemetry } from '@eara/core';
+import type {
+  AgentLog,
+  AgentOutcome,
+  AgentRequest,
+  AgentRunEnd,
+  Clock,
+  RunFinish,
+  Telemetry,
+} from '@eara/core';
 import type { CheckedReply } from '../answer/citations.ts';
 import type { Ledger } from '../answer/ledger.ts';
 import { assessRun } from './metrics.ts';
@@ -12,24 +20,26 @@ interface RunRecord {
   ledger: Ledger;
 }
 
-function statusOf(finish: RunFinish, reply: CheckedReply | null): AgentRunEnd['status'] {
-  if (finish === 'failed') return 'failed';
-  if (reply === null) return 'no_reply';
-  return reply.abstained ? 'abstained' : 'answered';
-}
+const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outcome'> =>
+  outcome === null ? { status: 'failed', outcome: null } : { status: 'completed', outcome };
 
+/**
+ * Logs the run's steps and how it ended, and hands it to telemetry. A failed run keeps
+ * its saved state; logging it again once it completes adds only the steps since.
+ */
 export async function recordRun(
   deps: { log: AgentLog; clock: Clock; model: { version: string }; telemetry?: Telemetry },
   { runId, started, request, trace, ledger }: RunRecord,
-  finish: RunFinish,
+  { finish, outcome }: { finish: RunFinish; outcome: AgentOutcome | null },
   reply: CheckedReply | null,
 ): Promise<void> {
   const { scope, surface, origin, channelRef, question } = request;
   await deps.log.addSteps(scope, runId, stepLogs(trace));
   // Calendar answers stay live only, even when telemetry includes content.
   const sawCalendar = ledger.all().some((item) => item.type === 'calendar');
+  const end = endOf(outcome);
   const common = {
-    status: statusOf(finish, reply),
+    status: end.status,
     answer: sawCalendar ? null : (reply?.answer ?? null),
     finishedAt: deps.clock.now(),
     inputTokens: trace.inputTokens,
@@ -38,6 +48,7 @@ export async function recordRun(
   };
   await deps.log.finishRun(scope, runId, {
     ...common,
+    outcome: end.outcome,
     citations: reply?.citations ?? [],
     steps: trace.modelSteps,
     latencyMs: common.finishedAt.getTime() - started.getTime(),
@@ -53,6 +64,7 @@ export async function recordRun(
     origin,
     channelRef,
     model: deps.model.version,
+    outcome: end.outcome,
     finish,
     startedAt: started,
     question,

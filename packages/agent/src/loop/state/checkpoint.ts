@@ -1,0 +1,156 @@
+import type { AgentCheckpoint, ChatMessage, TracedStep } from '@eara/core';
+import { AgentOutcome, Receipt } from '@eara/core';
+import { z } from 'zod';
+import { AnswerInput } from '../../tools/run/finish.ts';
+import { restoreLedger } from '../answer/ledger.ts';
+import type { MachineState } from '../machine.ts';
+import type { RunState } from './run-state.ts';
+
+// A run's state as JSON, to save at every transition and read back to resume. What a
+// calendar showed is never in it: its results are replaced by a note, its refs saved
+// empty. Read back with Zod, as anything from the database; a checkpoint of another
+// version, or one that doesn't parse, is no checkpoint, and the run starts over.
+
+export const CHECKPOINT_VERSION = 1;
+export const CHECKPOINT_TTL_MS = 24 * 60 * 60_000;
+
+export const CALENDAR_NOT_KEPT =
+  '{"note":"A calendar was read here. It is not kept; read it again if you need it."}';
+
+const When = z.iso.datetime().transform((text) => new Date(text));
+const Json = z.unknown();
+
+const Call = z.object({ id: z.string(), name: z.string(), input: Json });
+const Message = z.discriminatedUnion('role', [
+  z.object({ role: z.literal('user'), content: z.string() }),
+  z.object({ role: z.literal('assistant'), toolCalls: z.array(Call) }),
+  z.object({
+    role: z.literal('tool'),
+    results: z.array(
+      z.object({ callId: z.string(), name: z.string(), output: z.string(), isError: z.boolean() }),
+    ),
+  }),
+]);
+
+const Finish = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('answer'), input: AnswerInput }),
+  z.object({ kind: z.literal('reply'), text: z.string() }),
+  z.object({ kind: z.literal('no_reply') }),
+  z.object({ kind: z.literal('introduce') }),
+  z.object({ kind: z.literal('out_of_budget') }),
+]);
+
+const Machine = z.discriminatedUnion('phase', [
+  z.object({ phase: z.literal('intake') }),
+  z.object({ phase: z.literal('step'), finishOnly: z.boolean() }),
+  z.object({ phase: z.literal('act'), calls: z.array(Call) }),
+  z.object({ phase: z.literal('evaluate') }),
+  z.object({ phase: z.literal('finish'), finish: Finish }),
+  z.object({ phase: z.literal('completed'), outcome: AgentOutcome }),
+  z.object({ phase: z.literal('failed') }),
+]) satisfies z.ZodType<MachineState>;
+
+const Item = z.union([
+  Receipt,
+  z.object({ type: z.literal('live'), id: z.string(), text: z.string() }),
+]);
+
+const Step = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('model'),
+    startedAt: When,
+    latencyMs: z.number(),
+    inputTokens: z.number(),
+    outputTokens: z.number(),
+    costUsd: z.number().nullable(),
+    calls: z.array(z.object({ name: z.string(), input: Json })),
+  }),
+  z.object({
+    kind: z.literal('tool'),
+    startedAt: When,
+    latencyMs: z.number(),
+    tool: z.string(),
+    input: Json,
+    output: z.string().nullable(),
+    found: z.number(),
+    receiptIds: z.array(z.string()),
+    errorCode: z.string().nullable(),
+  }),
+  z.object({
+    kind: z.literal('state'),
+    startedAt: When,
+    latencyMs: z.number(),
+    from: z.string(),
+    to: z.string(),
+    reason: z.string(),
+  }),
+]);
+
+const Saved = z.object({
+  version: z.literal(CHECKPOINT_VERSION),
+  startedAt: When,
+  machine: Machine,
+  messages: z.array(Message),
+  ledger: z.array(z.object({ ref: z.string(), item: Item.nullable() })),
+  trace: z.object({
+    steps: z.array(Step),
+    modelSteps: z.number(),
+    inputTokens: z.number(),
+    outputTokens: z.number(),
+    costUsd: z.number().nullable(),
+  }),
+  spent: z.object({
+    steps: z.number(),
+    toolCalls: z.number(),
+    inputTokens: z.number(),
+    outputTokens: z.number(),
+    costUsd: z.number().nullable(),
+  }),
+});
+
+export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
+  const messages: ChatMessage[] = state.messages.map((message) =>
+    message.role === 'tool'
+      ? {
+          role: 'tool',
+          results: message.results.map((result) =>
+            state.unkeptCalls.has(result.callId)
+              ? { ...result, output: CALENDAR_NOT_KEPT }
+              : result,
+          ),
+        }
+      : message,
+  );
+  return {
+    state: {
+      version: CHECKPOINT_VERSION,
+      startedAt: state.startedAt.toISOString(),
+      machine: state.machine,
+      messages,
+      ledger: state.ledger.entries(),
+      trace: { ...state.trace, steps: state.trace.steps.map(stepJson) },
+      spent: state.spent,
+    },
+    version: CHECKPOINT_VERSION,
+    expiresAt: new Date(now.getTime() + CHECKPOINT_TTL_MS),
+  };
+}
+
+export function fromCheckpoint(runId: string, state: unknown): RunState | null {
+  const parsed = Saved.safeParse(state);
+  if (!parsed.success) return null;
+  const saved = parsed.data;
+  return {
+    runId,
+    startedAt: saved.startedAt,
+    machine: saved.machine,
+    messages: saved.messages,
+    ledger: restoreLedger(saved.ledger),
+    trace: { ...saved.trace, steps: saved.trace.steps satisfies TracedStep[] },
+    spent: saved.spent,
+    // Their outputs were never saved, so nothing is left to keep out.
+    unkeptCalls: new Set(),
+  };
+}
+
+const stepJson = (step: TracedStep) => ({ ...step, startedAt: step.startedAt.toISOString() });

@@ -21,6 +21,8 @@ export interface ToolContext {
   resolve(ref: string): CitableItem | undefined;
   /** The asker's own calendar; null when calendars aren't set up. */
   calendar: CalendarReader | null;
+  /** Aborts when the run is out of time: a call still running then comes back out_of_time. */
+  signal: AbortSignal;
 }
 
 /**

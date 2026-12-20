@@ -258,9 +258,11 @@ export async function wireEval(
         question: turn.question,
         model: 'eval:earlier-turn',
         createdAt: turn.at,
+        requestKey: null,
       });
       await agentLog.finishRun(scope, id, {
-        status: 'answered',
+        status: 'completed',
+        outcome: 'answered',
         answer: turn.answer,
         citations: [],
         steps: 0,

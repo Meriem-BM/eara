@@ -53,30 +53,50 @@ export function recordToolStep(trace: Trace, call: ToolCall, result: ToolStepRes
   trace.steps.push({ kind: 'tool', tool: call.name, input: call.input, ...result });
 }
 
+/** A move from one state to the next: instant, and only where and why. */
+export function recordTransition(
+  trace: Trace,
+  { from, to, reason, at }: { from: string; to: string; reason: string; at: Date },
+): void {
+  trace.steps.push({ kind: 'state', startedAt: at, latencyMs: 0, from, to, reason });
+}
+
 /** The run log's view: what each tool returned as ids only. */
 export const stepLogs = (trace: Trace): AgentStepLog[] =>
   trace.steps.map((step, index) =>
-    step.kind === 'model'
+    step.kind === 'state'
       ? {
           index,
-          kind: 'model',
+          kind: 'state',
           tool: null,
-          input: null,
+          input: { from: step.from, to: step.to, reason: step.reason },
           receiptIds: [],
           errorCode: null,
-          inputTokens: step.inputTokens,
-          outputTokens: step.outputTokens,
-          latencyMs: step.latencyMs,
-        }
-      : {
-          index,
-          kind: 'tool',
-          tool: step.tool,
-          input: step.input,
-          receiptIds: step.receiptIds,
-          errorCode: step.errorCode,
           inputTokens: 0,
           outputTokens: 0,
-          latencyMs: step.latencyMs,
-        },
+          latencyMs: 0,
+        }
+      : step.kind === 'model'
+        ? {
+            index,
+            kind: 'model',
+            tool: null,
+            input: null,
+            receiptIds: [],
+            errorCode: null,
+            inputTokens: step.inputTokens,
+            outputTokens: step.outputTokens,
+            latencyMs: step.latencyMs,
+          }
+        : {
+            index,
+            kind: 'tool',
+            tool: step.tool,
+            input: step.input,
+            receiptIds: step.receiptIds,
+            errorCode: step.errorCode,
+            inputTokens: 0,
+            outputTokens: 0,
+            latencyMs: step.latencyMs,
+          },
   );

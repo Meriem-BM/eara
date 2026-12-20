@@ -251,9 +251,10 @@ describe('agent runs', () => {
     surface: 'chat',
     origin: 'telegram',
     channel_ref: 'chat-1',
-    status: 'answered',
+    status: 'running',
     question: 'q',
     model: 'agent@test',
+    request_key: 'key-rls',
     created_at: new Date(),
   });
 
@@ -277,6 +278,13 @@ describe('agent runs', () => {
         await sql`SELECT set_config('app.person_id', ${ids.lina}, true)`.execute(trx);
         expect(await countRows(trx, 'agent_runs')).toBe(0);
         expect(await countRows(trx, 'agent_steps')).toBe(0);
+        // Nor finds it by its request key, so a retry can never resume someone else's run.
+        const found = await trx
+          .selectFrom('agent_runs')
+          .select('id')
+          .where('request_key', '=', 'key-rls')
+          .execute();
+        expect(found).toEqual([]);
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');

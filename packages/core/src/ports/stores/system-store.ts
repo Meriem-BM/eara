@@ -132,6 +132,11 @@ export interface SystemTx {
   findPreviousVersion(chainId: string, version: number): Promise<MemoryRecord | null>;
   /** Makes a closed version current again (valid_to = null). */
   reopenRecord(recordId: string): Promise<void>;
+  /**
+   * Ends every agent run in this workspace that still holds saved state, and clears it,
+   * so nothing deleted comes back through a resumed run. How many.
+   */
+  expireAgentRuns(): Promise<number>;
 }
 
 export interface SystemStore {

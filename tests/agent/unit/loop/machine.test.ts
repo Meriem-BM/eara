@@ -1,0 +1,101 @@
+import { type Finish, type MachineEvent, type MachineState, next } from '@agent/loop/machine.ts';
+import { describe, expect, it } from 'vitest';
+
+const OPEN = { verdict: 'open' } as const;
+const LAST = { verdict: 'finish_only', reason: 'steps' } as const;
+const SPENT = { verdict: 'exhausted', reason: 'time' } as const;
+const CALLS = [{ id: 'c1', name: 'search_memory', input: { query: 'launch' } }];
+const ANSWER: Finish = {
+  kind: 'answer',
+  input: { answer: 'Feb 3.', abstained: false, citations: [] },
+};
+
+const cases: [MachineState, MachineEvent, MachineState, string][] = [
+  [
+    { phase: 'intake' },
+    { type: 'admitted', budget: OPEN },
+    { phase: 'step', finishOnly: false },
+    'admitted',
+  ],
+  [
+    { phase: 'intake' },
+    { type: 'admitted', budget: LAST },
+    { phase: 'step', finishOnly: true },
+    'finish only: steps',
+  ],
+  [
+    { phase: 'intake' },
+    { type: 'admitted', budget: SPENT },
+    { phase: 'finish', finish: { kind: 'out_of_budget' } },
+    'out of budget: time',
+  ],
+  [
+    { phase: 'step', finishOnly: false },
+    { type: 'model_called', finish: ANSWER, calls: [] },
+    { phase: 'finish', finish: ANSWER },
+    'finishing call',
+  ],
+  [
+    { phase: 'step', finishOnly: true },
+    { type: 'model_called', finish: null, calls: CALLS },
+    { phase: 'finish', finish: { kind: 'out_of_budget' } },
+    'no finishing call on the last step',
+  ],
+  [
+    { phase: 'step', finishOnly: false },
+    { type: 'model_called', finish: null, calls: CALLS },
+    { phase: 'act', calls: CALLS },
+    'tool calls',
+  ],
+  [
+    { phase: 'step', finishOnly: false },
+    { type: 'model_timed_out' },
+    { phase: 'step', finishOnly: true },
+    'finish only: time',
+  ],
+  [
+    { phase: 'step', finishOnly: true },
+    { type: 'model_timed_out' },
+    { phase: 'finish', finish: { kind: 'out_of_budget' } },
+    'out of budget: time',
+  ],
+  [{ phase: 'act', calls: CALLS }, { type: 'calls_ran' }, { phase: 'evaluate' }, 'calls ran'],
+  [
+    { phase: 'evaluate' },
+    { type: 'evaluated', budget: OPEN },
+    { phase: 'step', finishOnly: false },
+    'admitted',
+  ],
+  [
+    { phase: 'evaluate' },
+    { type: 'evaluated', budget: LAST },
+    { phase: 'step', finishOnly: true },
+    'finish only: steps',
+  ],
+  [
+    { phase: 'evaluate' },
+    { type: 'evaluated', budget: SPENT },
+    { phase: 'finish', finish: { kind: 'out_of_budget' } },
+    'out of budget: time',
+  ],
+  [
+    { phase: 'finish', finish: ANSWER },
+    { type: 'replied', outcome: 'answered' },
+    { phase: 'completed', outcome: 'answered' },
+    'replied',
+  ],
+  [{ phase: 'act', calls: CALLS }, { type: 'crashed' }, { phase: 'failed' }, 'crashed'],
+];
+
+describe('the run machine', () => {
+  it.each(cases)('from %o on %o goes to %o', (state, event, to, reason) => {
+    expect(next(state, event)).toEqual({ state: to, reason });
+  });
+
+  it('refuses a transition the table has no row for', () => {
+    expect(() =>
+      next({ phase: 'act', calls: [] }, { type: 'replied', outcome: 'answered' }),
+    ).toThrow('No transition from act on replied');
+    expect(() => next({ phase: 'failed' }, { type: 'crashed' })).toThrow();
+  });
+});

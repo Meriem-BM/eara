@@ -1,4 +1,4 @@
-import type { AgentRunTrace, TracedModelStep, TracedToolStep } from '@eara/core';
+import type { AgentRunTrace, TracedModelStep, TracedStateStep, TracedToolStep } from '@eara/core';
 import {
   LangfuseOtelSpanAttributes as Key,
   type LangfuseAgent,
@@ -46,7 +46,7 @@ export function recordRun(run: AgentRunTrace, words: Words): void {
   const traceId = traceIdOf(run.runId);
   const inTrace = traceAttributes({
     name: `agent: ${run.origin}`,
-    tags: [run.origin, run.surface, run.status],
+    tags: [run.origin, run.surface, run.outcome ?? run.status],
     userId: run.personId,
     sessionId: run.channelRef ?? `${run.origin}:${run.runId}`,
     metadata: { workspaceId: run.workspaceId, runId: run.runId },
@@ -59,6 +59,7 @@ export function recordRun(run: AgentRunTrace, words: Words): void {
       version: run.model,
       metadata: {
         status: run.status,
+        outcome: run.outcome,
         surface: run.surface,
         origin: run.origin,
         citations: run.citations,
@@ -83,6 +84,11 @@ export function recordRun(run: AgentRunTrace, words: Words): void {
   root.otelSpan.setAttributes(inTrace);
   let modelStep = 0;
   for (const step of run.steps) {
+    if (step.kind === 'state') {
+      // An event ends as it's made.
+      recordTransition(root, step);
+      continue;
+    }
     if (step.kind === 'model') modelStep += 1;
     const child =
       step.kind === 'model'
@@ -134,6 +140,14 @@ function recordToolStep(
         : { level: 'WARNING' as const, statusMessage: step.errorCode }),
     },
     { asType: 'tool', startTime: step.startedAt, parentSpanContext: under(parent) },
+  );
+}
+
+function recordTransition(parent: LangfuseAgent, step: TracedStateStep): void {
+  startObservation(
+    `${step.from} → ${step.to}`,
+    { metadata: { reason: step.reason } },
+    { asType: 'event', startTime: step.startedAt, parentSpanContext: under(parent) },
   );
 }
 

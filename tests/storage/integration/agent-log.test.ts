@@ -1,25 +1,34 @@
-import type { AgentRunEnd, AgentRunStart } from '@eara/core';
+import type { AgentCheckpoint, AgentOutcome, AgentRunStart, Scope } from '@eara/core';
 import { createAgentLog, createDatabase, type Database } from '@eara/storage';
+import { createAgentRunExpiry, createPgSystemStore } from '@storage/system.ts';
 import { testEnv } from '@support/db.ts';
 import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 let app: Database;
+let worker: Database;
 
 beforeAll(async () => {
   await seedFixtures();
   app = createDatabase(testEnv.DATABASE_URL, { maxConnections: 1 });
+  worker = createDatabase(testEnv.DATABASE_WORKER_URL, { maxConnections: 1 });
 });
 
 afterAll(async () => {
   await app.destroy();
+  await worker.destroy();
   await removeFixtures();
 });
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 13, 10, minute));
 
-const start = (id: string, question: string, minute: number): AgentRunStart => ({
+const start = (
+  id: string,
+  question: string,
+  minute: number,
+  requestKey: string | null = null,
+): AgentRunStart => ({
   id,
   surface: 'chat',
   origin: 'telegram',
@@ -27,10 +36,12 @@ const start = (id: string, question: string, minute: number): AgentRunStart => (
   question,
   model: 'agent@test',
   createdAt: at(minute),
+  requestKey,
 });
 
-const end = (status: AgentRunEnd['status'], answer: string | null, minute: number) => ({
-  status,
+const end = (outcome: AgentOutcome | null, answer: string | null, minute: number) => ({
+  status: outcome === null ? ('failed' as const) : ('completed' as const),
+  outcome,
   answer,
   citations: [],
   steps: 2,
@@ -74,7 +85,10 @@ describe('agent log', () => {
     ]);
     await log.finishRun(scopes.sara, answered, end('answered', 'February 3.', 2));
     await log.startRun(scopes.sara, start(failed, 'And the budget?', 3));
-    await log.finishRun(scopes.sara, failed, end('failed', null, 4));
+    await log.finishRun(scopes.sara, failed, end(null, null, 4));
+    const abstained = testUuid(7004);
+    await log.startRun(scopes.sara, start(abstained, 'And the venue?', 5));
+    await log.finishRun(scopes.sara, abstained, end('insufficient_evidence', "I don't know.", 6));
 
     const turns = await log.recentTurns(scopes.sara, { since: at(0), limit: 3 });
     expect(turns).toEqual([
@@ -101,5 +115,105 @@ describe('agent log', () => {
     // Someone else reacting to Sara's answer, even in her workspace, finds nothing to rate.
     expect(await log.runForReply(scopes.lina, ref)).toBeNull();
     expect(await log.runForReply(scopes.sara, 'slack:T1:C1:other')).toBeNull();
+  });
+
+  const checkpoint = (minute: number): AgentCheckpoint => ({
+    state: { phase: 'step', minute },
+    version: 1,
+    expiresAt: at(minute + 30),
+  });
+  const runStatus = async (scope: Scope, id: string) =>
+    (await createAgentLog(app).findRun(scope, `key-${id}`))?.status;
+
+  it('saves a checkpoint and finds the run by its key', async () => {
+    const log = createAgentLog(app);
+    const run = testUuid(7010);
+    await log.startRun(scopes.sara, start(run, 'Book the review', 10, 'key-a'));
+    await log.saveCheckpoint(scopes.sara, run, checkpoint(10));
+
+    expect(await log.findRun(scopes.sara, 'key-a')).toEqual({
+      id: run,
+      status: 'running',
+      outcome: null,
+      answer: null,
+      citations: [],
+      checkpoint: checkpoint(10),
+    });
+    expect(await log.findRun(scopes.sara, 'key-other')).toBeNull();
+    // Someone else in the workspace, with the same key, finds nothing.
+    expect(await log.findRun(scopes.lina, 'key-a')).toBeNull();
+  });
+
+  it('finds the newest run with a key', async () => {
+    const log = createAgentLog(app);
+    await log.startRun(scopes.sara, start(testUuid(7011), 'q', 11, 'key-b'));
+    await log.startRun(scopes.sara, start(testUuid(7012), 'q', 12, 'key-b'));
+    expect((await log.findRun(scopes.sara, 'key-b'))?.id).toBe(testUuid(7012));
+  });
+
+  it('findRun ignores a run saved for other listeners', async () => {
+    const log = createAgentLog(app);
+    const room = { ...scopes.sara, listenerIds: [ids.sara, ids.lina].toSorted() };
+    await log.startRun(room, start(testUuid(7013), 'q', 13, 'key-c'));
+    expect(await log.findRun(scopes.sara, 'key-c')).toBeNull();
+    expect((await log.findRun(room, 'key-c'))?.id).toBe(testUuid(7013));
+  });
+
+  it('a completed run drops its state; a failed one keeps it', async () => {
+    const log = createAgentLog(app);
+    const done = testUuid(7014);
+    const failed = testUuid(7015);
+    for (const [run, key] of [
+      [done, 'key-d'],
+      [failed, 'key-e'],
+    ] as const) {
+      await log.startRun(scopes.sara, start(run, 'q', 14, key));
+      await log.saveCheckpoint(scopes.sara, run, checkpoint(14));
+    }
+    await log.finishRun(scopes.sara, done, end('answered', 'Done.', 15));
+    await log.finishRun(scopes.sara, failed, end(null, null, 15));
+
+    expect(await log.findRun(scopes.sara, 'key-d')).toMatchObject({
+      status: 'completed',
+      outcome: 'answered',
+      answer: 'Done.',
+      checkpoint: null,
+    });
+    expect(await log.findRun(scopes.sara, 'key-e')).toMatchObject({
+      status: 'failed',
+      outcome: null,
+      checkpoint: checkpoint(14),
+    });
+  });
+
+  it('runs holding state expire: past their expiry everywhere, or all of a workspace', async () => {
+    const log = createAgentLog(app);
+    const [stale, fresh, other] = [testUuid(7016), testUuid(7017), testUuid(7018)];
+    for (const [scope, run, minute] of [
+      [scopes.sara, stale, 0],
+      [scopes.sara, fresh, 40],
+      [scopes.saraInOtherWorkspace, other, 0],
+    ] as const) {
+      await log.startRun(scope, start(run, 'q', minute, `key-${run}`));
+      await log.saveCheckpoint(scope, run, checkpoint(minute));
+    }
+
+    // Expiry at minute 30 has passed for the stale runs, not for the fresh one.
+    expect(await createAgentRunExpiry(worker).expireBefore(at(35))).toBeGreaterThanOrEqual(2);
+    expect(await runStatus(scopes.sara, stale)).toBe('expired');
+    expect(await runStatus(scopes.saraInOtherWorkspace, other)).toBe('expired');
+    expect(await runStatus(scopes.sara, fresh)).toBe('running');
+
+    await createPgSystemStore(worker).withSystemScope(ids.workspace, (tx) => tx.expireAgentRuns());
+    expect(await createAgentLog(app).findRun(scopes.sara, `key-${fresh}`)).toMatchObject({
+      status: 'expired',
+      checkpoint: null,
+    });
+    // A run still going when its thread was deleted can't write its state back.
+    expect(await log.saveCheckpoint(scopes.sara, fresh, checkpoint(41))).toBe(false);
+    expect(await createAgentLog(app).findRun(scopes.sara, `key-${fresh}`)).toMatchObject({
+      status: 'expired',
+      checkpoint: null,
+    });
   });
 });
