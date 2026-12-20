@@ -125,6 +125,12 @@ export interface RunMetrics {
   peakContextTokens: number;
   /** Tool results shortened to fit, over every step. */
   shortenedResults: number;
+  /** Secrets taken out of what came in: the asker's messages and what tools returned. */
+  secretsRemoved: number;
+  /** Items that read like an instruction to the assistant. */
+  inputsFlagged: number;
+  /** The last check changed the reply before it went out. */
+  outputChanged: boolean;
 }
 
 /** A finished agent run, step by step. */

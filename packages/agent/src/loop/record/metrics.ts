@@ -8,6 +8,8 @@ import type {
 } from '@eara/core';
 import { AnswerInput, answerTool } from '../../tools/run/finish.ts';
 import { PlanInput, planTool } from '../../tools/run/plan.ts';
+import { OUTPUT_CHECK } from '../checks/outgoing.ts';
+import type { RunChecks } from '../state/run-state.ts';
 import { PROPOSED_OUTPUT } from '../steps/calls.ts';
 import { isLookup, refused } from '../steps/rules.ts';
 
@@ -20,6 +22,7 @@ export function assessRun(
   citationsDropped: number,
   /** The tools that change something: their steps that worked are changes made. */
   actions: ReadonlySet<string>,
+  checks: RunChecks,
 ): { plan: AgentPlan | null; metrics: RunMetrics } {
   const plans = steps.flatMap((step) =>
     step.kind === 'model'
@@ -90,6 +93,11 @@ export function assessRun(
       approvalAsked: moves('approval needed') > 0,
       peakContextTokens: Math.max(0, ...modelSteps.map((step) => step.contextTokens)),
       shortenedResults: modelSteps.reduce((sum, step) => sum + step.shortened, 0),
+      secretsRemoved: checks.hidden,
+      inputsFlagged: checks.flagged,
+      outputChanged: steps.some(
+        (step) => step.kind === 'state' && step.reason.startsWith(OUTPUT_CHECK),
+      ),
       actionsApplied: tools.filter(
         (step) =>
           actions.has(step.tool) && step.errorCode === null && step.output !== PROPOSED_OUTPUT,

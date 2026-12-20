@@ -24,6 +24,8 @@ import type { CheckedReply } from './answer/citations.ts';
 import { createLedger } from './answer/ledger.ts';
 import { outcomeOf } from './answer/outcome.ts';
 import { replyFor } from './answer/reply.ts';
+import { checkRequest } from './checks/incoming.ts';
+import { checkReply } from './checks/reply.ts';
 import { assessCompletion, needsRepair, repairMessage } from './evaluate/completion.ts';
 import { goalFrom } from './evaluate/goal.ts';
 import { madeProgress, progressNote, progressOf } from './evaluate/progress.ts';
@@ -107,7 +109,9 @@ interface Run {
  * unexpected failure fails the run (its state kept for a retry) and is thrown, never
  * shown to the model.
  */
-export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<AgentReply> {
+export async function runAgent(deps: AgentDeps, received: AgentRequest): Promise<AgentReply> {
+  // Secrets are out of it before anything reads it, saves it or sends it on.
+  const { request: asked, ...incoming } = checkRequest(received);
   const { scope } = asked;
   const paused = await pausedRun(deps, asked);
   const settled = await settleApproval(deps, asked, paused);
@@ -138,6 +142,10 @@ export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<Ag
       content: `<reply_from_asker>${JSON.stringify(asked.question)}</reply_from_asker>`,
     });
   }
+
+  state.checks.removed.push(...incoming.removed);
+  state.checks.hidden += incoming.removed.length + incoming.hidden;
+  state.checks.flagged += incoming.flagged;
 
   const limits = LIMITS[request.surface];
   const deadline = createDeadline(deps.clock, limits);
@@ -189,7 +197,16 @@ export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<Ag
     while (!isTerminal(state.machine)) {
       if (state.machine.phase === 'finish') finish = finishing(state, state.machine.finish);
       const performed = await perform(run);
-      if (performed.reply !== undefined) reply = performed.reply;
+      if (performed.reply !== undefined) {
+        reply =
+          performed.reply === null
+            ? null
+            : checkReply(state, performed.reply, {
+                shared: scope.listenerIds !== undefined,
+                proposal: finish?.kind === 'approve',
+                at: deps.clock.now(),
+              });
+      }
       await move(run, performed.event);
     }
   } catch (error) {
@@ -426,6 +443,7 @@ const recordOf = ({ request, state, toolset }: Run) => ({
   request,
   trace: state.trace,
   ledger: state.ledger,
+  checks: state.checks,
 });
 
 /** A new run: logged as started, its first message written, at intake. */
@@ -482,6 +500,8 @@ async function startRun(
     clarifications: 0,
     pending: null,
     fallback: null,
+    checks: { removed: [], hidden: 0, flagged: 0 },
+    calendarReads: [],
   };
 }
 

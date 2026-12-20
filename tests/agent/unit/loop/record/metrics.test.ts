@@ -41,6 +41,7 @@ const tool = (
 });
 
 const NO_ACTIONS: ReadonlySet<string> = new Set();
+const NO_CHECKS = { removed: [], hidden: 0, flagged: 0 };
 
 const PLAN = {
   goal: 'Find what Omar owes',
@@ -64,7 +65,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'answer', input: {} }),
     ];
 
-    const { plan, metrics } = assessRun(steps, 'abstain', 1, NO_ACTIONS);
+    const { plan, metrics } = assessRun(steps, 'abstain', 1, NO_ACTIONS, NO_CHECKS);
 
     expect(plan).toEqual(PLAN);
     expect(metrics).toEqual({
@@ -93,6 +94,9 @@ describe('assessing a run from its steps', () => {
       actionsApplied: 0,
       peakContextTokens: 800,
       shortenedResults: 0,
+      secretsRemoved: 0,
+      inputsFlagged: 0,
+      outputChanged: false,
     });
   });
 
@@ -101,15 +105,35 @@ describe('assessing a run from its steps', () => {
       { ...model({ name: 'look_up', input: {} }), contextTokens: 1_200, shortened: 2 },
       { ...model({ name: 'answer', input: {} }), contextTokens: 900, shortened: 3 },
     ];
-    expect(assessRun(steps, 'answer', 0, NO_ACTIONS).metrics).toMatchObject({
+    expect(assessRun(steps, 'answer', 0, NO_ACTIONS, NO_CHECKS).metrics).toMatchObject({
       peakContextTokens: 1_200,
       shortenedResults: 5,
     });
   });
 
+  it('what the checks found: secrets taken out, instructions flagged, a reply changed', () => {
+    const steps: TracedStep[] = [
+      model({ name: 'answer', input: {} }),
+      {
+        kind: 'state',
+        startedAt: at,
+        latencyMs: 0,
+        from: 'finish',
+        to: 'finish',
+        reason: 'output check: secret',
+      },
+    ];
+    const checks = { removed: ['password' as const], hidden: 3, flagged: 1 };
+    expect(assessRun(steps, 'answer', 0, NO_ACTIONS, checks).metrics).toMatchObject({
+      secretsRemoved: 3,
+      inputsFlagged: 1,
+      outputChanged: true,
+    });
+  });
+
   it('notes when the run asked what they meant', () => {
     const steps: TracedStep[] = [model({ name: 'clarify', input: { question: 'Which launch?' } })];
-    expect(assessRun(steps, 'clarify', 0, NO_ACTIONS).metrics.clarified).toBe(true);
+    expect(assessRun(steps, 'clarify', 0, NO_ACTIONS, NO_CHECKS).metrics.clarified).toBe(true);
   });
 
   it('notes a change put to the asker, and counts the changes made', () => {
@@ -125,7 +149,7 @@ describe('assessing a run from its steps', () => {
         reason: 'approval needed',
       },
     ];
-    expect(assessRun(proposed, 'approve', 0, actions).metrics).toMatchObject({
+    expect(assessRun(proposed, 'approve', 0, actions, NO_CHECKS).metrics).toMatchObject({
       approvalAsked: true,
       actionsApplied: 0,
     });
@@ -134,7 +158,7 @@ describe('assessing a run from its steps', () => {
       tool('book_meeting', { title: 'Again' }, { errorCode: 'forbidden' }),
       tool('search_memory', { query: 'launch' }, { found: 1 }),
     ];
-    expect(assessRun(applied, 'answer', 0, actions).metrics).toMatchObject({
+    expect(assessRun(applied, 'answer', 0, actions, NO_CHECKS).metrics).toMatchObject({
       approvalAsked: false,
       actionsApplied: 1,
     });
@@ -153,7 +177,7 @@ describe('assessing a run from its steps', () => {
         reason: 'escalate: model unavailable',
       },
     ];
-    expect(assessRun(steps, 'escalate', 0, NO_ACTIONS).metrics).toMatchObject({
+    expect(assessRun(steps, 'escalate', 0, NO_ACTIONS, NO_CHECKS).metrics).toMatchObject({
       retries: 2,
       escalated: true,
     });
@@ -196,7 +220,7 @@ describe('assessing a run from its steps', () => {
       model(answer('blocked')),
     ];
 
-    expect(assessRun(steps, 'answer', 0, NO_ACTIONS).metrics).toMatchObject({
+    expect(assessRun(steps, 'answer', 0, NO_ACTIONS, NO_CHECKS).metrics).toMatchObject({
       parts: 2,
       partsBlocked: 1,
       repairs: 1,
@@ -210,7 +234,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'plan', input: { goal: 'no steps or finish' } }, { name: 'reply', input: {} }),
       tool('plan', {}, { errorCode: 'invalid_input' }),
     ];
-    expect(assessRun(steps, 'reply', 0, NO_ACTIONS)).toMatchObject({
+    expect(assessRun(steps, 'reply', 0, NO_ACTIONS, NO_CHECKS)).toMatchObject({
       plan: null,
       metrics: { planned: false, planAdherence: null, finishedAsPlanned: null, refusedCalls: 1 },
     });
@@ -219,7 +243,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'plan', input: { ...PLAN, finish: 'reply', steps: [] } }),
       model({ name: 'plan', input: PLAN }, { name: 'answer', input: {} }),
     ];
-    expect(assessRun(replanned, 'answer', 0, NO_ACTIONS).metrics).toMatchObject({
+    expect(assessRun(replanned, 'answer', 0, NO_ACTIONS, NO_CHECKS).metrics).toMatchObject({
       planned: true,
       replans: 1,
       planAdherence: null,
@@ -235,7 +259,7 @@ describe('assessing a run from its steps', () => {
       model({ name: 'reply', input: {} }),
     ];
 
-    expect(assessRun(steps, 'reply', 0, NO_ACTIONS).metrics).toMatchObject({
+    expect(assessRun(steps, 'reply', 0, NO_ACTIONS, NO_CHECKS).metrics).toMatchObject({
       lookups: 0,
       emptyLookups: 0,
       refusedCalls: 1,

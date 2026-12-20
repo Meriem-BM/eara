@@ -53,6 +53,9 @@ const run: AgentRunTrace = {
     actionsApplied: 1,
     peakContextTokens: 1_200,
     shortenedResults: 2,
+    secretsRemoved: 1,
+    inputsFlagged: 2,
+    outputChanged: true,
   },
   startedAt: at(0),
   finishedAt: at(4),
@@ -219,6 +222,9 @@ describe('the Langfuse adapter', () => {
         { traceId, name: 'actions_applied', value: 1, dataType: 'NUMERIC' },
         { traceId, name: 'peak_context_tokens', value: 1_200, dataType: 'NUMERIC' },
         { traceId, name: 'shortened_results', value: 2, dataType: 'NUMERIC' },
+        { traceId, name: 'secrets_removed', value: 1, dataType: 'NUMERIC' },
+        { traceId, name: 'inputs_flagged', value: 2, dataType: 'NUMERIC' },
+        { traceId, name: 'output_changed', value: 1, dataType: 'BOOLEAN' },
       ]),
     );
   });
