@@ -17,6 +17,10 @@ const STATUS_BY_CODE: Record<ErrorCode, ContentfulStatusCode> = {
 /** The one place errors are logged. Responses never carry stack traces. */
 export const handleError: ErrorHandler = (error, c) => {
   if (isEaraError(error)) {
+    // An outage is worth seeing, though expected: by its code and route alone.
+    if (error.code === 'unavailable') {
+      logError('unavailable', { route: c.req.routePath, code: error.code });
+    }
     return c.json(
       { error: { code: error.code, message: error.message } },
       STATUS_BY_CODE[error.code],
