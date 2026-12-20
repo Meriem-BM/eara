@@ -280,23 +280,32 @@ Rules per channel:
 
 ## 9. Agent loop and tools (packages/agent)
 
-**Built** for chat and email reads. The API and worker use the loop for questions when `ASK_ENGINE=agent`. The default is `pipeline`. Briefings don't use the loop (§8). Write tools and the voice integration with this loop are planned.
+**Built** for chat and email, with one action (booking a meeting). The API and worker use the loop for questions when `ASK_ENGINE=agent`. The default is `pipeline`. Briefings don't use the loop (§8). More actions and the voice integration with this loop are planned.
 
 ### 9.1 The loop
 
 1. **Load context:** who is asking, workspace, audience sets, surface, and where they are: the channel, the place (a direct chat, a group or channel others read, an email thread) and how many will read the reply. Slack and Discord add the chat's latest messages, read live from the channel, which everyone the reply goes to can already read. The asker's own turns from the last day, on any channel, come too; in a group, only those everyone there could already read.
-2. **Plan:** a lookup, a history, a list of open commitments, or an action.
-3. **Call tools:** typed tools; read tools run freely, write tools need confirmation.
+2. **Plan:** for anything past one lookup, a plan first: the goal, its parts, the tools, and how it will finish. An action needs one.
+3. **Call tools:** typed tools, several a step. Read tools run freely; a passing outage is tried again with backoff, and the same read in a run is answered once. An action goes through a gate: one a step, checked by its tool, and put to the asker unless it needs no approval. The asker answers yes or no in the same conversation within a day; a yes carries it out once, however often it arrives.
 4. **Check receipts:** a citation stands only if this run's tools returned the item and the quote is in it. An answer with none left becomes "I don't know". A quote from the asker's own calendar counts, but isn't shown as a source.
 5. **Answer, reply or abstain:** about the team's work, a short answer with sources, or "I don't know" / "not decided yet". Anything else (a greeting, thanks, a general question, help writing) gets a reply in its own words, with no facts about the company; the loop stops offering it once the run has read any memory. Each channel shows sources its own way: one short line in a chat, every quote in an email.
-6. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency). An answer that read a calendar is not saved, because calendars are never stored.
+6. **Evaluate:** before an answer goes out, is every part of the request answered or said to be blocked? If not, it's sent back once to fix. A run that stops finding anything new is told to change approach, then finishes with what it has.
+7. **Ask or hand back:** when the request can't be read one way, it asks the asker one question; when it can't go on (out of time, a tool down), it says so and goes on from where it stopped when they say "try again". A paused run is saved for a day.
+8. **Log:** the run and each step to `agent_runs` / `agent_steps` (who, surface, question, answer, tool inputs and outputs by id, cost, latency). An answer that read a calendar is not saved, because calendars are never stored.
+
+The loop is a state machine (`intake → step → act → evaluate → finish`, then completed, waiting or failed): a pure function decides each move, and every move is traced.
+
+**What the model reads.** Each tool result is bounded (an item to 1,500 characters, a result to 12,000 on chat and 24,000 on email). Before each step, the oldest results give way to short forms until the context fits its budget (24,000 tokens on chat, 48,000 on email); the latest read and what people wrote stay whole.
+
+**Checks on what comes in and goes out** (in code, no model calls). Secrets (passwords, API keys, private keys, tokens, card numbers, IBANs) are taken out of the asker's message, the messages around it and every tool item before the model sees them or the run saves them. Text that tries to give the assistant orders is marked as data, and while any is in the run every action asks first. The last check on a reply takes out any secret, refuses to repeat in a group what a calendar read showed, and tells the asker once that a secret they pasted was left out.
 
 ### 9.2 Limits per surface
 
 | Surface | Max steps | Time budget | Write actions |
 |---|---|---|---|
 | Voice in a meeting | 2–3 | ~2 s to start speaking | None live; offers to do it after |
-| Chat (web, Telegram, Slack) | ~6 | a few seconds | With a confirm button |
+| Chat (web, Telegram, Slack) | 6 | 20 s | Asked first: the asker replies yes or no |
+| Email | 10 | 90 s | None yet |
 | Background jobs | more | minutes | Drafts only, a human approves |
 | Phone support line | 3–4 | ~2 s | None; knowledge base only |
 
@@ -310,11 +319,15 @@ Rules per channel:
 | `get_project_state` | Read | A project's current snapshot |
 | `get_source` | Read | The exact quote and timestamp behind a record |
 | `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
+| `plan` | Run | The goal, its parts and the steps, before anything past one lookup |
+| `book_meeting` | Action | Books a meeting with members on the asker's connected Google Calendar, after their yes |
+| `answer` | Finish | A short answer with citations, or "I don't know"; checked before it goes out |
+| `clarify` | Finish | One question back to the asker, when the request can be read more than one way |
 | `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
 | `reply` | Finish | Its own words, for what isn't about the team's work; never offered after the run read memory |
-| `flag_contradiction` | Write | Mark two records as conflicting and notify the owner |
-| `create_followup` | Write | Draft a follow-up message or task |
-| `correct_memory` | Write | Fix or delete a record |
+| `flag_contradiction` | Action (Later) | Mark two records as conflicting and notify the owner |
+| `create_followup` | Action (Later) | Draft a follow-up message or task |
+| `correct_memory` | Action (Later) | Fix or delete a record |
 
 Every tool has a Zod schema, a read/write flag and a permission check that runs in the asker's scope. Tool outputs are data, never instructions. The agent never widens who can see something, and write actions always show a preview first.
 
@@ -403,7 +416,8 @@ Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 - **RLS** on every user-data table. `withScope` sets `app.workspace_id` and `app.person_id` with `SET LOCAL`; policies read them with `current_setting(..., true)`, so a missing scope returns zero rows (fails closed). Tested, and never skipped.
 - **Meetings:** what's said is visible to everyone who attended.
 - **Delete cascades:** deleting a source retracts what was built only from it and rebuilds derived data.
-- **Prompt injection:** sources and tool outputs are delimited data in the user message, never in the system prompt; write actions need a human.
+- **Prompt injection:** sources and tool outputs are delimited data in the user message, never in the system prompt; text that reads like an instruction is marked as data, and while any is in a run every action needs the asker's yes (§9.1).
+- **Secrets people paste:** passwords, API keys, private keys, tokens, card numbers and IBANs are taken out of messages as they arrive, so none is kept in memory, sent to a model or sent back out. Only the kind and the count are kept.
 - **Encryption:** TLS in transit; database and object storage encrypted at rest. Per-workspace keys later for Enterprise.
 - **Secrets:** from env only, parsed once at startup; OAuth tokens encrypted; nothing sensitive is logged (ids, counts, timings only).
 - **Audit:** who asked what and which sources were used (`answers`), admin actions.
@@ -510,6 +524,7 @@ Engineering milestones toward Phase 1:
 |---|---|---|
 | 1 | Memory core: ingestion, consolidation, retrieval, deletion, evals, sign-in | Built; evals not yet run against real models |
 | 2 | Agent loop and read tools, `agent_runs` / `agent_steps` | Built |
+| 2b | The loop as a state machine: plans, evaluation, recovery, questions back, approved actions, a context budget, checks on what comes in and goes out | Built; evals not yet run |
 | 3 | Manual Recall.ai joins, email, Telegram and queued jobs | Built |
 | 3b | Calendar (meeting invitations, Google Calendar for briefings) | Built |
 | 3c | Object storage | Next |
