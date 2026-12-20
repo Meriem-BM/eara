@@ -1,10 +1,11 @@
 import { createAgent } from '@eara/agent';
-import { createCalendarReader } from '@eara/channels';
+import { createCalendarBooking, createCalendarReader } from '@eara/channels';
 import { logInfo } from '@eara/config';
 import { createModels, logModelCalls, readLlmEnv } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createAgentLog,
+  createAgentOperations,
   createDatabase,
   createPgAssistantDirectory,
   createPgAssistantStore,
@@ -15,9 +16,11 @@ import {
   createPgMeetingInvites,
   createPgMemberDirectory,
   createPgScopedStore,
+  createPgTeamStore,
 } from '@eara/storage';
 import {
   createAgentRunExpiry,
+  createOperationReconcile,
   createPgInboundQueue,
   createPgJobStore,
   createPgSystemStore,
@@ -34,6 +37,7 @@ import { connectSlack } from './integrations/slack.ts';
 import { connectTelegram } from './integrations/telegram.ts';
 import { createHandlers } from './jobs/handlers.ts';
 import { runJobs } from './jobs/runner.ts';
+import { calendarFinder } from './schedule/operations.ts';
 import { repeat } from './schedule/repeat.ts';
 import { scheduledLoops } from './schedule/schedule.ts';
 
@@ -61,9 +65,15 @@ const slack = connectSlack(env, db);
 const discord = connectDiscord(env);
 const voice = voiceConfig(env);
 const google = connectCalendar(env, db);
-const calendar =
-  google &&
-  createCalendarReader({ ...google, assistants, clock, assistantAddress: resend?.address ?? null });
+const calendarDeps = google && {
+  ...google,
+  assistants,
+  clock,
+  team: createPgTeamStore(db),
+  assistantAddress: resend?.address ?? null,
+};
+const calendar = calendarDeps && createCalendarReader(calendarDeps);
+const calendarBooking = calendarDeps && createCalendarBooking(calendarDeps);
 
 // Memory, and who answers questions from it.
 const { embedder, extractor, resolver, planner, answerer } = models;
@@ -86,9 +96,11 @@ const agent =
         model: models.agent,
         reader: read,
         log: agentLog,
+        operations: createAgentOperations(db),
         clock,
         ids,
         ...(calendar === null ? {} : { calendar }),
+        ...(calendarBooking === null ? {} : { booking: calendarBooking }),
         ...(watch === null ? {} : { telemetry: watch.telemetry }),
       })
     : null;
@@ -112,6 +124,12 @@ const schedule: ScheduleDeps = {
     },
   jobs: jobStore,
   savedRuns: createAgentRunExpiry(workerDb),
+  operations: agent && {
+    reconcile: createOperationReconcile(workerDb),
+    operations: createAgentOperations(db),
+    finders: calendarBooking === null ? {} : { book_meeting: calendarFinder(calendarBooking) },
+    clock,
+  },
   clock,
 };
 
