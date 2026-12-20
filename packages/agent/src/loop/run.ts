@@ -223,8 +223,15 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
       } catch (error) {
         // Cut off by the deadline, not broken.
         if (signal.aborted) return { event: { type: 'model_timed_out' } };
-        // Out of retries on chat: the asker is told. An email's job retries it instead.
-        if (isEaraError(error) && error.code === 'unavailable' && run.request.surface === 'chat') {
+        // Out of retries in a chat: the asker is told, and may say "try again" there. An
+        // email's job retries it instead; with no conversation, it fails as before.
+        const { surface, channelRef } = run.request;
+        if (
+          isEaraError(error) &&
+          error.code === 'unavailable' &&
+          surface === 'chat' &&
+          channelRef !== null
+        ) {
           return { event: { type: 'model_unavailable' } };
         }
         throw error;

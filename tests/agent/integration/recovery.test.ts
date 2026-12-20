@@ -180,7 +180,9 @@ describe('recovering from a failure', () => {
       const h = await readHarness();
       const issues = flakyRead(0);
       const down = goesDown(2, [{ name: 'issues', input: {} }]);
-      const reply = await agentOver(h, down.model, [issues.tool]).run(ask());
+      const reply = await agentOver(h, down.model, [issues.tool]).run(
+        ask({ channelRef: 'telegram:chat-0' }),
+      );
       expect(reply.outcome).toBe('escalated');
       expect(reply.answer).toContain('try again');
       expect(reply.answer).toContain('I had found 1 thing so far.');
@@ -214,7 +216,9 @@ describe('recovering from a failure', () => {
         },
       };
       const down = goesDown(3, [{ name: 'issues', input: {} }], [halfCited]);
-      const reply = await agentOver(h, down.model, [issues.tool]).run(ask());
+      const reply = await agentOver(h, down.model, [issues.tool]).run(
+        ask({ channelRef: 'telegram:chat-5' }),
+      );
       expect(reply).toMatchObject({ outcome: 'partial', answer: 'January 20, and Omar owns it.' });
     });
 
@@ -286,6 +290,28 @@ describe('recovering from a failure', () => {
       const text = first?.role === 'user' ? first.content : '';
       expect(text).toContain('When is the launch?');
       expect(text).not.toContain('try again');
+    });
+
+    it('without a conversation to say "try again" in, the run fails as before', async () => {
+      const h = await readHarness();
+      const down = goesDown(1);
+      await expect(agentOver(h, down.model, []).run(ask())).rejects.toMatchObject({
+        code: 'unavailable',
+      });
+    });
+
+    it('"try again" after the asker moved on starts afresh, not the old run', async () => {
+      const h = await readHarness();
+      const down = goesDown(2, [{ name: 'issues', input: {} }]);
+      const inChat = { channelRef: 'telegram:chat-4' };
+      const stopped = await agentOver(h, down.model, [flakyRead(0).tool]).run(ask(inChat));
+      expect(stopped.outcome).toBe('escalated');
+      const later = agentOver(h, scriptedChat(abstain).model, []);
+      await later.run(ask({ ...inChat, question: 'Who owns the budget?' }));
+
+      const again = await later.run(ask({ ...inChat, question: 'try again' }));
+      expect(again.runId).not.toBe(stopped.runId);
+      expect(await runRow(stopped.runId)).toMatchObject({ status: 'waiting_for_input' });
     });
   });
 });
