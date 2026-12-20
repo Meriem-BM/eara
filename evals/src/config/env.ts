@@ -1,4 +1,4 @@
-import { type EnvSource, readEnv } from '@eara/config';
+import { allOrNone, type EnvSource, readEnv, services } from '@eara/config';
 import { ModelRef } from '@eara/llm';
 import { z } from 'zod';
 
@@ -17,3 +17,9 @@ const JudgeEnv = z.object({
 export type JudgeEnv = z.infer<typeof JudgeEnv>;
 
 export const readJudgeEnv = (source: EnvSource): JudgeEnv => readEnv(JudgeEnv, source);
+
+/** Langfuse's keys, when evals' runs should be watched there too. */
+const TelemetryEnv = services.Langfuse.partial().superRefine(allOrNone([services.Langfuse]));
+export type TelemetryEnv = z.infer<typeof TelemetryEnv>;
+
+export const readTelemetryEnv = (source: EnvSource): TelemetryEnv => readEnv(TelemetryEnv, source);

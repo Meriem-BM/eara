@@ -1,0 +1,11 @@
+{
+  "name": "Tidewell",
+  "askDay": "2026-12-08T12:00:00Z",
+  "channels": {
+    "slack": "#ops",
+    "discord": "#shop"
+  },
+  "groupReaders": ["Nora", "Kofi", "Hana"],
+  "calendarOwner": "Nora",
+  "tracker": "the Tidewell shop"
+}

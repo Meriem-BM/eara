@@ -17,12 +17,12 @@ import {
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-// The assistant's own address end to end: Resend's webhook → the mailbox → memory and
-// Postgres → the reply Resend would send.
+// Eara's one address end to end: Resend's webhook → the mailbox → memory and Postgres
+// → the reply Resend would send. The sender's company is found from who they are.
 
-const NOVA = 'nova@fernway-mail.test';
+const NOVA = mail.address;
 
 let api: Api;
 beforeEach(async () => {
@@ -35,7 +35,6 @@ beforeEach(async () => {
       role: 'Executive Assistant',
       languages: ['en'],
       personality: '',
-      email_address: NOVA,
       timezone: 'UTC',
     })
     .execute();
@@ -225,7 +224,7 @@ describe("the assistant's mailbox", () => {
     ]);
   });
 
-  it('stores and sends nothing for an address no assistant owns', async () => {
+  it('stores and sends nothing for mail to another address', async () => {
     mail.asks = true;
     await deliver(fromSara('someone@else.test', 'Nova?'), { recipients: ['someone@else.test'] });
     expect(await threads()).toEqual([]);
@@ -303,5 +302,105 @@ describe("the assistant's mailbox", () => {
       invitation(fixture('google-weekly-cancel-all'), 'Mallory <mallory@evil.test>', 2),
     );
     expect(await invites()).toEqual([{ uid: 'weekly-1@google.com', active: true }]);
+  });
+});
+
+describe('a sender in two companies', () => {
+  // By id: other test files leave workspaces named Fernway too. Only this one makes Beta.
+  const beta = async () =>
+    (
+      await admin
+        .selectFrom('workspaces')
+        .select('id')
+        .where('name', '=', 'Beta')
+        .executeTakeFirstOrThrow()
+    ).id;
+  const threadsOf = async (workspaceId: string | Promise<string>) =>
+    admin
+      .selectFrom('threads')
+      .select('title')
+      .where('workspace_id', '=', await workspaceId)
+      .execute();
+  /** Sara is in a second company, Beta. */
+  async function joinBeta() {
+    const sara = await admin
+      .selectFrom('users')
+      .select('id')
+      .where('email', '=', 'api-sara@example.test')
+      .executeTakeFirstOrThrow();
+    const beta = await admin
+      .insertInto('workspaces')
+      .values({ name: 'Beta', owner_id: sara.id })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await admin
+      .insertInto('people')
+      .values({ workspace_id: beta.id, user_id: sara.id, role: 'owner', display_name: 'Sara' })
+      .execute();
+  }
+
+  // Before the next test's seeding removes Sara, whose company Beta is.
+  afterEach(async () => {
+    await admin.deleteFrom('workspaces').where('name', '=', 'Beta').execute();
+  });
+
+  it('asks which company, and keeps nothing until it knows', async () => {
+    await joinBeta();
+    mail.asks = true;
+
+    await deliver(fromSara(`Nova <${NOVA}>`, 'Nova, when do we launch?'));
+
+    expect(await threadsOf(W)).toEqual([]);
+    expect(await threadsOf(beta())).toEqual([]);
+    expect(mail.outbox).toEqual([
+      expect.objectContaining({
+        to: ['api-sara@example.test'],
+        text: expect.stringContaining('Beta and Fernway'),
+      }),
+    ]);
+  });
+
+  it('files a reply with the company whose thread it continues', async () => {
+    await deliver(fromSara(`Nova <${NOVA}>`, 'Launch moved to January 20.'));
+    await joinBeta();
+    mail.asks = true;
+
+    const reply = message(
+      [
+        'From: Sara Lindqvist <api-sara@example.test>',
+        `To: ${NOVA}`,
+        'Subject: Re: Launch',
+        'Date: Tue, 01 Dec 2026 10:00:00 +0000',
+        'Message-ID: <launch-2@example.test>',
+        'In-Reply-To: <launch-1@example.test>',
+        'References: <launch-1@example.test>',
+      ],
+      'Nova, when do we launch?',
+    );
+    await deliver(reply);
+
+    expect(await threadsOf(beta())).toEqual([]);
+    expect(mail.outbox).toEqual([
+      expect.objectContaining({ text: expect.stringMatching(/AI assistant at Fernway$/) }),
+    ]);
+  });
+
+  it('files an email with the company named in its subject', async () => {
+    await joinBeta();
+    const tagged = message(
+      [
+        'From: Sara Lindqvist <api-sara@example.test>',
+        `To: ${NOVA}`,
+        'Subject: [beta] Launch',
+        'Date: Tue, 01 Dec 2026 09:00:00 +0000',
+        'Message-ID: <beta-1@example.test>',
+      ],
+      'Launch moved to January 20.',
+    );
+    await deliver(tagged);
+
+    expect(await threadsOf(W)).toEqual([]);
+    expect(await threadsOf(beta())).toHaveLength(1);
+    expect(mail.outbox).toEqual([]);
   });
 });

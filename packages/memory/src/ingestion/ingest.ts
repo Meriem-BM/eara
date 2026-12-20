@@ -1,14 +1,12 @@
 import type { ConversationInput, IngestResult, Scope, Thread, TranscriptInput } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
-import { assertMember } from '../common/member.ts';
+import { assertMember } from '../common/members.ts';
 import type { WriteDeps } from '../deps.ts';
 import { type Batch, conversationBatch, transcriptBatch } from './batch.ts';
-import { findKnownPeople } from './people/match.ts';
-import { nameKnownSpeakers } from './people/rename.ts';
-import { linesOfEpisode } from './prepare/lines.ts';
+import { findKnownPeople, nameKnownSpeakers } from './people/matching.ts';
+import { linesOfEpisode } from './prepare/chunks.ts';
 import { prepareBatch } from './prepare/prepare.ts';
-import { ingestResult, noOp } from './write/result.ts';
-import { writeBatch } from './write/write-batch.ts';
+import { writeBatch } from './write/batch.ts';
 
 export const ingestTranscript = (deps: WriteDeps, scope: Scope, transcript: TranscriptInput) =>
   ingest(deps, scope, transcriptBatch(transcript));
@@ -74,3 +72,29 @@ async function ingest(
     return ingestResult(deps, started, written.threadId, prepared.episodes.length, written.records);
   });
 }
+
+function ingestResult(
+  deps: WriteDeps,
+  started: Date,
+  threadId: string,
+  episodes: number,
+  records: IngestResult['records'],
+): IngestResult {
+  return {
+    threadId,
+    episodes,
+    records,
+    extractor: deps.extractor.version,
+    resolver: deps.resolver.version,
+    ms: deps.clock.now().getTime() - started.getTime(),
+  };
+}
+
+const noOp = (deps: WriteDeps, threadId: string, started: Date): IngestResult =>
+  ingestResult(deps, started, threadId, 0, {
+    created: 0,
+    duplicates: 0,
+    superseded: 0,
+    contradictions: 0,
+    fulfilled: 0,
+  });

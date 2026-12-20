@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=24.15"
   },
   "scripts": {
     "dev": "turbo run dev --filter=@eara/api",
@@ -28,6 +28,13 @@
     "evals:email-ask": "pnpm --filter @eara/evals run email-ask",
     "evals:review": "pnpm --filter @eara/evals run review",
     "evals:agreement": "pnpm --filter @eara/evals run agreement",
+    "evals:promptfoo": "pnpm --filter @eara/evals run promptfoo",
+    "evals:view": "pnpm --filter @eara/evals run view",
+    "evals:quick": "pnpm evals:promptfoo && pnpm evals:leak",
+    "evals:full": "pnpm evals --repeat 3 --gate baseline; memory=$?; pnpm evals:promptfoo --repeat 3 --gate baseline; agentic=$?; exit $((memory | agentic))",
+    "observe:setup": "sh observability/setup.sh",
+    "observe:up": "docker compose -f observability/docker-compose.yml up -d",
+    "observe:down": "docker compose -f observability/docker-compose.yml down",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm evals:leak",
     "prepare": "husky"
   },

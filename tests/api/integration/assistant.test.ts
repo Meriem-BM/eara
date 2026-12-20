@@ -56,4 +56,8 @@ describe('/assistant', () => {
   it('refuses a timezone Intl does not know', async () => {
     expect((await put(people.sara, { timezone: 'Mars/Olympus' })).status).toBe(400);
   });
+
+  it('refuses fields it does not have, like an address', async () => {
+    expect((await put(people.sara, { emailAddress: 'ceo@fernway.test' })).status).toBe(400);
+  });
 });

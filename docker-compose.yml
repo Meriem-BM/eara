@@ -4,6 +4,9 @@ x-app: &app
   build: .
   image: eara-app
   env_file: .env
+  # Linux has no host.docker.internal by default; Langfuse is reached through it.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
 
 services:
   postgres:

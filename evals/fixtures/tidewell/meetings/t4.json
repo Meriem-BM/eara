@@ -1,0 +1,102 @@
+{
+  "externalId": "t4",
+  "title": "1:1 Nora + Tomás",
+  "seriesKey": "nora-tomas-1on1",
+  "startedAt": "2026-11-30T15:00:00Z",
+  "attendees": [
+    {
+      "name": "Nora Quist",
+      "email": "nora@tidewell.test"
+    },
+    {
+      "name": "Tomás Ruiz",
+      "email": "tomas@tidewell.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Nora Quist",
+      "startMs": 0,
+      "endMs": 2700,
+      "text": "Hi Tomás. How are you, really?"
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 3400,
+      "endMs": 9600,
+      "text": "Honestly? Tired. The refund backlog is getting to me. I answer tickets at night."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 10631,
+      "endMs": 14731,
+      "text": "That's not okay, and I'm sorry I let it get there."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 16093,
+      "endMs": 22853,
+      "text": "I've been thinking. From January I'd like to work four days a week. I need Fridays back."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 24546,
+      "endMs": 30536,
+      "text": "I think that's fair. Let's do it. Four days a week from January, Fridays off."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 31260,
+      "endMs": 36690,
+      "text": "Really? Thank you. I didn't want to tell the others before we agreed."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 37745,
+      "endMs": 43875,
+      "text": "It stays between us until you're ready to say it. Then we need help on support."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 45261,
+      "endMs": 49641,
+      "text": "A part-time agent, twenty hours or so, would cover it."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 51358,
+      "endMs": 60078,
+      "text": "Agreed, we hire a part-time support agent. And I'd like you to lead the hiring. You know the job better than anyone."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 60826,
+      "endMs": 64996,
+      "text": "I'd like that. I'll write down what the role needs."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 66075,
+      "endMs": 71645,
+      "text": "I'll turn that into a job description and send it to you by December 4."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 73055,
+      "endMs": 79675,
+      "text": "Great. One more thing, I can't make the December 7 weekly, I'm at my sister's wedding."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 81416,
+      "endMs": 85586,
+      "text": "Of course. I'll send notes. Congratulations to her."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 86358,
+      "endMs": 88918,
+      "text": "Thanks. And thanks for this."
+    }
+  ]
+}

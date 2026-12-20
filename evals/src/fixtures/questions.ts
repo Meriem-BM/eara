@@ -23,6 +23,8 @@ export const EvalQuestion = z
       reference: z.string().min(1).optional(),
       /** Words that would only appear if the answer used something the asker can't see. */
       mustNotInclude: z.array(z.string().min(1)).optional(),
+      /** The agent's right first lookups: any one of these is a good start. */
+      firstTools: z.array(z.string().min(1)).min(1).optional(),
     }),
     tags: z.array(z.string().min(1)).min(1),
   })

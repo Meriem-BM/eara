@@ -1,28 +1,15 @@
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
-import { FileMigrationProvider, Migrator } from 'kysely/migration';
 import { readDbEnv } from '../common/env.ts';
 import { withOwner } from '../common/owner.ts';
 import { grantDevLogins } from './logins.ts';
+import { migrateDatabase } from './migrator.ts';
 
-// `pnpm db:migrate [down]` with Kysely's Migrator (https://kysely.dev/docs/migrations):
-// each migration runs in a transaction, parallel runs are serialised by a lock table,
-// and applied migrations are tracked by name in kysely_migration.
+// `pnpm db:migrate [down]`: applies the migrations, or reverts the last one.
 
 const env = readDbEnv();
 const direction = process.argv[2] === 'down' ? 'down' : 'latest';
 
 await withOwner(env.DATABASE_ADMIN_URL, async (db) => {
-  const migrator = new Migrator({
-    db,
-    provider: new FileMigrationProvider({
-      fs,
-      path,
-      migrationFolder: path.join(import.meta.dirname, '../migrations'),
-    }),
-  });
-  const { error, results } =
-    direction === 'down' ? await migrator.migrateDown() : await migrator.migrateToLatest();
+  const { error, results } = await migrateDatabase(db, direction);
 
   for (const result of results ?? []) {
     const done = result.direction === 'Up' ? 'applied' : 'reverted';

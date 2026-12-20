@@ -12,7 +12,11 @@ import type { HttpOptions } from './http.ts';
 import type { InterviewStore } from './interview.ts';
 
 export interface TelegramClient {
-  sendMessage(chatId: string, text: string): Promise<void>;
+  /**
+   * Sends it (in parts when it is long); the last part's message id, so a reaction to it
+   * can be traced, or null when Telegram's reply didn't say.
+   */
+  sendMessage(chatId: string, text: string): Promise<string | null>;
 }
 
 export interface TelegramClientOptions extends HttpOptions {

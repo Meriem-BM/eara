@@ -1,0 +1,168 @@
+{
+  "externalId": "t3",
+  "title": "Tidewell weekly",
+  "seriesKey": "tidewell-weekly",
+  "startedAt": "2026-11-23T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Nora Quist",
+      "email": "nora@tidewell.test"
+    },
+    {
+      "name": "Kofi Mensah",
+      "email": "kofi@tidewell.test"
+    },
+    {
+      "name": "Ines Moreau",
+      "email": "ines@tidewell.test"
+    },
+    {
+      "name": "Tomás Ruiz",
+      "email": "tomas@tidewell.test"
+    },
+    {
+      "name": "Hana Sato",
+      "email": "hana@tidewell.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Nora Quist",
+      "startMs": 0,
+      "endMs": 9280,
+      "text": "Okay, let's start. Big one first. Hollum's linen is three weeks late, it lands January 26. February 2 doesn't work any more."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 9980,
+      "endMs": 12050,
+      "text": "I was afraid of that."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 13081,
+      "endMs": 21661,
+      "text": "If the fabric arrives January 26 we need about four weeks to photograph, list and get stock out. So late February."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 23023,
+      "endMs": 29643,
+      "text": "Then Saltmarsh moves. Instead of February 2, we launch on February 23. That's decided."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 31336,
+      "endMs": 34176,
+      "text": "February 23 is fine for packing."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 34900,
+      "endMs": 42710,
+      "text": "I'll move the email plan. Did everyone see my draft from Friday? It still says February 2, I'll fix it."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 43765,
+      "endMs": 46395,
+      "text": "Thanks. Next, returns. Tomás?"
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 47781,
+      "endMs": 57061,
+      "text": "Forty-one people asked about returning Christmas gifts in January. And the refund backlog is at a hundred and forty tickets."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 58778,
+      "endMs": 68828,
+      "text": "A hundred and forty. Okay, that's a lot. On the gifts: I don't want free returns, the postage would hurt. But let's stretch the window."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 69576,
+      "endMs": 71296,
+      "text": "Stretch to what?"
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 72375,
+      "endMs": 83195,
+      "text": "Sixty days instead of thirty, for orders from today, November 23, until January 31. Returns stay paid by the customer. After that, back to thirty."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 84605,
+      "endMs": 90245,
+      "text": "Sixty days for holiday orders. Good, that answers most of the questions."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 91986,
+      "endMs": 96086,
+      "text": "I'll put it on the returns page and in the footer."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 96858,
+      "endMs": 98508,
+      "text": "Kofi, Northbay."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 99611,
+      "endMs": 109101,
+      "text": "The quote came in. Two forty per order, euros, plus storage at nine euros a pallet a month. Returns handled for one fifty each."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 110535,
+      "endMs": 113375,
+      "text": "Is that cheaper than us packing?"
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 115140,
+      "endMs": 121900,
+      "text": "Not cheaper on paper. But we'd stop losing Saturdays, and they can do same-day dispatch."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 122696,
+      "endMs": 130716,
+      "text": "I'm not ready to decide. Let's decide on Northbay at the December 7 weekly, after I've talked to the bank."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 131843,
+      "endMs": 137063,
+      "text": "Fair. I'll get references from two of their customers before then."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 138521,
+      "endMs": 145421,
+      "text": "Last thing from me. I sent Pieter the final Saltmarsh quantities on Friday, the twentieth."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 147210,
+      "endMs": 149350,
+      "text": "Great, thank you Hana."
+    },
+    {
+      "speaker": "Tomás Ruiz",
+      "startMs": 150170,
+      "endMs": 155320,
+      "text": "Can we talk about support help at some point? Not now, it's fine."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 156471,
+      "endMs": 160221,
+      "text": "Yes. Let's do it in our one-on-one next week."
+    }
+  ]
+}

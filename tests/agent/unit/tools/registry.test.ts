@@ -1,4 +1,4 @@
-import { TOOLS, toolsetFor } from '@agent/tools/registry.ts';
+import { defineActionTool, TOOLS, toolsetFor } from '@eara/agent';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -15,6 +15,20 @@ describe('the tool registry', () => {
     expect(names(true)).toContain('no_reply');
     expect(names(false)).not.toContain('no_reply');
     expect(names(false)).toContain('answer');
+  });
+
+  it('offers plan only alongside a tool that changes something', () => {
+    const book = defineActionTool({
+      name: 'book_meeting',
+      description: 'Books a meeting.',
+      input: z.object({}),
+      surfaces: ['chat'],
+      run: async () => ({ receipts: [] }),
+    });
+    const names = (tools: Parameters<typeof toolsetFor>[2]) =>
+      toolsetFor('chat', { allowNoReply: false, private: true }, tools).map((tool) => tool.name);
+    expect(names(TOOLS)).not.toContain('plan');
+    expect(names([...TOOLS, book])).toContain('plan');
   });
 
   it('the calendar tool is offered only in a private chat', () => {

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { InviteView, Members } from '@eara/core';
 import { api } from '@web/lib/api.ts';
 import { env } from '@web/lib/env.ts';
@@ -8,8 +9,9 @@ export interface InviteLink {
   expiresAt: Date;
 }
 
-export const getMembers = (workspaceId: string): Promise<Members> =>
-  api(Members, '/members', { workspaceId });
+export const getMembers = cache(
+  (workspaceId: string): Promise<Members> => api(Members, '/members', { workspaceId }),
+);
 
 /** The owner's invite link, made the first time it's needed (or once it expired). */
 export async function getInvite(workspaceId: string): Promise<InviteLink> {

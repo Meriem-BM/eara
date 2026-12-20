@@ -1,10 +1,9 @@
-import { logError, logInfo } from '@eara/config';
+import { logInfo } from '@eara/config';
 import { queueBriefings } from '../briefing/queue.ts';
-import { errorCode } from '../common/errors/code.ts';
 import type { BriefingQueueDeps } from '../common/types/briefing.ts';
 import type { InboxDeps } from '../common/types/inbox.ts';
 import type { BookingDeps } from '../common/types/meetings.ts';
-import type { ScheduleDeps } from '../common/types/schedule.ts';
+import type { Loop, ScheduleDeps } from '../common/types/schedule.ts';
 import { before, DAY_MS } from '../common/utils/time.ts';
 import { drainInbox } from '../inbox/drain.ts';
 import { bookMeetings } from '../meetings/book.ts';
@@ -12,22 +11,26 @@ import { bookMeetings } from '../meetings/book.ts';
 /** Finished jobs are kept this long, past every redelivery of their event. */
 const KEEP_JOBS_MS = 14 * DAY_MS;
 
-/** What the worker does every few seconds, whatever else is going on. */
-export async function runSchedule(deps: ScheduleDeps): Promise<void> {
+/**
+ * What the worker does every few seconds, each in a loop of its own: a slow inbox holds
+ * up no booking or briefing. A pass that fails is logged and runs again next time.
+ */
+export function scheduledLoops(deps: ScheduleDeps, everyMs: number): Loop[] {
   const { inbox, briefings, booking } = deps;
-  await attempt('inbox', () => inboxTask(inbox));
-  if (briefings !== null) await attempt('briefings', () => briefingTask(briefings));
-  if (booking !== null) await attempt('meeting bots', () => bookingTask(booking));
-  await attempt('old jobs', () => pruneTask(deps));
-}
-
-/** A task that fails is logged and runs again next time; the ones after it still run. */
-async function attempt(task: string, run: () => Promise<void>): Promise<void> {
-  try {
-    await run();
-  } catch (error) {
-    logError('scheduled task failed', { task, error: errorCode(error) });
-  }
+  const loop = (name: string, task: () => Promise<void>): Loop => ({
+    name,
+    everyMs,
+    pass: async () => {
+      await task();
+      return false;
+    },
+  });
+  return [
+    loop('inbox', () => inboxTask(inbox)),
+    ...(briefings === null ? [] : [loop('briefings', () => briefingTask(briefings))]),
+    ...(booking === null ? [] : [loop('meeting bots', () => bookingTask(booking))]),
+    loop('old jobs', () => pruneTask(deps)),
+  ];
 }
 
 async function inboxTask(inbox: InboxDeps): Promise<void> {

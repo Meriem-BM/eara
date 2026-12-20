@@ -70,7 +70,6 @@ async function readAssistant(trx: Tx, scope: Scope): Promise<Assistant> {
       'a.reports_to',
       'a.languages',
       'a.personality',
-      'a.email_address',
       'a.timezone',
       'a.briefing_hour',
       'a.interview_step',
@@ -95,7 +94,6 @@ async function readAssistant(trx: Tx, scope: Scope): Promise<Assistant> {
     reportsTo: row.reports_to,
     languages: row.languages,
     personality: row.personality,
-    emailAddress: row.email_address,
     timezone: row.timezone,
     briefingHour: row.briefing_hour,
     company: workspace.name,
@@ -117,7 +115,6 @@ const columnsOf = (patch: AssistantUpdate): Partial<Columns> => ({
   ...(patch.reportsTo === undefined ? {} : { reports_to: patch.reportsTo }),
   ...(patch.languages === undefined ? {} : { languages: patch.languages }),
   ...(patch.personality === undefined ? {} : { personality: patch.personality }),
-  ...(patch.emailAddress === undefined ? {} : { email_address: patch.emailAddress }),
   ...(patch.timezone === undefined ? {} : { timezone: patch.timezone }),
   ...(patch.briefingHour === undefined ? {} : { briefing_hour: patch.briefingHour }),
 });
@@ -139,7 +136,6 @@ function insertAssistant(trx: Tx, scope: Scope, columns: Partial<Columns>) {
     reports_to: DEFAULT_ASSISTANT.reportsTo,
     languages: DEFAULT_ASSISTANT.languages,
     personality: DEFAULT_ASSISTANT.personality,
-    email_address: DEFAULT_ASSISTANT.emailAddress,
     timezone: DEFAULT_ASSISTANT.timezone,
     briefing_hour: DEFAULT_ASSISTANT.briefingHour,
     ...columns,
@@ -159,9 +155,9 @@ async function assertMember(trx: Tx, personId: string): Promise<void> {
   }
 }
 
-async function write(db: Database, scope: Scope, fn: (trx: Tx) => Promise<void>): Promise<void> {
+async function write<T>(db: Database, scope: Scope, fn: (trx: Tx) => Promise<T>): Promise<T> {
   try {
-    await runInScope(db, scope, fn);
+    return await runInScope(db, scope, fn);
   } catch (error) {
     if (isRlsRefusal(error)) {
       throw new EaraError('forbidden', 'Only the workspace owner can change the assistant', {

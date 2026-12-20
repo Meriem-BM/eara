@@ -10,7 +10,7 @@ import { hasStatus } from '@web/lib/errors.ts';
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
   const update = AssistantUpdate.safeParse(assistantFields(form, 'settings'));
-  if (!update.success) return failed('Check the name, role and time zone.');
+  if (!update.success) return failed('Check the role and time zone.');
 
   const { workspaceId } = await requireMembership();
   try {

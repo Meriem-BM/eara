@@ -1,5 +1,5 @@
 import { audienceHash, intersectAudiences } from '@memory/common/audience.ts';
-import { sha256Hex } from '@memory/common/hash.ts';
+import { sha256Hex } from '@memory/utils/hash.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('sha256Hex', () => {

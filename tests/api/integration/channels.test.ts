@@ -16,7 +16,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-// Email and Telegram end to end: webhook → channel adapter → memory → Postgres, with
+// Telegram end to end: webhook → channel adapter → memory → Postgres, with
 // RLS on. Telegram's replies are captured instead of sent.
 
 let api: Api;
@@ -39,68 +39,6 @@ const links = () =>
     .select(['channel', 'external_ref', 'owner_id', 'status'])
     .where('workspace_id', '=', W)
     .execute();
-
-// ---- email ------------------------------------------------------------------
-
-const email = (to: string, size = 0) =>
-  [
-    'Authentication-Results: mx.eara.test; dkim=pass header.d=example.test',
-    'From: Sara Lindqvist <api-sara@example.test>',
-    `To: ${to}`,
-    'Subject: Budget review',
-    'Date: Tue, 01 Dec 2026 09:00:00 +0000',
-    'Message-ID: <budget-1@example.test>',
-    '',
-    `Budget review moves to Tuesday.${'x'.repeat(size)}`,
-  ].join('\r\n');
-
-const deliver = (raw: string, recipient: string, secret = channels.inboundSecret) =>
-  api.request('/channels/email/inbound', {
-    method: 'POST',
-    headers: {
-      'x-inbound-secret': secret,
-      'x-envelope-to': recipient,
-      'content-type': 'message/rfc822',
-    },
-    body: raw,
-  });
-
-const newAddress = async () => {
-  const response = await api.request('/channels/email/address', {
-    method: 'POST',
-    headers: await headers(people.sara),
-  });
-  expect(response.status).toBe(200);
-  return z.object({ address: z.string() }).parse(await response.json()).address;
-};
-
-describe('email forwarding', () => {
-  it('gives a member a private address, and buffers what is sent to it', async () => {
-    const address = await newAddress();
-    expect(address).toMatch(/^memory\+[a-z2-7]{26}@in\.eara\.test$/);
-    expect((await deliver(email(address), address)).status).toBe(200);
-    expect(await buffered()).toMatchObject([
-      { channel: 'email', thread_external_id: '<budget-1@example.test>' },
-    ]);
-  });
-
-  it('refuses a delivery without our inbound secret', async () => {
-    const address = await newAddress();
-    expect((await deliver(email(address), address, 'wrong')).status).toBe(401);
-    expect(await buffered()).toEqual([]);
-  });
-
-  it('accepts and drops mail for an address nobody has, so addresses cannot be probed', async () => {
-    const unknown = 'memory+aaaaaaaaaaaaaaaaaaaaaaaaaa@in.eara.test';
-    expect((await deliver(email(unknown), unknown)).status).toBe(200);
-    expect(await buffered()).toEqual([]);
-  });
-
-  it('refuses mail over 10 MB', async () => {
-    const address = await newAddress();
-    expect((await deliver(email(address, 10 * 1024 * 1024), address)).status).toBe(413);
-  });
-});
 
 // ---- telegram ---------------------------------------------------------------
 
@@ -125,6 +63,27 @@ const send = async (
   });
   await channels.settle();
   return response;
+};
+
+/** Someone's reaction on a message in the 1:1 chat, as Telegram sends it. */
+const react = async (messageId: number, emoji: string) => {
+  updateId += 1;
+  await api.request('/channels/telegram/webhook', {
+    method: 'POST',
+    headers: { 'x-telegram-bot-api-secret-token': channels.telegramSecret },
+    body: JSON.stringify({
+      update_id: updateId,
+      message_reaction: {
+        chat: DM,
+        message_id: messageId,
+        user: SARA_TG,
+        date: 1_796_115_700,
+        old_reaction: [],
+        new_reaction: [{ type: 'emoji', emoji }],
+      },
+    }),
+  });
+  await channels.settle();
 };
 
 const codeFor = (personId: string) =>
@@ -180,7 +139,7 @@ describe('telegram', () => {
   it('answers /ask in a 1:1 chat as its owner', async () => {
     await linkSaraDm();
     await send({ chat: DM, from: SARA_TG, text: '/ask when is the offsite?' });
-    expect(channels.sent.at(-1)?.text).toMatch(/don't know/i);
+    expect(channels.sent.at(-1)?.text).toBe("I don't have anything on that yet.");
     const asked = await admin
       .selectFrom('answers')
       .select(['asker_id', 'surface', 'question'])
@@ -259,6 +218,47 @@ describe('telegram', () => {
       await send({ chat: DM, from: SARA_TG, text: 'what did I promise Ana?' });
 
       expect(await runs()).toEqual([]);
+    });
+
+    it("puts the asker's 👍 or 👎 on the run behind the reply, and nothing for other messages", async () => {
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
+      await linkSaraDm();
+      await send({ chat: DM, from: SARA_TG, text: '/ask hello?' });
+      // The fake Telegram numbers what it sends 1, 2, 3…
+      const replyId = channels.sent.length;
+      const [run] = await admin
+        .selectFrom('agent_runs')
+        .select('id')
+        .where('workspace_id', '=', W)
+        .execute();
+
+      await react(replyId, '👍');
+      await react(replyId, '👎🏽');
+      await react(replyId - 1, '👍');
+      await react(replyId, '🎉');
+
+      expect(channels.feedback).toEqual([
+        { runId: run?.id, helpful: true },
+        { runId: run?.id, helpful: false },
+      ]);
+    });
+
+    it('sends a reply once, even when saving which message it went out as fails', async () => {
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
+      await linkSaraDm();
+      const before = channels.sent.length;
+      channels.failReplyRecords = 1;
+
+      await send({ chat: DM, from: SARA_TG, text: '/ask hello?' });
+      await channels.settle({ untilGivenUp: true });
+
+      expect(channels.sent).toHaveLength(before + 1);
+      const runs = await admin
+        .selectFrom('agent_runs')
+        .select('reply_ref')
+        .where('workspace_id', '=', W)
+        .execute();
+      expect(runs).toEqual([{ reply_ref: `telegram:1001:${channels.sent.length}` }]);
     });
   });
 

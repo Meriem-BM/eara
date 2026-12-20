@@ -6,5 +6,15 @@ export { type Agent, createAgent } from './agent.ts';
 export { type Answering, answerQuestion, type Question, replyToMessage } from './answering.ts';
 export { LIMITS, type Limits } from './limits.ts';
 export type { AgentDeps } from './loop/run.ts';
-export type { ReadTool, TerminalTool, Tool, ToolContext, ToolOutput } from './tools/kit.ts';
+export type { LiveItem } from './tools/citable.ts';
+export {
+  type ActionTool,
+  defineActionTool,
+  defineReadTool,
+  type ReadTool,
+  type TerminalTool,
+  type Tool,
+  type ToolContext,
+  type ToolOutput,
+} from './tools/definition.ts';
 export { TOOLS, toolsetFor } from './tools/registry.ts';

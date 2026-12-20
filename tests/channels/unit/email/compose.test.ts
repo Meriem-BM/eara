@@ -1,4 +1,3 @@
-import { forwardingOptions } from '@channels/email/forwarding/options.ts';
 import { privateReply, replyAll } from '@channels/email/mailbox/compose.ts';
 import { parseInboundEmail } from '@channels/email/parse/parse.ts';
 import { describe, expect, it } from 'vitest';
@@ -20,10 +19,7 @@ const email = () =>
         'Nova, when do we launch?',
       ].join('\r\n'),
     ),
-    {
-      ...forwardingOptions({ ourDomain: 'in.eara.test', authservId: 'mx.eara.test' }),
-      isOurs: (address) => address === EARA.address,
-    },
+    { isOurs: (address) => address === EARA.address, senderVerified: true },
   );
 
 describe('replies', () => {

@@ -1,7 +1,6 @@
 import type { InboundMessage } from '@eara/core';
-import { bufferMessage } from '@memory/ingestion/inbox/buffer.ts';
-import { drainThread } from '@memory/ingestion/inbox/drain.ts';
-import { linkChannel } from '@memory/ingestion/inbox/link.ts';
+import { linkChannel } from '@memory/ingestion/inbox/channels.ts';
+import { bufferMessage, drainThread } from '@memory/ingestion/inbox/messages.ts';
 import { withOwner } from '@support/db.ts';
 import { said } from '@support/fixtures/conversations.ts';
 import { addContacts, removeLogin } from '@support/harnesses/workspace.ts';

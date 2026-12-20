@@ -1,31 +1,39 @@
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 import { ExternalButton } from '@web/components/ui/button.tsx';
 import { Row } from '@web/components/ui/row.tsx';
-import { Connected, Hint } from '@web/components/ui/status.tsx';
+import { Connected } from '@web/components/ui/status.tsx';
+import { detailFor, NotSetUp } from './not-set-up.tsx';
 
 interface TelegramProps {
   connected: boolean;
   /** Null when this server has no bot. */
   url: string | null;
+  /** For the owner: the settings this server still needs. */
+  missing: readonly string[];
+  /** Only the owner gets the daily briefing. */
+  isOwner: boolean;
 }
 
-export function Telegram({ connected, url }: TelegramProps) {
+export function Telegram({ connected, url, missing, isOwner }: TelegramProps) {
+  const detail = isOwner
+    ? 'Ask anything in a private chat, and get your morning briefing'
+    : 'Ask anything in a private chat';
   return (
     <Row
+      id="telegram"
       icon={<ServiceLogo name="telegram" />}
       title="Telegram"
-      detail="Ask anything, get your morning briefing"
+      detail={detailFor(missing, detail)}
     >
-      {connected ? <Connected /> : <Connect url={url} />}
+      {connected ? (
+        <Connected />
+      ) : url === null ? (
+        <NotSetUp />
+      ) : (
+        <ExternalButton href={url} size="small">
+          Connect
+        </ExternalButton>
+      )}
     </Row>
-  );
-}
-
-function Connect({ url }: { url: string | null }) {
-  if (url === null) return <Hint>Not set up on this server</Hint>;
-  return (
-    <ExternalButton href={url} size="small">
-      Connect
-    </ExternalButton>
   );
 }

@@ -8,4 +8,8 @@ for name in DATABASE_URL DATABASE_WORKER_URL DATABASE_ADMIN_URL; do
   value=$(printf '%s' "$value" | sed -E 's#@(127\.0\.0\.1|localhost):[0-9]+/#@postgres:5432/#')
   export "$name=$value"
 done
+# Langfuse runs in its own Compose project (observability/), reached through this machine.
+if [ -n "${LANGFUSE_BASE_URL:-}" ]; then
+  export LANGFUSE_BASE_URL=$(printf '%s' "$LANGFUSE_BASE_URL" | sed -E 's#//(127\.0\.0\.1|localhost)([:/]|$)#//host.docker.internal\2#')
+fi
 exec "$@"

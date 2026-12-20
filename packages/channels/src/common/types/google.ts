@@ -34,4 +34,6 @@ export interface CalendarReaderDeps {
   assistants: AssistantStore;
   google: GoogleClient;
   clock: Clock;
+  /** Eara's address: a meeting with it as a guest is one Eara joins. Null without email. */
+  assistantAddress: string | null;
 }

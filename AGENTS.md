@@ -5,7 +5,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 - **What to build:** `docs/SPEC.md` (the whole product; each part marked Built, Next or Later)
 - **How the code is organized, the rules, and the checks:** this file
 - **Product, architecture, business:** Notion (Eara page)
-- **Current task:** milestone 1. Done = `docs/SPEC.md` §15.1.
+- **Current task:** the milestone marked Next in `docs/SPEC.md` §15 (Roadmap).
 - **Before saying anything is done:** run `pnpm check`.
 
 ---
@@ -20,7 +20,7 @@ pnpm db:seed             # Fernway test workspace
 pnpm dev                 # API on :8787
 ```
 
-Requires Node 22+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
+Requires Node 24.15+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
 
 Or run the API, worker and web app in Docker too: `docker compose --profile app up --build`
 (migrations run first; the web app on :3000, the API on :8787; `WEB_PORT` / `API_PORT` in
@@ -42,6 +42,47 @@ Once per Clerk account, in its dashboard:
    ```
 2. Copy the publishable and secret keys to `.env`, and set `AUTH_ISSUER` to the Frontend API URL, `AUTH_JWKS_URL` to that URL plus `/.well-known/jwks.json`, and `AUTH_AUDIENCE` to `eara-api`.
 
+### Channels setup
+
+Each channel is off until its settings are in `.env`; the Channels page tells the owner which
+ones are missing. Restart the API and worker after adding any. All are free to start.
+
+**A public address first.** Telegram, Slack, Resend and Recall call the API, so it needs an
+https address. Locally, a free Cloudflare quick tunnel (no account):
+`cloudflared tunnel --url http://localhost:8787`. Call the address it prints `<api>`; it changes
+each run, so update the webhooks below when it does.
+
+- **`CHANNEL_LINK_SECRET`**: any 32+ random characters (`openssl rand -base64 32`). Telegram,
+  Discord and email need it.
+- **Telegram**: talk to @BotFather, `/newbot`. It gives `TELEGRAM_BOT_TOKEN`; the bot's name is
+  `TELEGRAM_BOT_USERNAME`. Pick any 16+ characters for `TELEGRAM_WEBHOOK_SECRET`, then point the
+  bot at the API once (reactions are sent only when asked for):
+  `curl https://api.telegram.org/bot<token>/setWebhook -d url=<api>/channels/telegram/webhook -d secret_token=<secret> -d 'allowed_updates=["message","message_reaction"]'`.
+- **Slack**: at api.slack.com/apps, *Create New App* → *From scratch*.
+  - *OAuth & Permissions*: add the redirect `http://localhost:3000/slack/callback`
+    (`SLACK_REDIRECT_URL`) and these bot scopes: `channels:history`, `channels:read`,
+    `groups:history`, `groups:read`, `im:history`, `im:write`, `mpim:history`, `mpim:read`,
+    `chat:write`, `users:read`, `users:read.email`, `reactions:read`.
+  - *Event Subscriptions*: on, request URL `<api>/channels/slack/events`, bot events
+    `message.channels`, `message.groups`, `message.im`, `message.mpim`, `reaction_added`.
+  - *App Home*: allow users to send messages from the Messages tab.
+  - *Basic Information* gives `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`.
+    `SLACK_TOKEN_KEY` is `openssl rand -base64 32`. Then the owner clicks *Add to Slack* on
+    Channels.
+- **Discord**: at discord.com/developers/applications, *New Application*. Its *Application ID*
+  is `DISCORD_APPLICATION_ID`. Under *Bot*: *Reset Token* gives `DISCORD_BOT_TOKEN`, and turn on
+  *Message Content Intent*. The worker holds the bot's connection, so no public address is
+  needed. Members add the bot to a server and link from Channels.
+- **Email**: at resend.com, add and verify the domain of `EMAIL_ADDRESS` for sending and
+  receiving. *API Keys* gives `RESEND_API_KEY`; *Webhooks* → add `<api>/channels/resend/webhook`
+  for `email.received`, and its signing secret is `RESEND_WEBHOOK_SECRET`.
+- **Google Meet, Zoom and Teams**: at recall.ai, *API Keys* gives `RECALL_API_KEY`, and
+  `RECALL_REGION` is the region in the dashboard's address (e.g. `us-west-2`). Add a webhook
+  `<api>/meetings/recall/webhook`; its secret is `RECALL_WEBHOOK_SECRET`. The voice settings
+  (`VOICE_*`, `DEEPGRAM_API_KEY`) are for Eara speaking in the meeting.
+- **Google Calendar**: in Google Cloud Console, an OAuth client of type *Web application* with
+  the redirect `http://localhost:3000/calendar/google/callback`. Enable the Google Calendar API.
+
 ## Commands
 
 | Command | What it does |
@@ -60,9 +101,15 @@ Once per Clerk account, in its dashboard:
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | Run the eval set and print scores |
+| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell` (also on `evals:promptfoo` and `evals:leak`) asks the second company |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
+| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
+| `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
+| `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
+| `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
+| `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced; a 👍 or 👎 from the person a reply answered (Slack, Telegram, Discord DMs) is its run's `user_feedback` score |
 | `pnpm check` | What CI runs (typecheck, lint, test), plus the eval leak gate against real models |
 
 ---
@@ -80,10 +127,13 @@ eara/
 │   ├── voice/               Eara in a live meeting. page/ is what the bot shows and plays; session/ is one
 │   │                        meeting: hearing/ (was that for Eara?), floor/ (may it talk?), answer/, room/;
 │   │                        common/constants/ has every number, word list and phrase
-│   ├── worker/              schedule/ is what runs every few seconds: inbox/ (quiet threads → memory), briefing/
-│   │                        (who is owed one, and its words), meetings/ (bots for invitations). jobs/ runs what
-│   │                        webhooks queue, with retries: a handler per kind. integrations/ connects each
-│   │                        outside service from its settings; main.ts builds everything from them. common/ has every type (types/), helpers (utils/) and errors/
+│   ├── worker/              schedule/ runs, every few seconds, inbox/ (quiet threads → memory), briefing/
+│   │                        (who is owed one, and its words) and meetings/ (bots for invitations). jobs/ runs
+│   │                        what webhooks queue, with retries: a handler per kind in handlers/, and delivery
+│   │                        (a reply is sent once, however often its job is retried). integrations/ connects
+│   │                        each outside service from its settings (Langfuse connects from @eara/telemetry);
+│   │                        main.ts builds everything from them. common/ has every type (types/), helpers
+│   │                        (utils/) and errors/
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
 │           ├── routes/      A folder per area (memory, workspace, channels, meetings,
@@ -107,22 +157,30 @@ eara/
 │   │       └── errors.ts
 │   ├── memory/              Write path + read path. Pure orchestration over ports.
 │   │   └── src/
-│   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunk, embed,
-│   │       │                   checks), people/, write/ (thread, episodes, records), inbox/ (link, buffer, drain)
+│   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunks,
+│   │       │                   embedding, checks), people/ (participants, matching), write/ (batch, entities),
+│   │       │                   inbox/ (channels, messages, retries)
 │   │       ├── consolidation/  fitting them into memory and keeping it consistent: resolution/ (duplicate, supersede,
-│   │       │                   contradict, fulfil), deletion/ (forget a thread, reopen earlier versions)
-│   │       ├── retrieval/      getting knowledge out: ask, records (list, history), search/, answer/
-│   │       ├── common/         rules used by more than one of the above: audience, sources
+│   │       │                   contradict, fulfil), deletion (forget a thread, reopen earlier versions), sharing
+│   │       ├── retrieval/      getting knowledge out: questions (ask, find, cite), records, projects, briefings,
+│   │       │                   meetings, search/, answer/
+│   │       ├── common/         rules used by more than one of the above: audience, sources, members
+│   │       ├── utils/          plain helpers: hash, lists, text
 │   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
 │   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
+│   ├── agent/               The agent's own loop: loop/ (run; steps/, answer/ (citations), record/ (trace, metrics); utils/),
+│   │                        tools/ (memory/, calendar/, run/: a file per subject; their helpers in utils/), answering (agent or pipeline)
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
 │   ├── channels/            Channel adapters: a source in, core types out; memory is passed in as functions. email/
-│   │                        (parse/ raw mail, forwarding/ members' secret addresses, mailbox/ Eara's own inbox),
-│   │                        calendar/ (invitations), telegram/ (updates, commands, the bot), recall/ (meeting bots),
+│   │                        (parse/ raw mail, address (the assistant's own), mailbox/ its inbox),
+│   │                        calendar/ (invitations), telegram/ (updates, commands, the bot), slack/ (the app,
+│   │                        its events), discord/ (the bot's connection), recall/ (meeting bots),
 │   │                        google/ and resend/ (clients), interview/ (the founder's questions), web/ (sign-up and
 │   │                        joining). common/ has every type (types/) and helpers (utils/)
+│   ├── telemetry/           Langfuse: agent runs and model calls as traces, words removed unless set to keep them.
+│   │                        Only apps and evals wire it; everything else reports through core's Telemetry port
 │   └── config/              What every app needs to start: each outside service's settings (services.ts), reading
 │                            them from the environment (env.ts), and the log (log.ts)
 ├── db/                      Owner-role code only: the running app never connects this way
@@ -131,10 +189,12 @@ eara/
 │   ├── seed/                Fernway workspace, people, identities
 │   └── common/              env, withOwner (the owner connection)
 ├── evals/                   Everything about evals, apart from their tests
-│   ├── fixtures/fernway/    people.json, meetings/*.json, questions.json, labels/*.json
+│   ├── fixtures/<company>/  One folder per company the evals ask in (fernway, tidewell): company.json,
+│   │                        people.json, meetings/, labels/, questions.json, cases/, pretend.json
 │   ├── prompts/             The judge's prompts
 │   ├── src/                 commands/ (one per `pnpm evals…`), runner/, judge/, scoring/, review/, fixtures/,
-│   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/
+│   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/,
+│   │                        promptfoo/ (the agentic cases: loader, code checks, pretend tools, grading)
 │   └── results/             One JSON per run (git-ignored except baselines/)
 ├── tests/                   Every test, apart from the code.
 │   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
@@ -143,6 +203,7 @@ eara/
 │   └── <package>/           core, memory, storage, llm, api, evals, db
 │       ├── unit/            Mirrors the package's src/. No DB, no network.
 │       └── integration/     Real Postgres (Docker), fake models.
+├── observability/           Langfuse, self-hosted: its own Compose project (pnpm observe:up)
 ├── docker-compose.yml
 ├── turbo.json
 ├── biome.json
@@ -154,25 +215,28 @@ eara/
 ## Layers and borders
 
 ```
-apps/*  ──►  memory  ──►  core  ◄──  storage
-                              ▲   ▲
-                    llm  ─────┘   └─────  channels
+apps/*  ──►  agent  ──►  memory  ──►  core  ◄──  storage
+                                          ▲   ▲
+                                llm  ─────┘   └─────  channels
 ```
 
 | Package | May import | Must never import |
 |---|---|---|
 | `core` | `zod` only | anything internal, any I/O library |
 | `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
+| `agent` | `core`, `memory`, `zod` | `config`, `storage`, `llm`, `channels`, apps, any other npm package |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
 | `llm` | `core`, `config`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
 | `channels` | `core`, `zod`, `mailparser`, `ical.js` | `memory`, `storage`, `llm`, apps |
 | `config` | `zod` | anything internal |
+| `telemetry` | `core`, `@langfuse/*`, `@opentelemetry/*` | anything else internal; imported only by apps and evals |
 | `apps/*` | everything | other apps |
 | `apps/web` | `core` (types and schemas) | every other package: it only calls the API |
 
 - A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
 - Callers use memory only through `MemoryWriter` and `MemoryReader` (`createMemoryWriter(deps)` / `createMemoryReader(deps)`), built once in a composition root (`apps/api/src/main.ts`, `evals/src/wiring.ts`). Routes, evals and agent tools depend on those interfaces, never on the adapters behind them. The reader never holds the system store.
 - Adding to it:
+  - **an agent tool**: in the file of its subject under `packages/agent/src/tools/<area>/` (`memory/commitments.ts`), with its input schema, or a new file for a new subject. Register it in `tools/registry.ts` and test which surfaces may use it.
   - **a job**: its data in `JOBS` (`packages/core/src/contracts/jobs.ts`), a handler in `apps/worker/src/jobs/handlers/`, and a line in `jobs/handlers.ts`;
   - **an outside service**: its settings in `packages/config/src/services.ts`, named in the `config/env.ts` of each app that uses it, and a file in that app's `integrations/`;
   - **a route**: a file in `apps/api/src/routes/<area>/` and a line in `mount.ts`.
@@ -256,6 +320,8 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/ingestion/ingest.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Shared helpers come from `@support/...` (`tests/support`); a helper used by one test file stays in that file. Nothing outside `tests/` may import from it (dependency-cruiser).
 
+Integration tests run on a database of their own on the same server: `eara_test` beside `eara`, made new and migrated before every run. A running app or worker never touches it, and `pnpm db:migrate` isn't needed for tests.
+
 Rules:
 - Every bug fix starts with a failing test.
 - Unit tests don't hit the network or the DB. Integration tests don't call real models (use the fake models with set outputs).
@@ -273,7 +339,7 @@ Rules:
 3. `pnpm test` (unit + integration with a Postgres service container)
 4. Migration check: migrations apply cleanly on an empty DB, and `pnpm db:types` produces no diff
 5. Eval leak gate: the private-meeting questions run against real models; any leak fails. **Not on CI for now** (no paid model calls there): run `pnpm evals:leak` locally before merging a change to `memory`, `storage` or `llm`. It goes back into `ci.yml` once evals have a budget
-6. Full evals: no scheduled job for now. Run `pnpm evals --fresh --gate baseline` by hand before a release; it compares with `evals/results/baselines/`
+6. Full evals: no scheduled job for now. Run `pnpm evals:full` by hand before a release; it compares both suites with `evals/results/baselines/` (a committed run of each)
 
 A PR can't merge with a red gate.
 
@@ -339,14 +405,22 @@ Run this on every change, whether you or an AI wrote it.
 | `OPENAI_API_KEY` | llm | |
 | `MODEL_EXTRACT`, `MODEL_RESOLVE`, `MODEL_PLAN`, `MODEL_ANSWER`, `MODEL_EMBED` | llm | Model names from config |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | api | The identity provider: its public keys URL, and the issuer and audience its tokens must name |
+| `EMAIL_ADDRESS` | api, worker | Eara's one address (`eara@<domain>`), shared by every company; Resend must receive and send for its domain |
 | `RESEND_WEBHOOK_SECRET` | api | Signing secret (`whsec_`) of Resend's `email.received` webhook |
 | `RESEND_API_KEY` | worker | Reads and answers the assistant's email (`re_`); its domain must be verified for sending |
 | `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | api | The bot's webhook |
 | `TELEGRAM_BOT_TOKEN` | worker | Sends Telegram replies and the daily briefings |
+| `CHANNEL_LINK_SECRET` | api, worker | Signs the codes that link a Telegram or Discord account to a person |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, `SLACK_REDIRECT_URL` | api | The Slack app: adding it to a company, and checking its events |
+| `SLACK_TOKEN_KEY` | api, worker | Seals each company's Slack token (32 bytes, base64) |
+| `DISCORD_APPLICATION_ID` | api | The link that adds the bot to a server |
+| `DISCORD_BOT_TOKEN` | worker | The bot's connection to Discord: hears messages, replies |
 | `RECALL_API_KEY`, `RECALL_REGION` | api, worker | The API sends meeting bots; the worker fetches finished transcripts |
 | `EARA_API_URL`, `NEXT_PUBLIC_APP_URL`, `CLERK_JWT_TEMPLATE` | web | Where the API is, the app's own address (for invite links), and the Clerk JWT template (`eara`) |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | web | Clerk's publishable key (`pk_test_`); the web also reads `CLERK_SECRET_KEY` (`sk_test_`). The API needs neither |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `CALENDAR_TOKEN_KEY` | api, worker | Members' Google Calendars: the OAuth client (type Web), its redirect (the web app's `/calendar/google/callback`), and the key that seals refresh tokens (32 bytes, base64). All four or none |
 | `VOICE_PAGE_URL`, `VOICE_REALTIME_URL`, `VOICE_SESSION_SECRET` | worker | Also read by the worker: it books bots for meeting invitations |
 | `ASK_ENGINE` | api, worker | `pipeline` or `agent`: who answers questions |
+| `LANGFUSE_BASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | api, worker, evals | Where runs and model calls are traced; all three or none (`pnpm observe:setup` writes them) |
+| `TELEMETRY_CONTENT`, `TELEMETRY_ENVIRONMENT` | api, worker | `full` puts questions, answers and tool reads in traces: dev and test data only. Default `metadata`, `production`. Evals always send `full`, as `eval` |
 | `NODE_ENV` | api | |

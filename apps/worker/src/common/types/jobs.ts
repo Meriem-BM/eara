@@ -1,6 +1,14 @@
 import type { Agent } from '@eara/agent';
-import type { createEaraMailbox, RecallClient, ResendClient, TelegramClient } from '@eara/channels';
 import type {
+  createEaraMailbox,
+  DiscordClient,
+  RecallClient,
+  ResendClient,
+  SlackApi,
+  TelegramClient,
+} from '@eara/channels';
+import type {
+  AgentLog,
   AssistantDirectory,
   AssistantStore,
   CalendarReader,
@@ -14,6 +22,8 @@ import type {
   MeetingInviteDirectory,
   MeetingInviteStore,
   MemberDirectory,
+  SlackDirectory,
+  Telemetry,
 } from '@eara/core';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 
@@ -46,7 +56,8 @@ export interface JobRunnerDeps {
 
 export type Mailbox = ReturnType<typeof createEaraMailbox>;
 
-export interface MailboxDeps {
+/** Everything the handlers are built from; each takes only the part it uses. */
+export interface HandlerDeps {
   write: MemoryWriter;
   read: MemoryReader;
   assistants: AssistantStore;
@@ -55,19 +66,45 @@ export interface MailboxDeps {
   connections: ConnectionDirectory;
   /** Does an email ask the assistant something? */
   emailAsk: EmailAskChecker;
-  /** Meeting invitations it receives. */
+  /** Meeting invitations the assistant receives. */
   invites: MeetingInviteStore;
   inviters: MeetingInviteDirectory;
-}
-
-export interface HandlerDeps extends MailboxDeps {
   /** The services handlers answer through: null until their settings are there. */
   telegram: TelegramClient | null;
-  resend: ResendClient | null;
+  /** Eara's mail: the Resend client, and its one address. */
+  email: { client: ResendClient; address: string } | null;
   recall: RecallClient | null;
+  /** Companies' Slacks: what Eara says there, and which company each is. */
+  slack: { api: SlackApi; installs: SlackDirectory } | null;
+  /** The Discord bot, and the secret members' link codes are signed with. */
+  discord: { client: DiscordClient; linkSecret: string } | null;
   /** Who answers questions: the agent (ASK_ENGINE=agent), or null for ask's fixed pipeline. */
   agent: Agent | null;
   /** Members' calendars for briefings; null when Google isn't set up. */
   calendar: CalendarReader | null;
+  /** The agent's runs: which message each reply went out as, for reactions to find. */
+  agentLog: AgentLog;
+  /** Where reactions to replies go; null when Langfuse isn't set up. */
+  telemetry: Telemetry | null;
   clock: Clock;
+}
+
+/** What Eara's mailbox reads, writes and files mail with. */
+export type MailboxDeps = Pick<
+  HandlerDeps,
+  | 'write'
+  | 'read'
+  | 'assistants'
+  | 'directory'
+  | 'members'
+  | 'connections'
+  | 'emailAsk'
+  | 'invites'
+  | 'inviters'
+>;
+
+/** What a chat channel's messages need: linking accounts and keeping what is said. */
+export interface ChatDeps {
+  write: Pick<MemoryWriter, 'linkChannel' | 'bufferMessage'>;
+  connections: ConnectionDirectory;
 }

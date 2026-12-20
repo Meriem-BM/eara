@@ -26,6 +26,8 @@ export interface BriefingDeps {
   /** Members' own calendars; null when calendars aren't set up. */
   calendar: CalendarReader | null;
   clock: Clock;
+  /** Eara's address, so it isn't listed among the people at a meeting. */
+  assistantAddress: string | null;
 }
 
 export interface BriefingQueueDeps {
@@ -36,5 +38,5 @@ export interface BriefingQueueDeps {
 
 export interface BriefingHandlerDeps extends BriefingDeps {
   directory: AssistantDirectory;
-  send(chatId: string, text: string): Promise<void>;
+  send(chatId: string, text: string): Promise<unknown>;
 }

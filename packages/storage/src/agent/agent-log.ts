@@ -1,4 +1,4 @@
-import type { AgentLog } from '@eara/core';
+import { type AgentLog, AgentOrigin } from '@eara/core';
 import { sql } from 'kysely';
 import type { Database } from '../connection/db.ts';
 import { runInScope } from '../connection/scope.ts';
@@ -70,13 +70,32 @@ export function createAgentLog(db: Database): AgentLog {
               .execute();
           }),
 
+    recordReply: (scope, runId, replyRef) =>
+      runInScope(db, scope, async (trx) => {
+        await trx
+          .updateTable('agent_runs')
+          .set({ reply_ref: replyRef })
+          .where('id', '=', runId)
+          .execute();
+      }),
+
+    runForReply: (scope, replyRef) =>
+      runInScope(db, scope, async (trx) => {
+        const row = await trx
+          .selectFrom('agent_runs')
+          .select('id')
+          .where('workspace_id', '=', scope.workspaceId)
+          .where('reply_ref', '=', replyRef)
+          .executeTakeFirst();
+        return row?.id ?? null;
+      }),
+
     recentTurns: (scope, query) =>
       runInScope(db, scope, async (trx) => {
         const { listenerIds } = scope;
         const rows = await trx
           .selectFrom('agent_runs')
-          .select(['question', 'answer'])
-          .where('channel_ref', '=', query.channelRef)
+          .select(['question', 'answer', 'origin', 'channel_ref', 'created_at'])
           .where('status', '=', 'answered')
           .where('created_at', '>=', query.since)
           .where('answer', 'is not', null)
@@ -88,7 +107,17 @@ export function createAgentLog(db: Database): AgentLog {
           .limit(query.limit)
           .execute();
         return rows.flatMap((row) =>
-          row.answer === null ? [] : [{ question: row.question, answer: row.answer }],
+          row.answer === null
+            ? []
+            : [
+                {
+                  question: row.question,
+                  answer: row.answer,
+                  origin: AgentOrigin.parse(row.origin),
+                  channelRef: row.channel_ref,
+                  at: row.created_at,
+                },
+              ],
         );
       }),
   };

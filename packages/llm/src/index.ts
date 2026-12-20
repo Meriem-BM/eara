@@ -35,7 +35,12 @@ import { createVoiceAnswerer } from './tasks/voice/answerer.ts';
 export { type LlmEnv, ModelRef, readLlmEnv } from './runtime/config.ts';
 export type { PromptedModel } from './runtime/prompted-model.ts';
 export { loadPrompt } from './runtime/prompts.ts';
-export type { ModelCallLog, ModelCallLogger } from './runtime/telemetry.ts';
+export {
+  logModelCalls,
+  logModelCallToConsole,
+  type ModelCallLog,
+  type ModelCallLogger,
+} from './runtime/telemetry.ts';
 export { readSpeechEnv, type SpeechEnv };
 
 /** Prompt versions in use. Changing a prompt's meaning = a new file and a bump here. */

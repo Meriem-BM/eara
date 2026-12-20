@@ -27,6 +27,33 @@ export function privateReply(email: ParsedEmail, eara: Sender, text: string): Ou
   };
 }
 
+/**
+ * To the sender alone, who is in several companies: which one is this for? Signed as
+ * Eara, since each company names its assistant differently.
+ */
+export function askWhichCompany(
+  email: ParsedEmail,
+  address: string,
+  companies: readonly string[],
+): OutgoingEmail {
+  const example = `[${companies[0] ?? 'Company'}] ${email.subject ?? 'Your subject'}`;
+  const text = [
+    `You work with me at ${listed(companies)}, so I don't know where this email belongs.`,
+    `Send it again with the company in the subject, like "${example}", and I'll take it from there.`,
+  ].join(' ');
+  return {
+    ...threaded(email, { name: 'Eara', address, company: 'Eara' }, text),
+    text: `${text}\n\n— Eara, AI assistant`,
+    to: [email.from.person.email],
+    cc: [],
+    idempotencyKey: `which:${email.messageId}`,
+  };
+}
+
+/** "A", "A and B", "A, B and C". */
+const listed = (names: readonly string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
 const threaded = (email: ParsedEmail, eara: Sender, text: string) => ({
   from: `${displayName(eara.name)} <${eara.address}>`,
   subject: email.subject === null ? 'Re: your email' : `Re: ${email.subject}`,

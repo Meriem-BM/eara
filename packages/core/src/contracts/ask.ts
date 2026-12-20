@@ -32,8 +32,19 @@ export const Answer = z.object({
   abstained: z.boolean(),
   latencyMs: z.number().nonnegative(),
   citations: z.array(Citation),
+  /** The agent run that wrote it, so feedback on the reply reaches the run; none from ask. */
+  runId: z.uuid().optional(),
 });
 export type Answer = z.infer<typeof Answer>;
 
 /** Where a question was asked from; saved on the answer. */
-export type AnswerSurface = 'api' | 'cli' | 'eval' | 'telegram' | 'email' | 'briefing' | 'voice';
+export type AnswerSurface =
+  | 'api'
+  | 'cli'
+  | 'eval'
+  | 'telegram'
+  | 'slack'
+  | 'discord'
+  | 'email'
+  | 'briefing'
+  | 'voice';

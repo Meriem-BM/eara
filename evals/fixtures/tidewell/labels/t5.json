@@ -1,0 +1,27 @@
+[
+  {
+    "id": "t5-1",
+    "kind": "decision",
+    "description": "Fulfilment moves to Northbay from January 4."
+  },
+  {
+    "id": "t5-2",
+    "kind": "claim",
+    "description": "Ines had the launch email scheduled for February 2, which contradicts the February 23 launch; she was corrected."
+  },
+  {
+    "id": "t5-3",
+    "kind": "commitment",
+    "description": "Ines will update the launch emails to February 23 by December 10."
+  },
+  {
+    "id": "t5-4",
+    "kind": "status",
+    "description": "The 300 Dune covers arrived on December 3."
+  },
+  {
+    "id": "t5-5",
+    "kind": "commitment",
+    "description": "Kofi will sign the Northbay contract by December 11."
+  }
+]

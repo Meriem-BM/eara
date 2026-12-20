@@ -3,22 +3,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "evals": "tsx --conditions=development --env-file-if-exists=../.env src/commands/evals.ts",
+    "evals": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo tsx --conditions=development --env-file-if-exists=../.env src/commands/evals.ts",
     "leak-gate": "tsx --conditions=development --env-file-if-exists=../.env src/commands/leak.ts",
     "typecheck": "tsc -p tsconfig.json",
     "review": "tsx --conditions=development src/commands/review.ts",
     "agreement": "tsx --conditions=development src/commands/agreement.ts",
-    "email-ask": "tsx --conditions=development --env-file-if-exists=../.env src/commands/email-ask.ts"
+    "email-ask": "tsx --conditions=development --env-file-if-exists=../.env src/commands/email-ask.ts",
+    "promptfoo": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo tsx --conditions=development --env-file-if-exists=../.env src/commands/promptfoo.ts",
+    "view": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo promptfoo view --port 15500 --yes"
   },
   "dependencies": {
     "@eara/agent": "workspace:*",
+    "@eara/channels": "workspace:*",
     "@eara/config": "workspace:*",
     "@eara/core": "workspace:*",
     "@eara/db": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
+    "@eara/telemetry": "workspace:*",
     "kysely": "0.29.9",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "promptfoo": "0.128.0"
   }
 }

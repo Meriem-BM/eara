@@ -36,10 +36,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       finished_at   timestamptz,
       -- Everyone who read the answer, the asker included; null when only the asker did. An
       -- answer given in private is never context for a reply others read.
-      listener_ids  uuid[]
+      listener_ids  uuid[],
+      -- The message the reply went out as (slack:<team>:<channel>:<ts>, telegram:<chat>:<id>,
+      -- discord:<channel>:<id>), so a reaction to it finds the run; null until it is sent.
+      reply_ref     text
     );
-    -- Follow-ups read a person's latest turns in one chat.
-    CREATE INDEX ON agent_runs (workspace_id, person_id, channel_ref, created_at DESC);
+    -- Follow-ups read a person's latest turns, on any channel.
+    CREATE INDEX ON agent_runs (workspace_id, person_id, created_at DESC);
+    -- A reaction finds the reply it was on.
+    CREATE UNIQUE INDEX ON agent_runs (workspace_id, reply_ref) WHERE reply_ref IS NOT NULL;
 
     CREATE TABLE agent_steps (
       run_id        uuid NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
@@ -103,7 +108,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       reports_to       uuid,
       languages        text[] NOT NULL,
       personality      text NOT NULL DEFAULT '',
-      email_address    text UNIQUE CHECK (email_address = lower(email_address)),
       timezone         text NOT NULL,
       briefing_hour    smallint CHECK (briefing_hour BETWEEN 0 AND 23),
       interview_step   smallint NOT NULL DEFAULT 0 CHECK (interview_step >= 0),
@@ -124,14 +128,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       USING (workspace_id = app_workspace_id() AND app_is_workspace_owner())
       WITH CHECK (workspace_id = app_workspace_id() AND app_is_workspace_owner());
     GRANT SELECT, INSERT, UPDATE ON assistants TO app_user;
-
-    -- Inbound email's way in: the workspace whose assistant owns this address.
-    CREATE FUNCTION app_workspace_for_assistant_email(p_address text) RETURNS uuid
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
-    AS $$
-      SELECT workspace_id FROM assistants WHERE email_address = lower(p_address)
-    $$;
 
     -- The worker's way to the daily briefings: every assistant with a briefing hour
     -- and someone to brief, with that person's active Telegram chat, if any.
@@ -162,10 +158,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       UPDATE assistants SET last_briefing_on = p_on WHERE workspace_id = p_workspace_id
     $$;
 
-    REVOKE ALL ON FUNCTION app_workspace_for_assistant_email(text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_briefing_candidates() FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_mark_briefed(uuid, date) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION app_workspace_for_assistant_email(text) TO app_user;
     GRANT EXECUTE ON FUNCTION app_briefing_candidates() TO app_user;
     GRANT EXECUTE ON FUNCTION app_mark_briefed(uuid, date) TO app_user;
 
@@ -326,8 +320,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
       app_save_job_state(uuid, int, uuid, jsonb, timestamptz),
       app_claim_jobs(text[], timestamptz, int, interval),
       app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz),
-      app_mark_briefed(uuid, date), app_briefing_candidates(),
-      app_workspace_for_assistant_email(text);
+      app_mark_briefed(uuid, date), app_briefing_candidates();
     DROP TABLE jobs, assistants, agent_steps, agent_runs;
     DROP FUNCTION app_is_workspace_owner();
   `.execute(db);

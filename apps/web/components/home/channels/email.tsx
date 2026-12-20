@@ -1,22 +1,30 @@
 import { Mail } from 'lucide-react';
 import { CopyButton } from '@web/components/ui/copy.tsx';
 import { Row } from '@web/components/ui/row.tsx';
-import { Code, Hint } from '@web/components/ui/status.tsx';
+import { Code } from '@web/components/ui/status.tsx';
+import { detailFor, NotSetUp } from './not-set-up.tsx';
 
 interface EmailProps {
   assistantName: string;
+  /** Eara's one address; null when this server has no email. */
   address: string | null;
+  missing: readonly string[];
 }
 
-export function Email({ assistantName, address }: EmailProps) {
+/** One address: write to it, copy it on a thread to have it remembered, invite it to meetings. */
+export function Email({ assistantName, address, missing }: EmailProps) {
   return (
     <Row
+      id="email"
       icon={<Mail className="size-4.25" />}
       title="Email"
-      detail={`Write to ${assistantName}, or copy it on a thread`}
+      detail={detailFor(
+        missing,
+        `Write to ${assistantName}, or copy it on a thread: it remembers, and replies when asked`,
+      )}
     >
       {address === null ? (
-        <Hint>No address yet</Hint>
+        <NotSetUp />
       ) : (
         <>
           <Code>{address}</Code>

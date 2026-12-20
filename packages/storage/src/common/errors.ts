@@ -6,6 +6,9 @@ const pgCode = (error: unknown): unknown =>
 /** Postgres refused a write under row-level security ("new row violates row-level security policy"). */
 export const isRlsRefusal = (error: unknown): boolean => pgCode(error) === '42501';
 
+/** A unique constraint refused the row. */
+export const isUniqueViolation = (error: unknown): boolean => pgCode(error) === '23505';
+
 /**
  * A definer function's refusals as typed errors: insufficient_privilege is
  * `forbidden`, no_data_found is `not_found`. Anything else is unexpected and rethrown.

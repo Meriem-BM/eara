@@ -9,7 +9,6 @@ export interface Answers {
   language: string;
   /** "0" to "23", or "none" for no briefing. */
   briefingHour: string;
-  assistantName: string;
 }
 
 export type Field = keyof Answers;
@@ -37,7 +36,6 @@ export const NO_ANSWERS: Answers = {
   assistantRole: '',
   language: '',
   briefingHour: '',
-  assistantName: '',
 };
 
 export const questions: readonly Question[] = [
@@ -75,13 +73,6 @@ export const questions: readonly Question[] = [
     kind: 'hour',
     limit: 40,
     choices: ['7', '8', '9', 'none'].map((value) => ({ label: briefingLabel(value), value })),
-  },
-  {
-    field: 'assistantName',
-    prompt: 'Last one: I don’t have a name yet. What would you like to call me?',
-    kind: 'text',
-    limit: 40,
-    choices: ['Nova', 'Atlas', 'Sage'].map(same),
   },
 ];
 

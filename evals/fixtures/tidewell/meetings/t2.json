@@ -1,0 +1,146 @@
+{
+  "externalId": "t2",
+  "title": "Hollum Mill call",
+  "seriesKey": "hollum-mill",
+  "startedAt": "2026-11-16T13:00:00Z",
+  "attendees": [
+    {
+      "name": "Nora Quist",
+      "email": "nora@tidewell.test"
+    },
+    {
+      "name": "Hana Sato",
+      "email": "hana@tidewell.test"
+    },
+    {
+      "name": "Kofi Mensah",
+      "email": "kofi@tidewell.test"
+    },
+    {
+      "name": "Pieter de Vries",
+      "email": "pieter@hollummill.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 0,
+      "endMs": 6060,
+      "text": "Hello, hello. Can you hear me? The connection here at the mill is never great."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 6760,
+      "endMs": 10720,
+      "text": "We can hear you, Pieter. Thanks for making time."
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 11751,
+      "endMs": 21311,
+      "text": "Of course. I'll start with the hard part. Our dye house had a breakdown last week. The Saltmarsh linen will be three weeks late."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 22673,
+      "endMs": 25863,
+      "text": "Three weeks. So instead of January 5?"
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 27556,
+      "endMs": 35436,
+      "text": "It arrives with you on January 26. I'm sorry. I can't make it faster, the whole order is in one dye lot."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 36160,
+      "endMs": 43340,
+      "text": "January 26 to a February 2 launch is one week. That's not enough to photograph, list and pack."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 44395,
+      "endMs": 49615,
+      "text": "No, it isn't. We'll have to look at the date. Not today, but soon."
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 51001,
+      "endMs": 59231,
+      "text": "The second thing. From January 1 our prices go up six percent. Flax costs, energy. It's across all customers."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 60948,
+      "endMs": 65398,
+      "text": "Does that hit the Dune reorder? We wanted four hundred."
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 66146,
+      "endMs": 77176,
+      "text": "If you order before Christmas it's the old price for what we ship this year. But the four hundred can't all ship this year, only about three hundred."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 78255,
+      "endMs": 85575,
+      "text": "Then let's cut the Dune reorder to three hundred, at the old price, and see how the season goes."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 86985,
+      "endMs": 91995,
+      "text": "Three hundred, yes. That's the decision. I'll split it by size."
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 93736,
+      "endMs": 98816,
+      "text": "Good. And for Saltmarsh I need your final quantities per colour."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 99588,
+      "endMs": 104388,
+      "text": "I'll send you the final Saltmarsh quantities by November 20."
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 105491,
+      "endMs": 109031,
+      "text": "Perfect. Then I can reserve the loom time."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 110465,
+      "endMs": 116035,
+      "text": "Pieter, can the mill ship straight to a 3PL? We might move to Northbay."
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 117800,
+      "endMs": 123930,
+      "text": "We ship to anyone with a loading dock. Just tell me the address before January."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 124726,
+      "endMs": 131486,
+      "text": "Will do. By the way, Northbay's quote came in this morning, I'll bring it to the weekly."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 132613,
+      "endMs": 136643,
+      "text": "Thanks Pieter. Sorry to hear about the dye house."
+    },
+    {
+      "speaker": "Pieter de Vries",
+      "startMs": 138101,
+      "endMs": 141781,
+      "text": "Thank you. Next year will be calmer, I hope."
+    }
+  ]
+}

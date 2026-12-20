@@ -1,7 +1,7 @@
 import { createAgent } from '@eara/agent';
 import { createCalendarReader } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import { createModels, readLlmEnv } from '@eara/llm';
+import { createModels, logModelCalls, readLlmEnv } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createAgentLog,
@@ -17,6 +17,7 @@ import {
   pingDatabase,
 } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
+import { connectLangfuseFromEnv } from '@eara/telemetry';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { cachedKeys, fetchJwks } from './auth/jwks.ts';
@@ -25,12 +26,15 @@ import { readApiEnv } from './config/env.ts';
 import { connectCalendar } from './integrations/calendar.ts';
 import { connectChannels } from './integrations/channels.ts';
 import { connectRecall } from './integrations/recall.ts';
+import { missingSettings } from './integrations/setup.ts';
+import { connectSlack } from './integrations/slack.ts';
 
 // Composition root: everything the app runs on is built and wired together here. An
 // outside service whose settings are missing is null, and its routes don't exist.
 // Env and prompts are checked before anything listens: bad config stops startup.
 const env = readApiEnv(process.env);
-const models = await createModels(readLlmEnv(process.env));
+const watch = connectLangfuseFromEnv(env);
+const models = await createModels(readLlmEnv(process.env), logModelCalls(watch?.telemetry ?? null));
 const db = createDatabase(env.DATABASE_URL);
 const workerDb = createDatabase(env.DATABASE_WORKER_URL);
 
@@ -47,6 +51,7 @@ const connections = createPgConnectionDirectory(db);
 const channels = connectChannels(env);
 const recall = connectRecall(env);
 const calendar = connectCalendar(env, db);
+const slack = connectSlack(env, db);
 
 const read = createMemoryReader({
   scopedStore,
@@ -64,9 +69,17 @@ const agent =
         log: createAgentLog(db),
         clock,
         ids,
+        ...(watch === null ? {} : { telemetry: watch.telemetry }),
         ...(calendar === null
           ? {}
-          : { calendar: createCalendarReader({ ...calendar, assistants, clock }) }),
+          : {
+              calendar: createCalendarReader({
+                ...calendar,
+                assistants,
+                clock,
+                assistantAddress: env.EMAIL_ADDRESS ?? null,
+              }),
+            }),
       })
     : null;
 
@@ -102,8 +115,11 @@ const app = createApp({
     jobs,
     clock,
     ids,
+    emailAddress: env.EMAIL_ADDRESS ?? null,
   },
   calendar: calendar && { ...calendar, clock },
+  slack: slack && { ...slack, assistants, jobs, clock },
+  missingSettings: missingSettings(process.env),
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
@@ -122,6 +138,6 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     server.close();
-    void Promise.all([db.destroy(), workerDb.destroy()]);
+    void Promise.all([db.destroy(), workerDb.destroy(), watch?.shutdown()]);
   });
 }

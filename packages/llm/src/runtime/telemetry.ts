@@ -15,6 +15,14 @@ export interface ModelCallLog {
 
 export type ModelCallLogger = (entry: ModelCallLog) => void;
 
+/** Each model call goes to the log, and to the watcher when there is one. */
+export const logModelCalls =
+  (watcher: { recordModelCall(call: ModelCallLog): void } | null): ModelCallLogger =>
+  (call) => {
+    logModelCallToConsole(call);
+    watcher?.recordModelCall(call);
+  };
+
 export const logModelCallToConsole: ModelCallLogger = (entry) => {
   console.log(JSON.stringify({ level: 'info', msg: 'model call', ...entry }));
 };

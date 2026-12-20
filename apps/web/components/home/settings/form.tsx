@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import type { AssistantView } from '@eara/core';
 import { saveSettings } from '@web/app/home/settings/actions.ts';
+import { ASSISTANT_NAME } from '@web/common/constants/assistant.ts';
 import { IDLE } from '@web/common/constants/form.ts';
 import { LANGUAGES } from '@web/common/constants/languages.ts';
 import { HOURS } from '@web/common/constants/time.ts';
@@ -25,14 +26,12 @@ interface SettingsFormProps {
 /** The owner edits; everyone else reads. */
 export function SettingsForm({ assistant, timezones }: SettingsFormProps) {
   const [state, action, pending] = useActionState(saveSettings, IDLE);
-  const { name, role, briefingHour, timezone, canEdit } = assistant;
+  const { role, briefingHour, timezone, canEdit } = assistant;
   const disabled = !canEdit;
   return (
     <form action={action}>
       <Group title="Assistant">
-        <Row title="Name">
-          <TextInput label="Name" name="name" max={40} value={name} disabled={disabled} />
-        </Row>
+        <input type="hidden" name="name" value={ASSISTANT_NAME} />
         <Row title="Role">
           <TextInput label="Role" name="role" max={80} value={role} disabled={disabled} />
         </Row>

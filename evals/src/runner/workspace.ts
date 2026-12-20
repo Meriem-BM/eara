@@ -1,0 +1,74 @@
+import type { Scope, TranscriptInput } from '@eara/core';
+import { removeWorkspace, type SeededPerson, seedFernway } from '@eara/db/seed';
+import { restoreWorkspace, snapshotWorkspace } from '../database/snapshot.ts';
+import type { Company } from '../fixtures/company.ts';
+import type { Fixtures } from '../fixtures/load.ts';
+import type { EvalWiring } from '../wiring.ts';
+import { ingestKey, loadSnapshot, saveSnapshot } from './cache.ts';
+
+// The company's workspace every eval asks in: each meeting ingested at the moment it
+// ended (so recorded_at is its story date and as-of questions mean something), or
+// restored from a snapshot when nothing that shapes ingest changed (see cache.ts).
+
+export interface EvalWorkspace {
+  id: string;
+  /** "Today" for every question and case: the day after the company's last meeting. */
+  askDay: Date;
+  /** The ingest snapshot key, and whether this run reused it. */
+  ingest: { key: string; reused: boolean };
+  byName: Map<string, SeededPerson>;
+}
+
+export async function prepareWorkspace(
+  wiring: EvalWiring,
+  fixtures: Fixtures,
+  company: Company,
+  freshIngest: boolean,
+): Promise<EvalWorkspace> {
+  const { workspace } = company;
+  const { extractor, resolver, embedder } = wiring.versions;
+  const key = ingestKey(fixtures, { extractor, resolver, embedder });
+  const snapshot = freshIngest ? null : loadSnapshot(key);
+  if (snapshot === null) {
+    await removeWorkspace(wiring.adminUrl, workspace.id);
+  } else {
+    await restoreWorkspace(wiring.adminUrl, snapshot);
+  }
+  // Idempotent: after a restore it only returns the people, whose ids are stable.
+  const { people } = await seedFernway(wiring.adminUrl, workspace, company.people);
+  const byDisplayName = new Map(people.map((person) => [person.displayName, person]));
+  if (snapshot === null) {
+    for (const meeting of fixtures.meetings) {
+      wiring.clock.set(endOf(meeting));
+      const uploader = uploaderOf(meeting, byDisplayName);
+      await wiring.write.ingestTranscript(scopeIn(workspace.id, uploader), meeting);
+    }
+    saveSnapshot(key, await snapshotWorkspace(wiring.adminUrl, workspace.id));
+  }
+  return {
+    id: workspace.id,
+    askDay: new Date(company.askDay),
+    ingest: { key, reused: snapshot !== null },
+    byName: new Map(people.map((person) => [person.name, person])),
+  };
+}
+
+export const scopeIn = (workspaceId: string, person: SeededPerson): Scope => ({
+  workspaceId,
+  personId: person.personId,
+});
+
+const endOf = (meeting: TranscriptInput) =>
+  new Date(Date.parse(meeting.startedAt) + Math.max(...meeting.turns.map((turn) => turn.endMs)));
+
+/** The first attendee with an account: whoever's calendar the recording came from. */
+function uploaderOf(
+  meeting: TranscriptInput,
+  byDisplayName: Map<string, SeededPerson>,
+): SeededPerson {
+  for (const attendee of meeting.attendees) {
+    const person = byDisplayName.get(attendee.name);
+    if (person?.userId != null) return person;
+  }
+  throw new Error(`meeting ${meeting.externalId}: no attendee is a member`);
+}

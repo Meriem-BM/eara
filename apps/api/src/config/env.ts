@@ -15,10 +15,19 @@ const Core = z.object({
   CHANNEL_LINK_SECRET: z.string().min(32).optional(),
 });
 
-const { TelegramWebhook, ForwardedEmail, ResendWebhook, GoogleCalendar } = services;
+const {
+  TelegramWebhook,
+  AssistantEmail,
+  ResendWebhook,
+  GoogleCalendar,
+  SlackApp,
+  DiscordApp,
+  Langfuse,
+  Tracing,
+} = services;
 const Channels = z.object({
   ...TelegramWebhook.shape,
-  ...ForwardedEmail.shape,
+  ...DiscordApp.shape,
   ...ResendWebhook.shape,
 });
 /** A bot it sends must reach the voice page, and its transcript must come back. */
@@ -32,11 +41,15 @@ const ApiEnv = z
   .object({
     ...Core.shape,
     ...Channels.partial().shape,
+    ...AssistantEmail.partial().shape,
     ...Meetings.partial().shape,
     ...GoogleCalendar.partial().shape,
+    ...SlackApp.partial().shape,
+    ...Langfuse.partial().shape,
+    ...Tracing.shape,
   })
   .superRefine(
-    allOrNone([TelegramWebhook, ForwardedEmail, ResendWebhook, Meetings, GoogleCalendar]),
+    allOrNone([TelegramWebhook, ResendWebhook, Meetings, GoogleCalendar, SlackApp, Langfuse]),
   )
   .superRefine((env, ctx) => {
     const anyChannel = Object.keys(Channels.shape).some((name) => name in env);

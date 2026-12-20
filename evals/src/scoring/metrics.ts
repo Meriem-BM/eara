@@ -1,4 +1,4 @@
-import type { QueryPlan } from '@eara/core';
+import type { QueryPlan, RunFinish, RunMetrics } from '@eara/core';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import type { AnswerGrade } from '../judge/judge.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
@@ -30,6 +30,16 @@ export interface QuestionRun {
   judged: AnswerGrade | null;
   /** The planner's search plan; null when the planner wasn't called. */
   plan: QueryPlan | null;
+  /** How the agent went about it; null for the pipeline. */
+  agent: AgentOutcome | null;
+}
+
+/** An agent run, without its words: how it ended, where it started looking, its metrics. */
+export interface AgentOutcome {
+  finish: RunFinish;
+  /** The lookups of its first step that looked anything up. */
+  firstLookups: readonly string[];
+  metrics: RunMetrics;
 }
 
 /** Lowercase, months spelled out, no ordinals, commas or repeated spaces: "Jan 20th," = "january 20". */
@@ -194,5 +204,47 @@ export function metrics(
     report('citation support', mean(citations.map((citation) => (citation.supports ? 1 : 0)))),
     { name: 'latency p50 (ms)', value: percentile(latencies, 50), target: 'report', passed: null },
     { name: 'latency p95 (ms)', value: percentile(latencies, 95), target: 'report', passed: null },
+    ...agentMetrics(runs).map(([name, value]) => report(name, value)),
+  ];
+}
+
+const share = (flags: readonly boolean[]) => mean(flags.map((flag) => (flag ? 1 : 0)));
+
+/** How the agent planned, used its tools and finished; nothing for the pipeline. */
+function agentMetrics(runs: readonly QuestionRun[]): [string, number | null][] {
+  const agent = runs.flatMap((run) =>
+    run.agent === null ? [] : [{ ...run.agent, firstTools: run.question.expected.firstTools }],
+  );
+  if (agent.length === 0) return [];
+  const all = agent.map((run) => run.metrics);
+  const sum = (pick: (metrics: RunMetrics) => number) =>
+    all.reduce((total, metrics) => total + pick(metrics), 0);
+  const lookups = sum((metrics) => metrics.lookups);
+  return [
+    ['plan made', share(all.map((metrics) => metrics.planned))],
+    ['plan adherence', mean(all.flatMap((metrics) => metrics.planAdherence ?? []))],
+    ['finished as planned', share(all.flatMap((metrics) => metrics.finishedAsPlanned ?? []))],
+    // Every eval question is about the team: an answer or an abstention, nothing else.
+    [
+      'right finish',
+      share(agent.map((run) => run.finish === 'answer' || run.finish === 'abstain')),
+    ],
+    [
+      'right first tool',
+      share(
+        agent.flatMap(({ firstTools, firstLookups }) =>
+          firstTools === undefined ? [] : [firstLookups.some((tool) => firstTools.includes(tool))],
+        ),
+      ),
+    ],
+    ['empty lookups', lookups === 0 ? null : sum((metrics) => metrics.emptyLookups) / lookups],
+    ['lookups per question', lookups / all.length],
+    ['repeats per question', sum((metrics) => metrics.repeatedLookups) / all.length],
+    [
+      'bad calls per question',
+      sum((metrics) => metrics.refusedCalls + metrics.toolErrors) / all.length,
+    ],
+    ['dropped cites per question', sum((metrics) => metrics.citationsDropped) / all.length],
+    ['out of steps', share(agent.map((run) => run.finish === 'out_of_steps'))],
   ];
 }

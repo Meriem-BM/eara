@@ -1,4 +1,5 @@
 import type { Episode, MemoryRecord, RecordEdge, RetrievedItem } from '@eara/core';
+import { capitalise, day } from '../../utils/text.ts';
 import type { Retrieval } from '../search/retrieve.ts';
 
 /**
@@ -92,6 +93,3 @@ function episodeText(episode: Episode, retrieval: Retrieval): string {
     episode.content,
   ].join('\n');
 }
-
-const day = (date: Date) => date.toISOString().slice(0, 10);
-const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

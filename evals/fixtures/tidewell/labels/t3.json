@@ -1,0 +1,37 @@
+[
+  {
+    "id": "t3-1",
+    "kind": "decision",
+    "description": "The Saltmarsh launch moves from February 2 to February 23, because the linen is late."
+  },
+  {
+    "id": "t3-2",
+    "kind": "decision",
+    "description": "The returns window is 60 days instead of 30 for orders from November 23 to January 31; returns stay paid by the customer."
+  },
+  {
+    "id": "t3-3",
+    "kind": "status",
+    "description": "Northbay quoted €2.40 per order, €9 per pallet per month for storage and €1.50 per return (Kofi's quote, fulfilling his commitment)."
+  },
+  {
+    "id": "t3-4",
+    "kind": "question",
+    "description": "Whether to move fulfilment to Northbay is open; it will be decided at the December 7 weekly."
+  },
+  {
+    "id": "t3-5",
+    "kind": "status",
+    "description": "The refund backlog is 140 tickets."
+  },
+  {
+    "id": "t3-6",
+    "kind": "claim",
+    "description": "Hana sent Pieter the final Saltmarsh quantities on November 20 (fulfilling her commitment)."
+  },
+  {
+    "id": "t3-7",
+    "kind": "commitment",
+    "description": "Kofi will get references from two Northbay customers before December 7."
+  }
+]

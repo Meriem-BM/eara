@@ -1,7 +1,11 @@
 import type { ChannelKind, ConversationInput, TranscriptInput } from '@eara/core';
-import { collectParticipants, nameKey, type Participant } from './people/collect.ts';
-import { distinctPeople } from './people/distinct.ts';
-import type { Turn } from './prepare/chunk.ts';
+import {
+  collectParticipants,
+  distinctPeople,
+  nameKey,
+  type Participant,
+} from './people/participants.ts';
+import type { Turn } from './prepare/chunks.ts';
 
 /** What one ingest adds to a thread, whatever the channel. */
 export interface Batch {

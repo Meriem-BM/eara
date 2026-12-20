@@ -1,13 +1,12 @@
-import type { ConversationLine, EntityKind } from '@eara/core';
-import { sha256Hex } from '../../common/hash.ts';
+import type { ConversationLine, EntityKind, ExtractionOutput } from '@eara/core';
 import type { WriteDeps } from '../../deps.ts';
+import { sha256Hex } from '../../utils/hash.ts';
+import { at } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
-import { nameKey, type Participant } from '../people/collect.ts';
+import { nameKey, type Participant } from '../people/participants.ts';
 import { type CheckedRecord, checkExtraction } from './checks.ts';
-import { chunkLimitsFor, chunkTurns, type EpisodeChunk } from './chunk.ts';
-import { embedAll } from './embed.ts';
-import { buildEmbedText } from './embed-text.ts';
-import { linesOf } from './lines.ts';
+import { chunkLimitsFor, chunkTurns, type EpisodeChunk, linesOf } from './chunks.ts';
+import { buildEmbedText, embedAll } from './embedding.ts';
 
 export interface PreparedEpisode {
   chunk: EpisodeChunk;
@@ -57,21 +56,17 @@ export async function prepareBatch(
     chunks.map(({ chunk }) => chunk.content),
   );
 
-  const previousChunk = (index: number) => {
+  const names = participants.map(({ name }) => name);
+  const extractions = await extractEpisodes(chunks.length, (index) => {
     const previous = chunks[index - 1];
-    return previous === undefined ? previousEpisode : linesOf(previous.chunk, batchStart);
-  };
-  const extractions = await Promise.all(
-    chunks.map(({ chunk }, index) =>
-      deps.extractor.extract({
-        channel: batch.channel,
-        title: batch.title,
-        participants: participants.map((participant) => participant.name),
-        episode: linesOf(chunk, batchStart),
-        previousEpisode: previousChunk(index),
-      }),
-    ),
-  );
+    return deps.extractor.extract({
+      channel: batch.channel,
+      title: batch.title,
+      participants: names,
+      episode: linesOf(at(chunks, index).chunk, batchStart),
+      previousEpisode: previous ? linesOf(previous.chunk, batchStart) : previousEpisode,
+    });
+  });
 
   const checked = extractions.flatMap((output, episodeIndex) => {
     const episode = chunks[episodeIndex];
@@ -123,6 +118,31 @@ export async function prepareBatch(
   };
 }
 
+// A long meeting must not use the entire provider budget at once.
+const MAX_PARALLEL_EXTRACTIONS = 4;
+
+async function extractEpisodes(
+  count: number,
+  extract: (index: number) => Promise<ExtractionOutput>,
+): Promise<ExtractionOutput[]> {
+  const results: ExtractionOutput[] = [];
+  let next = 0;
+  async function worker() {
+    while (next < count) {
+      const index = next++;
+      try {
+        results[index] = await extract(index);
+      } catch (error) {
+        // Stop siblings picking up more work while this batch is being retried.
+        next = count;
+        throw error;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(count, MAX_PARALLEL_EXTRACTIONS) }, worker));
+  return results;
+}
+
 /**
  * Episodes are unique per (thread, content hash); a repeated chunk adds nothing, so it
  * is skipped. Messages with ids are hashed with them: "ok" today and "ok" tomorrow are
@@ -155,11 +175,4 @@ function uniqueEntities(
     }
   }
   return [...byKey.values()];
-}
-
-/** Index into a list that embedAll guarantees has the same length. */
-function at<T>(list: readonly T[], index: number): T {
-  const value = list[index];
-  if (value === undefined) throw new Error(`missing item ${index}`);
-  return value;
 }

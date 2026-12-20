@@ -86,6 +86,7 @@ describe('sign-up', () => {
       briefingHour: 8,
       canEdit: true,
       reportsToName: 'Ada',
+      emailAddress: 'eara@mail.eara.test',
     });
   });
 

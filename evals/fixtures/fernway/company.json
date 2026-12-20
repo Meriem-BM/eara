@@ -1,0 +1,11 @@
+{
+  "name": "Fernway",
+  "askDay": "2026-12-04T12:00:00Z",
+  "channels": {
+    "slack": "#fernway",
+    "discord": "#general"
+  },
+  "groupReaders": ["Sara", "Lina", "Malik"],
+  "calendarOwner": "Sara",
+  "tracker": "the Fernway app"
+}

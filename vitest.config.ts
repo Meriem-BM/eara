@@ -5,6 +5,16 @@ import { defineConfig } from 'vitest/config';
 // Integration tests read DB URLs from the environment; locally that's .env, in CI the job env.
 if (existsSync('.env')) process.loadEnvFile('.env');
 
+// The same server, but a database of the tests' own (`eara` → `eara_test`), which
+// tests/support/global-setup.ts makes new each run.
+for (const name of ['DATABASE_ADMIN_URL', 'DATABASE_URL', 'DATABASE_WORKER_URL']) {
+  const value = process.env[name];
+  if (value === undefined) continue;
+  const url = new URL(value);
+  if (!url.pathname.endsWith('_test')) url.pathname = `${url.pathname}_test`;
+  process.env[name] = url.toString();
+}
+
 const from = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
@@ -40,6 +50,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['tests/*/integration/**/*.test.ts'],
+          globalSetup: ['tests/support/global-setup.ts'],
           // Files share one database; run them one at a time so fixtures can't collide.
           fileParallelism: false,
         },

@@ -70,6 +70,7 @@ describe('the daily briefing', () => {
           assistants,
           read: createMemoryReader(h.readDeps),
           calendar: null,
+          assistantAddress: null,
           send,
           clock,
         }),
@@ -101,6 +102,7 @@ describe('the daily briefing', () => {
     const handler = briefingHandler({
       directory: { ...directory, markBriefed: async () => {} },
       assistants,
+      assistantAddress: null,
       read: createMemoryReader(h.readDeps),
       calendar: {
         meetingsOn: async () => {

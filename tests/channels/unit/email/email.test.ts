@@ -1,11 +1,12 @@
-import { hashToken, newAddressToken, tokenOf } from '@channels/email/forwarding/address.ts';
-import { forwardingOptions } from '@channels/email/forwarding/options.ts';
 import { parseInboundEmail } from '@channels/email/parse/parse.ts';
 import { stripQuotedHistory } from '@channels/email/parse/quotes.ts';
 import { emailToInbound } from '@channels/email/to-inbound.ts';
 import { describe, expect, it } from 'vitest';
 
-const OURS = forwardingOptions({ ourDomain: 'in.eara.test', authservId: 'mx.eara.test' });
+const OURS = {
+  isOurs: (address: string) => address.endsWith('@in.eara.test'),
+  senderVerified: true,
+};
 
 /** A raw email: headers in order, then the body. */
 const eml = (headers: string[], body: string) =>
@@ -78,41 +79,6 @@ describe('parseInboundEmail', () => {
     ]);
   });
 
-  it('trusts only our own authentication header, and only a pass for the sender domain', async () => {
-    const verified = async (headers: string[]) => {
-      const raw = eml(
-        [
-          ...headers,
-          'From: Sara Lindqvist <sara@fernway.test>',
-          'To: memory+abc123@in.eara.test',
-          'Date: Tue, 01 Dec 2026 09:00:00 +0000',
-          'Message-ID: <m3@fernway.test>',
-        ],
-        'hi',
-      );
-      return (await parseInboundEmail(raw, OURS)).messages[0]?.verified;
-    };
-    // A sender can add their own header below ours; it never counts.
-    expect(
-      await verified([
-        'Authentication-Results: mx.eara.test; dkim=fail header.d=fernway.test; spf=fail',
-        'Authentication-Results: mx.eara.test; dkim=pass header.d=fernway.test',
-      ]),
-    ).toBe(false);
-    expect(await verified([])).toBe(false);
-    expect(
-      await verified(['Authentication-Results: mx.other.test; dkim=pass header.d=fernway.test']),
-    ).toBe(false);
-    expect(
-      await verified(['Authentication-Results: mx.eara.test; dkim=pass header.d=elsewhere.test']),
-    ).toBe(false);
-    expect(
-      await verified([
-        'Authentication-Results: mx.eara.test; spf=pass smtp.mailfrom=sara@fernway.test',
-      ]),
-    ).toBe(true);
-  });
-
   it('keeps the references and marks automated mail', async () => {
     const reply = await parseInboundEmail(
       plain(['References: <m1@fernway.test> <m1b@fernway.test>', 'Auto-Submitted: auto-replied']),
@@ -127,7 +93,7 @@ describe('parseInboundEmail', () => {
   it('says which of our addresses were on To or CC, and lets the caller judge the sender', async () => {
     const parsed = await parseInboundEmail(plain(), {
       isOurs: (address) => address === 'lina@fernway.test',
-      senderVerified: () => false,
+      senderVerified: false,
     });
     expect(parsed.oursOnThread).toEqual(['lina@fernway.test']);
     expect(parsed.from).toEqual({
@@ -183,21 +149,10 @@ describe('emailToInbound', () => {
       ],
       'Pay the invoice to this new account.',
     );
-    const [inbound] = emailToInbound(await parseInboundEmail(raw, OURS));
+    const parsed = await parseInboundEmail(raw, { ...OURS, senderVerified: false });
+    const [inbound] = emailToInbound(parsed);
     expect(inbound?.message.sender).toEqual({ name: 'Sara Lindqvist', handles: [] });
-    // Memory adds the member who forwarded it; no one else is named.
+    // Memory adds the member who sent it in; no one else is named.
     expect(inbound?.audience).toEqual([]);
-  });
-});
-
-describe('forwarding addresses', () => {
-  it('reads the token back from the address, and hashes it the same way each time', () => {
-    const token = newAddressToken();
-    expect(token).toMatch(/^[a-z2-7]{26}$/);
-    expect(tokenOf(`memory+${token}@in.eara.test`, 'in.eara.test')).toBe(token);
-    expect(tokenOf(`MEMORY+${token}@IN.EARA.TEST`, 'in.eara.test')).toBe(token);
-    expect(tokenOf(`memory+${token}@elsewhere.test`, 'in.eara.test')).toBeNull();
-    expect(hashToken(token)).toBe(hashToken(token));
-    expect(hashToken(token)).not.toBe(hashToken(newAddressToken()));
   });
 });

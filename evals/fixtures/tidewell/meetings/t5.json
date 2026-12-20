@@ -1,0 +1,122 @@
+{
+  "externalId": "t5",
+  "title": "Tidewell weekly",
+  "seriesKey": "tidewell-weekly",
+  "startedAt": "2026-12-07T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Nora Quist",
+      "email": "nora@tidewell.test"
+    },
+    {
+      "name": "Kofi Mensah",
+      "email": "kofi@tidewell.test"
+    },
+    {
+      "name": "Ines Moreau",
+      "email": "ines@tidewell.test"
+    },
+    {
+      "name": "Hana Sato",
+      "email": "hana@tidewell.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Nora Quist",
+      "startMs": 0,
+      "endMs": 4870,
+      "text": "Morning. Tomás is at a wedding today, so it's the four of us."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 5570,
+      "endMs": 6870,
+      "text": "Lucky him."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 7901,
+      "endMs": 13891,
+      "text": "Northbay first. I talked to the bank, the cash is fine. Kofi, the references?"
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 15253,
+      "endMs": 20613,
+      "text": "Both customers were happy. Same-day dispatch, very few lost parcels."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 22306,
+      "endMs": 27456,
+      "text": "Then we move fulfilment to Northbay, starting January 4. Decided."
+    },
+    {
+      "speaker": "Kofi Mensah",
+      "startMs": 28180,
+      "endMs": 34310,
+      "text": "Great. I'll sign their contract by December 11 and tell Pieter the new address."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 35365,
+      "endMs": 41705,
+      "text": "Dune news: the three hundred covers arrived on December 3. They're on the shelves."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 43091,
+      "endMs": 45861,
+      "text": "Lovely. Ines, the launch email?"
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 47578,
+      "endMs": 54128,
+      "text": "It's scheduled. The teaser goes out on January 26 and the launch email on February 2."
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 54876,
+      "endMs": 58416,
+      "text": "February 2? The launch is February 23 now."
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 59495,
+      "endMs": 63735,
+      "text": "Oh no, you're right. I had the old date in the plan."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 65145,
+      "endMs": 71975,
+      "text": "It moved on the twenty-third, because of the mill. February 23. Can you fix the schedule?"
+    },
+    {
+      "speaker": "Ines Moreau",
+      "startMs": 73716,
+      "endMs": 81316,
+      "text": "Yes, sorry. I'll update the launch emails to February 23 by December 10. Teaser on February 16 then."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 82088,
+      "endMs": 84298,
+      "text": "Perfect. Anything else?"
+    },
+    {
+      "speaker": "Hana Sato",
+      "startMs": 85401,
+      "endMs": 89571,
+      "text": "The photographer is booked for Thursday January 29."
+    },
+    {
+      "speaker": "Nora Quist",
+      "startMs": 91005,
+      "endMs": 94125,
+      "text": "Good. Thanks all, see you next week."
+    }
+  ]
+}

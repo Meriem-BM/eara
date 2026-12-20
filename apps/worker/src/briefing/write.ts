@@ -24,7 +24,13 @@ export async function writeBriefing(
       changedSince: lastBriefingTime(now, assistant),
     }),
   ]);
-  return briefingText({ person: person.displayName, assistant, localDate, calendar, facts });
+  return briefingText({
+    person: person.displayName,
+    assistant: { name: assistant.name, emailAddress: deps.assistantAddress },
+    localDate,
+    calendar,
+    facts,
+  });
 }
 
 /** A calendar that can't be read is said in the briefing; the rest of it still goes out. */

@@ -10,10 +10,13 @@
 
 // ---- contracts -----------------------------------------------------------
 export {
-  type AgentOrigin,
+  AgentOrigin,
   AgentReply,
   type AgentRequest,
   type AgentSurface,
+  type ChatContext,
+  type ChatLine,
+  type ConversationPlace,
 } from './contracts/agent.ts';
 export {
   Answer,
@@ -39,14 +42,18 @@ export {
 export type { Findings } from './contracts/find.ts';
 export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
 export {
+  type DiscordMessageJob,
   JOBS,
   JobKind,
   type JobPayload,
+  type ReplyReactionJob,
+  type SlackMessageJob,
   type TelegramReplyJob,
 } from './contracts/jobs.ts';
 export type { MeetingContext, MeetingContextInput, MeetingRecord } from './contracts/meeting.ts';
 export {
   AssistantView,
+  DiscordLink,
   InterviewAnswer,
   InterviewStatus,
   InviteView,
@@ -65,7 +72,15 @@ export {
   RecordView,
   SourceView,
 } from './contracts/records.ts';
-export { Members, MemberView, MyChannels } from './contracts/team.ts';
+export {
+  CHANNEL_NAMES,
+  type ChannelName,
+  ChannelSetup,
+  Members,
+  MemberView,
+  MyChannels,
+  SlackStatus,
+} from './contracts/team.ts';
 // ---- domain --------------------------------------------------------------
 export {
   type Assistant,
@@ -154,6 +169,7 @@ export type {
   AssistantDirectory,
   AssistantStore,
   BriefingCandidate,
+  SenderCompany,
 } from './ports/stores/assistants.ts';
 export type {
   ActiveInvitation,
@@ -193,6 +209,11 @@ export type {
 } from './ports/stores/scoped-queries.ts';
 export type { ScopedStore, ScopedTx } from './ports/stores/scoped-store.ts';
 export type {
+  SlackDirectory,
+  SlackInstall,
+  SlackInstallStore,
+} from './ports/stores/slack.ts';
+export type {
   CandidateQuery,
   EntityMatch,
   InboundOutcome,
@@ -222,3 +243,15 @@ export type {
   NewCompany,
   WorkspaceDirectory,
 } from './ports/stores/workspaces.ts';
+export type {
+  AgentPlan,
+  AgentRunTrace,
+  ModelCallTrace,
+  ReplyFeedback,
+  RunFinish,
+  RunMetrics,
+  Telemetry,
+  TracedModelStep,
+  TracedStep,
+  TracedToolStep,
+} from './ports/telemetry.ts';

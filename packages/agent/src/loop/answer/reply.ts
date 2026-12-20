@@ -1,0 +1,35 @@
+import type { AssistantIdentity, Citation, Receipt } from '@eara/core';
+import { introduction } from '../../tools/run/finish.ts';
+import type { Finish } from '../steps/converse.ts';
+import { type CheckedReply, checkReply } from './citations.ts';
+import type { Ledger } from './ledger.ts';
+
+/**
+ * What goes out once the run finishes: its answer with the citations that survived the
+ * check, its own words, the fixed introduction, or nothing at all (null). Out of steps,
+ * it abstains.
+ */
+export async function replyFor(
+  finish: Finish,
+  run: {
+    ledger: Ledger;
+    assistant: AssistantIdentity;
+    /** Others read along, so "nobody has decided" may not be true for them. */
+    shared: boolean;
+    cite: (cited: { receipt: Receipt; quote: string }[]) => Promise<Citation[]>;
+  },
+): Promise<CheckedReply | null> {
+  if (finish.kind === 'no_reply') return null;
+  if (finish.kind === 'introduce') {
+    return { answer: introduction(run.assistant), abstained: false, citations: [], rejected: 0 };
+  }
+  if (finish.kind === 'reply') {
+    return { answer: finish.text, abstained: false, citations: [], rejected: 0 };
+  }
+  return checkReply(
+    run.ledger,
+    finish.kind === 'answer' ? finish.input : { answer: '', abstained: true, citations: [] },
+    run.cite,
+    { shared: run.shared },
+  );
+}

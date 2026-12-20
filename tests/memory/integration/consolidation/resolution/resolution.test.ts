@@ -1,4 +1,4 @@
-import { deleteThread } from '@memory/consolidation/deletion/delete-thread.ts';
+import { deleteThread } from '@memory/consolidation/deletion.ts';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import {
   launchDecision,

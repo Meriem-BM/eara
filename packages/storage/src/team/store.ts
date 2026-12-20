@@ -43,12 +43,12 @@ export function createPgTeamStore(db: Database): TeamStore {
               WHERE person_id = ${scope.personId} AND kind = 'telegram'
             )`.as('telegram'),
             sql<boolean>`EXISTS (
-              SELECT 1 FROM connections
-              WHERE owner_id = ${scope.personId} AND channel = 'email' AND status = 'active'
-            )`.as('email_forwarding'),
+              SELECT 1 FROM identities
+              WHERE person_id = ${scope.personId} AND kind = 'discord'
+            )`.as('discord'),
           ])
           .executeTakeFirstOrThrow();
-        return { telegram: row.telegram, emailForwarding: row.email_forwarding };
+        return { telegram: row.telegram, discord: row.discord };
       }),
   };
 }

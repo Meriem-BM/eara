@@ -1,8 +1,8 @@
 import type { CalendarAccountStore } from '@eara/core';
 import { sql } from 'kysely';
+import { openToken, sealToken } from '../common/token-box.ts';
 import type { Database } from '../connection/db.ts';
 import { runInScope } from '../connection/scope.ts';
-import { openToken, sealToken } from './token-box.ts';
 
 const PROVIDER = 'google';
 

@@ -1,6 +1,5 @@
-import { createLedger, type Ledger } from '@agent/loop/ledger.ts';
-import type { ReadTool, ToolContext, ToolOutput } from '@agent/tools/kit.ts';
-import { TOOLS } from '@agent/tools/registry.ts';
+import { createLedger, type Ledger } from '@agent/loop/answer/ledger.ts';
+import { type ReadTool, TOOLS, type ToolContext, type ToolOutput } from '@eara/agent';
 import { createCalendarReader, type GoogleClient } from '@eara/channels';
 import { EaraError } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
@@ -248,7 +247,6 @@ describe('list_meetings', () => {
     await createPgAssistantStore(app).update(scope, {
       name: 'Nova',
       timezone: 'Europe/Paris',
-      emailAddress: 'nova@agent-tools.test',
     });
     await accounts.save(scope, { email: 'sara@gmail.test', refreshToken: 'r-1' });
     const { ctx } = await contextFor(h, people.sara);
@@ -257,6 +255,7 @@ describe('list_meetings', () => {
       assistants: createPgAssistantStore(app),
       google,
       clock: h.deps.clock,
+      assistantAddress: 'nova@agent-tools.test',
     });
     const outcome = await readTool('list_meetings').call(
       { ...ctx, calendar },

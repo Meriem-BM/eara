@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { QueryPlan } from '@eara/core';
 import type { ModelCallLog } from '@eara/llm';
 import type { RunOutput } from '../runner/run.ts';
+import { resultsPrefix } from './baseline.ts';
 import { isCorrect, leaksIn, type Metric, type QuestionRun, scoresOf } from './metrics.ts';
 
 // The fixtures are invented, so printing answers and retrieved items here is fine:
@@ -61,10 +62,12 @@ export function usageByTask(calls: readonly ModelCallLog[]): Record<string, Usag
 const formatValue = (metric: Metric) => {
   if (metric.value === null) return 'n/a';
   if (metric.name.includes('(ms)') || metric.name === 'leaks') return String(metric.value);
+  if (metric.name.includes('per question')) return metric.value.toFixed(2);
   return `${(metric.value * 100).toFixed(1)}%`;
 };
 
-export function printReport(output: RunOutput, table: readonly Metric[]): void {
+/** The metric table alone: each row's value, target and result. */
+export function printMetrics(table: readonly Metric[]): void {
   console.log('\nmetric                 value      target             result');
   for (const metric of table) {
     const result = metric.passed === null ? '' : metric.passed ? 'PASS' : 'FAIL';
@@ -72,6 +75,10 @@ export function printReport(output: RunOutput, table: readonly Metric[]): void {
       `${metric.name.padEnd(22)} ${formatValue(metric).padEnd(10)} ${metric.target.padEnd(18)} ${result}`,
     );
   }
+}
+
+export function printReport(output: RunOutput, table: readonly Metric[]): void {
+  printMetrics(table);
   console.log(
     output.ingest.reused
       ? `ingest  reused snapshot ${output.ingest.key} (no model calls; --fresh to redo)`
@@ -143,6 +150,7 @@ function commitSha(): string {
 }
 
 export function saveResults(
+  company: string,
   output: RunOutput,
   table: readonly Metric[],
   versions: Record<string, string>,
@@ -150,7 +158,7 @@ export function saveResults(
   const dir = join(import.meta.dirname, '../../results');
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const file = join(dir, `${stamp}-${commitSha()}.json`);
+  const file = join(dir, `${resultsPrefix('memory', company)}${stamp}-${commitSha()}.json`);
   const usage = Object.fromEntries(
     Object.entries(output.modelCalls).map(([phase, calls]) => [phase, usageOf(calls)]),
   );

@@ -50,8 +50,10 @@ const userIdFor = (email: string) => stableUuid(`user:${email}`);
 export async function seedFernway(
   adminUrl: string,
   workspace: { id: string; name: string },
+  // Another company's people seed the same way (the evals have more than one).
+  members: readonly FernwayPerson[] = loadFernwayPeople(),
 ): Promise<SeededWorkspace> {
-  const people = loadFernwayPeople().map((person) => ({
+  const people = members.map((person) => ({
     ...person,
     personId: stableUuid(`person:${workspace.id}:${person.email}`),
     userId: person.role === null ? null : userIdFor(person.email),

@@ -1,6 +1,7 @@
 import type { Agent } from '@eara/agent';
 import type {
   AssistantStore,
+  ChannelName,
   Clock,
   ConnectionDirectory,
   Ids,
@@ -12,6 +13,7 @@ import type {
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 import type { ScopeDeps } from '../../middlewares/scope.ts';
 import type { ChannelDeps } from '../../routes/channels/links.ts';
+import type { SlackDeps } from '../../routes/channels/slack.ts';
 import type { HealthDeps } from '../../routes/health.ts';
 import type { CalendarDeps } from '../../routes/meetings/calendar.ts';
 import type { MeetingDeps } from '../../routes/meetings/join.ts';
@@ -25,7 +27,7 @@ export interface AppDeps extends HealthDeps {
   agent: Agent | null;
   /** The hired assistant: who the agent speaks as, and GET/PUT /assistant. */
   assistants: AssistantStore;
-  /** Email and Telegram, when configured; they need both sides of memory. */
+  /** Telegram and the assistant's mail, when configured; they need both sides of memory. */
   channels: ChannelDeps | null;
   /** Recall meetings and the voice worker, when configured. */
   meetings: MeetingDeps | null;
@@ -33,6 +35,10 @@ export interface AppDeps extends HealthDeps {
   onboarding: OnboardingDeps;
   /** Members' Google Calendars, when Google is configured. */
   calendar: CalendarDeps | null;
+  /** The company's Slack, when the Slack app is configured. */
+  slack: SlackDeps | null;
+  /** Per channel, the settings this server still needs (names only). */
+  missingSettings: Record<ChannelName, string[]>;
 }
 
 export interface OnboardingDeps {
@@ -44,4 +50,6 @@ export interface OnboardingDeps {
   jobs: JobQueue;
   clock: Clock;
   ids: Ids;
+  /** Eara's one address; null when email isn't set up. */
+  emailAddress: string | null;
 }

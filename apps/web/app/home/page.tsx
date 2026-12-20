@@ -10,8 +10,7 @@ import { getOverview } from '@web/data/overview.ts';
 export default async function OverviewPage() {
   const { workspaceId, role } = await requireMembership();
   const isOwner = role === 'owner';
-  const { assistant, interview, members, channels, calendar, memory } =
-    await getOverview(workspaceId);
+  const { assistant, interview, members, channels, memory } = await getOverview(workspaceId);
   const { name } = assistant;
 
   return (
@@ -24,7 +23,6 @@ export default async function OverviewPage() {
       <Setup
         assistantName={name}
         hasTelegram={channels.telegram}
-        calendar={calendar}
         teamSize={members.length}
         isOwner={isOwner}
       />

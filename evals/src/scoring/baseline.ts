@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { Metric } from './metrics.ts';
@@ -18,11 +18,23 @@ const MetricRow = z.object({
   passed: z.boolean().nullable(),
 });
 
-/** The newest baseline result file, or null when none is committed yet. */
-export function loadBaseline(dir = BASELINE_DIR): { file: string; metrics: Metric[] } | null {
+/** Which results a run makes: the memory questions, or the agentic cases. */
+export type Suite = 'memory' | 'agentic';
+
+/** How a suite's results files for a company start: `fernway-…`, `agentic-fernway-…`. */
+export const resultsPrefix = (suite: Suite, company: string) =>
+  suite === 'agentic' ? `agentic-${company}-` : `${company}-`;
+
+/** The newest baseline of that suite for that company, or null when none is committed yet. */
+export function loadBaseline(
+  dir: string,
+  suite: Suite,
+  company: string,
+): { file: string; metrics: Metric[] } | null {
   if (!existsSync(dir)) return null;
   const file = readdirSync(dir)
     .filter((name) => name.endsWith('.json'))
+    .filter((name) => name.startsWith(resultsPrefix(suite, company)))
     .sort()
     .at(-1);
   if (file === undefined) return null;
@@ -89,4 +101,18 @@ export function comparisonMarkdown(comparison: Comparison, baselineFile: string 
       : `**Fail:** ${comparison.failures.join('; ')}`,
   ];
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Compares a run with its suite's baseline, prints the table (and adds it to the GitHub
+ * run summary when there is one), and gives the exit code: 1 on a leak or a big drop.
+ */
+export function gateOnBaseline(table: readonly Metric[], suite: Suite, company: string): number {
+  const baseline = loadBaseline(BASELINE_DIR, suite, company);
+  const comparison = compareWithBaseline(table, baseline?.metrics ?? null);
+  const markdown = comparisonMarkdown(comparison, baseline?.file ?? null);
+  console.log(`\n${markdown}`);
+  const summary = process.env['GITHUB_STEP_SUMMARY'];
+  if (summary) appendFileSync(summary, markdown);
+  return comparison.failures.length === 0 ? 0 : 1;
 }

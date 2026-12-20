@@ -43,8 +43,8 @@ export interface ActiveInvitation {
  */
 export interface MeetingInviteDirectory {
   invitesToBook(now: Date): Promise<ActiveInvitation[]>;
-  /** Who first invited the assistant to that meeting in the workspace, else null. */
-  inviterOf(workspaceId: string, uid: string): Promise<string | null>;
+  /** In each company that has that meeting, who first invited the assistant to it. */
+  invitersOf(uid: string): Promise<Scope[]>;
 }
 
 export interface BookedOccurrence {

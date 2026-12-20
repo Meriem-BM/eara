@@ -12,6 +12,7 @@ const STORAGE = '^packages/storage/';
 const LLM = '^packages/llm/';
 const CHANNELS = '^packages/channels/';
 const CONFIG = '^packages/config/';
+const TELEMETRY = '^packages/telemetry/';
 const APPS = '^apps/';
 const TESTS = '^tests/';
 const NPM = 'node_modules/';
@@ -126,6 +127,27 @@ module.exports = {
       severity: 'error',
       from: { path: CHANNELS },
       to: npmExcept('zod', 'mailparser', 'ical.js'),
+    },
+
+    // ---- telemetry: core in, Langfuse out; wired only where the app is put together ----
+    {
+      name: 'telemetry-only-core',
+      severity: 'error',
+      from: { path: TELEMETRY },
+      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'telemetry-only-langfuse-otel',
+      severity: 'error',
+      from: { path: TELEMETRY },
+      to: npmExcept('@langfuse/[^/]+', '@opentelemetry/[^/]+'),
+    },
+    {
+      name: 'telemetry-only-in-composition-roots',
+      comment: 'Code reports through the Telemetry port; only apps and evals pick the watcher.',
+      severity: 'error',
+      from: { pathNot: [APPS, '^evals/', TESTS, TELEMETRY] },
+      to: { path: TELEMETRY },
     },
 
     // ---- config: settings and the log, nothing of Eara's ----------------------

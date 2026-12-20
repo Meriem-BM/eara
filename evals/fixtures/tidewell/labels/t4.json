@@ -1,0 +1,22 @@
+[
+  {
+    "id": "t4-1",
+    "kind": "decision",
+    "description": "Tomás works four days a week from January, with Fridays off."
+  },
+  {
+    "id": "t4-2",
+    "kind": "decision",
+    "description": "Tidewell hires a part-time support agent, and Tomás leads the hiring."
+  },
+  {
+    "id": "t4-3",
+    "kind": "commitment",
+    "description": "Nora will send Tomás the job description by December 4."
+  },
+  {
+    "id": "t4-4",
+    "kind": "claim",
+    "description": "Tomás is tired from the refund backlog and answers tickets at night."
+  }
+]

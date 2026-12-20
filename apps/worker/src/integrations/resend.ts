@@ -1,6 +1,11 @@
 import { createResendClient, type ResendClient } from '@eara/channels';
 import type { WorkerEnv } from '../config/env.ts';
 
-/** Reads and sends the assistant's email; null until the API key is set. */
-export const connectResend = ({ RESEND_API_KEY: apiKey }: WorkerEnv): ResendClient | null =>
-  apiKey ? createResendClient({ apiKey, fetch }) : null;
+/** Reads and sends Eara's email at its one address; null until both are set. */
+export function connectResend({
+  RESEND_API_KEY: apiKey,
+  EMAIL_ADDRESS: address,
+}: WorkerEnv): { client: ResendClient; address: string } | null {
+  if (!apiKey || !address) return null;
+  return { client: createResendClient({ apiKey, fetch }), address };
+}

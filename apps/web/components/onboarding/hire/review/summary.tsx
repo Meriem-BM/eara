@@ -3,7 +3,6 @@ import { type Answers, answerLabel, type Field } from '../questions.ts';
 import { Editor } from './editor.tsx';
 
 const ROWS: readonly { field: Field; label: string }[] = [
-  { field: 'assistantName', label: 'Name' },
   { field: 'assistantRole', label: 'Role' },
   { field: 'companyName', label: 'Company' },
   { field: 'yourName', label: 'Works for' },

@@ -59,9 +59,9 @@ export function HireChat({ yourName }: { yourName: string }) {
             className="flex min-h-full flex-col justify-end gap-3.5 pt-12 pb-2"
             aria-live="polite"
           >
-            <Said who="Your new teammate">
-              Hi, I’m your company’s new AI teammate. Before I start, I need six quick answers, and
-              you’ll name me at the end. Type them below, or use the mic to answer out loud.
+            <Said who="Eara">
+              Hi, I’m Eara, your company’s new AI teammate. Before I start, I need five quick
+              answers. Type them below, or use the mic to answer out loud.
             </Said>
             {questions.slice(0, step + 1).map(({ field, prompt }, index) => (
               <div key={field} className="grid gap-3.5">

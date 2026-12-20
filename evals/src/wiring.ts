@@ -1,5 +1,19 @@
-import { createAgent } from '@eara/agent';
-import type { Answer, AnswerInput, AskInput, QueryPlan, RetrievedItem, Scope } from '@eara/core';
+import { createAgent, TOOLS, type Tool } from '@eara/agent';
+import type {
+  AgentOrigin,
+  AgentReply,
+  AgentRequest,
+  AgentRunTrace,
+  Answer,
+  AnswerInput,
+  AskInput,
+  CalendarReader,
+  ModelCallTrace,
+  QueryPlan,
+  RetrievedItem,
+  Scope,
+  Telemetry,
+} from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
 import { createModels, type ModelCallLog, readLlmEnv } from '@eara/llm';
 import {
@@ -10,16 +24,22 @@ import {
 } from '@eara/memory';
 import { createAgentLog, createDatabase, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
-import { readJudgeEnv } from './config/env.ts';
-import { connectJudge } from './judge/connect.ts';
+import { connectLangfuseFromEnv, type LangfuseConnection, type Score } from '@eara/telemetry';
+import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
+import type { AgenticJudge } from './judge/agentic.ts';
+import { connectAgenticJudge, connectJudge } from './judge/connect.ts';
 import type { Judge } from './judge/judge.ts';
+import { outcomeOf } from './runner/agent-outcome.ts';
 import { recordShown } from './runner/shown.ts';
+import type { AgentOutcome } from './scoring/metrics.ts';
 
 // The evals' composition root, the only evals file allowed to wire the system store
 // (see .dependency-cruiser.cjs). Same adapters as apps/api/src/main.ts, plus three
 // things only an eval needs: a clock it can move, a record of what the answerer was
-// shown, and a log of every model call for cost.
+// shown, and a log of every model call for cost. Runs and model calls also go to
+// Langfuse when its keys are set, words included: eval data is nobody's.
 
+/** Story time: set to a moment, then it runs on, so steps still take the time they take. */
 export interface EvalClock {
   now(): Date;
   set(date: Date): void;
@@ -53,7 +73,37 @@ export interface EvalWiring {
   takePlan(): QueryPlan | null;
   /** Model calls since the last take. */
   takeModelCalls(): ModelCallLog[];
+  /** How the last agent run went; null since the last take, or for the pipeline. */
+  takeAgentRun(): AgentOutcome | null;
+  /** The judges of agent runs: plan, task, channel. */
+  agenticJudge: AgenticJudge;
+  /** One agent run, with tools and a calendar of its own if given, and its whole trace. */
+  runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
+  /** An earlier turn in the run log, as if the agent had answered it then. */
+  recordTurn(scope: Scope, turn: EarlierTurn): Promise<void>;
+  /** Scores on runs' traces in Langfuse; dropped when it isn't connected. */
+  score(scores: readonly Score[]): void;
   close(): Promise<void>;
+}
+
+export interface AgentExtras {
+  /** Added to the agent's own tools. */
+  tools?: readonly Tool[];
+  calendar?: CalendarReader;
+}
+
+export interface TracedReply {
+  reply: AgentReply;
+  /** Null only when the run never reached its end. */
+  trace: AgentRunTrace | null;
+}
+
+export interface EarlierTurn {
+  question: string;
+  answer: string;
+  origin: AgentOrigin;
+  channelRef: string | null;
+  at: Date;
 }
 
 export async function wireEval(
@@ -62,20 +112,26 @@ export async function wireEval(
 ): Promise<EvalWiring> {
   const dbEnv = readDbEnv();
   const llmEnv = readLlmEnv(env);
+  const watch = watchEvals(readTelemetryEnv(env));
   let calls: ModelCallLog[] = [];
   const logCall = (entry: ModelCallLog) => {
     calls.push(entry);
+    watch?.telemetry.recordModelCall(entry);
   };
-  const [models, judge] = await Promise.all([
+  const judgeEnv = readJudgeEnv(env);
+  const [models, judge, agenticJudge] = await Promise.all([
     createModels(llmEnv, logCall),
-    connectJudge(readJudgeEnv(env), llmEnv, logCall),
+    connectJudge(judgeEnv, llmEnv, logCall),
+    connectAgenticJudge(judgeEnv, llmEnv, logCall),
   ]);
 
   let current = new Date();
+  let setAt = performance.now();
   const clock: EvalClock = {
-    now: () => current,
+    now: () => new Date(current.getTime() + Math.round(performance.now() - setAt)),
     set: (date) => {
       current = date;
+      setAt = performance.now();
     },
   };
   let shown: RetrievedItem[] = [];
@@ -109,13 +165,28 @@ export async function wireEval(
     ids,
   });
   const toolReads = recordShown(read);
-  const agent = createAgent({
+  let lastRun: AgentOutcome | null = null;
+  let lastTrace: AgentRunTrace | null = null;
+  const watched = watch === null ? null : atRealTime(watch.telemetry);
+  const agentLog = createAgentLog(db);
+  const agentDeps = {
     model: models.agent,
     reader: toolReads.reader,
-    log: createAgentLog(db),
+    log: agentLog,
     clock,
     ids,
-  });
+    telemetry: {
+      recordRun: (run: AgentRunTrace) => {
+        lastRun = outcomeOf(run);
+        lastTrace = run;
+        watched?.recordRun(run);
+      },
+      recordModelCall: (call: ModelCallTrace) => watched?.recordModelCall(call),
+      // No one reacts to an eval's replies.
+      recordFeedback: () => {},
+    },
+  };
+  const agent = createAgent(agentDeps);
 
   return {
     write: createMemoryWriter({
@@ -162,13 +233,73 @@ export async function wireEval(
       lastPlan = null;
       return taken;
     },
+    takeAgentRun: () => {
+      const taken = lastRun;
+      lastRun = null;
+      return taken;
+    },
+    agenticJudge,
+    runAgent: async (request, extras = {}) => {
+      lastTrace = null;
+      const reply = await createAgent({
+        ...agentDeps,
+        tools: [...TOOLS, ...(extras.tools ?? [])],
+        ...(extras.calendar === undefined ? {} : { calendar: extras.calendar }),
+      }).run(request);
+      return { reply, trace: lastTrace };
+    },
+    recordTurn: async (scope, turn) => {
+      const id = ids.uuid();
+      await agentLog.startRun(scope, {
+        id,
+        surface: 'chat',
+        origin: turn.origin,
+        channelRef: turn.channelRef,
+        question: turn.question,
+        model: 'eval:earlier-turn',
+        createdAt: turn.at,
+      });
+      await agentLog.finishRun(scope, id, {
+        status: 'answered',
+        answer: turn.answer,
+        citations: [],
+        steps: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: null,
+        latencyMs: 0,
+        finishedAt: turn.at,
+      });
+    },
+    score: (scores) => {
+      for (const score of scores) watch?.score(score);
+    },
     takeModelCalls: () => {
       const taken = calls;
       calls = [];
       return taken;
     },
     close: async () => {
-      await Promise.all([db.destroy(), workerDb.destroy()]);
+      await Promise.all([db.destroy(), workerDb.destroy(), watch?.shutdown()]);
     },
   };
 }
+
+/** Eval runs carry their words: the data is the fixtures', nobody's real data. */
+const watchEvals = (env: TelemetryEnv): LangfuseConnection | null =>
+  connectLangfuseFromEnv({ ...env, TELEMETRY_ENVIRONMENT: 'eval', TELEMETRY_CONTENT: 'full' });
+
+/** Runs happen in story time (a day in 2026's Fernway story); Langfuse shows them when they ran. */
+const atRealTime = (telemetry: Telemetry): Telemetry => ({
+  ...telemetry,
+  recordRun: (run: AgentRunTrace) => {
+    const shift = Date.now() - run.finishedAt.getTime();
+    const moved = (date: Date) => new Date(date.getTime() + shift);
+    telemetry.recordRun({
+      ...run,
+      startedAt: moved(run.startedAt),
+      finishedAt: moved(run.finishedAt),
+      steps: run.steps.map((step) => ({ ...step, startedAt: moved(step.startedAt) })),
+    });
+  },
+});

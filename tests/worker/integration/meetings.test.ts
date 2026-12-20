@@ -27,7 +27,7 @@ const invites = createPgMeetingInvites(app);
 const all = createPgMeetingInviteDirectory(app);
 /** Other workspaces may hold invitations (dev data): book only this one's. */
 const directory = {
-  inviterOf: all.inviterOf,
+  invitersOf: all.invitersOf,
   invitesToBook: async (now: Date) =>
     (await all.invitesToBook(now)).filter((invite) => invite.workspaceId === workspaceId),
 };

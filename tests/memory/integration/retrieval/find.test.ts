@@ -1,4 +1,4 @@
-import { find } from '@memory/retrieval/find.ts';
+import { find } from '@memory/retrieval/questions.ts';
 import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { plan } from '@support/mocks/models.ts';

@@ -94,7 +94,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     );
 
     CREATE TYPE identity_kind AS ENUM
-      ('email','phone','telegram','whatsapp','meeting_name','voiceprint','slack');
+      ('email','phone','telegram','whatsapp','meeting_name','voiceprint','slack','discord');
 
     CREATE TABLE identities (
       id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -169,7 +169,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- 3. RAW TRUTH
     -- ---------------------------------------------------------------------
 
-    CREATE TYPE channel_kind AS ENUM ('meeting','email','telegram','whatsapp','slack','upload','phone','web');
+    CREATE TYPE channel_kind AS ENUM
+      ('meeting','email','telegram','whatsapp','slack','discord','upload','phone','web');
 
     CREATE TABLE connections (
       id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),

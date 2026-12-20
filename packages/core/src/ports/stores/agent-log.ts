@@ -41,14 +41,16 @@ export interface AgentStepLog {
   latencyMs: number;
 }
 
-/** An earlier question and its answer in the same chat: context for a follow-up. */
+/** An earlier question from the asker and its answer, on any channel: context for a follow-up. */
 export interface RecentTurn {
   question: string;
   answer: string;
+  origin: AgentOrigin;
+  channelRef: string | null;
+  at: Date;
 }
 
 export interface RecentTurnsQuery {
-  channelRef: string;
   since: Date;
   limit: number;
 }
@@ -59,8 +61,12 @@ export interface AgentLog {
   finishRun(scope: Scope, runId: string, end: AgentRunEnd): Promise<void>;
   addSteps(scope: Scope, runId: string, steps: readonly AgentStepLog[]): Promise<void>;
   /**
-   * The asker's answered runs in this chat since `since`, newest first. In a room, only
-   * those everyone listening now could already read.
+   * The asker's answered runs on every channel since `since`, newest first. In a room,
+   * only those everyone listening now could already read.
    */
   recentTurns(scope: Scope, query: RecentTurnsQuery): Promise<RecentTurn[]>;
+  /** The message the run's reply went out as, so a reaction to it can find the run. */
+  recordReply(scope: Scope, runId: string, replyRef: string): Promise<void>;
+  /** The asker's run whose reply went out as that message; null for anyone else's. */
+  runForReply(scope: Scope, replyRef: string): Promise<string | null>;
 }

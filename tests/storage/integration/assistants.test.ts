@@ -7,13 +7,14 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 const { owner, app, close } = openDatabases();
 
 const W = testUuid(0x6100_0);
+const OTHER = testUuid(0x6100_3);
 const sara = testUuid(0x6100_1); // owns the workspace
 const lina = testUuid(0x6100_2); // a member
 const saraScope = { workspaceId: W, personId: sara };
 const linaScope = { workspaceId: W, personId: lina };
 
 afterAll(async () => {
-  await owner.deleteFrom('workspaces').where('id', '=', W).execute();
+  await owner.deleteFrom('workspaces').where('id', 'in', [W, OTHER]).execute();
   await owner.deleteFrom('users').where('id', 'in', [sara, lina]).execute();
   await close();
 });
@@ -22,7 +23,7 @@ const store = createPgAssistantStore(app);
 const directory = createPgAssistantDirectory(app);
 
 beforeEach(async () => {
-  await owner.deleteFrom('workspaces').where('id', '=', W).execute();
+  await owner.deleteFrom('workspaces').where('id', 'in', [W, OTHER]).execute();
   await owner.deleteFrom('users').where('id', 'in', [sara, lina]).execute();
   await owner
     .insertInto('users')
@@ -102,11 +103,44 @@ describe('assistants', () => {
     expect((await store.get(saraScope)).interview).toEqual(paused);
   });
 
-  it('finds the workspace that owns an address, case ignored', async () => {
-    await store.update(saraScope, { emailAddress: 'eara@fernway.test' });
+  it("lists only the sender's own companies, and which has the thread", async () => {
+    await owner
+      .insertInto('workspaces')
+      .values({ id: OTHER, name: 'Other', owner_id: lina })
+      .execute();
+    await owner
+      .insertInto('people')
+      .values({ workspace_id: OTHER, user_id: sara, role: 'member', display_name: 'Sara' })
+      .execute();
+    await owner
+      .insertInto('audience_sets')
+      .values({ id: OTHER, workspace_id: OTHER, member_hash: 'h', size: 1 })
+      .execute();
+    await owner
+      .insertInto('threads')
+      .values({
+        workspace_id: OTHER,
+        channel: 'email',
+        external_id: '<t@x>',
+        audience_set_id: OTHER,
+      })
+      .execute();
 
-    expect(await directory.workspaceForAddress('Eara@Fernway.TEST')).toBe(W);
-    expect(await directory.workspaceForAddress('someone@fernway.test')).toBeNull();
+    expect(
+      await directory.senderCompanies('Assistants-Sara@Example.TEST', {
+        threadId: '<t@x>',
+        uid: null,
+      }),
+    ).toEqual([
+      { workspaceId: W, name: 'Fernway', known: false },
+      { workspaceId: OTHER, name: 'Other', known: true },
+    ]);
+    expect(
+      await directory.senderCompanies('assistants-lina@example.test', {
+        threadId: '<t@x>',
+        uid: null,
+      }),
+    ).toEqual([{ workspaceId: W, name: 'Fernway', known: false }]);
   });
 
   it("lists briefing candidates with the founder's Telegram chat, and marks one briefed", async () => {
