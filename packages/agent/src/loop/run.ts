@@ -28,6 +28,7 @@ import { type Finish, isTerminal, type MachineEvent, type MachineState, next } f
 import { errorText, firstMessage, whereOf } from './messages.ts';
 import { recordRun } from './record/save.ts';
 import { createTrace, recordTransition } from './record/trace.ts';
+import { withReply } from './recover/resume.ts';
 import { isTryAgain } from './recover/try-again.ts';
 import { checkBudget, NOTHING_SPENT } from './state/budget.ts';
 import { CHECKPOINT_VERSION, fromCheckpoint, toCheckpoint } from './state/checkpoint.ts';
@@ -102,7 +103,8 @@ interface Run {
 export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<AgentReply> {
   const { scope } = asked;
   const paused = await pausedRun(deps, asked);
-  // Nothing saved to go on from: the question it stopped on, asked again.
+  // Nothing saved to go on from: the question it stopped on, asked again (with the
+  // asker's reply, when it was a question back to them).
   const request =
     paused !== null && paused.state === null ? { ...asked, question: paused.question } : asked;
   const saved =
@@ -118,11 +120,19 @@ export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<Ag
     const { machine } = state;
     // A paused run goes on from where it stopped.
     if (machine.phase === 'waiting') state.machine = machine.resumeAt;
+    if (paused?.answers === true) withReply(state, asked.question);
     recordTransition(state.trace, {
       from: 'saved',
       to: state.machine.phase,
-      reason: paused === null ? 'resumed' : 'try again',
+      reason: paused === null ? 'resumed' : paused.answers ? 'answered' : 'try again',
       at: deps.clock.now(),
+    });
+  } else if (paused?.answers === true) {
+    // It asked already: this run answers with what they said.
+    state.clarifications = 1;
+    state.messages.push({
+      role: 'user',
+      content: `<reply_from_asker>${JSON.stringify(asked.question)}</reply_from_asker>`,
     });
   }
 
@@ -276,7 +286,8 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
         shared: scope.listenerIds !== undefined,
         cite: (cited) => deps.reader.cite(scope, cited),
       });
-      if (finish.kind === 'escalate') {
+      if (finish.kind === 'clarify') state.clarifications += 1;
+      if (finish.kind === 'escalate' || finish.kind === 'clarify') {
         return { event: { type: 'paused', outcome: outcomeOf(finish, reply) }, reply };
       }
       if (finish.kind !== 'answer' || reply === null) {
@@ -426,6 +437,7 @@ async function startRun(
     goal: null,
     progress: { ...NO_PROGRESS_YET, tried: [] },
     repairs: 0,
+    clarifications: 0,
     fallback: null,
   };
 }
@@ -434,19 +446,23 @@ async function startRun(
 const PAUSED_FOR_MS = 24 * 60 * 60_000;
 
 /**
- * The asker's paused run in this conversation, when they say "try again": with its
+ * The asker's paused run in this conversation that this message goes on with: any
+ * message answers the question it asked; after it stopped, only "try again". With its
  * state, when it can be read, or only the question it stopped on.
  */
 async function pausedRun(
   deps: AgentDeps,
   request: AgentRequest,
-): Promise<{ state: RunState | null; question: string } | null> {
-  if (request.channelRef === null || !isTryAgain(request.question)) return null;
+): Promise<{ state: RunState | null; question: string; answers: boolean } | null> {
+  if (request.channelRef === null) return null;
   const now = deps.clock.now();
   const since = new Date(now.getTime() - PAUSED_FOR_MS);
   const paused = await deps.log.findPaused(request.scope, request.channelRef, since);
   if (paused === null) return null;
-  return { state: resumable(paused, now), question: paused.question };
+  // The same words again are the question sent once more (a retried job), not its answer.
+  const answers = paused.outcome === 'needs_clarification' && request.question !== paused.question;
+  if (!answers && (paused.outcome !== 'escalated' || !isTryAgain(request.question))) return null;
+  return { state: resumable(paused, now), question: paused.question, answers };
 }
 
 /** A run that already completed: its reply, when it was saved. A calendar answer never is. */
@@ -478,7 +494,11 @@ function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
   const tools = toolsetFor(
     request.surface,
     // Private: nobody but the asker will see the answer.
-    { allowNoReply: request.allowNoReply, private: request.scope.listenerIds === undefined },
+    {
+      allowNoReply: request.allowNoReply,
+      private: request.scope.listenerIds === undefined,
+      askBack: request.repliesElsewhere !== true,
+    },
     deps.tools ?? TOOLS,
   );
   return {

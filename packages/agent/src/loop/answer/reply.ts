@@ -34,6 +34,9 @@ export async function replyFor(
     const answer = escalationReply(run.ledger.entries().length);
     return { answer, abstained: false, citations: [], rejected: 0, claims: [] };
   }
+  if (finish.kind === 'clarify') {
+    return { answer: finish.question, abstained: false, citations: [], rejected: 0, claims: [] };
+  }
   if (finish.kind === 'reply') {
     return { answer: finish.text, abstained: false, citations: [], rejected: 0, claims: [] };
   }

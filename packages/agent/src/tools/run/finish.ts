@@ -86,6 +86,28 @@ export const introduceTool = defineTerminalTool({
 export const introduction = ({ name, role, company }: AssistantIdentity): string =>
   `I'm ${name}, an AI working as ${role} for ${company}. I remember what was decided and promised in the conversations you can see, and I show where each answer comes from. Ask me about a decision, a promise or a date.`;
 
+// One question back, when the request could mean different things. The run waits for
+// the asker's answer; the loop offers it once a run, so it can't ask in a loop.
+
+export const ClarifyInput = z.object({
+  question: z
+    .string()
+    .min(1)
+    .max(300)
+    .describe(
+      'The one question that settles what they mean, in their words; name the options when there are a few.',
+    ),
+});
+export type ClarifyInput = z.infer<typeof ClarifyInput>;
+
+export const clarifyTool = defineTerminalTool({
+  name: 'clarify',
+  description:
+    "Finish by asking one short question, when the request could mean different things and what you found doesn't settle which (two launches, two people named Ana). Don't ask what a lookup can answer. At most once.",
+  input: ClarifyInput,
+  surfaces: ['chat'],
+});
+
 export const noReplyTool = defineTerminalTool({
   name: 'no_reply',
   description:

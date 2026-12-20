@@ -63,6 +63,11 @@ export interface ChatContext {
   channelRef: string;
   place: ConversationPlace;
   recentMessages: readonly ChatLine[];
+  /**
+   * The reply goes somewhere else (a direct message), so the asker's next message there
+   * isn't in this conversation: the agent doesn't ask them anything back.
+   */
+  repliesElsewhere?: boolean;
 }
 
 export interface AgentRequest {
@@ -84,6 +89,8 @@ export interface AgentRequest {
    * what everyone the reply goes to already saw there, so nothing is widened.
    */
   recentMessages?: readonly ChatLine[];
+  /** See `ChatContext.repliesElsewhere`. */
+  repliesElsewhere?: boolean;
   /**
    * Set by a caller that may send the same request again (a retried job): the same key
    * resumes that run instead of starting over.

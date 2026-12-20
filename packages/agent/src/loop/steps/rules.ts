@@ -1,7 +1,7 @@
 import type { ToolCall, TracedStep, TracedToolStep } from '@eara/core';
 import { z } from 'zod';
 import type { ActionTool, ReadTool, Tool } from '../../tools/definition.ts';
-import { answerTool, introduceTool, replyTool } from '../../tools/run/finish.ts';
+import { answerTool, clarifyTool, introduceTool, replyTool } from '../../tools/run/finish.ts';
 import { planTool } from '../../tools/run/plan.ts';
 
 // What the loop allows at each step: which tools may end the run, and which calls it
@@ -40,16 +40,22 @@ export interface StepState {
   readMemory: boolean;
   /** A lookup ran (whatever it found). */
   looked: boolean;
+  /** The run asked the asker a question already. */
+  clarified: boolean;
 }
 
 /** The finishing tools the model may end the run with at this step. */
 export function offeredFinishes(finishing: readonly string[], step: StepState): string[] {
-  // By the last step it was looking something up: an introduction would be no answer.
-  const ending = step.last ? finishing.filter((name) => name !== introduceTool.name) : finishing;
+  // By the last step it was looking something up: an introduction, or a question back
+  // after a long search, would be no answer.
+  const notLast = new Set([introduceTool.name, clarifyTool.name]);
+  const ending = step.last ? finishing.filter((name) => !notLast.has(name)) : finishing;
   return ending.filter(
     (name) =>
       // Once memory was read, an uncited reply could repeat it: only `answer` may finish.
       !(step.readMemory && name === replyTool.name) &&
+      // One question per run: once answered, it answers.
+      !(step.clarified && name === clarifyTool.name) &&
       // An answer, an abstention too, comes after a look: "nothing found" must mean it looked.
       !(!step.looked && !step.last && name === answerTool.name),
   );
@@ -85,8 +91,10 @@ export function verdictOn(
 }
 
 const notOfferedBecause = (name: string): string =>
-  name === replyTool.name
-    ? 'You looked up the team memory in this conversation: finish with `answer`, citing what you found, or abstain.'
-    : name === answerTool.name
-      ? 'Look it up first: search memory (or use a more specific tool) before you answer or abstain.'
-      : 'Not offered at this step.';
+  name === clarifyTool.name
+    ? 'You asked already, and they replied: answer with what they said, or abstain.'
+    : name === replyTool.name
+      ? 'You looked up the team memory in this conversation: finish with `answer`, citing what you found, or abstain.'
+      : name === answerTool.name
+        ? 'Look it up first: search memory (or use a more specific tool) before you answer or abstain.'
+        : 'Not offered at this step.';

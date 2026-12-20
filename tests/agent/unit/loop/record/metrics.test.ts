@@ -84,7 +84,13 @@ describe('assessing a run from its steps', () => {
       cachedLookups: 0,
       retries: 0,
       escalated: false,
+      clarified: false,
     });
+  });
+
+  it('notes when the run asked what they meant', () => {
+    const steps: TracedStep[] = [model({ name: 'clarify', input: { question: 'Which launch?' } })];
+    expect(assessRun(steps, 'clarify', 0).metrics.clarified).toBe(true);
   });
 
   it('counts retries, and whether the run stopped to tell the asker', () => {
