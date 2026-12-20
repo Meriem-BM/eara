@@ -138,6 +138,25 @@ describe('ask', () => {
     ]);
   });
 
+  it('keeps a secret out of the question it saves and sends, and out of the answer', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    h.plans(() => plan('launch date', { entities: ['Launch'] }));
+    h.answers(
+      citing(
+        'January 20; the key is sk-proj-abcdefghijklmnopqrstuvwx.',
+        'We moved the launch to January 20.',
+      ),
+    );
+    const asked = { question: 'When do we launch? password: hunter2' };
+    const result = await ask(h.readDeps, scopeOf(people.sara), asked, 'api');
+    expect(result.answer).toBe('January 20; the key is [removed: api_key].');
+    expect(JSON.stringify(h.answererCalls)).not.toContain('hunter2');
+    expect((await h.read()).answers).toMatchObject([
+      { question: 'When do we launch? password: [removed: password]' },
+    ]);
+  });
+
   it('drops citations the model made up, and abstains when none are left', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);

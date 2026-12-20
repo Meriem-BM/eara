@@ -1,4 +1,5 @@
 import type { ChannelKind, ConversationInput, TranscriptInput } from '@eara/core';
+import { redactSensitive } from '../common/sensitive.ts';
 import {
   collectParticipants,
   distinctPeople,
@@ -85,4 +86,20 @@ export function conversationBatch(input: ConversationInput, lateFrom: Date | nul
     sharedWithCompany: input.sharedWithCompany === true,
     arrives: 'in-parts',
   };
+}
+
+/**
+ * The batch with every secret taken out of its words and title, before anything reads
+ * it: no episode, record, quote or embedding ever holds one. How many were removed.
+ */
+export function withoutSecrets(batch: Batch): { batch: Batch; redacted: number } {
+  let redacted = 0;
+  const clean = (text: string) => {
+    const result = redactSensitive(text);
+    redacted += result.kinds.length;
+    return result.text;
+  };
+  const turns = batch.turns.map((turn) => ({ ...turn, text: clean(turn.text) }));
+  const title = batch.title === null ? null : clean(batch.title);
+  return { batch: { ...batch, turns, title }, redacted };
 }

@@ -10,6 +10,7 @@ import type {
   Scope,
 } from '@eara/core';
 import { findMember } from '../common/members.ts';
+import { redactSensitive } from '../common/sensitive.ts';
 import { describeSource } from '../common/sources.ts';
 import type { ReadDeps } from '../deps.ts';
 import { checkAnswer, verifyCitations } from './answer/citations.ts';
@@ -27,10 +28,12 @@ import { searchWindow } from './search/window.ts';
 export async function ask(
   deps: ReadDeps,
   scope: Scope,
-  input: AskInput,
+  asked: AskInput,
   surface: AnswerSurface,
 ): Promise<Answer> {
   const started = deps.clock.now();
+  // A secret in the question isn't sent to a model or saved; one in the answer isn't sent.
+  const input = { ...asked, question: redactSensitive(asked.question).text };
   const asker = await findMember(deps, scope);
   const { window, retrieval, items } = await search(deps, scope, input, started);
   // Nothing visible to go on: abstain without asking a model to make something up.
@@ -44,7 +47,8 @@ export async function ask(
           ...(window.asOf === null ? {} : { asOf: window.asOf }),
           items,
         });
-  const checked = checkAnswer(output, items, retrieval);
+  const answered = checkAnswer(output, items, retrieval);
+  const checked = { ...answered, answer: redactSensitive(answered.answer).text };
   const latencyMs = deps.clock.now().getTime() - started.getTime();
 
   await deps.scopedStore.withScope(scope, (tx) =>
