@@ -1,10 +1,16 @@
 import type { AgentOutcome } from '@eara/core';
+import { type Completion, fallsShort } from '../evaluate/completion.ts';
 import type { Finish } from '../machine.ts';
 import type { CheckedReply } from './citations.ts';
 
-/** How the run ended, from how it finished and what survived the check. */
-export function outcomeOf(finish: Finish, reply: CheckedReply | null): AgentOutcome {
+/** How the run ended, from how it finished, what survived the check and what it left undone. */
+export function outcomeOf(
+  finish: Finish,
+  reply: CheckedReply | null,
+  completion: Completion | null = null,
+): AgentOutcome {
   if (finish.kind === 'out_of_budget') return 'budget_exhausted';
   if (reply === null) return 'no_reply';
-  return reply.abstained ? 'insufficient_evidence' : 'answered';
+  if (reply.abstained) return 'insufficient_evidence';
+  return completion !== null && fallsShort(completion) ? 'partial' : 'answered';
 }

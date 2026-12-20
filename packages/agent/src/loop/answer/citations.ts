@@ -14,6 +14,8 @@ export interface CheckedReply {
    * isn't shown, but isn't rejected either.
    */
   rejected: number;
+  /** Each fact the answer states, and whether a citation that checks out supports it. */
+  claims: { claim: string; supported: boolean }[];
 }
 
 /**
@@ -46,10 +48,36 @@ export async function checkReply(
   const citations = remembered.length === 0 ? [] : await cite(remembered);
   const proposed = output.abstained ? 0 : output.citations.length;
   const rejected = Math.max(0, proposed - citations.length - readLive);
+  const claims = output.abstained ? [] : claimsOf(output, ledger, citations);
   if (citations.length === 0 && readLive === 0) {
-    return { answer: abstention(ledger, where.shared), abstained: true, citations: [], rejected };
+    const answer = abstention(ledger, where.shared);
+    return { answer, abstained: true, citations: [], rejected, claims };
   }
-  return { answer: output.answer, abstained: false, citations, rejected };
+  return { answer: output.answer, abstained: false, citations, rejected, claims };
+}
+
+/**
+ * The answer's claims, in the order first cited: a claim is supported when one of its
+ * citations survived (memory confirmed it, or a calendar or live item read in this run
+ * contains it). A citation that names no claim stands for one of its own.
+ */
+function claimsOf(
+  output: AnswerInput,
+  ledger: Ledger,
+  confirmed: readonly Citation[],
+): { claim: string; supported: boolean }[] {
+  const claims = new Map<string, boolean>();
+  for (const { ref, quote, claim } of output.citations) {
+    const key = claim ?? `${ref}: ${quote}`;
+    const receipt = ledger.get(ref);
+    const survived =
+      receipt !== undefined &&
+      (receipt.type === 'calendar' || receipt.type === 'live'
+        ? receipt.text.includes(quote)
+        : confirmed.some((citation) => citation.id === receipt.id && citation.quote === quote));
+    claims.set(key, (claims.get(key) ?? false) || survived);
+  }
+  return [...claims].map(([claim, supported]) => ({ claim, supported }));
 }
 
 /**

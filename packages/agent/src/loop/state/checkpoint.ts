@@ -11,7 +11,7 @@ import type { RunState } from './run-state.ts';
 // empty. Read back with Zod, as anything from the database; a checkpoint of another
 // version, or one that doesn't parse, is no checkpoint, and the run starts over.
 
-export const CHECKPOINT_VERSION = 1;
+export const CHECKPOINT_VERSION = 2;
 export const CHECKPOINT_TTL_MS = 24 * 60 * 60_000;
 
 export const CALENDAR_NOT_KEPT =
@@ -33,7 +33,7 @@ const Message = z.discriminatedUnion('role', [
 ]);
 
 const Finish = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('answer'), input: AnswerInput }),
+  z.object({ kind: z.literal('answer'), input: AnswerInput, callId: z.string() }),
   z.object({ kind: z.literal('reply'), text: z.string() }),
   z.object({ kind: z.literal('no_reply') }),
   z.object({ kind: z.literal('introduce') }),
@@ -75,6 +75,7 @@ const Step = z.discriminatedUnion('kind', [
     found: z.number(),
     receiptIds: z.array(z.string()),
     errorCode: z.string().nullable(),
+    cached: z.boolean(),
   }),
   z.object({
     kind: z.literal('state'),
@@ -106,6 +107,17 @@ const Saved = z.object({
     outputTokens: z.number(),
     costUsd: z.number().nullable(),
   }),
+  goal: z
+    .object({ text: z.string(), parts: z.array(z.object({ id: z.string(), text: z.string() })) })
+    .nullable(),
+  progress: z.object({
+    stepsWithoutProgress: z.number(),
+    stalls: z.number(),
+    tried: z.array(Call),
+    noted: z.boolean(),
+  }),
+  repairs: z.number(),
+  fallback: Finish.nullable(),
 });
 
 export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
@@ -130,6 +142,10 @@ export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
       ledger: state.ledger.entries(),
       trace: { ...state.trace, steps: state.trace.steps.map(stepJson) },
       spent: state.spent,
+      goal: state.goal,
+      progress: state.progress,
+      repairs: state.repairs,
+      fallback: state.fallback,
     },
     version: CHECKPOINT_VERSION,
     expiresAt: new Date(now.getTime() + CHECKPOINT_TTL_MS),
@@ -150,6 +166,10 @@ export function fromCheckpoint(runId: string, state: unknown): RunState | null {
     spent: saved.spent,
     // Their outputs were never saved, so nothing is left to keep out.
     unkeptCalls: new Set(),
+    goal: saved.goal,
+    progress: saved.progress,
+    repairs: saved.repairs,
+    fallback: saved.fallback,
   };
 }
 

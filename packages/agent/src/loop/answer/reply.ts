@@ -21,10 +21,16 @@ export async function replyFor(
 ): Promise<CheckedReply | null> {
   if (finish.kind === 'no_reply') return null;
   if (finish.kind === 'introduce') {
-    return { answer: introduction(run.assistant), abstained: false, citations: [], rejected: 0 };
+    return {
+      answer: introduction(run.assistant),
+      abstained: false,
+      citations: [],
+      rejected: 0,
+      claims: [],
+    };
   }
   if (finish.kind === 'reply') {
-    return { answer: finish.text, abstained: false, citations: [], rejected: 0 };
+    return { answer: finish.text, abstained: false, citations: [], rejected: 0, claims: [] };
   }
   return checkReply(
     run.ledger,

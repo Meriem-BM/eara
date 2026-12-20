@@ -28,6 +28,11 @@ export function scoresOf(run: AgentRunTrace): Score[] {
     tool_errors: metrics.toolErrors,
     lookup_ms: metrics.lookupMs,
     citations_dropped: metrics.citationsDropped,
+    parts: metrics.parts,
+    parts_blocked: metrics.partsBlocked,
+    repairs: metrics.repairs,
+    stalls: metrics.stalls,
+    cached_lookups: metrics.cachedLookups,
   };
   const flags: Record<string, boolean | null> = {
     planned: metrics.planned,

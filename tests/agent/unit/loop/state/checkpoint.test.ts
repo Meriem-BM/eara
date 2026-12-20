@@ -57,6 +57,14 @@ function stateWithCalendar(): RunState {
     trace,
     spent: { ...NOTHING_SPENT, steps: 1, toolCalls: 2, inputTokens: 100, costUsd: 0.001 },
     unkeptCalls: new Set(['c2']),
+    goal: { text: 'Launch and my day', parts: [{ id: 'launch', text: 'the launch date' }] },
+    progress: { stepsWithoutProgress: 1, stalls: 0, tried: [], noted: false },
+    repairs: 1,
+    fallback: {
+      kind: 'answer',
+      input: { answer: 'Feb 3.', abstained: false, citations: [] },
+      callId: 'c3',
+    },
   };
 }
 
@@ -75,6 +83,10 @@ describe('the checkpoint', () => {
       machine: { phase: 'evaluate' },
       spent: state.spent,
       trace: { steps: state.trace.steps },
+      goal: state.goal,
+      progress: state.progress,
+      repairs: 1,
+      fallback: state.fallback,
     });
     expect(restored?.messages.slice(0, 2)).toEqual(state.messages.slice(0, 2));
     expect(restored?.ledger.get('m1')).toEqual(memory);
@@ -96,5 +108,8 @@ describe('the checkpoint', () => {
     expect(fromCheckpoint(RUN_ID, { ...saved, version: CHECKPOINT_VERSION + 1 })).toBeNull();
     expect(fromCheckpoint(RUN_ID, { ...saved, messages: 'nope' })).toBeNull();
     expect(fromCheckpoint(RUN_ID, null)).toBeNull();
+    // What stage 1 saved: no goal, no progress.
+    const { goal: _, progress: __, repairs: ___, ...older } = saved;
+    expect(fromCheckpoint(RUN_ID, { ...older, version: 1 })).toBeNull();
   });
 });

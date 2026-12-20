@@ -16,6 +16,8 @@ export interface Limits {
   maxCostUsd: number;
   /** The end of `timeMs` kept for the finishing step. */
   reserveMs: number;
+  /** Steps in a row without progress before the run is told to change approach. */
+  stallSteps: number;
 }
 
 export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
@@ -27,6 +29,7 @@ export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
     maxTokens: 100_000,
     maxCostUsd: 0.05,
     reserveMs: 5_000,
+    stallSteps: 2,
   },
   email: {
     maxSteps: 10,
@@ -36,5 +39,6 @@ export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
     maxTokens: 200_000,
     maxCostUsd: 0.1,
     reserveMs: 20_000,
+    stallSteps: 3,
   },
 };

@@ -1,5 +1,6 @@
 import type { AgentOutcome, ToolCall } from '@eara/core';
 import type { AnswerInput } from '../tools/run/finish.ts';
+import type { Progress } from './evaluate/progress.ts';
 import type { BudgetCheck } from './state/budget.ts';
 
 // The run as states, and the one function that moves it between them. Pure: the driver
@@ -8,7 +9,8 @@ import type { BudgetCheck } from './state/budget.ts';
 
 /** How a run ends: an answer, a reply in its own words, an introduction, nothing to say, or out of budget. */
 export type Finish =
-  | { kind: 'answer'; input: AnswerInput }
+  /** The call's id, so an answer sent back can be answered as that call's result. */
+  | { kind: 'answer'; input: AnswerInput; callId: string }
   | { kind: 'reply'; text: string }
   | { kind: 'no_reply' }
   | { kind: 'introduce' }
@@ -33,8 +35,10 @@ export type MachineEvent =
   | { type: 'model_called'; finish: Finish | null; calls: ToolCall[] }
   | { type: 'model_timed_out' }
   | { type: 'calls_ran' }
-  | { type: 'evaluated'; budget: BudgetCheck }
+  | { type: 'evaluated'; budget: BudgetCheck; progress: Progress }
   | { type: 'replied'; outcome: AgentOutcome }
+  /** The answer falls short in a way the model can fix: it goes back, once. */
+  | { type: 'needs_repair' }
   | { type: 'crashed' };
 
 export interface Transition {
@@ -57,7 +61,7 @@ export function next(state: MachineState, event: MachineEvent): Transition {
       if (event.type === 'admitted') return byBudget(event.budget);
       break;
     case 'evaluate':
-      if (event.type === 'evaluated') return byBudget(event.budget);
+      if (event.type === 'evaluated') return byProgress(event.budget, event.progress);
       break;
     case 'step':
       if (event.type === 'model_called') {
@@ -84,12 +88,21 @@ export function next(state: MachineState, event: MachineEvent): Transition {
       if (event.type === 'replied') {
         return { state: { phase: 'completed', outcome: event.outcome }, reason: 'replied' };
       }
+      if (event.type === 'needs_repair') return { state: { phase: 'evaluate' }, reason: 'repair' };
       break;
     case 'completed':
     case 'failed':
       break;
   }
   throw new Error(`No transition from ${state.phase} on ${event.type}`);
+}
+
+/** The budget decides first; with room left, a run that stopped getting anywhere is told, then may only finish. */
+function byProgress(budget: BudgetCheck, progress: Progress): Transition {
+  if (budget.verdict !== 'open' || progress === 'moving') return byBudget(budget);
+  return progress === 'stalled'
+    ? { state: { phase: 'step', finishOnly: false }, reason: 'stalled' }
+    : { state: { phase: 'step', finishOnly: true }, reason: 'finish only: stalled' };
 }
 
 function byBudget(budget: BudgetCheck): Transition {

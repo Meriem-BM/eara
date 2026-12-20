@@ -17,7 +17,7 @@ describe('the tool registry', () => {
     expect(names(false)).toContain('answer');
   });
 
-  it('offers plan only alongside a tool that changes something', () => {
+  it('offers plan on every surface, with or without tools that change something', () => {
     const book = defineActionTool({
       name: 'book_meeting',
       description: 'Books a meeting.',
@@ -27,8 +27,11 @@ describe('the tool registry', () => {
     });
     const names = (tools: Parameters<typeof toolsetFor>[2]) =>
       toolsetFor('chat', { allowNoReply: false, private: true }, tools).map((tool) => tool.name);
-    expect(names(TOOLS)).not.toContain('plan');
+    expect(names(TOOLS)).toContain('plan');
     expect(names([...TOOLS, book])).toContain('plan');
+    expect(
+      toolsetFor('email', { allowNoReply: false, private: false }).map((tool) => tool.name),
+    ).toContain('plan');
   });
 
   it('the calendar tool is offered only in a private chat', () => {
