@@ -152,6 +152,13 @@ const Saved = z.object({
   clarifications: z.number(),
   pending: z.object({ operationId: z.string(), callId: z.string(), tool: z.string() }).nullable(),
   fallback: Finish.nullable(),
+  checks: z
+    .object({
+      removed: z.array(z.enum(['private_key', 'api_key', 'token', 'card', 'iban', 'password'])),
+      hidden: z.number(),
+      flagged: z.number(),
+    })
+    .default({ removed: [], hidden: 0, flagged: 0 }),
 });
 
 export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
@@ -188,6 +195,7 @@ export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
       clarifications: state.clarifications,
       pending: state.pending,
       fallback: state.fallback,
+      checks: state.checks,
     },
     version: CHECKPOINT_VERSION,
     expiresAt: new Date(now.getTime() + CHECKPOINT_TTL_MS),
@@ -214,6 +222,9 @@ export function fromCheckpoint(runId: string, state: unknown): RunState | null {
     clarifications: saved.clarifications,
     pending: saved.pending,
     fallback: saved.fallback,
+    checks: saved.checks,
+    // Like the calendar's outputs, never saved.
+    calendarReads: [],
   };
 }
 

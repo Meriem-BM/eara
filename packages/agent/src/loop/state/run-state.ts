@@ -1,4 +1,5 @@
 import type { ChatMessage, ToolCall } from '@eara/core';
+import type { SensitiveKind } from '@eara/memory';
 import type { Ledger } from '../answer/ledger.ts';
 import type { Goal } from '../evaluate/goal.ts';
 import type { Finish, MachineState } from '../machine.ts';
@@ -30,6 +31,19 @@ export interface RunState {
    * budget, out of time, stuck), it goes out as it stood, partial.
    */
   fallback: Finish | null;
+  checks: RunChecks;
+  /** What calendar reads returned (not bookings): a group reply mustn't repeat it. Never saved. */
+  calendarReads: string[];
+}
+
+/** What the checks on what came in found: kinds and counts, never the text. */
+export interface RunChecks {
+  /** Secrets taken out of the asker's own message, until the reply has told them. */
+  removed: SensitiveKind[];
+  /** Every secret taken out of what came in: their message, others', what tools returned. */
+  hidden: number;
+  /** Items that read like an instruction: while any is in the run, every change asks first. */
+  flagged: number;
 }
 
 export interface Progress {

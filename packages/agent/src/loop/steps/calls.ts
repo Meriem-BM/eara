@@ -1,14 +1,17 @@
 import type { Clock, ToolCall, ToolResult } from '@eara/core';
+import type { CitableItem } from '../../tools/citable.ts';
 import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import { planTool } from '../../tools/run/plan.ts';
 import { type ActionDeps, gateAction, type Proposal } from '../actions/gate.ts';
 import type { Ledger } from '../answer/ledger.ts';
+import { checkIncoming } from '../checks/incoming.ts';
 import { boundItems } from '../context/bound.ts';
 import { briefText, errorText, toolOutputText } from '../messages.ts';
 import { recordToolStep, type Trace } from '../record/trace.ts';
 import { backoffMs, pause } from '../recover/backoff.ts';
 import { classify, messageFor } from '../recover/failure.ts';
 import type { Spent } from '../state/budget.ts';
+import type { RunChecks } from '../state/run-state.ts';
 import type { CallCache } from './cache.ts';
 import { type CallVerdict, verdictOn } from './rules.ts';
 
@@ -24,6 +27,8 @@ interface ToolRun {
   actions: ActionDeps;
   /** The most of one result the model is shown. */
   resultChars: number;
+  checks: RunChecks;
+  calendarReads: string[];
 }
 
 /** How reads are tried again after a passing outage. */
@@ -107,6 +112,7 @@ export async function executeCalls(
           action,
           call,
           position === firstAction,
+          run.checks.flagged > 0,
         ).then(
           (gated) => gated,
           (failure: unknown) => ({ failure }),
@@ -218,22 +224,23 @@ async function mayRetry(clock: Clock, run: ToolRun, retries: number): Promise<bo
  * kept).
  */
 export function resultFor(
-  run: Pick<ToolRun, 'trace' | 'ledger' | 'unkeptCalls'>,
+  run: Pick<ToolRun, 'trace' | 'ledger' | 'unkeptCalls' | 'checks' | 'calendarReads'>,
   call: ToolCall,
   outcome: ToolOutcome,
   effect: 'read' | 'action',
   timing: { startedAt: Date; latencyMs: number; cached: boolean; retries: number },
   resultChars: number,
 ): ToolResult {
-  const bounded = outcome.ok ? boundItems(outcome.output.receipts, resultChars) : null;
+  // Secrets out first: the ledger, the quotes it checks and the model see the same text.
+  const checked = outcome.ok ? outcome.output.receipts.map((item) => checkedItem(run, item)) : [];
+  const receipts = checked.map(({ item }) => item);
+  const bounded = outcome.ok ? boundItems(receipts, resultChars) : null;
   // The ledger keeps the full texts of what was shown, so its quotes still check.
-  const refs =
-    outcome.ok && bounded !== null
-      ? run.ledger.add(outcome.output.receipts.slice(0, bounded.shown.length))
-      : [];
+  const refs = bounded !== null ? run.ledger.add(receipts.slice(0, bounded.shown.length)) : [];
   const shownRefs = refs.flatMap(({ ref }, index) => {
     const receipt = bounded?.shown[index];
-    return receipt === undefined ? [] : [{ ref, receipt }];
+    const flagged = checked[index]?.flagged ?? false;
+    return receipt === undefined ? [] : [{ ref, receipt, flagged }];
   });
   const output = outcome.ok
     ? toolOutputText(outcome.output, shownRefs, bounded?.omitted ?? 0)
@@ -244,6 +251,11 @@ export function resultFor(
   // Nothing from a calendar is kept, not even which meetings were read.
   const fromCalendar = refs.some(({ receipt }) => receipt.type === 'calendar');
   if (fromCalendar) run.unkeptCalls.add(call.id);
+  // A booking's own confirmation is the asker's to repeat; what a calendar showed isn't.
+  if (effect === 'read') {
+    for (const { receipt } of refs)
+      if (receipt.type === 'calendar') run.calendarReads.push(receipt.text);
+  }
   recordToolStep(run.trace, call, {
     output: fromCalendar ? null : output,
     found: refs.length,
@@ -255,5 +267,13 @@ export function resultFor(
     ...timing,
   });
   const result = { callId: call.id, name: call.name, output, isError: !outcome.ok };
-  return outcome.ok ? { ...result, brief: briefText(refs, outcome.output.data) } : result;
+  return outcome.ok ? { ...result, brief: briefText(shownRefs, outcome.output.data) } : result;
+}
+
+/** One item a tool returned, its secrets out, counted on the run with any flag. */
+function checkedItem(run: Pick<ToolRun, 'checks'>, item: CitableItem) {
+  const { text, kinds, flagged } = checkIncoming(item.text);
+  run.checks.hidden += kinds.length;
+  if (flagged) run.checks.flagged += 1;
+  return { item: { ...item, text }, flagged };
 }

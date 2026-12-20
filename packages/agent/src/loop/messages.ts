@@ -9,6 +9,7 @@ import type {
 } from '@eara/core';
 import type { CitableItem } from '../tools/citable.ts';
 import type { ToolOutput } from '../tools/definition.ts';
+import { FLAG } from './checks/incoming.ts';
 import { BRIEF_CHARS, cut } from './context/bound.ts';
 import { day, minutesBefore } from './utils/time.ts';
 
@@ -81,11 +82,18 @@ export function firstMessage(input: {
 }
 
 /** A tool's output as the model reads it: citable items with their refs, then any extra data. */
-type Shown = readonly { ref: string; receipt: CitableItem }[];
+type Shown = readonly { ref: string; receipt: CitableItem; flagged?: boolean }[];
+
+const flagOf = (flagged: boolean | undefined) => (flagged === true ? { flag: FLAG } : {});
 
 /** A tool's result as the model reads it: the items shown, by ref, and its data. */
 export function toolOutputText(output: ToolOutput, refs: Shown, omitted = 0): string {
-  const items = refs.map(({ ref, receipt }) => ({ ref, type: receipt.type, text: receipt.text }));
+  const items = refs.map(({ ref, receipt, flagged }) => ({
+    ref,
+    type: receipt.type,
+    text: receipt.text,
+    ...flagOf(flagged),
+  }));
   const more =
     omitted === 0
       ? {}
@@ -98,10 +106,11 @@ export function toolOutputText(output: ToolOutput, refs: Shown, omitted = 0): st
 
 /** The same result shortened, for when the context is tight: refs and first words. */
 export function briefText(refs: Shown, data: ToolOutput['data']): string {
-  const items = refs.map(({ ref, receipt }) => ({
+  const items = refs.map(({ ref, receipt, flagged }) => ({
     ref,
     type: receipt.type,
     text: cut(receipt.text, BRIEF_CHARS),
+    ...flagOf(flagged),
   }));
   return JSON.stringify({ items, shortened: true, ...data });
 }
