@@ -1,5 +1,5 @@
 import type { AgentCheckpoint, ChatMessage, TracedStep } from '@eara/core';
-import { AgentOutcome, Receipt } from '@eara/core';
+import { AgentOutcome, Receipt, SensitiveKind } from '@eara/core';
 import { z } from 'zod';
 import { AnswerInput } from '../../tools/run/finish.ts';
 import { restoreLedger } from '../answer/ledger.ts';
@@ -154,7 +154,7 @@ const Saved = z.object({
   fallback: Finish.nullable(),
   checks: z
     .object({
-      removed: z.array(z.enum(['private_key', 'api_key', 'token', 'card', 'iban', 'password'])),
+      removed: z.array(SensitiveKind),
       hidden: z.number(),
       flagged: z.number(),
     })

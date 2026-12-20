@@ -2,7 +2,7 @@
 // number has one, then replaced by a fixed marker. Only the kind is ever reported, never
 // what was removed. When unsure it removes: a false alarm costs a sentence, a miss leaks.
 
-export type SensitiveKind = 'private_key' | 'api_key' | 'token' | 'card' | 'iban' | 'password';
+import type { SensitiveKind } from '@eara/core';
 
 interface Span {
   start: number;

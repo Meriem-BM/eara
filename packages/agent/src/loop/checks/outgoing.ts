@@ -1,4 +1,5 @@
-import { redactSensitive, type SensitiveKind } from '@eara/memory';
+import type { SensitiveKind } from '@eara/core';
+import { redactSensitive } from '@eara/memory';
 
 // The last look at a reply before it goes out: no secret in it, nothing from someone's
 // calendar in a group, and a word on what was left out of the asker's message.

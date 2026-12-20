@@ -1,5 +1,4 @@
-import type { ChatMessage, ToolCall } from '@eara/core';
-import type { SensitiveKind } from '@eara/memory';
+import type { ChatMessage, SensitiveKind, ToolCall } from '@eara/core';
 import type { Ledger } from '../answer/ledger.ts';
 import type { Goal } from '../evaluate/goal.ts';
 import type { Finish, MachineState } from '../machine.ts';
