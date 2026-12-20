@@ -22,7 +22,12 @@ import {
   type MemoryReader,
   type MemoryWriter,
 } from '@eara/memory';
-import { createAgentLog, createDatabase, createPgScopedStore } from '@eara/storage';
+import {
+  createAgentLog,
+  createAgentOperations,
+  createDatabase,
+  createPgScopedStore,
+} from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
 import { connectLangfuseFromEnv, type LangfuseConnection, type Score } from '@eara/telemetry';
 import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
@@ -173,6 +178,7 @@ export async function wireEval(
     model: models.agent,
     reader: toolReads.reader,
     log: agentLog,
+    operations: createAgentOperations(db),
     clock,
     ids,
     telemetry: {

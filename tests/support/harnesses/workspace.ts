@@ -1,5 +1,5 @@
 import type { EntityKind, IdentityKind, Person } from '@eara/core';
-import { createAgentLog, createPgScopedStore } from '@eara/storage';
+import { createAgentLog, createAgentOperations, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
 import {
   ENTITY_COLUMNS,
@@ -29,6 +29,9 @@ export const stores = {
 
 /** The agent's run log, on the same app_user connection. */
 export const agentLog = createAgentLog(app);
+
+/** What the agent changes outside Eara, on the same connection. */
+export const agentOperations = createAgentOperations(app);
 
 afterAll(close);
 

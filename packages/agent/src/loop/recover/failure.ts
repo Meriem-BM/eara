@@ -4,7 +4,13 @@
 export type FailureKind = 'refused' | 'repairable' | 'transient' | 'permanent' | 'effect_unknown';
 
 /** The loop's own refusals: the call was never made. */
-const REFUSED = new Set(['too_many_calls', 'unknown_tool', 'not_offered', 'needs_plan']);
+const REFUSED = new Set([
+  'too_many_calls',
+  'unknown_tool',
+  'not_offered',
+  'needs_plan',
+  'one_action',
+]);
 /** The model's input was wrong, and it can fix it. */
 const REPAIRABLE = new Set(['invalid_input', 'not_found']);
 

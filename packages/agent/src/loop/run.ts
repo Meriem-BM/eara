@@ -3,6 +3,7 @@ import type {
   AgentReply,
   AgentRequest,
   AssistantIdentity,
+  CalendarBooking,
   CalendarReader,
   ChatModel,
   Clock,
@@ -12,11 +13,13 @@ import type {
   SavedRun,
   Telemetry,
 } from '@eara/core';
-import { DEFAULT_ASSISTANT, isEaraError } from '@eara/core';
+import { type AgentOperations, DEFAULT_ASSISTANT, isEaraError } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import { LIMITS, type Limits } from '../limits.ts';
 import type { Tool, ToolContext } from '../tools/definition.ts';
 import { TOOLS, toolsetFor } from '../tools/registry.ts';
+import { decisionOf } from './actions/approval-words.ts';
+import { answerApproval, answerLate, answerWithoutRun } from './actions/approve.ts';
 import type { CheckedReply } from './answer/citations.ts';
 import { createLedger } from './answer/ledger.ts';
 import { outcomeOf } from './answer/outcome.ts';
@@ -48,7 +51,11 @@ export interface AgentDeps extends ConversationDeps {
   reader: MemoryReader;
   /** Members' own calendars; left out when calendars aren't set up. */
   calendar?: CalendarReader;
+  /** Booking on them; left out when calendars aren't set up. */
+  booking?: CalendarBooking;
   log: AgentLog;
+  /** What the agent changes outside Eara: each change proposed, decided, run once. */
+  operations: AgentOperations;
   ids: Ids;
   /** Where finished runs are watched from; left out when nothing watches. */
   telemetry?: Telemetry;
@@ -103,8 +110,10 @@ interface Run {
 export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<AgentReply> {
   const { scope } = asked;
   const paused = await pausedRun(deps, asked);
+  const settled = await settleApproval(deps, asked, paused);
+  if (settled !== null) return settled;
   // Nothing saved to go on from: the question it stopped on, asked again (with the
-  // asker's reply, when it was a question back to them).
+  // asker's reply, when it was a question or a change put to them).
   const request =
     paused !== null && paused.state === null ? { ...asked, question: paused.question } : asked;
   const saved =
@@ -120,16 +129,10 @@ export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<Ag
     const { machine } = state;
     // A paused run goes on from where it stopped.
     if (machine.phase === 'waiting') state.machine = machine.resumeAt;
-    if (paused?.answers === true) withReply(state, asked.question);
-    recordTransition(state.trace, {
-      from: 'saved',
-      to: state.machine.phase,
-      reason: paused === null ? 'resumed' : paused.answers ? 'answered' : 'try again',
-      at: deps.clock.now(),
-    });
-  } else if (paused?.answers === true) {
+    if (paused?.kind === 'answer') withReply(state, asked.question);
+  } else if (paused !== null && paused.kind !== 'try_again') {
     // It asked already: this run answers with what they said.
-    state.clarifications = 1;
+    if (paused.kind === 'answer') state.clarifications = 1;
     state.messages.push({
       role: 'user',
       content: `<reply_from_asker>${JSON.stringify(asked.question)}</reply_from_asker>`,
@@ -146,6 +149,7 @@ export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<Ag
     ...(request.asOf === undefined ? {} : { asOf: request.asOf }),
     resolve: (ref) => state.ledger.get(ref),
     calendar: deps.calendar ?? null,
+    booking: deps.booking ?? null,
     signal: deadline.signalFor(false),
   };
   const toolset = toolsetOf(deps, request);
@@ -166,6 +170,18 @@ export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<Ag
   let reply: CheckedReply | null = null;
   let finish: Finish | null = null;
   try {
+    if (resumed !== null) {
+      // A change it proposed: the asker's answer decides it first.
+      if (paused?.kind === 'approval') {
+        await answerApproval(deps, { state, ctx, tools: toolset.byName }, asked.question);
+      }
+      recordTransition(state.trace, {
+        from: 'saved',
+        to: state.machine.phase,
+        reason: paused === null ? 'resumed' : RESUMED_BY[paused.kind],
+        at: deps.clock.now(),
+      });
+    }
     while (!isTerminal(state.machine)) {
       if (state.machine.phase === 'finish') finish = finishing(state, state.machine.finish);
       const performed = await perform(run);
@@ -249,12 +265,18 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
     }
     case 'act': {
       const refsBefore = state.ledger.entries().length;
-      const results = await executeCalls(
+      const { results, proposal } = await executeCalls(
         deps.clock,
         {
           ...state,
           ctx: run.ctx,
           cache: run.cache,
+          actions: {
+            operations: deps.operations,
+            ids: deps.ids,
+            clock: deps.clock,
+            runId: state.runId,
+          },
           retry: {
             baseMs: deps.retryDelayMs ?? RETRY_DELAY_MS,
             random: Math.random,
@@ -266,7 +288,11 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
         machine.calls,
         limits.maxCallsPerStep,
       );
-      state.messages.push({ role: 'tool', results });
+      // A proposed action's result comes with the asker's answer, in a message of its own.
+      if (results.length > 0) state.messages.push({ role: 'tool', results });
+      if (proposal !== null) {
+        return { event: { type: 'approval_needed', finish: { kind: 'approve', ...proposal } } };
+      }
       state.goal = goalFrom(machine.calls, results, state.goal);
       const refs = { refs: state.ledger.entries().length };
       if (madeProgress({ refs: refsBefore }, refs, results, run.toolset.actions)) {
@@ -287,7 +313,17 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
         cite: (cited) => deps.reader.cite(scope, cited),
       });
       if (finish.kind === 'clarify') state.clarifications += 1;
-      if (finish.kind === 'escalate' || finish.kind === 'clarify') {
+      if (finish.kind === 'approve') {
+        const tool = state.messages
+          .findLast((message) => message.role === 'assistant')
+          ?.toolCalls.find((call) => call.id === finish.callId)?.name;
+        state.pending = {
+          operationId: finish.operationId,
+          callId: finish.callId,
+          tool: tool ?? '',
+        };
+      }
+      if (finish.kind === 'escalate' || finish.kind === 'clarify' || finish.kind === 'approve') {
         return { event: { type: 'paused', outcome: outcomeOf(finish, reply) }, reply };
       }
       if (finish.kind !== 'answer' || reply === null) {
@@ -378,7 +414,8 @@ async function save(run: Run): Promise<void> {
   run.saving = await deps.log.saveCheckpoint(request.scope, state.runId, checkpoint);
 }
 
-const recordOf = ({ request, state }: Run) => ({
+const recordOf = ({ request, state, toolset }: Run) => ({
+  actions: toolset.actions,
   runId: state.runId,
   started: state.startedAt,
   request,
@@ -438,6 +475,7 @@ async function startRun(
     progress: { ...NO_PROGRESS_YET, tried: [] },
     repairs: 0,
     clarifications: 0,
+    pending: null,
     fallback: null,
   };
 }
@@ -450,19 +488,97 @@ const PAUSED_FOR_MS = 24 * 60 * 60_000;
  * message answers the question it asked; after it stopped, only "try again". With its
  * state, when it can be read, or only the question it stopped on.
  */
-async function pausedRun(
-  deps: AgentDeps,
-  request: AgentRequest,
-): Promise<{ state: RunState | null; question: string; answers: boolean } | null> {
+async function pausedRun(deps: AgentDeps, request: AgentRequest): Promise<Paused | null> {
   if (request.channelRef === null) return null;
   const now = deps.clock.now();
   const since = new Date(now.getTime() - PAUSED_FOR_MS);
   const paused = await deps.log.findPaused(request.scope, request.channelRef, since);
   if (paused === null) return null;
   // The same words again are the question sent once more (a retried job), not its answer.
-  const answers = paused.outcome === 'needs_clarification' && request.question !== paused.question;
-  if (!answers && (paused.outcome !== 'escalated' || !isTryAgain(request.question))) return null;
-  return { state: resumable(paused, now), question: paused.question, answers };
+  const fresh = request.question !== paused.question;
+  const kind: Paused['kind'] | null =
+    paused.outcome === 'needs_clarification' && fresh
+      ? 'answer'
+      : paused.outcome === 'needs_approval' && fresh
+        ? 'approval'
+        : paused.outcome === 'escalated' && isTryAgain(request.question)
+          ? 'try_again'
+          : null;
+  if (kind === null) return null;
+  return { id: paused.id, state: resumable(paused, now), question: paused.question, kind };
+}
+
+const RESUMED_BY: Record<Paused['kind'], string> = {
+  answer: 'answered',
+  approval: 'approval answered',
+  try_again: 'try again',
+};
+
+/**
+ * A yes or no settled in fixed words, without going on with a run: to a paused run that
+ * kept nothing or whose change was already decided, or a late one (see `answerLate`).
+ * Null when the run goes on as usual.
+ */
+async function settleApproval(
+  deps: AgentDeps,
+  request: AgentRequest,
+  paused: Paused | null,
+): Promise<AgentReply | null> {
+  const { channelRef } = request;
+  if (paused !== null && paused.kind !== 'approval') return null;
+  // Only a plain yes or no can be a late answer: anything else is an ordinary message.
+  if (paused === null && (channelRef === null || decisionOf(request.question) === null)) {
+    return null;
+  }
+  const started = deps.clock.now();
+  const deadline = createDeadline(deps.clock, LIMITS[request.surface]);
+  try {
+    const ctx: ToolContext = {
+      scope: request.scope,
+      asker: await deps.reader.member(request.scope),
+      reader: deps.reader,
+      now: started,
+      resolve: () => undefined,
+      calendar: deps.calendar ?? null,
+      booking: deps.booking ?? null,
+      signal: deadline.signalFor(false),
+    };
+    const tools = toolsetOf(deps, request).byName;
+    const answered =
+      paused !== null
+        ? await answerWithoutRun(
+            deps,
+            ctx,
+            tools,
+            paused.id,
+            request.question,
+            paused.state === null,
+          ).then((settled) => settled && { runId: paused.id, settled })
+        : channelRef === null
+          ? null
+          : await answerLate(deps, ctx, tools, channelRef, request.question);
+    if (answered === null) return null;
+    return {
+      runId: answered.runId,
+      latencyMs: deps.clock.now().getTime() - started.getTime(),
+      noReply: false,
+      answer: answered.settled.answer,
+      abstained: false,
+      citations: [],
+      outcome: answered.settled.outcome,
+    };
+  } finally {
+    deadline.dispose();
+  }
+}
+
+/** A paused run this message goes on with, and how. */
+interface Paused {
+  id: string;
+  state: RunState | null;
+  question: string;
+  /** Answers its question; answers the change it proposed; asks it to go on. */
+  kind: 'answer' | 'approval' | 'try_again';
 }
 
 /** A run that already completed: its reply, when it was saved. A calendar answer never is. */
@@ -484,7 +600,8 @@ function savedReply(saved: SavedRun): AgentReply | null {
 function resumable(saved: SavedRun, now: Date): RunState | null {
   const { checkpoint } = saved;
   const { status } = saved;
-  if (status !== 'running' && status !== 'failed' && status !== 'waiting_for_input') return null;
+  const paused = status === 'waiting_for_input' || status === 'waiting_for_approval';
+  if (status !== 'running' && status !== 'failed' && !paused) return null;
   if (checkpoint === null || checkpoint.version !== CHECKPOINT_VERSION) return null;
   if (checkpoint.expiresAt <= now) return null;
   return fromCheckpoint(saved.id, checkpoint.state);

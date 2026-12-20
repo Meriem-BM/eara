@@ -1,6 +1,7 @@
 import type { Clock, ToolCall, ToolResult } from '@eara/core';
 import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import { planTool } from '../../tools/run/plan.ts';
+import { type ActionDeps, gateAction, type Proposal } from '../actions/gate.ts';
 import type { Ledger } from '../answer/ledger.ts';
 import { errorText, toolOutputText } from '../messages.ts';
 import { recordToolStep, type Trace } from '../record/trace.ts';
@@ -19,6 +20,7 @@ interface ToolRun {
   unkeptCalls: Set<string>;
   cache: CallCache;
   retry: RetryPolicy;
+  actions: ActionDeps;
 }
 
 /** How reads are tried again after a passing outage. */
@@ -51,7 +53,12 @@ function outOfTime(signal: AbortSignal): Promise<Result> {
 
 async function invoke(ctx: ToolContext, verdict: CallVerdict, input: unknown): Promise<Result> {
   if ('refuse' in verdict) return { outcome: { ok: false, error: verdict.refuse } };
-  const running = verdict.run.call(ctx, input).then(
+  const tool = verdict.run;
+  const called =
+    tool.effect === 'read'
+      ? tool.call(ctx, input)
+      : Promise.reject(new Error('An action runs through the gate'));
+  const running = called.then(
     (outcome): Result => ({ outcome }),
     // Let sibling calls finish before closing the failed run.
     (failure: unknown): Result => ({ failure }),
@@ -59,20 +66,54 @@ async function invoke(ctx: ToolContext, verdict: CallVerdict, input: unknown): P
   return Promise.race([running, outOfTime(ctx.signal)]);
 }
 
+/** The trace of a call put to the asker: the model reads nothing back for it yet. */
+export const PROPOSED_OUTPUT = 'proposed';
+
+/**
+ * The step's calls, run side by side: their results in order, and the action that now
+ * waits for the asker's yes, if one does (it has no result yet: their answer gives it).
+ */
 export async function executeCalls(
   clock: Clock,
   run: ToolRun,
   tools: ReadonlyMap<string, Tool>,
   calls: readonly ToolCall[],
   maxCallsPerStep: number,
-): Promise<ToolResult[]> {
+): Promise<{ results: ToolResult[]; proposal: Proposal | null }> {
   const planned = run.trace.steps.some(
     (step) => step.kind === 'tool' && step.tool === planTool.name && step.errorCode === null,
   );
+  const verdicts = calls.map((call, position) =>
+    verdictOn(tools.get(call.name), call, { position, maxCallsPerStep, planned }),
+  );
+  const firstAction = verdicts.findIndex(
+    (verdict) => 'run' in verdict && verdict.run.effect === 'action',
+  );
+  let proposal: Proposal | null = null;
   const completed = await Promise.all(
     calls.map(async (call, position) => {
-      const verdict = verdictOn(tools.get(call.name), call, { position, maxCallsPerStep, planned });
+      const verdict =
+        verdicts[position] ?? verdictOn(undefined, call, { position, maxCallsPerStep, planned });
       const startedAt = clock.now();
+      if ('run' in verdict && verdict.run.effect === 'action') {
+        run.spent.toolCalls += 1;
+        const action = verdict.run;
+        const gated = await gateAction(
+          run.actions,
+          run.ctx,
+          action,
+          call,
+          position === firstAction,
+        ).then(
+          (gated) => gated,
+          (failure: unknown) => ({ failure }),
+        );
+        const latencyMs = clock.now().getTime() - startedAt.getTime();
+        if ('proposal' in gated) proposal = gated.proposal;
+        const result: Result | null =
+          'proposal' in gated ? null : 'failure' in gated ? gated : { outcome: gated.outcome };
+        return { call, result, startedAt, latencyMs, cached: false, retries: 0 };
+      }
       const cacheable =
         'run' in verdict && verdict.run.effect === 'read' && call.name !== planTool.name;
       const hit = cacheable ? run.cache.get(call) : undefined;
@@ -103,6 +144,20 @@ export async function executeCalls(
   // Siblings see the same ledger. Publish refs and trace entries in request order.
   const results: ToolResult[] = [];
   for (const { call, result, startedAt, latencyMs, cached, retries } of completed) {
+    if (result === null) {
+      // Proposed: it waits for the asker, and gets its result from their answer.
+      recordToolStep(run.trace, call, {
+        output: PROPOSED_OUTPUT,
+        found: 0,
+        receiptIds: [],
+        errorCode: null,
+        startedAt,
+        latencyMs,
+        cached,
+        retries,
+      });
+      continue;
+    }
     if ('failure' in result) {
       recordToolStep(run.trace, call, {
         output: null,
@@ -117,36 +172,13 @@ export async function executeCalls(
       continue;
     }
     const { outcome } = result;
-    const refs = outcome.ok ? run.ledger.add(outcome.output.receipts) : [];
     const effect = tools.get(call.name)?.effect === 'action' ? 'action' : 'read';
-    const output = outcome.ok
-      ? toolOutputText(outcome.output, refs)
-      : errorText({
-          code: outcome.error.code,
-          message: messageFor(classify(outcome.error.code, effect), outcome.error.message),
-        });
-    // Nothing from a calendar is kept, not even which meetings were read.
-    const fromCalendar = refs.some(({ receipt }) => receipt.type === 'calendar');
-    if (fromCalendar) run.unkeptCalls.add(call.id);
-    recordToolStep(run.trace, call, {
-      output: fromCalendar ? null : output,
-      found: refs.length,
-      // Only memory has ids to keep; a calendar or another tool's item lives in this run.
-      receiptIds: refs.flatMap(({ receipt }) =>
-        receipt.type === 'calendar' || receipt.type === 'live' ? [] : [receipt.id],
-      ),
-      errorCode: outcome.ok ? null : outcome.error.code,
-      startedAt,
-      latencyMs,
-      cached,
-      retries,
-    });
-    results.push({ callId: call.id, name: call.name, output, isError: !outcome.ok });
+    results.push(resultFor(run, call, outcome, effect, { startedAt, latencyMs, cached, retries }));
   }
   for (const { result } of completed) {
-    if ('failure' in result) throw result.failure;
+    if (result !== null && 'failure' in result) throw result.failure;
   }
-  return results;
+  return { results, proposal };
 }
 
 /** A read that failed as a passing outage: worth trying again. */
@@ -166,4 +198,39 @@ async function mayRetry(clock: Clock, run: ToolRun, retries: number): Promise<bo
   if (clock.now().getTime() + wait > retry.until.getTime()) return false;
   await pause(wait, ctx.signal);
   return !ctx.signal.aborted;
+}
+
+/**
+ * A call's outcome as the model reads it: what it found gets refs in the ledger, a
+ * failure says what to do for its kind, and the step is traced (nothing from a calendar
+ * kept).
+ */
+export function resultFor(
+  run: Pick<ToolRun, 'trace' | 'ledger' | 'unkeptCalls'>,
+  call: ToolCall,
+  outcome: ToolOutcome,
+  effect: 'read' | 'action',
+  timing: { startedAt: Date; latencyMs: number; cached: boolean; retries: number },
+): ToolResult {
+  const refs = outcome.ok ? run.ledger.add(outcome.output.receipts) : [];
+  const output = outcome.ok
+    ? toolOutputText(outcome.output, refs)
+    : errorText({
+        code: outcome.error.code,
+        message: messageFor(classify(outcome.error.code, effect), outcome.error.message),
+      });
+  // Nothing from a calendar is kept, not even which meetings were read.
+  const fromCalendar = refs.some(({ receipt }) => receipt.type === 'calendar');
+  if (fromCalendar) run.unkeptCalls.add(call.id);
+  recordToolStep(run.trace, call, {
+    output: fromCalendar ? null : output,
+    found: refs.length,
+    // Only memory has ids to keep; a calendar or another tool's item lives in this run.
+    receiptIds: refs.flatMap(({ receipt }) =>
+      receipt.type === 'calendar' || receipt.type === 'live' ? [] : [receipt.id],
+    ),
+    errorCode: outcome.ok ? null : outcome.error.code,
+    ...timing,
+  });
+  return { callId: call.id, name: call.name, output, isError: !outcome.ok };
 }

@@ -56,6 +56,10 @@ export type RunFinish =
   | 'out_of_budget'
   /** It asked what they meant, and waits for the answer. */
   | 'clarify'
+  /** It proposed a change, and waits for the asker's yes. */
+  | 'approve'
+  /** The asker said no to the change it proposed. */
+  | 'declined'
   /** It couldn't go on, and told the asker to try again. */
   | 'escalate'
   | 'failed';
@@ -109,6 +113,10 @@ export interface RunMetrics {
   escalated: boolean;
   /** It asked the asker what they meant. */
   clarified: boolean;
+  /** It put a change to the asker, and waited for their yes. */
+  approvalAsked: boolean;
+  /** Changes it made outside Eara (a meeting booked). */
+  actionsApplied: number;
 }
 
 /** A finished agent run, step by step. */
@@ -121,7 +129,7 @@ export interface AgentRunTrace {
   channelRef: string | null;
   /** The chat model's version: prompt, its hash, model. */
   model: string;
-  status: 'completed' | 'failed' | 'waiting_for_input';
+  status: 'completed' | 'failed' | 'waiting_for_input' | 'waiting_for_approval';
   /** Null when it failed. */
   outcome: AgentOutcome | null;
   finish: RunFinish;

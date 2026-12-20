@@ -9,7 +9,7 @@ import {
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { launchMovedWithoutLina, type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog } from '@support/harnesses/workspace.ts';
+import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
 import { plan, type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -80,6 +80,7 @@ function agentWith(h: ReadHarness, ...steps: ScriptedStep[]) {
     model: chat.model,
     reader,
     log: agentLog,
+    operations: agentOperations,
     clock: h.deps.clock,
     ids: h.deps.ids,
     tools: TEST_TOOLS,
@@ -174,6 +175,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [lookup, ...TOOLS],
@@ -387,6 +389,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [news, ...TEST_TOOLS],
@@ -471,6 +474,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: TEST_TOOLS,
@@ -568,6 +572,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [news, ...TOOLS],
@@ -620,6 +625,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [issues, close, ...TOOLS],
@@ -634,7 +640,7 @@ describe('the agent loop', () => {
     const h = await readHarness();
     const booked: unknown[] = [];
     const book = defineActionTool({
-      name: 'book_meeting',
+      name: 'make_booking',
       description: 'Books a meeting.',
       input: z.object({ with: z.string() }),
       surfaces: ['chat'],
@@ -646,12 +652,12 @@ describe('the agent loop', () => {
     const plan = {
       goal: 'Book a meeting with Ana',
       finish: 'reply',
-      steps: [{ tool: 'book_meeting', why: 'the meeting itself' }],
+      steps: [{ tool: 'make_booking', why: 'the meeting itself' }],
     };
     const chat = scriptedChat(
-      [{ name: 'book_meeting', input: { with: 'Ana' } }],
+      [{ name: 'make_booking', input: { with: 'Ana' } }],
       [{ name: 'plan', input: plan }],
-      [{ name: 'book_meeting', input: { with: 'Ana' } }],
+      [{ name: 'make_booking', input: { with: 'Ana' } }],
       [{ name: 'reply', input: { text: 'Booked.' } }],
     );
     const { telemetry, runs } = watched();
@@ -659,6 +665,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [book, ...TOOLS],
@@ -712,6 +719,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [close, ...TOOLS],
@@ -754,6 +762,7 @@ describe('the agent loop', () => {
       model: chat.model,
       reader: createMemoryReader(h.readDeps),
       log: agentLog,
+      operations: agentOperations,
       clock: h.deps.clock,
       ids: h.deps.ids,
       tools: [calendarTool, ...TOOLS],

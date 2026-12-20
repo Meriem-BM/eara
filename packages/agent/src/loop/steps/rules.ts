@@ -14,6 +14,7 @@ const REFUSAL_CODES: ReadonlySet<string> = new Set([
   'not_offered',
   'too_many_calls',
   'needs_plan',
+  'one_action',
 ]);
 
 export const refused = (step: TracedToolStep) =>

@@ -18,8 +18,32 @@ const ESCALATE: Finish = {
 };
 
 const CLARIFY: Finish = { kind: 'clarify', question: 'Which launch?', callId: 'c2' };
+const APPROVE: Finish = {
+  kind: 'approve',
+  operationId: 'op-1',
+  callId: 'c3',
+  description: 'Book "Pricing review".',
+};
 
 const cases: [MachineState, MachineEvent, MachineState, string][] = [
+  [
+    { phase: 'act', calls: CALLS },
+    { type: 'approval_needed', finish: APPROVE },
+    { phase: 'finish', finish: APPROVE },
+    'approval needed',
+  ],
+  [
+    { phase: 'finish', finish: APPROVE },
+    { type: 'paused', outcome: 'needs_approval' },
+    {
+      phase: 'waiting',
+      for: 'input',
+      reason: 'approve',
+      resumeAt: { phase: 'step', finishOnly: false },
+      outcome: 'needs_approval',
+    },
+    'paused',
+  ],
   [
     { phase: 'finish', finish: CLARIFY },
     { type: 'paused', outcome: 'needs_clarification' },
