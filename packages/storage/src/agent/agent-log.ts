@@ -159,7 +159,7 @@ export function createAgentLog(db: Database): AgentLog {
         const rows = await trx
           .selectFrom('agent_runs')
           .select(['question', 'answer', 'origin', 'channel_ref', 'created_at'])
-          .where('outcome', '=', 'answered')
+          .where('outcome', 'in', ['answered', 'partial'])
           .where('created_at', '>=', query.since)
           .where('answer', 'is not', null)
           // Null, for an answer only the asker read, contains nobody.
