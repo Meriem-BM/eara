@@ -83,8 +83,34 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       PRIMARY KEY (run_id, position)
     );
 
+    -- What the agent changes outside Eara, one row per change: proposed, decided by the
+    -- asker, then run once. Its id is the key sent to the provider, so a retry can't do it
+    -- twice; one left executing is settled from the provider by that key.
+    CREATE TABLE agent_operations (
+      id           uuid PRIMARY KEY,
+      run_id       uuid NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+      workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      person_id    uuid NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+      tool         text NOT NULL,
+      input        jsonb NOT NULL,
+      -- Exactly what it will do, in fixed words: what the asker said yes to.
+      description  text NOT NULL,
+      status       text NOT NULL
+                   CHECK (status IN ('proposed','approved','declined','executing','applied',
+                                     'failed','expired')),
+      receipt      jsonb,
+      created_at   timestamptz NOT NULL,
+      decided_at   timestamptz,
+      started_at   timestamptz,
+      settled_at   timestamptz,
+      expires_at   timestamptz NOT NULL
+    );
+    -- The worker finds what was left executing.
+    CREATE INDEX ON agent_operations (status, started_at) WHERE status = 'executing';
+
     ALTER TABLE agent_runs  ENABLE ROW LEVEL SECURITY;
     ALTER TABLE agent_steps ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE agent_operations ENABLE ROW LEVEL SECURITY;
 
     CREATE POLICY agent_runs_own ON agent_runs TO app_user
       USING (workspace_id = app_workspace_id() AND person_id = app_person_id())
@@ -93,7 +119,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       USING (workspace_id = app_workspace_id() AND person_id = app_person_id())
       WITH CHECK (workspace_id = app_workspace_id() AND person_id = app_person_id());
 
+    CREATE POLICY agent_operations_own ON agent_operations TO app_user
+      USING (workspace_id = app_workspace_id() AND person_id = app_person_id())
+      WITH CHECK (workspace_id = app_workspace_id() AND person_id = app_person_id());
+
     GRANT SELECT, INSERT, UPDATE ON agent_runs TO app_user;
+    GRANT SELECT, INSERT, UPDATE ON agent_operations TO app_user;
     GRANT SELECT, INSERT ON agent_steps TO app_user;
 
     -- ---------------------------------------------------------------------
@@ -331,8 +362,28 @@ export async function up(db: Kysely<unknown>): Promise<void> {
           AND CASE WHEN p_workspace IS NULL THEN expires_at < p_now
                    ELSE workspace_id = p_workspace END
         RETURNING 1
+      ),
+      -- An approval not given in time can't be given later.
+      lapsed AS (
+        UPDATE agent_operations SET status = 'expired'
+        WHERE status IN ('proposed', 'approved')
+          AND CASE WHEN p_workspace IS NULL THEN expires_at < p_now
+                   ELSE workspace_id = p_workspace END
       )
       SELECT count(*)::int FROM expired
+    $$;
+
+    -- Operations left executing since before p_before: who they were for, so the worker
+    -- can ask the provider, in that person's scope, whether they happened.
+    CREATE FUNCTION app_stuck_operations(p_before timestamptz)
+    RETURNS TABLE (id uuid, workspace_id uuid, person_id uuid, tool text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT id, workspace_id, person_id, tool FROM agent_operations
+      WHERE status = 'executing' AND started_at < p_before
+      ORDER BY started_at
+      LIMIT 100
     $$;
 
     REVOKE ALL ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz) FROM PUBLIC;
@@ -341,6 +392,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     REVOKE ALL ON FUNCTION app_settle_job(uuid, int, text, timestamptz, text, timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_prune_jobs(timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_expire_agent_runs(uuid, timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_stuck_operations(timestamptz) FROM PUBLIC;
     -- The API enqueues from webhooks; the worker enqueues briefings.
     GRANT EXECUTE ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz)
       TO app_user, memory_worker;
@@ -349,12 +401,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     GRANT EXECUTE ON FUNCTION app_settle_job(uuid, int, text, timestamptz, text, timestamptz) TO memory_worker;
     GRANT EXECUTE ON FUNCTION app_prune_jobs(timestamptz) TO memory_worker;
     GRANT EXECUTE ON FUNCTION app_expire_agent_runs(uuid, timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_stuck_operations(timestamptz) TO memory_worker;
   `.execute(db);
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`
     DROP FUNCTION
+      app_stuck_operations(timestamptz),
       app_expire_agent_runs(uuid, timestamptz),
       app_prune_jobs(timestamptz),
       app_settle_job(uuid, int, text, timestamptz, text, timestamptz),
@@ -362,7 +416,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
       app_claim_jobs(text[], timestamptz, int, interval),
       app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz),
       app_mark_briefed(uuid, date), app_briefing_candidates();
-    DROP TABLE jobs, assistants, agent_steps, agent_runs;
+    DROP TABLE jobs, assistants, agent_operations, agent_steps, agent_runs;
     DROP FUNCTION app_is_workspace_owner();
   `.execute(db);
 }
