@@ -25,6 +25,8 @@ export interface ToolResult {
   /** What the model reads back: JSON text, delimited so it stays data. */
   output: string;
   isError: boolean;
+  /** A shorter form, for when the context is tight: refs and first words. */
+  brief?: string;
 }
 
 export type ChatMessage =

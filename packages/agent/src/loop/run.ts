@@ -173,7 +173,11 @@ export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<Ag
     if (resumed !== null) {
       // A change it proposed: the asker's answer decides it first.
       if (paused?.kind === 'approval') {
-        await answerApproval(deps, { state, ctx, tools: toolset.byName }, asked.question);
+        await answerApproval(
+          deps,
+          { state, ctx, tools: toolset.byName, resultChars: limits.resultChars },
+          asked.question,
+        );
       }
       recordTransition(state.trace, {
         from: 'saved',
@@ -271,6 +275,7 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
           ...state,
           ctx: run.ctx,
           cache: run.cache,
+          resultChars: limits.resultChars,
           actions: {
             operations: deps.operations,
             ids: deps.ids,

@@ -9,6 +9,7 @@ import type {
 } from '@eara/core';
 import type { CitableItem } from '../tools/citable.ts';
 import type { ToolOutput } from '../tools/definition.ts';
+import { BRIEF_CHARS, cut } from './context/bound.ts';
 import { day, minutesBefore } from './utils/time.ts';
 
 // What the model reads. Everything a person wrote or a tool returned goes in as JSON
@@ -80,12 +81,29 @@ export function firstMessage(input: {
 }
 
 /** A tool's output as the model reads it: citable items with their refs, then any extra data. */
-export function toolOutputText(
-  output: ToolOutput,
-  refs: readonly { ref: string; receipt: CitableItem }[],
-): string {
+type Shown = readonly { ref: string; receipt: CitableItem }[];
+
+/** A tool's result as the model reads it: the items shown, by ref, and its data. */
+export function toolOutputText(output: ToolOutput, refs: Shown, omitted = 0): string {
   const items = refs.map(({ ref, receipt }) => ({ ref, type: receipt.type, text: receipt.text }));
-  return JSON.stringify({ items, ...output.data });
+  const more =
+    omitted === 0
+      ? {}
+      : {
+          omitted,
+          note: 'More than fit: ask for less at a time (a narrower search or a shorter span).',
+        };
+  return JSON.stringify({ items, ...more, ...output.data });
+}
+
+/** The same result shortened, for when the context is tight: refs and first words. */
+export function briefText(refs: Shown, data: ToolOutput['data']): string {
+  const items = refs.map(({ ref, receipt }) => ({
+    ref,
+    type: receipt.type,
+    text: cut(receipt.text, BRIEF_CHARS),
+  }));
+  return JSON.stringify({ items, shortened: true, ...data });
 }
 
 export const errorText = (error: { code: string; message: string }): string =>

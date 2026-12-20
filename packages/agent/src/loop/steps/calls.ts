@@ -3,7 +3,8 @@ import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import { planTool } from '../../tools/run/plan.ts';
 import { type ActionDeps, gateAction, type Proposal } from '../actions/gate.ts';
 import type { Ledger } from '../answer/ledger.ts';
-import { errorText, toolOutputText } from '../messages.ts';
+import { boundItems } from '../context/bound.ts';
+import { briefText, errorText, toolOutputText } from '../messages.ts';
 import { recordToolStep, type Trace } from '../record/trace.ts';
 import { backoffMs, pause } from '../recover/backoff.ts';
 import { classify, messageFor } from '../recover/failure.ts';
@@ -21,6 +22,8 @@ interface ToolRun {
   cache: CallCache;
   retry: RetryPolicy;
   actions: ActionDeps;
+  /** The most of one result the model is shown. */
+  resultChars: number;
 }
 
 /** How reads are tried again after a passing outage. */
@@ -173,7 +176,16 @@ export async function executeCalls(
     }
     const { outcome } = result;
     const effect = tools.get(call.name)?.effect === 'action' ? 'action' : 'read';
-    results.push(resultFor(run, call, outcome, effect, { startedAt, latencyMs, cached, retries }));
+    results.push(
+      resultFor(
+        run,
+        call,
+        outcome,
+        effect,
+        { startedAt, latencyMs, cached, retries },
+        run.resultChars,
+      ),
+    );
   }
   for (const { result } of completed) {
     if (result !== null && 'failure' in result) throw result.failure;
@@ -211,10 +223,20 @@ export function resultFor(
   outcome: ToolOutcome,
   effect: 'read' | 'action',
   timing: { startedAt: Date; latencyMs: number; cached: boolean; retries: number },
+  resultChars: number,
 ): ToolResult {
-  const refs = outcome.ok ? run.ledger.add(outcome.output.receipts) : [];
+  const bounded = outcome.ok ? boundItems(outcome.output.receipts, resultChars) : null;
+  // The ledger keeps the full texts of what was shown, so its quotes still check.
+  const refs =
+    outcome.ok && bounded !== null
+      ? run.ledger.add(outcome.output.receipts.slice(0, bounded.shown.length))
+      : [];
+  const shownRefs = refs.flatMap(({ ref }, index) => {
+    const receipt = bounded?.shown[index];
+    return receipt === undefined ? [] : [{ ref, receipt }];
+  });
   const output = outcome.ok
-    ? toolOutputText(outcome.output, refs)
+    ? toolOutputText(outcome.output, shownRefs, bounded?.omitted ?? 0)
     : errorText({
         code: outcome.error.code,
         message: messageFor(classify(outcome.error.code, effect), outcome.error.message),
@@ -232,5 +254,6 @@ export function resultFor(
     errorCode: outcome.ok ? null : outcome.error.code,
     ...timing,
   });
-  return { callId: call.id, name: call.name, output, isError: !outcome.ok };
+  const result = { callId: call.id, name: call.name, output, isError: !outcome.ok };
+  return outcome.ok ? { ...result, brief: briefText(refs, outcome.output.data) } : result;
 }

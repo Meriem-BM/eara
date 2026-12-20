@@ -19,7 +19,8 @@ export const getProjectStateTool = defineReadTool({
       pointInTime(ctx, input.asOf).asOf,
     );
     return {
-      receipts: [...state.records, ...state.openCommitments].map(recordReceipt),
+      // What is still owed first: a long project's records give way before it does.
+      receipts: [...state.openCommitments, ...state.records].map(recordReceipt),
       data: {
         unresolvedConflicts: state.contradictions.map(({ a, b }) => [a.content, b.content]),
       },
