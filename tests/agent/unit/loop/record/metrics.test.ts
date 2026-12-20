@@ -12,6 +12,8 @@ const model = (...calls: { name: string; input: unknown }[]): TracedModelStep =>
   outputTokens: 20,
   costUsd: 0.001,
   calls,
+  contextTokens: 800,
+  shortened: 0,
 });
 
 const tool = (
@@ -89,6 +91,19 @@ describe('assessing a run from its steps', () => {
       clarified: false,
       approvalAsked: false,
       actionsApplied: 0,
+      peakContextTokens: 800,
+      shortenedResults: 0,
+    });
+  });
+
+  it("the context's peak and what was shortened", () => {
+    const steps: TracedStep[] = [
+      { ...model({ name: 'look_up', input: {} }), contextTokens: 1_200, shortened: 2 },
+      { ...model({ name: 'answer', input: {} }), contextTokens: 900, shortened: 3 },
+    ];
+    expect(assessRun(steps, 'answer', 0, NO_ACTIONS).metrics).toMatchObject({
+      peakContextTokens: 1_200,
+      shortenedResults: 5,
     });
   });
 

@@ -35,6 +35,8 @@ export function scoresOf(run: AgentRunTrace): Score[] {
     cached_lookups: metrics.cachedLookups,
     retries: metrics.retries,
     actions_applied: metrics.actionsApplied,
+    peak_context_tokens: metrics.peakContextTokens,
+    shortened_results: metrics.shortenedResults,
   };
   const flags: Record<string, boolean | null> = {
     planned: metrics.planned,

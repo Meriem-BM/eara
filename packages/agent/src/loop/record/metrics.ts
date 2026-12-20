@@ -1,4 +1,11 @@
-import type { AgentPlan, RunFinish, RunMetrics, TracedStep, TracedToolStep } from '@eara/core';
+import type {
+  AgentPlan,
+  RunFinish,
+  RunMetrics,
+  TracedModelStep,
+  TracedStep,
+  TracedToolStep,
+} from '@eara/core';
 import { AnswerInput, answerTool } from '../../tools/run/finish.ts';
 import { PlanInput, planTool } from '../../tools/run/plan.ts';
 import { PROPOSED_OUTPUT } from '../steps/calls.ts';
@@ -37,6 +44,7 @@ export function assessRun(
   const moves = (reason: string) =>
     steps.filter((step) => step.kind === 'state' && step.reason === reason).length;
   const tools = steps.filter((step): step is TracedToolStep => step.kind === 'tool');
+  const modelSteps = steps.filter((step): step is TracedModelStep => step.kind === 'model');
   const lookups = steps.filter(isLookup);
   const planned = new Set(plan?.steps.map((step) => step.tool) ?? []);
   const ran = new Set(lookups.map((step) => step.tool));
@@ -80,6 +88,8 @@ export function assessRun(
         (step) => step.kind === 'model' && step.calls.some((call) => call.name === 'clarify'),
       ),
       approvalAsked: moves('approval needed') > 0,
+      peakContextTokens: Math.max(0, ...modelSteps.map((step) => step.contextTokens)),
+      shortenedResults: modelSteps.reduce((sum, step) => sum + step.shortened, 0),
       actionsApplied: tools.filter(
         (step) =>
           actions.has(step.tool) && step.errorCode === null && step.output !== PROPOSED_OUTPUT,

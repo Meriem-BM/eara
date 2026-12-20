@@ -51,6 +51,8 @@ const run: AgentRunTrace = {
     clarified: true,
     approvalAsked: true,
     actionsApplied: 1,
+    peakContextTokens: 1_200,
+    shortenedResults: 2,
   },
   startedAt: at(0),
   finishedAt: at(4),
@@ -68,6 +70,8 @@ const run: AgentRunTrace = {
     },
     {
       kind: 'model',
+      contextTokens: 800,
+      shortened: 0,
       startedAt: at(0),
       latencyMs: 1000,
       inputTokens: 120,
@@ -90,6 +94,8 @@ const run: AgentRunTrace = {
     },
     {
       kind: 'model',
+      contextTokens: 800,
+      shortened: 0,
       startedAt: at(2),
       latencyMs: 2000,
       inputTokens: 300,
@@ -211,6 +217,8 @@ describe('the Langfuse adapter', () => {
         { traceId, name: 'clarified', value: 1, dataType: 'BOOLEAN' },
         { traceId, name: 'approval_asked', value: 1, dataType: 'BOOLEAN' },
         { traceId, name: 'actions_applied', value: 1, dataType: 'NUMERIC' },
+        { traceId, name: 'peak_context_tokens', value: 1_200, dataType: 'NUMERIC' },
+        { traceId, name: 'shortened_results', value: 2, dataType: 'NUMERIC' },
       ]),
     );
   });
