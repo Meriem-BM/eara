@@ -1,6 +1,7 @@
 import type { AgentPlan, RunFinish, RunMetrics, TracedStep, TracedToolStep } from '@eara/core';
 import { AnswerInput, answerTool } from '../../tools/run/finish.ts';
 import { PlanInput, planTool } from '../../tools/run/plan.ts';
+import { PROPOSED_OUTPUT } from '../steps/calls.ts';
 import { isLookup, refused } from '../steps/rules.ts';
 
 // How a run went, from its steps alone: what it planned against what it did, and how
@@ -10,6 +11,8 @@ export function assessRun(
   steps: readonly TracedStep[],
   finish: RunFinish,
   citationsDropped: number,
+  /** The tools that change something: their steps that worked are changes made. */
+  actions: ReadonlySet<string>,
 ): { plan: AgentPlan | null; metrics: RunMetrics } {
   const plans = steps.flatMap((step) =>
     step.kind === 'model'
@@ -76,6 +79,11 @@ export function assessRun(
       clarified: steps.some(
         (step) => step.kind === 'model' && step.calls.some((call) => call.name === 'clarify'),
       ),
+      approvalAsked: moves('approval needed') > 0,
+      actionsApplied: tools.filter(
+        (step) =>
+          actions.has(step.tool) && step.errorCode === null && step.output !== PROPOSED_OUTPUT,
+      ).length,
     },
   };
 }
