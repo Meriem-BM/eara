@@ -193,6 +193,10 @@ describe('read tools', () => {
     expect(texts(state)).toContain(MOVED);
     expect(texts(state)).not.toContain(FIRST);
     expect(texts(state)).toContain('Sara will send the contract.');
+    // Open commitments first: a long project's records give way before what is still owed.
+    expect(texts(state).indexOf('Sara will send the contract.')).toBeLessThan(
+      texts(state).indexOf(MOVED),
+    );
   });
 
   it("no tool shows Lina the version from the meeting she wasn't in", async () => {

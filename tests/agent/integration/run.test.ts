@@ -61,7 +61,32 @@ const stuck = defineReadTool({
   },
 });
 
-const TEST_TOOLS = [lookUp, broken, notAllowed, stuck, ...TOOLS];
+/** One long transcript excerpt, longer than the model is shown of it. */
+const EXCERPT = `Omar: we agreed the launch moves to January 20. ${'and then a long discussion '.repeat(200)}`;
+const longRead = defineReadTool({
+  name: 'long_read',
+  description: 'Returns one long excerpt.',
+  input: z.object({}),
+  surfaces: ['chat'],
+  run: async () => ({ receipts: [{ type: 'live', id: 'excerpt-1', text: EXCERPT }] }),
+});
+
+/** Eight full-length items a call: a run that reads a lot. */
+const wideRead = defineReadTool({
+  name: 'wide_read',
+  description: 'Returns many long items.',
+  input: z.object({ n: z.number() }),
+  surfaces: ['chat'],
+  run: async (_ctx, input) => ({
+    receipts: Array.from({ length: 8 }, (_, i) => ({
+      type: 'live' as const,
+      id: `wide-${input.n}-${i}`,
+      text: `item ${input.n}-${i} `.padEnd(1_500, 'x'),
+    })),
+  }),
+});
+
+const TEST_TOOLS = [lookUp, broken, notAllowed, stuck, longRead, wideRead, ...TOOLS];
 
 const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequest => ({
   scope: scopeOf(people.sara),
@@ -248,6 +273,35 @@ describe('the agent loop', () => {
         { kind: 'model', tool: null, error_code: null },
       ],
     });
+  });
+
+  it('a quote from the shown part of a cut item still checks', async () => {
+    const h = await readHarness();
+    const quote = 'we agreed the launch moves to January 20.';
+    const { agent, inputs } = agentWith(h, [{ name: 'long_read', input: {} }], answering(quote));
+    const reply = await agent.run(ask('When do we launch?'));
+    // A live item's quote supports the answer, but isn't shown as a source.
+    expect(reply).toMatchObject({ answer: 'January 20.', abstained: false });
+    const [shown] = lastToolResults(inputs[1]);
+    expect(shown?.output.length).toBeLessThan(EXCERPT.length);
+    expect(shown?.output).toContain('…');
+  });
+
+  it('a long run shortens what it read earlier, not what it just read', async () => {
+    const h = await readHarness();
+    const reads = (from: number) =>
+      [0, 1, 2, 3].map((i) => ({ name: 'wide_read', input: { n: from + i } }));
+    const { agent, inputs } = agentWith(h, reads(0), reads(4), reads(8), [
+      { name: 'answer', input: { citations: [], answer: '', abstained: true } },
+    ]);
+    await agent.run(ask('Tell me everything'));
+    const tools = (inputs[3]?.messages ?? []).filter((m) => m.role === 'tool');
+    const first = tools[0]?.role === 'tool' ? tools[0].results[0]?.output : undefined;
+    const last = tools.at(-1);
+    expect(first).toContain('"shortened":true');
+    expect(last?.role === 'tool' ? last.results.map((r) => r.output) : []).not.toContainEqual(
+      expect.stringContaining('"shortened":true'),
+    );
   });
 
   it('tells the model who it is, as data', async () => {

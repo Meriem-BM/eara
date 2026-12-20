@@ -106,6 +106,38 @@ describe('the checkpoint', () => {
     expect(restored?.ledger.add([other])[0]?.ref).toBe('m3');
   });
 
+  it("a calendar result's brief is not kept, and a memory one's is", () => {
+    const state = stateWithCalendar();
+    state.messages = state.messages.map((message) =>
+      message.role === 'tool'
+        ? {
+            role: 'tool',
+            results: message.results.map((result) => ({
+              ...result,
+              brief: `{"items":[{"text":"${result.callId === 'c2' ? 'Board review' : 'launch'}"}]}`,
+            })),
+          }
+        : message,
+    );
+    const saved = JSON.parse(JSON.stringify(toCheckpoint(state, NOW).state));
+    expect(JSON.stringify(saved)).not.toContain('Board review');
+    const restored = fromCheckpoint(RUN_ID, saved);
+    const tool = restored?.messages[2];
+    expect(tool?.role === 'tool' ? tool.results[0]?.brief : null).toContain('launch');
+  });
+
+  it('a checkpoint without briefs restores', () => {
+    const saved = JSON.parse(JSON.stringify(toCheckpoint(stateWithCalendar(), NOW).state));
+    const restored = fromCheckpoint(RUN_ID, saved);
+    const tool = restored?.messages[2];
+    expect(tool?.role === 'tool' ? tool.results[0] : null).toEqual({
+      callId: 'c1',
+      name: 'search_memory',
+      output: '{"items":[{"ref":"m1"}]}',
+      isError: false,
+    });
+  });
+
   it('fromCheckpoint returns null for another version or a bad shape', () => {
     const { state } = toCheckpoint(stateWithCalendar(), NOW);
     const saved = JSON.parse(JSON.stringify(state));

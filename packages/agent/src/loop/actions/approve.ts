@@ -76,7 +76,12 @@ async function decided(
 /** With the run restored: the answer decides, and the run goes on from there. */
 export async function answerApproval(
   deps: ApprovalDeps,
-  run: { state: RunState; ctx: ToolContext; tools: ReadonlyMap<string, Tool> },
+  run: {
+    state: RunState;
+    ctx: ToolContext;
+    tools: ReadonlyMap<string, Tool>;
+    resultChars: number;
+  },
   message: string,
 ): Promise<void> {
   const { state, ctx } = run;
@@ -104,7 +109,7 @@ export async function answerApproval(
   };
   state.messages.push({
     role: 'tool',
-    results: [resultFor(state, call, outcome, 'action', timing)],
+    results: [resultFor(state, call, outcome, 'action', timing, run.resultChars)],
   });
   if (decision !== 'yes') {
     state.messages.push({

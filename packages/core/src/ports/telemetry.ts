@@ -13,6 +13,10 @@ export interface TracedModelStep {
   /** Null when the model's price is unknown. */
   costUsd: number | null;
   calls: readonly { name: string; input: unknown }[];
+  /** What the model read this step, estimated in tokens, after fitting. */
+  contextTokens: number;
+  /** Tool results shortened to fit. */
+  shortened: number;
 }
 
 /** One tool call, refused ones included. */
@@ -117,6 +121,10 @@ export interface RunMetrics {
   approvalAsked: boolean;
   /** Changes it made outside Eara (a meeting booked). */
   actionsApplied: number;
+  /** The most the model read at one step, estimated in tokens. */
+  peakContextTokens: number;
+  /** Tool results shortened to fit, over every step. */
+  shortenedResults: number;
 }
 
 /** A finished agent run, step by step. */

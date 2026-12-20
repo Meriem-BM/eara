@@ -27,7 +27,14 @@ const Message = z.discriminatedUnion('role', [
   z.object({
     role: z.literal('tool'),
     results: z.array(
-      z.object({ callId: z.string(), name: z.string(), output: z.string(), isError: z.boolean() }),
+      z.object({
+        callId: z.string(),
+        name: z.string(),
+        output: z.string(),
+        isError: z.boolean(),
+        // Saved before results had a shorter form: kept whole, then.
+        brief: z.string().optional(),
+      }),
     ),
   }),
 ]);
@@ -84,6 +91,9 @@ const Step = z.discriminatedUnion('kind', [
     outputTokens: z.number(),
     costUsd: z.number().nullable(),
     calls: z.array(z.object({ name: z.string(), input: Json })),
+    // Saved before the context was measured: nothing was shortened then.
+    contextTokens: z.number().default(0),
+    shortened: z.number().default(0),
   }),
   z.object({
     kind: z.literal('tool'),
@@ -151,7 +161,13 @@ export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
           role: 'tool',
           results: message.results.map((result) =>
             state.unkeptCalls.has(result.callId)
-              ? { ...result, output: CALENDAR_NOT_KEPT }
+              ? // Its brief has the calendar's words too: neither is kept.
+                {
+                  callId: result.callId,
+                  name: result.name,
+                  output: CALENDAR_NOT_KEPT,
+                  isError: result.isError,
+                }
               : result,
           ),
         }
@@ -186,7 +202,7 @@ export function fromCheckpoint(runId: string, state: unknown): RunState | null {
     runId,
     startedAt: saved.startedAt,
     machine: saved.machine,
-    messages: saved.messages,
+    messages: saved.messages.map(restoreMessage),
     ledger: restoreLedger(saved.ledger),
     trace: { ...saved.trace, steps: saved.trace.steps satisfies TracedStep[] },
     spent: saved.spent,
@@ -202,3 +218,14 @@ export function fromCheckpoint(runId: string, state: unknown): RunState | null {
 }
 
 const stepJson = (step: TracedStep) => ({ ...step, startedAt: step.startedAt.toISOString() });
+
+/** A saved message as the run holds it: a result saved without a brief has none. */
+function restoreMessage(message: z.infer<typeof Message>): ChatMessage {
+  if (message.role !== 'tool') return message;
+  return {
+    role: 'tool',
+    results: message.results.map(({ brief, ...result }) =>
+      brief === undefined ? result : { ...result, brief },
+    ),
+  };
+}
