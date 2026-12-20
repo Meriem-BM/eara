@@ -178,7 +178,7 @@ describe('the completion check', () => {
     });
     const h = await readHarness();
     // Something new at each of the first five steps; the sixth, the last, answers.
-    const chat = scriptedChat((input) => {
+    const chat = scriptedChat(() => {
       page += 1;
       if (page === 1)
         return [planned[0] ?? { name: 'plan', input: {} }, { name: 'fresh', input: { page } }];
