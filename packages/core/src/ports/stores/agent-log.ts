@@ -103,8 +103,8 @@ export interface AgentLog {
   dropCheckpoint(scope: Scope, runId: string): Promise<void>;
   /** The asker's newest run with this key, heard by exactly the same people; null when none. */
   /**
-   * The asker's newest run in this conversation that waits for their reply, started
-   * since `since`, heard by the same people.
+   * The asker's latest run in this conversation, when it waits for their reply: started
+   * since `since`, heard by the same people, and nothing asked here after it.
    */
   findPaused(
     scope: Scope,

@@ -222,11 +222,11 @@ describe('agent log', () => {
     };
     await log.startRun(scopes.sara, start(old, 'Older', 1));
     await log.finishRun(scopes.sara, old, wait);
+    await log.startRun(scopes.sara, start(done, 'Done', 45));
+    await log.finishRun(scopes.sara, done, end('answered', 'Yes.', 46));
     await log.startRun(scopes.sara, start(paused, 'When is the launch?', 50));
     await log.saveCheckpoint(scopes.sara, paused, checkpoint(50));
     await log.finishRun(scopes.sara, paused, wait);
-    await log.startRun(scopes.sara, start(done, 'Done', 52));
-    await log.finishRun(scopes.sara, done, end('answered', 'Yes.', 53));
     await log.startRun(scopes.lina, start(linas, 'Lina asks', 54));
     await log.finishRun(scopes.lina, linas, wait);
 

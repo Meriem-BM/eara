@@ -145,6 +145,21 @@ export function createAgentLog(db: Database): AgentLog {
           .where('channel_ref', '=', channelRef)
           .where('status', 'in', ['waiting_for_input', 'waiting_for_approval'])
           .where('created_at', '>=', since)
+          // Only while it is the asker's latest here: once they moved on, it is left to expire.
+          .where(({ not, exists, selectFrom }) =>
+            not(
+              exists(
+                selectFrom('agent_runs as later')
+                  .select('later.id')
+                  .whereRef('later.workspace_id', '=', 'agent_runs.workspace_id')
+                  .whereRef('later.person_id', '=', 'agent_runs.person_id')
+                  .whereRef('later.channel_ref', '=', 'agent_runs.channel_ref')
+                  // Another started at the same moment counts as after it.
+                  .whereRef('later.created_at', '>=', 'agent_runs.created_at')
+                  .whereRef('later.id', '<>', 'agent_runs.id'),
+              ),
+            ),
+          )
           .where(
             listenerIds === undefined
               ? sql<boolean>`listener_ids IS NULL`
