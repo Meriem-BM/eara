@@ -11,6 +11,7 @@ const STATUS_BY_CODE: Record<ErrorCode, ContentfulStatusCode> = {
   conflict: 409,
   model_output_invalid: 502,
   channel_unavailable: 502,
+  unavailable: 503,
 };
 
 /** The one place errors are logged. Responses never carry stack traces. */

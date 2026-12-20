@@ -76,6 +76,22 @@ describe('Google', () => {
     await expect(client.accessToken('r-1')).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('Google not answering, or answering with a server error, is unavailable', async () => {
+    const down = clientFor(() => new Response('', { status: 503 }));
+    await expect(down.client.accessToken('r-1')).rejects.toMatchObject({ code: 'unavailable' });
+    expect(down.calls).toHaveLength(3);
+    const offline = createGoogleClient({
+      clientId: 'client-1',
+      clientSecret: 'secret-1',
+      redirectUrl: 'https://app.test/calendar/google/callback',
+      fetch: async () => {
+        throw new Error('getaddrinfo ENOTFOUND');
+      },
+      sleep: async () => {},
+    });
+    await expect(offline.accessToken('r-1')).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
   it('events come back in order without cancelled ones', async () => {
     const { client, calls } = clientFor(
       () =>

@@ -7,6 +7,9 @@ import { isFinal, request } from '../common/utils/http.ts';
 export const unavailable = () =>
   new EaraError('channel_unavailable', 'Google did not accept the request');
 
+/** No answer, or only rate limits and server errors, however often it was asked. */
+const unreachable = () => new EaraError('unavailable', 'Google is unavailable');
+
 /** Google's response: a success, or a refusal the caller reads. */
 export async function askGoogle(
   http: HttpOptions,
@@ -14,6 +17,6 @@ export async function askGoogle(
   init: RequestInit,
 ): Promise<Response> {
   const response = await request(http, url, init);
-  if (!isFinal(response)) throw unavailable();
+  if (!isFinal(response)) throw unreachable();
   return response;
 }
