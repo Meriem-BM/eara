@@ -8,9 +8,29 @@ const CALLS = [{ id: 'c1', name: 'search_memory', input: { query: 'launch' } }];
 const ANSWER: Finish = {
   kind: 'answer',
   input: { answer: 'Feb 3.', abstained: false, citations: [] },
+  callId: 'c9',
 };
 
 const cases: [MachineState, MachineEvent, MachineState, string][] = [
+  [
+    { phase: 'evaluate' },
+    { type: 'evaluated', budget: OPEN, progress: 'stalled' },
+    { phase: 'step', finishOnly: false },
+    'stalled',
+  ],
+  [
+    { phase: 'evaluate' },
+    { type: 'evaluated', budget: OPEN, progress: 'stuck' },
+    { phase: 'step', finishOnly: true },
+    'finish only: stalled',
+  ],
+  [
+    { phase: 'evaluate' },
+    { type: 'evaluated', budget: SPENT, progress: 'stuck' },
+    { phase: 'finish', finish: { kind: 'out_of_budget' } },
+    'out of budget: time',
+  ],
+  [{ phase: 'finish', finish: ANSWER }, { type: 'needs_repair' }, { phase: 'evaluate' }, 'repair'],
   [
     { phase: 'intake' },
     { type: 'admitted', budget: OPEN },
@@ -62,19 +82,19 @@ const cases: [MachineState, MachineEvent, MachineState, string][] = [
   [{ phase: 'act', calls: CALLS }, { type: 'calls_ran' }, { phase: 'evaluate' }, 'calls ran'],
   [
     { phase: 'evaluate' },
-    { type: 'evaluated', budget: OPEN },
+    { type: 'evaluated', budget: OPEN, progress: 'moving' },
     { phase: 'step', finishOnly: false },
     'admitted',
   ],
   [
     { phase: 'evaluate' },
-    { type: 'evaluated', budget: LAST },
+    { type: 'evaluated', budget: LAST, progress: 'moving' },
     { phase: 'step', finishOnly: true },
     'finish only: steps',
   ],
   [
     { phase: 'evaluate' },
-    { type: 'evaluated', budget: SPENT },
+    { type: 'evaluated', budget: SPENT, progress: 'moving' },
     { phase: 'finish', finish: { kind: 'out_of_budget' } },
     'out of budget: time',
   ],

@@ -15,6 +15,7 @@ const tool = (name: string, input: unknown, errorCode: string | null = null): Tr
   found: 1,
   receiptIds: [],
   errorCode,
+  cached: false,
 });
 
 const fernway = loadCompany();

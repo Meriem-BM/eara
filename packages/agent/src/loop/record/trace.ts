@@ -47,6 +47,7 @@ export interface ToolStepResult {
   errorCode: string | null;
   startedAt: Date;
   latencyMs: number;
+  cached: boolean;
 }
 
 export function recordToolStep(trace: Trace, call: ToolCall, result: ToolStepResult): void {

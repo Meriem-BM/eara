@@ -71,7 +71,12 @@ describe('checkReply', () => {
       cite,
     );
 
-    expect(reply).toEqual({ answer: NOTHING_YET, abstained: true, citations: [], rejected: 1 });
+    expect(reply).toMatchObject({
+      answer: NOTHING_YET,
+      abstained: true,
+      citations: [],
+      rejected: 1,
+    });
   });
 
   it('says nobody has decided when an open question on it was found', async () => {
@@ -80,7 +85,12 @@ describe('checkReply', () => {
 
     const reply = await checkReply(ledger, { answer: '', abstained: true, citations: [] }, cite);
 
-    expect(reply).toEqual({ answer: NOT_DECIDED, abstained: true, citations: [], rejected: 0 });
+    expect(reply).toMatchObject({
+      answer: NOT_DECIDED,
+      abstained: true,
+      citations: [],
+      rejected: 0,
+    });
   });
 
   it('never says nobody has decided where others read along', async () => {
@@ -91,7 +101,12 @@ describe('checkReply', () => {
       shared: true,
     });
 
-    expect(reply).toEqual({ answer: NOTHING_YET, abstained: true, citations: [], rejected: 0 });
+    expect(reply).toMatchObject({
+      answer: NOTHING_YET,
+      abstained: true,
+      citations: [],
+      rejected: 0,
+    });
   });
 
   it('rests an answer on what an outside tool returned, quoted exactly', async () => {
@@ -113,7 +128,71 @@ describe('checkReply', () => {
     );
 
     // Not a source to show, but checked and kept: nothing was rejected.
-    expect(quoted).toEqual({ answer, abstained: false, citations: [], rejected: 0 });
+    expect(quoted).toMatchObject({ answer, abstained: false, citations: [], rejected: 0 });
     expect(invented).toMatchObject({ abstained: true, rejected: 1 });
+  });
+
+  describe('claims', () => {
+    const owner: Receipt = {
+      type: 'record',
+      id: testUuid(3),
+      text: 'Omar runs the launch.',
+      recordKind: 'decision',
+    };
+
+    it('groups citations by claim: one surviving citation supports its claim', async () => {
+      const ledger = createLedger();
+      const [first, second] = ledger.add([decision, owner]);
+      const reply = await checkReply(
+        ledger,
+        {
+          answer: 'February 3, and Omar owns it.',
+          abstained: false,
+          citations: [
+            { ref: 'm9', quote: 'we launch on February 3', claim: 'The launch is February 3.' },
+            {
+              ref: first?.ref ?? '',
+              quote: 'we launch on February 3',
+              claim: 'The launch is February 3.',
+            },
+            { ref: second?.ref ?? '', quote: 'Omar owns it', claim: 'Omar owns it.' },
+          ],
+        },
+        cite,
+      );
+      expect(reply.claims).toEqual([
+        { claim: 'The launch is February 3.', supported: true },
+        { claim: 'Omar owns it.', supported: false },
+      ]);
+    });
+
+    it('a citation without a claim is a claim of its own', async () => {
+      const ledger = createLedger();
+      const [first] = ledger.add([decision]);
+      const ref = first?.ref ?? '';
+      const reply = await checkReply(
+        ledger,
+        {
+          answer: 'February 3.',
+          abstained: false,
+          citations: [
+            { ref, quote: 'we launch on February 3' },
+            { ref, quote: 'March' },
+          ],
+        },
+        cite,
+      );
+      expect(reply.claims).toEqual([
+        { claim: `${ref}: we launch on February 3`, supported: true },
+        { claim: `${ref}: March`, supported: false },
+      ]);
+    });
+
+    it('an abstention has no claims', async () => {
+      const ledger = createLedger();
+      ledger.add([decision]);
+      const reply = await checkReply(ledger, { answer: '', abstained: true, citations: [] }, cite);
+      expect(reply.claims).toEqual([]);
+    });
   });
 });

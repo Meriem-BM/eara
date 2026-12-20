@@ -134,7 +134,11 @@ function recordToolStep(
     {
       input: words(step.input),
       output: words(step.output),
-      metadata: { receipts: step.receiptIds.length, errorCode: step.errorCode },
+      metadata: {
+        receipts: step.receiptIds.length,
+        errorCode: step.errorCode,
+        cached: step.cached,
+      },
       ...(step.errorCode === null
         ? {}
         : { level: 'WARNING' as const, statusMessage: step.errorCode }),

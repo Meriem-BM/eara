@@ -16,11 +16,31 @@ export const AnswerInput = z.object({
           .string()
           .min(1)
           .describe("A short excerpt copied character for character from that item's text."),
+        claim: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            'The fact in your answer this quote supports. Several citations may support one claim.',
+          ),
       }),
     )
     .describe('One per fact in the answer. Empty when abstaining.'),
   answer: z.string().describe('One to three plain sentences; the direct answer first.'),
   abstained: z.boolean().describe('True only when nothing found states what was asked.'),
+  parts: z
+    .array(
+      z.object({
+        id: z.string(),
+        status: z.enum(['done', 'blocked']),
+        note: z.string().max(200).optional(),
+      }),
+    )
+    .optional()
+    .describe(
+      'When you planned parts: each one, done, or blocked with why (not found, not allowed, out of reach).',
+    ),
 });
 export type AnswerInput = z.infer<typeof AnswerInput>;
 

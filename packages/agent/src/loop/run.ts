@@ -21,14 +21,18 @@ import type { CheckedReply } from './answer/citations.ts';
 import { createLedger } from './answer/ledger.ts';
 import { outcomeOf } from './answer/outcome.ts';
 import { replyFor } from './answer/reply.ts';
+import { assessCompletion, needsRepair, repairMessage } from './evaluate/completion.ts';
+import { goalFrom } from './evaluate/goal.ts';
+import { madeProgress, progressNote, progressOf } from './evaluate/progress.ts';
 import { type Finish, isTerminal, type MachineEvent, type MachineState, next } from './machine.ts';
-import { firstMessage, whereOf } from './messages.ts';
+import { errorText, firstMessage, whereOf } from './messages.ts';
 import { recordRun } from './record/save.ts';
 import { createTrace, recordTransition } from './record/trace.ts';
 import { checkBudget, NOTHING_SPENT } from './state/budget.ts';
 import { CHECKPOINT_VERSION, fromCheckpoint, toCheckpoint } from './state/checkpoint.ts';
 import { createDeadline, type Deadline } from './state/deadline.ts';
-import type { RunState } from './state/run-state.ts';
+import { NO_PROGRESS_YET, type RunState } from './state/run-state.ts';
+import { type CallCache, createCallCache } from './steps/cache.ts';
 import { executeCalls } from './steps/calls.ts';
 import { type Toolset, takeStep } from './steps/step.ts';
 
@@ -72,6 +76,8 @@ interface Run {
   ctx: ToolContext;
   toolset: Toolset;
   state: RunState;
+  /** This request's reads, served again without running; not saved. */
+  cache: CallCache;
   /**
    * Whether its state is saved: only a request that may be sent again can resume, and
    * never once it read a calendar, or once its run was ended elsewhere.
@@ -122,12 +128,24 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
   };
   const toolset = toolsetOf(deps, request);
   const saving = request.requestKey !== undefined;
-  const run: Run = { deps, request, assistant, limits, deadline, ctx, toolset, state, saving };
+  const cache = createCallCache();
+  const run: Run = {
+    deps,
+    request,
+    assistant,
+    limits,
+    deadline,
+    ctx,
+    toolset,
+    state,
+    cache,
+    saving,
+  };
   let reply: CheckedReply | null = null;
   let finish: Finish | null = null;
   try {
     while (!isTerminal(state.machine)) {
-      if (state.machine.phase === 'finish') finish = state.machine.finish;
+      if (state.machine.phase === 'finish') finish = finishing(state, state.machine.finish);
       const performed = await perform(run);
       if (performed.reply !== undefined) reply = performed.reply;
       await move(run, performed.event);
@@ -160,8 +178,18 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
   switch (machine.phase) {
     case 'intake':
       return { event: { type: 'admitted', budget: budget() } };
-    case 'evaluate':
-      return { event: { type: 'evaluated', budget: budget() } };
+    case 'evaluate': {
+      const checked = budget();
+      const measured = progressOf(state.progress.stepsWithoutProgress, limits.stallSteps);
+      // Told once already (an answer went back since): carry on, not told again.
+      const progress = measured === 'stalled' && state.progress.noted ? 'moving' : measured;
+      if (progress === 'stalled' && checked.verdict === 'open') {
+        state.progress.stalls += 1;
+        state.progress.noted = true;
+        state.messages.push({ role: 'user', content: progressNote(state.progress.tried) });
+      }
+      return { event: { type: 'evaluated', budget: checked, progress } };
+    }
     case 'step': {
       const signal = deadline.signalFor(machine.finishOnly);
       run.ctx.signal = signal;
@@ -180,30 +208,75 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
       }
     }
     case 'act': {
+      const refsBefore = state.ledger.entries().length;
       const results = await executeCalls(
         deps.clock,
-        { ...state, ctx: run.ctx },
+        { ...state, ctx: run.ctx, cache: run.cache },
         run.toolset.byName,
         machine.calls,
         limits.maxCallsPerStep,
       );
       state.messages.push({ role: 'tool', results });
+      state.goal = goalFrom(machine.calls, results, state.goal);
+      const refs = { refs: state.ledger.entries().length };
+      if (madeProgress({ refs: refsBefore }, refs, results, run.toolset.actions)) {
+        state.progress = { ...state.progress, stepsWithoutProgress: 0, tried: [], noted: false };
+      } else {
+        state.progress.stepsWithoutProgress += 1;
+        state.progress.tried.push(...machine.calls);
+      }
       return { event: { type: 'calls_ran' } };
     }
     case 'finish': {
       const { scope } = run.request;
-      const reply = await replyFor(machine.finish, {
+      const finish = finishing(state, machine.finish);
+      const reply = await replyFor(finish, {
         ledger: state.ledger,
         assistant: run.assistant,
         shared: scope.listenerIds !== undefined,
         cite: (cited) => deps.reader.cite(scope, cited),
       });
-      return { event: { type: 'replied', outcome: outcomeOf(machine.finish, reply) }, reply };
+      if (finish.kind !== 'answer' || reply === null) {
+        return { event: { type: 'replied', outcome: outcomeOf(finish, reply) }, reply };
+      }
+      const completion = assessCompletion(state.goal, finish.input, reply);
+      if (needsRepair(completion) && state.repairs === 0) {
+        state.repairs += 1;
+        state.fallback = finish;
+        sendBack(state, finish.callId, repairMessage(completion));
+        return { event: { type: 'needs_repair' } };
+      }
+      return { event: { type: 'replied', outcome: outcomeOf(finish, reply, completion) }, reply };
     }
     case 'completed':
     case 'failed':
       throw new Error(`Nothing to perform in ${machine.phase}`);
   }
+}
+
+/** Out of budget after an answer went back: that answer goes out, as it stood. */
+const finishing = (state: RunState, finish: Finish): Finish =>
+  finish.kind === 'out_of_budget' && state.fallback !== null ? state.fallback : finish;
+
+/**
+ * The answer goes back as its call's result. Every other call of that step gets one too
+ * (not run: the step finished), since a model call left without a result is refused.
+ */
+function sendBack(state: RunState, answerCallId: string, message: string): void {
+  const last = state.messages.at(-1);
+  const calls = last?.role === 'assistant' ? last.toolCalls : [];
+  state.messages.push({
+    role: 'tool',
+    results: calls.map((call) => ({
+      callId: call.id,
+      name: call.name,
+      isError: true,
+      output:
+        call.id === answerCallId
+          ? errorText({ code: 'incomplete', message })
+          : errorText({ code: 'not_run', message: 'The step finished; this call was not run.' }),
+    })),
+  });
 }
 
 /** Moves to the next state, traces the move, and saves where the run is unless it ended. */
@@ -304,6 +377,10 @@ async function startRun(
     trace: createTrace(),
     spent: { ...NOTHING_SPENT },
     unkeptCalls: new Set(),
+    goal: null,
+    progress: { ...NO_PROGRESS_YET, tried: [] },
+    repairs: 0,
+    fallback: null,
   };
 }
 
@@ -342,6 +419,7 @@ function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
     tools,
     byName: new Map(tools.map((tool) => [tool.name, tool])),
     finishing: tools.filter((tool) => tool.effect === 'terminal').map((tool) => tool.name),
+    actions: new Set(tools.filter((tool) => tool.effect === 'action').map((tool) => tool.name)),
   };
 }
 

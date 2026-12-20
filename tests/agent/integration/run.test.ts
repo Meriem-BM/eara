@@ -102,8 +102,9 @@ function refFor(input: StepInput, text: string): string {
   throw new Error(`no item says "${text}"`);
 }
 
+/** The results the model was last shown (a progress note may follow them). */
 const lastToolResults = (input: StepInput | undefined) => {
-  const last = input?.messages.at(-1);
+  const last = input?.messages.findLast((message) => message.role === 'tool');
   return last?.role === 'tool' ? last.results : [];
 };
 
@@ -367,8 +368,30 @@ describe('the agent loop', () => {
 
   it('at the step limit the last step may only answer, and the run still ends', async () => {
     const h = await readHarness();
-    await launchMovedWithoutLina(h);
-    const { agent, inputs } = agentWith(h, [{ name: 'look_up', input: { query: 'launch' } }]);
+    let found = 0;
+    // Something new at every step, so the run never stalls before its last step.
+    const news = defineReadTool({
+      name: 'news',
+      description: 'The latest.',
+      input: z.object({ page: z.number() }),
+      surfaces: ['chat'],
+      run: async () => {
+        found += 1;
+        return { receipts: [{ type: 'live', id: `news-${found}`, text: `Item ${found}.` }] };
+      },
+    });
+    const chat = scriptedChat((input) => [
+      { name: 'news', input: { page: input.messages.length } },
+    ]);
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: [news, ...TEST_TOOLS],
+    });
+    const { inputs } = chat;
 
     const reply = await agent.run(ask('When do we launch?'));
 
@@ -514,6 +537,97 @@ describe('the agent loop', () => {
       expect.objectContaining({ name: 'answer', isError: true }),
     ]);
     expect(lastToolResults(inputs[2])[0]?.output).toContain('Look it up first');
+  });
+
+  it("the same lookup twice is served from the run's cache", async () => {
+    const h = await readHarness();
+    let reads = 0;
+    const news = defineReadTool({
+      name: 'news',
+      description: 'The latest.',
+      input: z.object({ about: z.string() }),
+      surfaces: ['chat'],
+      run: async () => {
+        reads += 1;
+        return { receipts: [{ type: 'live', id: 'news-1', text: 'Launch is January 20.' }] };
+      },
+    });
+    const lookup = [{ name: 'news', input: { about: 'launch' } }];
+    const chat = scriptedChat(lookup, lookup, [
+      {
+        name: 'answer',
+        input: {
+          citations: [{ ref: 'm1', quote: 'January 20' }],
+          answer: 'Jan 20.',
+          abstained: false,
+        },
+      },
+    ]);
+    const { telemetry, runs } = watched();
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: [news, ...TOOLS],
+      telemetry,
+    });
+
+    await agent.run(ask('When do we launch?'));
+
+    expect(reads).toBe(1);
+    const toolSteps = runs[0]?.steps.filter((step) => step.kind === 'tool') ?? [];
+    expect(toolSteps.map((step) => step.kind === 'tool' && step.cached)).toEqual([false, true]);
+    expect(lastToolResults(chat.inputs[2])[0]?.output).toContain('m1');
+  });
+
+  it('an action in between makes the same read run again', async () => {
+    const h = await readHarness();
+    let reads = 0;
+    const issues = defineReadTool({
+      name: 'issues',
+      description: 'Open issues.',
+      input: z.object({}),
+      surfaces: ['chat'],
+      run: async () => {
+        reads += 1;
+        return { receipts: [{ type: 'live', id: `issue-${reads}`, text: `Issue ${reads}.` }] };
+      },
+    });
+    const close = defineActionTool({
+      name: 'close_issue',
+      description: 'Closes one.',
+      input: z.object({}),
+      surfaces: ['chat'],
+      run: async () => ({ receipts: [], data: { closed: true } }),
+    });
+    const plan = {
+      goal: 'Close the issue',
+      finish: 'reply',
+      steps: [{ tool: 'close_issue', why: 'asked' }],
+    };
+    const chat = scriptedChat(
+      [
+        { name: 'plan', input: plan },
+        { name: 'issues', input: {} },
+      ],
+      [{ name: 'close_issue', input: {} }],
+      [{ name: 'issues', input: {} }],
+      [{ name: 'reply', input: { text: 'Closed.' } }],
+    );
+    const agent = createAgent({
+      model: chat.model,
+      reader: createMemoryReader(h.readDeps),
+      log: agentLog,
+      clock: h.deps.clock,
+      ids: h.deps.ids,
+      tools: [issues, close, ...TOOLS],
+    });
+
+    await agent.run(ask('Close the issue'));
+
+    expect(reads).toBe(2);
   });
 
   it('plans before it changes anything: an action before a plan is refused, then runs', async () => {

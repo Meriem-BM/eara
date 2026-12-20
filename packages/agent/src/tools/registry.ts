@@ -26,21 +26,16 @@ export const TOOLS: readonly Tool[] = [
   noReplyTool,
 ];
 
-/**
- * The tools a run on this surface may use. `plan` comes only with a tool that changes
- * something: a question answered from memory gains nothing from planning first.
- */
+/** The tools a run on this surface may use. */
 export function toolsetFor(
   surface: AgentSurface,
   options: { allowNoReply: boolean; private: boolean },
   tools: readonly Tool[] = TOOLS,
 ): Tool[] {
-  const usable = tools.filter(
+  return tools.filter(
     (tool) =>
       tool.surfaces.includes(surface) &&
       (tool.name !== noReplyTool.name || options.allowNoReply) &&
       (tool.privateOnly !== true || options.private),
   );
-  const acts = usable.some((tool) => tool.effect === 'action');
-  return acts ? usable : usable.filter((tool) => tool.name !== planTool.name);
 }

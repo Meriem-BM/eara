@@ -1,4 +1,5 @@
 import type { AgentPlan, RunFinish, RunMetrics, TracedStep, TracedToolStep } from '@eara/core';
+import { AnswerInput, answerTool } from '../../tools/run/finish.ts';
 import { PlanInput, planTool } from '../../tools/run/plan.ts';
 import { isLookup, refused } from '../steps/rules.ts';
 
@@ -20,6 +21,18 @@ export function assessRun(
       : [],
   );
   const plan = plans[0] ?? null;
+  const answers = steps.flatMap((step) =>
+    step.kind === 'model'
+      ? step.calls.flatMap((call) => {
+          if (call.name !== answerTool.name) return [];
+          const parsed = AnswerInput.safeParse(call.input);
+          return parsed.success ? [parsed.data] : [];
+        })
+      : [],
+  );
+  const finalParts = answers.at(-1)?.parts ?? [];
+  const moves = (reason: string) =>
+    steps.filter((step) => step.kind === 'state' && step.reason === reason).length;
   const tools = steps.filter((step): step is TracedToolStep => step.kind === 'tool');
   const lookups = steps.filter(isLookup);
   const planned = new Set(plan?.steps.map((step) => step.tool) ?? []);
@@ -53,6 +66,11 @@ export function assessRun(
       toolErrors: lookups.filter((step) => step.errorCode !== null).length,
       lookupMs: lookups.reduce((sum, step) => sum + step.latencyMs, 0),
       citationsDropped,
+      parts: plan?.parts?.length ?? 0,
+      partsBlocked: finalParts.filter((part) => part.status === 'blocked').length,
+      repairs: moves('repair'),
+      stalls: moves('stalled'),
+      cachedLookups: lookups.filter((step) => step.cached).length,
     },
   };
 }

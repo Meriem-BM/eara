@@ -5,6 +5,7 @@ import type { Ledger } from '../answer/ledger.ts';
 import { errorText, toolOutputText } from '../messages.ts';
 import { recordToolStep, type Trace } from '../record/trace.ts';
 import type { Spent } from '../state/budget.ts';
+import type { CallCache } from './cache.ts';
 import { type CallVerdict, verdictOn } from './rules.ts';
 
 interface ToolRun {
@@ -14,6 +15,7 @@ interface ToolRun {
   spent: Spent;
   /** Calls whose results came from a calendar: never saved in a checkpoint. */
   unkeptCalls: Set<string>;
+  cache: CallCache;
 }
 
 type Result = { outcome: ToolOutcome } | { failure: unknown };
@@ -54,17 +56,28 @@ export async function executeCalls(
   const completed = await Promise.all(
     calls.map(async (call, position) => {
       const verdict = verdictOn(tools.get(call.name), call, { position, maxCallsPerStep, planned });
-      if (!('refuse' in verdict)) run.spent.toolCalls += 1;
       const startedAt = clock.now();
+      const cacheable =
+        'run' in verdict && verdict.run.effect === 'read' && call.name !== planTool.name;
+      const hit = cacheable ? run.cache.get(call) : undefined;
+      if (hit !== undefined) {
+        return { call, result: { outcome: hit }, startedAt, latencyMs: 0, cached: true };
+      }
+      if (!('refuse' in verdict)) run.spent.toolCalls += 1;
       const result = await invoke(run.ctx, verdict, call.input);
+      if (cacheable && 'outcome' in result && result.outcome.ok)
+        run.cache.set(call, result.outcome);
       const latencyMs = 'refuse' in verdict ? 0 : clock.now().getTime() - startedAt.getTime();
-      return { call, result, startedAt, latencyMs };
+      return { call, result, startedAt, latencyMs, cached: false };
     }),
   );
+  // What a change touched may read differently now.
+  const changed = calls.some((call) => tools.get(call.name)?.effect === 'action');
+  if (changed) run.cache.clear();
 
   // Siblings see the same ledger. Publish refs and trace entries in request order.
   const results: ToolResult[] = [];
-  for (const { call, result, startedAt, latencyMs } of completed) {
+  for (const { call, result, startedAt, latencyMs, cached } of completed) {
     if ('failure' in result) {
       recordToolStep(run.trace, call, {
         output: null,
@@ -73,6 +86,7 @@ export async function executeCalls(
         errorCode: 'unexpected_error',
         startedAt,
         latencyMs,
+        cached,
       });
       continue;
     }
@@ -92,6 +106,7 @@ export async function executeCalls(
       errorCode: outcome.ok ? null : outcome.error.code,
       startedAt,
       latencyMs,
+      cached,
     });
     results.push({ callId: call.id, name: call.name, output, isError: !outcome.ok });
   }

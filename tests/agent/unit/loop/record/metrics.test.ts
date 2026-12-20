@@ -17,7 +17,7 @@ const model = (...calls: { name: string; input: unknown }[]): TracedModelStep =>
 const tool = (
   name: string,
   input: unknown,
-  result: { found?: number; errorCode?: string; latencyMs?: number } = {},
+  result: { found?: number; errorCode?: string; latencyMs?: number; cached?: boolean } = {},
 ): TracedToolStep => ({
   kind: 'tool',
   startedAt: at,
@@ -28,6 +28,7 @@ const tool = (
   found: result.found ?? 0,
   receiptIds: [],
   errorCode: result.errorCode ?? null,
+  cached: result.cached ?? false,
 });
 
 const PLAN = {
@@ -69,6 +70,57 @@ describe('assessing a run from its steps', () => {
       toolErrors: 1,
       lookupMs: 550,
       citationsDropped: 1,
+      parts: 0,
+      partsBlocked: 0,
+      repairs: 0,
+      stalls: 0,
+      cachedLookups: 0,
+    });
+  });
+
+  it('counts the parts asked for and blocked, repairs, stalls and lookups served from the cache', () => {
+    const state = (reason: string): TracedStep => ({
+      kind: 'state',
+      startedAt: at,
+      latencyMs: 0,
+      from: 'evaluate',
+      to: 'step',
+      reason,
+    });
+    const parts = [
+      { id: 'date', text: 'the launch date' },
+      { id: 'owner', text: 'who owns it' },
+    ];
+    const answer = (status: 'done' | 'blocked') => ({
+      name: 'answer',
+      input: {
+        citations: [],
+        answer: 'x',
+        abstained: false,
+        parts: [
+          { id: 'date', status: 'done' },
+          { id: 'owner', status },
+        ],
+      },
+    });
+    const search = { query: 'launch' };
+    const steps: TracedStep[] = [
+      model({ name: 'plan', input: { ...PLAN, parts } }, { name: 'search_memory', input: search }),
+      tool('search_memory', search, { found: 0 }),
+      model({ name: 'search_memory', input: search }),
+      tool('search_memory', search, { found: 0, cached: true }),
+      state('stalled'),
+      model(answer('done')),
+      state('repair'),
+      model(answer('blocked')),
+    ];
+
+    expect(assessRun(steps, 'answer', 0).metrics).toMatchObject({
+      parts: 2,
+      partsBlocked: 1,
+      repairs: 1,
+      stalls: 1,
+      cachedLookups: 1,
     });
   });
 

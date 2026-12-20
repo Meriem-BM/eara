@@ -28,6 +28,8 @@ export interface TracedToolStep {
   found: number;
   receiptIds: readonly string[];
   errorCode: string | null;
+  /** Served from the run's own cache: the same read was made earlier in the run. */
+  cached: boolean;
 }
 
 /** A move from one state of the run to the next, and why: no words, so kept everywhere. */
@@ -85,6 +87,16 @@ export interface RunMetrics {
   lookupMs: number;
   /** Citations the model gave that didn't check out against what this run read. */
   citationsDropped: number;
+  /** Parts of the request the first plan named. */
+  parts: number;
+  /** Parts the final answer said it couldn't do. */
+  partsBlocked: number;
+  /** Answers sent back to be fixed. */
+  repairs: number;
+  /** Times it was told it had stopped finding anything new. */
+  stalls: number;
+  /** Lookups served from the run's cache, not run again. */
+  cachedLookups: number;
 }
 
 /** A finished agent run, step by step. */

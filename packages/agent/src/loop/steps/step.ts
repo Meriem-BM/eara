@@ -19,6 +19,8 @@ export interface Toolset {
   tools: readonly Tool[];
   byName: ReadonlyMap<string, Tool>;
   finishing: readonly string[];
+  /** The tools that change something. */
+  actions: ReadonlySet<string>;
 }
 
 /**
@@ -77,7 +79,7 @@ function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): 
     }
     if (call.name === answerTool.name) {
       const parsed = AnswerInput.safeParse(call.input);
-      if (parsed.success) return { kind: 'answer', input: parsed.data };
+      if (parsed.success) return { kind: 'answer', input: parsed.data, callId: call.id };
     }
   }
   return null;

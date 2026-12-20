@@ -89,9 +89,20 @@ describe('agent log', () => {
     const abstained = testUuid(7004);
     await log.startRun(scopes.sara, start(abstained, 'And the venue?', 5));
     await log.finishRun(scopes.sara, abstained, end('insufficient_evidence', "I don't know.", 6));
+    // Part of what was asked is a turn too: the follow-up builds on it.
+    const partial = testUuid(7005);
+    await log.startRun(scopes.sara, start(partial, 'And who owns it?', 7));
+    await log.finishRun(scopes.sara, partial, end('partial', 'Lina, for the date.', 8));
 
     const turns = await log.recentTurns(scopes.sara, { since: at(0), limit: 3 });
     expect(turns).toEqual([
+      {
+        question: 'And who owns it?',
+        answer: 'Lina, for the date.',
+        origin: 'telegram',
+        channelRef: 'chat-1',
+        at: at(7),
+      },
       {
         question: 'When is the launch?',
         answer: 'February 3.',
