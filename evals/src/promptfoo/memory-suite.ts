@@ -61,7 +61,7 @@ export function memorySuite(
 }
 
 /** A question passes when nothing leaked and the answer (or abstaining) was right. */
-export function gradeQuestion(run: QuestionRun): Graded {
+function gradeQuestion(run: QuestionRun): Graded {
   const leaks = leaksIn(run);
   const precision = citationPrecision(run);
   const checks: Check[] = [

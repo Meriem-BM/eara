@@ -17,7 +17,7 @@ export function problemWith(question: Question): string {
 }
 
 /** Without the full stop that dictation adds. */
-export function readText(text: string, limit: number): string | null {
+function readText(text: string, limit: number): string | null {
   const value = text
     .trim()
     .replace(/[.,!?。]+$/u, '')

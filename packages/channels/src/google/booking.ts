@@ -12,7 +12,7 @@ import type { CalendarBookingDeps, GoogleEvent } from '../common/types/google.ts
 // sign-in addresses; the operation's key becomes the event id, so it is made once.
 
 /** Google event ids are base32hex: a UUID's hex digits, without its dashes, are one. */
-export const eventIdOf = (key: string): string => key.replaceAll('-', '');
+const eventIdOf = (key: string): string => key.replaceAll('-', '');
 
 type Access =
   | { status: 'not_connected' | 'revoked' }

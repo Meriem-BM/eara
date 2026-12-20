@@ -80,7 +80,7 @@ export function compareWithBaseline(
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
 /** A Markdown table for the GitHub run summary. */
-export function comparisonMarkdown(comparison: Comparison, baselineFile: string | null): string {
+function comparisonMarkdown(comparison: Comparison, baselineFile: string | null): string {
   const show = (name: string, value: number | null) =>
     value === null
       ? 'n/a'

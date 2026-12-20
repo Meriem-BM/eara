@@ -1,7 +1,7 @@
 import type { Answer, Citation } from '@eara/core';
 
 /** What Eara says when nothing it can see answers the question. */
-export const DONT_KNOW = "I don't know: nothing I can see answers that.";
+const DONT_KNOW = "I don't know: nothing I can see answers that.";
 
 /** How a channel shows text: its own markup, and how much room sources get. */
 export type AnswerStyle = 'slack' | 'discord' | 'telegram' | 'email';

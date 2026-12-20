@@ -8,7 +8,7 @@ import type { ChatMessage, ToolResult } from '@eara/core';
 /** About four characters a token: an estimate, with no tokenizer to depend on. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
 
-export function messageTokens(message: ChatMessage): number {
+function messageTokens(message: ChatMessage): number {
   switch (message.role) {
     case 'user':
       return estimateTokens(message.content);
@@ -40,7 +40,9 @@ export function fitContext(
     if (message?.role !== 'tool') continue;
     const results: ToolResult[] = [];
     for (const result of message.results) {
-      if (tokens <= budget || result.brief === undefined || result.output === result.brief) {
+      // A result no longer than its brief is already as short as it gets.
+      const shorter = result.brief !== undefined && result.brief.length < result.output.length;
+      if (tokens <= budget || result.brief === undefined || !shorter) {
         results.push(result);
         continue;
       }

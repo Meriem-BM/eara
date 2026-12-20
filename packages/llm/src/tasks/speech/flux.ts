@@ -19,7 +19,7 @@ const TurnInfo = z.object({
  * Deepgram Flux: transcript and end of turn. Connects on the first audio (Flux closes a
  * socket that gets none) and reconnects whenever it drops.
  */
-export function openFlux(
+function openFlux(
   options: FluxOptions,
   initialKeyterms: readonly string[],
   onTurn: (turn: Turn) => void,

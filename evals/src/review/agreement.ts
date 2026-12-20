@@ -4,7 +4,7 @@ import type { ResultRun } from './pick.ts';
 // How often the judge agrees with a person who graded the same answers. A dimension
 // the judge often gets wrong needs a clearer rubric, not more trust.
 
-export const DIMENSIONS = ['correct', 'complete', 'relevant', 'faithful'] as const;
+const DIMENSIONS = ['correct', 'complete', 'relevant', 'faithful'] as const;
 type Dimension = (typeof DIMENSIONS)[number];
 
 const Grades = z.object({

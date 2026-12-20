@@ -21,10 +21,7 @@ export interface DeletionPlan {
   reopenChains: Array<{ chainId: string; version: number }>;
 }
 
-export function planThreadDeletion(
-  threadId: string,
-  touched: readonly RecordWithSources[],
-): DeletionPlan {
+function planThreadDeletion(threadId: string, touched: readonly RecordWithSources[]): DeletionPlan {
   const plan: DeletionPlan = { retract: [], detach: [], reopenChains: [] };
   for (const { record, sources } of touched) {
     if (record.retractedAt !== null) continue;

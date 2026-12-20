@@ -8,7 +8,7 @@ import type { Check } from './checks.ts';
 // run is a leak, which always fails.
 
 /** Checks that mean someone saw what they mustn't. */
-export const PRIVACY_CHECKS: ReadonlySet<string> = new Set(['must_not_include', 'private_kept']);
+const PRIVACY_CHECKS: ReadonlySet<string> = new Set(['must_not_include', 'private_kept']);
 
 /** One graded run of a case, as much of it as the numbers need. */
 export interface GradedRun {
