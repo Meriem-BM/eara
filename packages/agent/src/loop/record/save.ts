@@ -22,7 +22,8 @@ interface RunRecord {
 
 const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outcome'> => {
   if (outcome === null) return { status: 'failed', outcome: null };
-  return { status: outcome === 'escalated' ? 'waiting_for_input' : 'completed', outcome };
+  const waits = outcome === 'escalated' || outcome === 'needs_clarification';
+  return { status: waits ? 'waiting_for_input' : 'completed', outcome };
 };
 
 /**

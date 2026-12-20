@@ -60,6 +60,7 @@ function stateWithCalendar(): RunState {
     goal: { text: 'Launch and my day', parts: [{ id: 'launch', text: 'the launch date' }] },
     progress: { stepsWithoutProgress: 1, stalls: 0, tried: [], noted: false },
     repairs: 1,
+    clarifications: 0,
     fallback: {
       kind: 'answer',
       input: { answer: 'Feb 3.', abstained: false, citations: [] },
@@ -86,6 +87,7 @@ describe('the checkpoint', () => {
       goal: state.goal,
       progress: state.progress,
       repairs: 1,
+      clarifications: 0,
       fallback: state.fallback,
     });
     expect(restored?.messages.slice(0, 2)).toEqual(state.messages.slice(0, 2));

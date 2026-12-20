@@ -73,7 +73,9 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
       return 'remembered';
     }
     const scope = { workspaceId: connection.workspaceId, personId: askerId };
-    const answer = await deps.answer(scope, message.text, await contextOf(deps, message, ref));
+    const context = await contextOf(deps, message, ref);
+    // Answered by direct message: no question back, since the answer would come there.
+    const answer = await deps.answer(scope, message.text, { ...context, repliesElsewhere: true });
     await deps.discord.send(message.channelId, REPLIES.sentPrivately);
     await sendAnswer(deps, scope, await deps.discord.openDm(message.author.id), answer);
     return 'answered';

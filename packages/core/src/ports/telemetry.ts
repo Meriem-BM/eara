@@ -54,6 +54,8 @@ export type RunFinish =
   | 'introduce'
   | 'no_reply'
   | 'out_of_budget'
+  /** It asked what they meant, and waits for the answer. */
+  | 'clarify'
   /** It couldn't go on, and told the asker to try again. */
   | 'escalate'
   | 'failed';
@@ -105,6 +107,8 @@ export interface RunMetrics {
   retries: number;
   /** It stopped and told the asker to try again. */
   escalated: boolean;
+  /** It asked the asker what they meant. */
+  clarified: boolean;
 }
 
 /** A finished agent run, step by step. */

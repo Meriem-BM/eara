@@ -48,6 +48,7 @@ const run: AgentRunTrace = {
     cachedLookups: 0,
     retries: 1,
     escalated: false,
+    clarified: true,
   },
   startedAt: at(0),
   finishedAt: at(4),
@@ -205,6 +206,7 @@ describe('the Langfuse adapter', () => {
         { traceId, name: 'cached_lookups', value: 0, dataType: 'NUMERIC' },
         { traceId, name: 'retries', value: 1, dataType: 'NUMERIC' },
         { traceId, name: 'escalated', value: 0, dataType: 'BOOLEAN' },
+        { traceId, name: 'clarified', value: 1, dataType: 'BOOLEAN' },
       ]),
     );
   });

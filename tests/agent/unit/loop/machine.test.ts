@@ -17,7 +17,21 @@ const ESCALATE: Finish = {
   resumeAt: { phase: 'step', finishOnly: false },
 };
 
+const CLARIFY: Finish = { kind: 'clarify', question: 'Which launch?', callId: 'c2' };
+
 const cases: [MachineState, MachineEvent, MachineState, string][] = [
+  [
+    { phase: 'finish', finish: CLARIFY },
+    { type: 'paused', outcome: 'needs_clarification' },
+    {
+      phase: 'waiting',
+      for: 'input',
+      reason: 'clarify',
+      resumeAt: { phase: 'step', finishOnly: false },
+      outcome: 'needs_clarification',
+    },
+    'paused',
+  ],
   [
     { phase: 'step', finishOnly: false },
     { type: 'model_unavailable' },
@@ -30,6 +44,7 @@ const cases: [MachineState, MachineEvent, MachineState, string][] = [
     {
       phase: 'waiting',
       for: 'input',
+      reason: 'escalate',
       resumeAt: { phase: 'step', finishOnly: false },
       outcome: 'escalated',
     },

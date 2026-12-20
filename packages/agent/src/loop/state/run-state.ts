@@ -21,6 +21,8 @@ export interface RunState {
   progress: Progress;
   /** Answers sent back to be fixed: at most one. */
   repairs: number;
+  /** Questions asked of the asker: at most one. */
+  clarifications: number;
   /**
    * The answer sent back, kept: when the run can't take the step to fix it (out of
    * budget, out of time, stuck), it goes out as it stood, partial.

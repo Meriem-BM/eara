@@ -4,6 +4,8 @@ import type { Tool } from '../../tools/definition.ts';
 import {
   AnswerInput,
   answerTool,
+  ClarifyInput,
+  clarifyTool,
   introduceTool,
   noReplyTool,
   ReplyInput,
@@ -46,6 +48,7 @@ export async function takeStep(
     last: finishOnly,
     readMemory: run.ledger.all().length > 0,
     looked: run.trace.steps.some(isLookup),
+    clarified: run.clarifications > 0,
   });
   const calledAt = deps.clock.now();
   const output = await deps.model.step({
@@ -76,6 +79,11 @@ function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): 
     if (call.name === replyTool.name) {
       const parsed = ReplyInput.safeParse(call.input);
       if (parsed.success) return { kind: 'reply', text: parsed.data.text };
+    }
+    if (call.name === clarifyTool.name) {
+      const parsed = ClarifyInput.safeParse(call.input);
+      if (parsed.success)
+        return { kind: 'clarify', question: parsed.data.question, callId: call.id };
     }
     if (call.name === answerTool.name) {
       const parsed = AnswerInput.safeParse(call.input);

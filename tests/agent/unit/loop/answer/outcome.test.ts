@@ -21,6 +21,8 @@ describe('how a run ended', () => {
     };
     expect(outcomeOf(answer, reply(true))).toBe('insufficient_evidence');
     expect(outcomeOf({ kind: 'reply', text: 'Hi' }, reply(false))).toBe('answered');
+    const clarify: Finish = { kind: 'clarify', question: 'Which launch?', callId: 'c2' };
+    expect(outcomeOf(clarify, reply(false))).toBe('needs_clarification');
   });
 
   it('an answer with a part blocked or a claim unsupported is partial', () => {

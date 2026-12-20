@@ -17,6 +17,15 @@ describe('the tool registry', () => {
     expect(names(false)).toContain('answer');
   });
 
+  it('offers clarify in a chat, not in an email', () => {
+    const names = (surface: 'chat' | 'email') =>
+      toolsetFor(surface, { allowNoReply: false, private: true }).map((tool) => tool.name);
+    expect(names('chat')).toContain('clarify');
+    expect(names('email')).not.toContain('clarify');
+    const elsewhere = toolsetFor('chat', { allowNoReply: false, private: true, askBack: false });
+    expect(elsewhere.map((tool) => tool.name)).not.toContain('clarify');
+  });
+
   it('offers plan on every surface, with or without tools that change something', () => {
     const book = defineActionTool({
       name: 'book_meeting',

@@ -39,6 +39,7 @@ export function scoresOf(run: AgentRunTrace): Score[] {
     planned: metrics.planned,
     finished_as_planned: metrics.finishedAsPlanned,
     escalated: metrics.escalated,
+    clarified: metrics.clarified,
   };
   return [
     { traceId, name: 'finish', value: run.finish, dataType: 'CATEGORICAL' },

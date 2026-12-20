@@ -39,9 +39,12 @@ export async function answerInChannel(
   };
 
   const listenerIds = await listenersOf(deps, scope, token, message.channel, botUserId);
+  // What goes to the asker by direct message can't ask them back: their answer would
+  // come there, not in this thread.
+  const privately = { ...context, repliesElsewhere: true };
   if (listenerIds === null) {
     await toThread(SENT_PRIVATELY);
-    await answerAsker(await deps.answer(scope, question, context));
+    await answerAsker(await deps.answer(scope, question, privately));
     return;
   }
   if (listenerIds.length === 1) {
@@ -50,7 +53,7 @@ export async function answerInChannel(
   }
   const sharedScope = { ...scope, listenerIds };
   const shared = await deps.answer(sharedScope, question, context);
-  const own = shared.abstained ? await deps.answer(scope, question, context) : null;
+  const own = shared.abstained ? await deps.answer(scope, question, privately) : null;
   if (own === null || own.abstained) {
     await answerInThread(shared, sharedScope);
     return;

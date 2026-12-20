@@ -73,6 +73,9 @@ export function assessRun(
       cachedLookups: lookups.filter((step) => step.cached).length,
       retries: tools.reduce((sum, step) => sum + step.retries, 0),
       escalated: steps.some((step) => step.kind === 'state' && step.reason.startsWith('escalate')),
+      clarified: steps.some(
+        (step) => step.kind === 'model' && step.calls.some((call) => call.name === 'clarify'),
+      ),
     },
   };
 }

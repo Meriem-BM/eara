@@ -15,8 +15,13 @@ export type Finish =
   | { kind: 'no_reply' }
   | { kind: 'introduce' }
   | { kind: 'out_of_budget' }
+  /** One question back; the call's id, so the asker's answer can be its result. */
+  | { kind: 'clarify'; question: string; callId: string }
   /** It can't go on (the model isn't answering): it stops, to resume at `resumeAt`. */
   | { kind: 'escalate'; failed: 'model'; resumeAt: StepState };
+
+/** Why a run waits for the person. */
+export type WaitReason = 'clarify' | 'escalate';
 
 /** A model step, where a paused run picks up again. */
 export type StepState = { phase: 'step'; finishOnly: boolean };
@@ -31,8 +36,17 @@ export type MachineState =
   | { phase: 'evaluate' }
   | { phase: 'finish'; finish: Finish }
   | { phase: 'completed'; outcome: AgentOutcome }
-  /** Ended this request, saved to go on from `resumeAt` when the person replies. */
-  | { phase: 'waiting'; for: 'input'; resumeAt: StepState; outcome: AgentOutcome }
+  /**
+   * Ended this request, saved to go on from `resumeAt` when the person replies: to the
+   * question it asked (any message), or after it stopped (only "try again").
+   */
+  | {
+      phase: 'waiting';
+      for: 'input';
+      reason: WaitReason;
+      resumeAt: StepState;
+      outcome: AgentOutcome;
+    }
   | { phase: 'failed' };
 
 export type Phase = MachineState['phase'];
@@ -106,10 +120,12 @@ export function next(state: MachineState, event: MachineEvent): Transition {
       if (event.type === 'needs_repair') return { state: { phase: 'evaluate' }, reason: 'repair' };
       if (event.type === 'paused' && state.finish.kind === 'escalate') {
         const { resumeAt } = state.finish;
-        return {
-          state: { phase: 'waiting', for: 'input', resumeAt, outcome: event.outcome },
-          reason: 'paused',
-        };
+        return { state: waiting('escalate', resumeAt, event.outcome), reason: 'paused' };
+      }
+      if (event.type === 'paused' && state.finish.kind === 'clarify') {
+        // The answer comes back as the next message, for a step that may do anything.
+        const resumeAt: StepState = { phase: 'step', finishOnly: false };
+        return { state: waiting('clarify', resumeAt, event.outcome), reason: 'paused' };
       }
       break;
     case 'completed':
@@ -119,6 +135,14 @@ export function next(state: MachineState, event: MachineEvent): Transition {
   }
   throw new Error(`No transition from ${state.phase} on ${event.type}`);
 }
+
+const waiting = (reason: WaitReason, resumeAt: StepState, outcome: AgentOutcome): MachineState => ({
+  phase: 'waiting',
+  for: 'input',
+  reason,
+  resumeAt,
+  outcome,
+});
 
 /** The budget decides first; with room left, a run that stopped getting anywhere is told, then may only finish. */
 function byProgress(budget: BudgetCheck, progress: Progress): Transition {

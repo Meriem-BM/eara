@@ -11,7 +11,7 @@ import type { RunState } from './run-state.ts';
 // empty. Read back with Zod, as anything from the database; a checkpoint of another
 // version, or one that doesn't parse, is no checkpoint, and the run starts over.
 
-export const CHECKPOINT_VERSION = 3;
+export const CHECKPOINT_VERSION = 4;
 export const CHECKPOINT_TTL_MS = 24 * 60 * 60_000;
 
 export const CALENDAR_NOT_KEPT =
@@ -38,6 +38,7 @@ const Finish = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('no_reply') }),
   z.object({ kind: z.literal('introduce') }),
   z.object({ kind: z.literal('out_of_budget') }),
+  z.object({ kind: z.literal('clarify'), question: z.string(), callId: z.string() }),
   z.object({
     kind: z.literal('escalate'),
     failed: z.literal('model'),
@@ -56,6 +57,7 @@ const Machine = z.discriminatedUnion('phase', [
   z.object({
     phase: z.literal('waiting'),
     for: z.literal('input'),
+    reason: z.enum(['clarify', 'escalate']),
     resumeAt: z.object({ phase: z.literal('step'), finishOnly: z.boolean() }),
     outcome: AgentOutcome,
   }),
@@ -130,6 +132,7 @@ const Saved = z.object({
     noted: z.boolean(),
   }),
   repairs: z.number(),
+  clarifications: z.number(),
   fallback: Finish.nullable(),
 });
 
@@ -158,6 +161,7 @@ export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
       goal: state.goal,
       progress: state.progress,
       repairs: state.repairs,
+      clarifications: state.clarifications,
       fallback: state.fallback,
     },
     version: CHECKPOINT_VERSION,
@@ -182,6 +186,7 @@ export function fromCheckpoint(runId: string, state: unknown): RunState | null {
     goal: saved.goal,
     progress: saved.progress,
     repairs: saved.repairs,
+    clarifications: saved.clarifications,
     fallback: saved.fallback,
   };
 }
