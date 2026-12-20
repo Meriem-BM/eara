@@ -21,8 +21,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       surface       text NOT NULL,                    -- chat | email
       origin        text NOT NULL,                    -- api | cli | telegram | eval
       channel_ref   text,                             -- the chat or email thread asked in
+      -- Where the run is: going, paused for the asker, ended, or ended by its expiry.
       status        text NOT NULL
-                    CHECK (status IN ('running','answered','abstained','no_reply','failed')),
+                    CHECK (status IN ('running','waiting_for_input','waiting_for_approval',
+                                      'completed','failed','expired')),
+      -- How it ended; null until it does, and when it failed.
+      outcome       text
+                    CHECK (outcome IN ('answered','partial','insufficient_evidence','unavailable',
+                                       'budget_exhausted','needs_clarification','needs_approval',
+                                       'declined','escalated','no_reply')),
       question      text NOT NULL,
       answer        text,
       citations     jsonb NOT NULL DEFAULT '[]',
@@ -39,19 +46,30 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       listener_ids  uuid[],
       -- The message the reply went out as (slack:<team>:<channel>:<ts>, telegram:<chat>:<id>,
       -- discord:<channel>:<id>), so a reaction to it finds the run; null until it is sent.
-      reply_ref     text
+      reply_ref     text,
+      -- Set by a caller that may send the same request again (a retried job), so the
+      -- retry resumes this run.
+      request_key   text,
+      -- Where the run is, saved at every step so it can pause or survive a crash. It holds
+      -- what the run read, so it is cleared when the run ends and when it expires.
+      state         jsonb,
+      state_version int,
+      expires_at    timestamptz
     );
     -- Follow-ups read a person's latest turns, on any channel.
     CREATE INDEX ON agent_runs (workspace_id, person_id, created_at DESC);
     -- A reaction finds the reply it was on.
     CREATE UNIQUE INDEX ON agent_runs (workspace_id, reply_ref) WHERE reply_ref IS NOT NULL;
+    -- A retried request finds its run.
+    CREATE INDEX ON agent_runs (workspace_id, person_id, request_key, created_at DESC)
+      WHERE request_key IS NOT NULL;
 
     CREATE TABLE agent_steps (
       run_id        uuid NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
       workspace_id  uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
       person_id     uuid NOT NULL REFERENCES people(id) ON DELETE CASCADE,
       position      int NOT NULL,
-      kind          text NOT NULL CHECK (kind IN ('model','tool')),
+      kind          text NOT NULL CHECK (kind IN ('model','tool','state')),
       tool          text,
       input         jsonb,
       receipt_ids   uuid[] NOT NULL DEFAULT '{}',
@@ -297,11 +315,29 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       SELECT count(*)::int FROM removed
     $$;
 
+    -- A paused or crashed run's saved state holds what it read: it doesn't outlive its
+    -- expiry, or a thread deleted from its workspace. With a workspace, every run there
+    -- that holds state ends; without one, the runs past their expiry everywhere.
+    CREATE FUNCTION app_expire_agent_runs(p_workspace uuid, p_now timestamptz) RETURNS int
+    LANGUAGE sql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      WITH expired AS (
+        UPDATE agent_runs SET status = 'expired', state = NULL, state_version = NULL
+        WHERE state IS NOT NULL
+          AND CASE WHEN p_workspace IS NULL THEN expires_at < p_now
+                   ELSE workspace_id = p_workspace END
+        RETURNING 1
+      )
+      SELECT count(*)::int FROM expired
+    $$;
+
     REVOKE ALL ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_claim_jobs(text[], timestamptz, int, interval) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_save_job_state(uuid, int, uuid, jsonb, timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_settle_job(uuid, int, text, timestamptz, text, timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_prune_jobs(timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_expire_agent_runs(uuid, timestamptz) FROM PUBLIC;
     -- The API enqueues from webhooks; the worker enqueues briefings.
     GRANT EXECUTE ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz)
       TO app_user, memory_worker;
@@ -309,12 +345,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     GRANT EXECUTE ON FUNCTION app_save_job_state(uuid, int, uuid, jsonb, timestamptz) TO memory_worker;
     GRANT EXECUTE ON FUNCTION app_settle_job(uuid, int, text, timestamptz, text, timestamptz) TO memory_worker;
     GRANT EXECUTE ON FUNCTION app_prune_jobs(timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_expire_agent_runs(uuid, timestamptz) TO memory_worker;
   `.execute(db);
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`
     DROP FUNCTION
+      app_expire_agent_runs(uuid, timestamptz),
       app_prune_jobs(timestamptz),
       app_settle_job(uuid, int, text, timestamptz, text, timestamptz),
       app_save_job_state(uuid, int, uuid, jsonb, timestamptz),
