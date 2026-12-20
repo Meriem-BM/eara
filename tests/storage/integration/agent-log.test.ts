@@ -170,19 +170,30 @@ describe('agent log', () => {
     expect((await log.findRun(room, 'key-c'))?.id).toBe(testUuid(7013));
   });
 
-  it('a completed run drops its state; a failed one keeps it', async () => {
+  it('a completed run drops its state; a failed or waiting one keeps it', async () => {
     const log = createAgentLog(app);
     const done = testUuid(7014);
     const failed = testUuid(7015);
+    const waiting = testUuid(7019);
     for (const [run, key] of [
       [done, 'key-d'],
       [failed, 'key-e'],
+      [waiting, 'key-w'],
     ] as const) {
       await log.startRun(scopes.sara, start(run, 'q', 14, key));
       await log.saveCheckpoint(scopes.sara, run, checkpoint(14));
     }
     await log.finishRun(scopes.sara, done, end('answered', 'Done.', 15));
     await log.finishRun(scopes.sara, failed, end(null, null, 15));
+    await log.finishRun(scopes.sara, waiting, {
+      ...end('escalated', 'Say "try again".', 15),
+      status: 'waiting_for_input',
+    });
+    expect(await log.findRun(scopes.sara, 'key-w')).toMatchObject({
+      status: 'waiting_for_input',
+      outcome: 'escalated',
+      checkpoint: checkpoint(14),
+    });
 
     expect(await log.findRun(scopes.sara, 'key-d')).toMatchObject({
       status: 'completed',
@@ -195,6 +206,39 @@ describe('agent log', () => {
       outcome: null,
       checkpoint: checkpoint(14),
     });
+  });
+
+  it("finds the asker's paused run in that conversation, and no one else's", async () => {
+    const log = createAgentLog(app);
+    const [paused, done, linas, old] = [
+      testUuid(7030),
+      testUuid(7031),
+      testUuid(7032),
+      testUuid(7033),
+    ];
+    const wait = {
+      ...end('escalated', 'Say "try again".', 51),
+      status: 'waiting_for_input' as const,
+    };
+    await log.startRun(scopes.sara, start(old, 'Older', 1));
+    await log.finishRun(scopes.sara, old, wait);
+    await log.startRun(scopes.sara, start(paused, 'When is the launch?', 50));
+    await log.saveCheckpoint(scopes.sara, paused, checkpoint(50));
+    await log.finishRun(scopes.sara, paused, wait);
+    await log.startRun(scopes.sara, start(done, 'Done', 52));
+    await log.finishRun(scopes.sara, done, end('answered', 'Yes.', 53));
+    await log.startRun(scopes.lina, start(linas, 'Lina asks', 54));
+    await log.finishRun(scopes.lina, linas, wait);
+
+    expect(await log.findPaused(scopes.sara, 'chat-1', at(10))).toMatchObject({
+      id: paused,
+      status: 'waiting_for_input',
+      question: 'When is the launch?',
+      checkpoint: checkpoint(50),
+    });
+    expect(await log.findPaused(scopes.sara, 'chat-2', at(10))).toBeNull();
+    expect(await log.findPaused(scopes.sara, 'chat-1', at(55))).toBeNull();
+    expect((await log.findPaused(scopes.lina, 'chat-1', at(10)))?.id).toBe(linas);
   });
 
   it('runs holding state expire: past their expiry everywhere, or all of a workspace', async () => {

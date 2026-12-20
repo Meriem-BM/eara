@@ -14,7 +14,12 @@ export type Finish =
   | { kind: 'reply'; text: string }
   | { kind: 'no_reply' }
   | { kind: 'introduce' }
-  | { kind: 'out_of_budget' };
+  | { kind: 'out_of_budget' }
+  /** It can't go on (the model isn't answering): it stops, to resume at `resumeAt`. */
+  | { kind: 'escalate'; failed: 'model'; resumeAt: StepState };
+
+/** A model step, where a paused run picks up again. */
+export type StepState = { phase: 'step'; finishOnly: boolean };
 
 export type MachineState =
   | { phase: 'intake' }
@@ -26,6 +31,8 @@ export type MachineState =
   | { phase: 'evaluate' }
   | { phase: 'finish'; finish: Finish }
   | { phase: 'completed'; outcome: AgentOutcome }
+  /** Ended this request, saved to go on from `resumeAt` when the person replies. */
+  | { phase: 'waiting'; for: 'input'; resumeAt: StepState; outcome: AgentOutcome }
   | { phase: 'failed' };
 
 export type Phase = MachineState['phase'];
@@ -34,6 +41,10 @@ export type MachineEvent =
   | { type: 'admitted'; budget: BudgetCheck }
   | { type: 'model_called'; finish: Finish | null; calls: ToolCall[] }
   | { type: 'model_timed_out' }
+  /** The model is out of retries on a failure that could pass. */
+  | { type: 'model_unavailable' }
+  /** The reply went out, and the run waits for the person. */
+  | { type: 'paused'; outcome: AgentOutcome }
   | { type: 'calls_ran' }
   | { type: 'evaluated'; budget: BudgetCheck; progress: Progress }
   | { type: 'replied'; outcome: AgentOutcome }
@@ -50,7 +61,7 @@ export interface Transition {
 const OUT_OF_BUDGET: Finish = { kind: 'out_of_budget' };
 
 export const isTerminal = (state: MachineState): boolean =>
-  state.phase === 'completed' || state.phase === 'failed';
+  state.phase === 'completed' || state.phase === 'failed' || state.phase === 'waiting';
 
 export function next(state: MachineState, event: MachineEvent): Transition {
   if (event.type === 'crashed' && !isTerminal(state)) {
@@ -75,6 +86,10 @@ export function next(state: MachineState, event: MachineEvent): Transition {
             }
           : { state: { phase: 'act', calls: event.calls }, reason: 'tool calls' };
       }
+      if (event.type === 'model_unavailable') {
+        const finish: Finish = { kind: 'escalate', failed: 'model', resumeAt: state };
+        return { state: { phase: 'finish', finish }, reason: 'escalate: model unavailable' };
+      }
       if (event.type === 'model_timed_out') {
         return state.finishOnly
           ? { state: { phase: 'finish', finish: OUT_OF_BUDGET }, reason: 'out of budget: time' }
@@ -89,9 +104,17 @@ export function next(state: MachineState, event: MachineEvent): Transition {
         return { state: { phase: 'completed', outcome: event.outcome }, reason: 'replied' };
       }
       if (event.type === 'needs_repair') return { state: { phase: 'evaluate' }, reason: 'repair' };
+      if (event.type === 'paused' && state.finish.kind === 'escalate') {
+        const { resumeAt } = state.finish;
+        return {
+          state: { phase: 'waiting', for: 'input', resumeAt, outcome: event.outcome },
+          reason: 'paused',
+        };
+      }
       break;
     case 'completed':
     case 'failed':
+    case 'waiting':
       break;
   }
   throw new Error(`No transition from ${state.phase} on ${event.type}`);

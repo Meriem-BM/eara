@@ -20,8 +20,10 @@ interface RunRecord {
   ledger: Ledger;
 }
 
-const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outcome'> =>
-  outcome === null ? { status: 'failed', outcome: null } : { status: 'completed', outcome };
+const endOf = (outcome: AgentOutcome | null): Pick<AgentRunEnd, 'status' | 'outcome'> => {
+  if (outcome === null) return { status: 'failed', outcome: null };
+  return { status: outcome === 'escalated' ? 'waiting_for_input' : 'completed', outcome };
+};
 
 /**
  * Logs the run's steps and how it ended, and hands it to telemetry. A failed run keeps

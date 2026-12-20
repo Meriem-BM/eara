@@ -30,7 +30,8 @@ export interface AgentRunStart {
 
 /** A completed run drops its saved state; a failed one keeps it, so a retry can resume it. */
 export interface AgentRunEnd {
-  status: 'completed' | 'failed';
+  /** Waiting: it ended this request, and keeps its state for the person's reply. */
+  status: 'completed' | 'failed' | 'waiting_for_input';
   /** Null exactly when the run failed. */
   outcome: AgentOutcome | null;
   answer: string | null;
@@ -101,6 +102,15 @@ export interface AgentLog {
   /** Forgets where the run had got to: it can no longer be resumed. */
   dropCheckpoint(scope: Scope, runId: string): Promise<void>;
   /** The asker's newest run with this key, heard by exactly the same people; null when none. */
+  /**
+   * The asker's newest run in this conversation that waits for their reply, started
+   * since `since`, heard by the same people.
+   */
+  findPaused(
+    scope: Scope,
+    channelRef: string,
+    since: Date,
+  ): Promise<(SavedRun & { question: string }) | null>;
   findRun(scope: Scope, requestKey: string): Promise<SavedRun | null>;
   /**
    * The asker's answered runs on every channel since `since`, newest first. In a room,

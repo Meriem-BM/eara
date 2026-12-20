@@ -30,6 +30,8 @@ export interface TracedToolStep {
   errorCode: string | null;
   /** Served from the run's own cache: the same read was made earlier in the run. */
   cached: boolean;
+  /** Times it was tried again after a passing outage. */
+  retries: number;
 }
 
 /** A move from one state of the run to the next, and why: no words, so kept everywhere. */
@@ -52,6 +54,8 @@ export type RunFinish =
   | 'introduce'
   | 'no_reply'
   | 'out_of_budget'
+  /** It couldn't go on, and told the asker to try again. */
+  | 'escalate'
   | 'failed';
 
 /** What the model said it would do, in its first step. */
@@ -97,6 +101,10 @@ export interface RunMetrics {
   stalls: number;
   /** Lookups served from the run's cache, not run again. */
   cachedLookups: number;
+  /** Reads tried again after a passing outage. */
+  retries: number;
+  /** It stopped and told the asker to try again. */
+  escalated: boolean;
 }
 
 /** A finished agent run, step by step. */
@@ -109,7 +117,7 @@ export interface AgentRunTrace {
   channelRef: string | null;
   /** The chat model's version: prompt, its hash, model. */
   model: string;
-  status: 'completed' | 'failed';
+  status: 'completed' | 'failed' | 'waiting_for_input';
   /** Null when it failed. */
   outcome: AgentOutcome | null;
   finish: RunFinish;

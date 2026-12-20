@@ -11,7 +11,30 @@ const ANSWER: Finish = {
   callId: 'c9',
 };
 
+const ESCALATE: Finish = {
+  kind: 'escalate',
+  failed: 'model',
+  resumeAt: { phase: 'step', finishOnly: false },
+};
+
 const cases: [MachineState, MachineEvent, MachineState, string][] = [
+  [
+    { phase: 'step', finishOnly: false },
+    { type: 'model_unavailable' },
+    { phase: 'finish', finish: ESCALATE },
+    'escalate: model unavailable',
+  ],
+  [
+    { phase: 'finish', finish: ESCALATE },
+    { type: 'paused', outcome: 'escalated' },
+    {
+      phase: 'waiting',
+      for: 'input',
+      resumeAt: { phase: 'step', finishOnly: false },
+      outcome: 'escalated',
+    },
+    'paused',
+  ],
   [
     { phase: 'evaluate' },
     { type: 'evaluated', budget: OPEN, progress: 'stalled' },

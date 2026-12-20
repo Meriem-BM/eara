@@ -46,6 +46,8 @@ const run: AgentRunTrace = {
     repairs: 1,
     stalls: 0,
     cachedLookups: 0,
+    retries: 1,
+    escalated: false,
   },
   startedAt: at(0),
   finishedAt: at(4),
@@ -81,6 +83,7 @@ const run: AgentRunTrace = {
       receiptIds: ['r-1', 'r-2'],
       errorCode: null,
       cached: false,
+      retries: 0,
     },
     {
       kind: 'model',
@@ -200,6 +203,8 @@ describe('the Langfuse adapter', () => {
         { traceId, name: 'repairs', value: 1, dataType: 'NUMERIC' },
         { traceId, name: 'stalls', value: 0, dataType: 'NUMERIC' },
         { traceId, name: 'cached_lookups', value: 0, dataType: 'NUMERIC' },
+        { traceId, name: 'retries', value: 1, dataType: 'NUMERIC' },
+        { traceId, name: 'escalated', value: 0, dataType: 'BOOLEAN' },
       ]),
     );
   });
