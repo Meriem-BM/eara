@@ -8,9 +8,14 @@ export const ITEM_CHARS = 1_500;
 /** The most of one item a shortened (older) result keeps. */
 export const BRIEF_CHARS = 120;
 
-/** Cut to `max` characters, the last one an ellipsis, when longer. */
-export const cut = (text: string, max: number): string =>
-  text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+/** Cut to `max` characters, the last one an ellipsis, when longer; never mid-character. */
+export function cut(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let end = max - 1;
+  // Half of an emoji or another character outside the basic plane would be broken text.
+  if (/[\uD800-\uDBFF]/.test(text.charAt(end - 1))) end -= 1;
+  return `${text.slice(0, end)}…`;
+}
 
 /**
  * The items shown, in order, each cut to ITEM_CHARS, until the next would take the

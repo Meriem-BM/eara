@@ -64,6 +64,12 @@ describe('fitting the context', () => {
     expect(ids(fitContext(messages, 10).messages)).toEqual(ids(messages));
   });
 
+  it('a result already shorter than its brief is left as it is', () => {
+    const messages = conversation(4, 4_000, 4_000);
+    const fitted = fitContext(messages, 1_500);
+    expect(outputs(fitted.messages)[0]).toBe(big(4));
+  });
+
   it('what people wrote is never shortened', () => {
     const messages: ChatMessage[] = [{ role: 'user', content: big(40_000) }];
     expect(fitContext(messages, 10).messages).toEqual(messages);

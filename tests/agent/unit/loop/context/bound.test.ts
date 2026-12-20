@@ -1,4 +1,4 @@
-import { BRIEF_CHARS, boundItems, ITEM_CHARS } from '@agent/loop/context/bound.ts';
+import { BRIEF_CHARS, boundItems, cut, ITEM_CHARS } from '@agent/loop/context/bound.ts';
 import { briefText } from '@agent/loop/messages.ts';
 import type { CitableItem } from '@agent/tools/citable.ts';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +17,11 @@ describe('bounding what a tool returns', () => {
     expect(shown[0]?.text.endsWith('…')).toBe(true);
     expect(shown[1]?.text).toBe('b '.padEnd(10, 'x'));
     expect(omitted).toBe(0);
+  });
+
+  it('a cut never splits an emoji in two', () => {
+    // The 🚀 sits across the cut: half of it alone would be a broken character.
+    expect(cut('abc🚀def', 5)).toBe('abc…');
   });
 
   it('omits the items past the limit, never the first', () => {
