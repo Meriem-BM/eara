@@ -17,7 +17,13 @@ const model = (...calls: { name: string; input: unknown }[]): TracedModelStep =>
 const tool = (
   name: string,
   input: unknown,
-  result: { found?: number; errorCode?: string; latencyMs?: number; cached?: boolean } = {},
+  result: {
+    found?: number;
+    errorCode?: string;
+    latencyMs?: number;
+    cached?: boolean;
+    retries?: number;
+  } = {},
 ): TracedToolStep => ({
   kind: 'tool',
   startedAt: at,
@@ -29,6 +35,7 @@ const tool = (
   receiptIds: [],
   errorCode: result.errorCode ?? null,
   cached: result.cached ?? false,
+  retries: result.retries ?? 0,
 });
 
 const PLAN = {
@@ -75,7 +82,25 @@ describe('assessing a run from its steps', () => {
       repairs: 0,
       stalls: 0,
       cachedLookups: 0,
+      retries: 0,
+      escalated: false,
     });
+  });
+
+  it('counts retries, and whether the run stopped to tell the asker', () => {
+    const steps: TracedStep[] = [
+      model({ name: 'search_memory', input: { query: 'launch' } }),
+      tool('search_memory', { query: 'launch' }, { found: 1, retries: 2 }),
+      {
+        kind: 'state',
+        startedAt: at,
+        latencyMs: 0,
+        from: 'step',
+        to: 'finish',
+        reason: 'escalate: model unavailable',
+      },
+    ];
+    expect(assessRun(steps, 'escalate', 0).metrics).toMatchObject({ retries: 2, escalated: true });
   });
 
   it('counts the parts asked for and blocked, repairs, stalls and lookups served from the cache', () => {

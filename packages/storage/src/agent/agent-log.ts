@@ -133,6 +133,44 @@ export function createAgentLog(db: Database): AgentLog {
         return row === undefined ? null : toSavedRun(row);
       }),
 
+    findPaused: (scope, channelRef, since) =>
+      runInScope(db, scope, async (trx) => {
+        const { listenerIds } = scope;
+        const row = await trx
+          .selectFrom('agent_runs')
+          .select(['id', 'status', 'outcome', 'answer', 'citations', 'question'])
+          .select(['state', 'state_version', 'expires_at'])
+          .where('workspace_id', '=', scope.workspaceId)
+          .where('person_id', '=', scope.personId)
+          .where('channel_ref', '=', channelRef)
+          .where('status', 'in', ['waiting_for_input', 'waiting_for_approval'])
+          .where('created_at', '>=', since)
+          // Only while it is the asker's latest here: once they moved on, it is left to expire.
+          .where(({ not, exists, selectFrom }) =>
+            not(
+              exists(
+                selectFrom('agent_runs as later')
+                  .select('later.id')
+                  .whereRef('later.workspace_id', '=', 'agent_runs.workspace_id')
+                  .whereRef('later.person_id', '=', 'agent_runs.person_id')
+                  .whereRef('later.channel_ref', '=', 'agent_runs.channel_ref')
+                  // Another started at the same moment counts as after it.
+                  .whereRef('later.created_at', '>=', 'agent_runs.created_at')
+                  .whereRef('later.id', '<>', 'agent_runs.id'),
+              ),
+            ),
+          )
+          .where(
+            listenerIds === undefined
+              ? sql<boolean>`listener_ids IS NULL`
+              : sql<boolean>`listener_ids = ${listenerIds}::uuid[]`,
+          )
+          .orderBy('created_at', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        return row === undefined ? null : { ...toSavedRun(row), question: row.question };
+      }),
+
     recordReply: (scope, runId, replyRef) =>
       runInScope(db, scope, async (trx) => {
         await trx

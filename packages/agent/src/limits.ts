@@ -18,6 +18,8 @@ export interface Limits {
   reserveMs: number;
   /** Steps in a row without progress before the run is told to change approach. */
   stallSteps: number;
+  /** Reads tried again after a passing outage, across the whole run. */
+  maxRetries: number;
 }
 
 export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
@@ -30,6 +32,7 @@ export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
     maxCostUsd: 0.05,
     reserveMs: 5_000,
     stallSteps: 2,
+    maxRetries: 3,
   },
   email: {
     maxSteps: 10,
@@ -40,5 +43,6 @@ export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
     maxCostUsd: 0.1,
     reserveMs: 20_000,
     stallSteps: 3,
+    maxRetries: 6,
   },
 };

@@ -10,6 +10,8 @@ export interface Spent {
   outputTokens: number;
   /** Null while no step's price is known. */
   costUsd: number | null;
+  /** Reads tried again after a passing outage. */
+  retries: number;
 }
 
 export const NOTHING_SPENT: Spent = {
@@ -18,6 +20,7 @@ export const NOTHING_SPENT: Spent = {
   inputTokens: 0,
   outputTokens: 0,
   costUsd: null,
+  retries: 0,
 };
 
 export type BudgetReason = 'steps' | 'tool_calls' | 'tokens' | 'cost' | 'time';

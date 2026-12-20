@@ -8,6 +8,8 @@ export const ERROR_CODES = [
   'model_output_invalid',
   /** A channel (Telegram, email) could not be reached or refused what we sent. */
   'channel_unavailable',
+  /** An outside service (the model, the calendar) isn't answering right now; later may work. */
+  'unavailable',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

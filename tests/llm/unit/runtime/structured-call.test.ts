@@ -82,9 +82,9 @@ describe('callStructured timeouts', () => {
     expect(logs.entries).toMatchObject([{ inputTokens: 1000, cachedInputTokens: 800 }]);
   });
 
-  it('gives up after the bounded retries', async () => {
+  it('gives up after the bounded retries, saying the provider is unavailable', async () => {
     const model = scriptedModel((_, signal) => hang(signal));
-    await expect(call(model)).rejects.toMatchObject({ name: 'TimeoutError' });
+    await expect(call(model)).rejects.toMatchObject({ code: 'unavailable' });
     expect(model.doGenerateCalls).toHaveLength(MAX_RETRIES + 1);
   });
 
@@ -105,9 +105,28 @@ describe('callStructured timeouts', () => {
       throw providerError;
     });
     const error: unknown = await call(model).catch((error: unknown) => error);
-    expect(error).toMatchObject({ message: 'Model provider request failed (HTTP 503)' });
+    expect(error).toMatchObject({
+      code: 'unavailable',
+      message: 'The model provider is unavailable (HTTP 503)',
+    });
     expect(error).not.toHaveProperty('requestBodyValues');
     expect(error).not.toHaveProperty('cause');
     expect(model.doGenerateCalls).toHaveLength(MAX_RETRIES + 1);
+  });
+
+  it('a provider refusal that retrying cannot fix is not unavailable', async () => {
+    const model = scriptedModel(async () => {
+      throw new APICallError({
+        message: 'bad request',
+        url: 'https://example.test',
+        statusCode: 400,
+        requestBodyValues: {},
+        isRetryable: false,
+      });
+    });
+    const error: unknown = await call(model).catch((error: unknown) => error);
+    expect(error).toMatchObject({ message: 'Model provider request failed (HTTP 400)' });
+    expect(error).not.toHaveProperty('code');
+    expect(model.doGenerateCalls).toHaveLength(1);
   });
 });

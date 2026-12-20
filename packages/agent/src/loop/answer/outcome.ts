@@ -10,6 +10,7 @@ export function outcomeOf(
   completion: Completion | null = null,
 ): AgentOutcome {
   if (finish.kind === 'out_of_budget') return 'budget_exhausted';
+  if (finish.kind === 'escalate') return 'escalated';
   if (reply === null) return 'no_reply';
   if (reply.abstained) return 'insufficient_evidence';
   return completion !== null && fallsShort(completion) ? 'partial' : 'answered';

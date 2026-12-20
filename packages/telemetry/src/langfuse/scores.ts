@@ -33,10 +33,12 @@ export function scoresOf(run: AgentRunTrace): Score[] {
     repairs: metrics.repairs,
     stalls: metrics.stalls,
     cached_lookups: metrics.cachedLookups,
+    retries: metrics.retries,
   };
   const flags: Record<string, boolean | null> = {
     planned: metrics.planned,
     finished_as_planned: metrics.finishedAsPlanned,
+    escalated: metrics.escalated,
   };
   return [
     { traceId, name: 'finish', value: run.finish, dataType: 'CATEGORICAL' },

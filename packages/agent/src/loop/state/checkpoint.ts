@@ -11,7 +11,7 @@ import type { RunState } from './run-state.ts';
 // empty. Read back with Zod, as anything from the database; a checkpoint of another
 // version, or one that doesn't parse, is no checkpoint, and the run starts over.
 
-export const CHECKPOINT_VERSION = 2;
+export const CHECKPOINT_VERSION = 3;
 export const CHECKPOINT_TTL_MS = 24 * 60 * 60_000;
 
 export const CALENDAR_NOT_KEPT =
@@ -38,6 +38,11 @@ const Finish = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('no_reply') }),
   z.object({ kind: z.literal('introduce') }),
   z.object({ kind: z.literal('out_of_budget') }),
+  z.object({
+    kind: z.literal('escalate'),
+    failed: z.literal('model'),
+    resumeAt: z.object({ phase: z.literal('step'), finishOnly: z.boolean() }),
+  }),
 ]);
 
 const Machine = z.discriminatedUnion('phase', [
@@ -48,6 +53,12 @@ const Machine = z.discriminatedUnion('phase', [
   z.object({ phase: z.literal('finish'), finish: Finish }),
   z.object({ phase: z.literal('completed'), outcome: AgentOutcome }),
   z.object({ phase: z.literal('failed') }),
+  z.object({
+    phase: z.literal('waiting'),
+    for: z.literal('input'),
+    resumeAt: z.object({ phase: z.literal('step'), finishOnly: z.boolean() }),
+    outcome: AgentOutcome,
+  }),
 ]) satisfies z.ZodType<MachineState>;
 
 const Item = z.union([
@@ -76,6 +87,7 @@ const Step = z.discriminatedUnion('kind', [
     receiptIds: z.array(z.string()),
     errorCode: z.string().nullable(),
     cached: z.boolean(),
+    retries: z.number(),
   }),
   z.object({
     kind: z.literal('state'),
@@ -106,6 +118,7 @@ const Saved = z.object({
     inputTokens: z.number(),
     outputTokens: z.number(),
     costUsd: z.number().nullable(),
+    retries: z.number(),
   }),
   goal: z
     .object({ text: z.string(), parts: z.array(z.object({ id: z.string(), text: z.string() })) })

@@ -12,7 +12,7 @@ import type {
   SavedRun,
   Telemetry,
 } from '@eara/core';
-import { DEFAULT_ASSISTANT } from '@eara/core';
+import { DEFAULT_ASSISTANT, isEaraError } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import { LIMITS, type Limits } from '../limits.ts';
 import type { Tool, ToolContext } from '../tools/definition.ts';
@@ -28,6 +28,7 @@ import { type Finish, isTerminal, type MachineEvent, type MachineState, next } f
 import { errorText, firstMessage, whereOf } from './messages.ts';
 import { recordRun } from './record/save.ts';
 import { createTrace, recordTransition } from './record/trace.ts';
+import { isTryAgain } from './recover/try-again.ts';
 import { checkBudget, NOTHING_SPENT } from './state/budget.ts';
 import { CHECKPOINT_VERSION, fromCheckpoint, toCheckpoint } from './state/checkpoint.ts';
 import { createDeadline, type Deadline } from './state/deadline.ts';
@@ -50,6 +51,8 @@ export interface AgentDeps extends ConversationDeps {
   ids: Ids;
   /** Where finished runs are watched from; left out when nothing watches. */
   telemetry?: Telemetry;
+  /** The first wait before a read is tried again; tests set 0. */
+  retryDelayMs?: number;
 }
 
 /** Who the agent is when the request doesn't say: the workspace hasn't hired anyone yet. */
@@ -65,6 +68,9 @@ const UNNAMED_ASSISTANT: AssistantIdentity = {
 /** Earlier turns with the asker, on any channel, are context for this long, this many at most. */
 const FOLLOW_UP_WINDOW_MS = 24 * 60 * 60_000;
 const FOLLOW_UP_TURNS = 6;
+
+/** The first wait before a read briefly unavailable is tried again. */
+const RETRY_DELAY_MS = 250;
 
 /** One request's run, as the driver holds it while it moves the machine. */
 interface Run {
@@ -93,8 +99,12 @@ interface Run {
  * unexpected failure fails the run (its state kept for a retry) and is thrown, never
  * shown to the model.
  */
-export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<AgentReply> {
-  const { scope } = request;
+export async function runAgent(deps: AgentDeps, asked: AgentRequest): Promise<AgentReply> {
+  const { scope } = asked;
+  const paused = await pausedRun(deps, asked);
+  // Nothing saved to go on from: the question it stopped on, asked again.
+  const request =
+    paused !== null && paused.state === null ? { ...asked, question: paused.question } : asked;
   const saved =
     request.requestKey === undefined ? null : await deps.log.findRun(scope, request.requestKey);
   const given = saved === null ? null : savedReply(saved);
@@ -102,15 +112,17 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
 
   const assistant = request.assistant ?? UNNAMED_ASSISTANT;
   const asker = await deps.reader.member(scope);
-  const resumed = saved === null ? null : resumable(saved, deps.clock.now());
+  const resumed = paused?.state ?? (saved === null ? null : resumable(saved, deps.clock.now()));
   const state = resumed ?? (await startRun(deps, request, assistant, asker));
   if (resumed !== null) {
-    const at = deps.clock.now();
+    const { machine } = state;
+    // A paused run goes on from where it stopped.
+    if (machine.phase === 'waiting') state.machine = machine.resumeAt;
     recordTransition(state.trace, {
       from: 'saved',
       to: state.machine.phase,
-      reason: 'resumed',
-      at,
+      reason: paused === null ? 'resumed' : 'try again',
+      at: deps.clock.now(),
     });
   }
 
@@ -157,7 +169,14 @@ export async function runAgent(deps: AgentDeps, request: AgentRequest): Promise<
     deadline.dispose();
   }
 
-  const outcome = state.machine.phase === 'completed' ? state.machine.outcome : 'no_reply';
+  const { machine } = state;
+  const outcome =
+    machine.phase === 'completed' || machine.phase === 'waiting' ? machine.outcome : 'no_reply';
+  if (machine.phase === 'waiting') {
+    // Kept for the person's reply, whether or not this request could be sent again.
+    run.saving = true;
+    await save(run);
+  }
   await recordRun(deps, recordOf(run), { finish: runFinishOf(finish, reply), outcome }, reply);
   return {
     runId: state.runId,
@@ -204,6 +223,17 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
       } catch (error) {
         // Cut off by the deadline, not broken.
         if (signal.aborted) return { event: { type: 'model_timed_out' } };
+        // Out of retries in a chat: the asker is told, and may say "try again" there. An
+        // email's job retries it instead; with no conversation, it fails as before.
+        const { surface, channelRef } = run.request;
+        if (
+          isEaraError(error) &&
+          error.code === 'unavailable' &&
+          surface === 'chat' &&
+          channelRef !== null
+        ) {
+          return { event: { type: 'model_unavailable' } };
+        }
         throw error;
       }
     }
@@ -211,7 +241,17 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
       const refsBefore = state.ledger.entries().length;
       const results = await executeCalls(
         deps.clock,
-        { ...state, ctx: run.ctx, cache: run.cache },
+        {
+          ...state,
+          ctx: run.ctx,
+          cache: run.cache,
+          retry: {
+            baseMs: deps.retryDelayMs ?? RETRY_DELAY_MS,
+            random: Math.random,
+            max: limits.maxRetries,
+            until: new Date(deadline.at.getTime() - limits.reserveMs),
+          },
+        },
         run.toolset.byName,
         machine.calls,
         limits.maxCallsPerStep,
@@ -236,6 +276,9 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
         shared: scope.listenerIds !== undefined,
         cite: (cited) => deps.reader.cite(scope, cited),
       });
+      if (finish.kind === 'escalate') {
+        return { event: { type: 'paused', outcome: outcomeOf(finish, reply) }, reply };
+      }
       if (finish.kind !== 'answer' || reply === null) {
         return { event: { type: 'replied', outcome: outcomeOf(finish, reply) }, reply };
       }
@@ -250,13 +293,16 @@ async function perform(run: Run): Promise<{ event: MachineEvent; reply?: Checked
     }
     case 'completed':
     case 'failed':
+    case 'waiting':
       throw new Error(`Nothing to perform in ${machine.phase}`);
   }
 }
 
-/** Out of budget after an answer went back: that answer goes out, as it stood. */
+/** Out of budget, or stopped, after an answer went back: that answer goes out, as it stood. */
 const finishing = (state: RunState, finish: Finish): Finish =>
-  finish.kind === 'out_of_budget' && state.fallback !== null ? state.fallback : finish;
+  (finish.kind === 'out_of_budget' || finish.kind === 'escalate') && state.fallback !== null
+    ? state.fallback
+    : finish;
 
 /**
  * The answer goes back as its call's result. Every other call of that step gets one too
@@ -384,6 +430,25 @@ async function startRun(
   };
 }
 
+/** Paused runs are picked up within this long. */
+const PAUSED_FOR_MS = 24 * 60 * 60_000;
+
+/**
+ * The asker's paused run in this conversation, when they say "try again": with its
+ * state, when it can be read, or only the question it stopped on.
+ */
+async function pausedRun(
+  deps: AgentDeps,
+  request: AgentRequest,
+): Promise<{ state: RunState | null; question: string } | null> {
+  if (request.channelRef === null || !isTryAgain(request.question)) return null;
+  const now = deps.clock.now();
+  const since = new Date(now.getTime() - PAUSED_FOR_MS);
+  const paused = await deps.log.findPaused(request.scope, request.channelRef, since);
+  if (paused === null) return null;
+  return { state: resumable(paused, now), question: paused.question };
+}
+
 /** A run that already completed: its reply, when it was saved. A calendar answer never is. */
 function savedReply(saved: SavedRun): AgentReply | null {
   if (saved.status !== 'completed' || saved.outcome === null) return null;
@@ -399,10 +464,11 @@ function savedReply(saved: SavedRun): AgentReply | null {
   };
 }
 
-/** A run left running or failed, whose saved state is still good: where it carries on. */
+/** A run left running, failed or paused, whose saved state is still good: where it carries on. */
 function resumable(saved: SavedRun, now: Date): RunState | null {
   const { checkpoint } = saved;
-  if (saved.status !== 'running' && saved.status !== 'failed') return null;
+  const { status } = saved;
+  if (status !== 'running' && status !== 'failed' && status !== 'waiting_for_input') return null;
   if (checkpoint === null || checkpoint.version !== CHECKPOINT_VERSION) return null;
   if (checkpoint.expiresAt <= now) return null;
   return fromCheckpoint(saved.id, checkpoint.state);

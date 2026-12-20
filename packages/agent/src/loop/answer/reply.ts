@@ -1,6 +1,7 @@
 import type { AssistantIdentity, Citation, Receipt } from '@eara/core';
 import { introduction } from '../../tools/run/finish.ts';
 import type { Finish } from '../machine.ts';
+import { escalationReply } from '../recover/escalate.ts';
 import { type CheckedReply, checkReply } from './citations.ts';
 import type { Ledger } from './ledger.ts';
 
@@ -28,6 +29,10 @@ export async function replyFor(
       rejected: 0,
       claims: [],
     };
+  }
+  if (finish.kind === 'escalate') {
+    const answer = escalationReply(run.ledger.entries().length);
+    return { answer, abstained: false, citations: [], rejected: 0, claims: [] };
   }
   if (finish.kind === 'reply') {
     return { answer: finish.text, abstained: false, citations: [], rejected: 0, claims: [] };
