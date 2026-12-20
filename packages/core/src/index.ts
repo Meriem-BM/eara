@@ -109,6 +109,7 @@ export {
   RecordKind,
   RecordSource,
 } from './domain/memory/records.ts';
+export { SensitiveKind } from './domain/memory/sensitive.ts';
 // ---- errors --------------------------------------------------------------
 export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
 export type {

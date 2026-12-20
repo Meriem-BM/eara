@@ -1,5 +1,5 @@
-import type { AgentRequest } from '@eara/core';
-import { redactSensitive, type SensitiveKind } from '@eara/memory';
+import type { AgentRequest, SensitiveKind } from '@eara/core';
+import { redactSensitive } from '@eara/memory';
 import { looksLikeInstruction } from './injection.ts';
 
 // Everything a run reads is checked once, where it comes in: the asker's message, the
