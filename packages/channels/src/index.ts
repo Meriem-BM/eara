@@ -5,7 +5,7 @@
 export { mergeInvitation } from './calendar/merge.ts';
 export { occurrencesBetween } from './calendar/occurrences.ts';
 export type { DiscordClient, GatewaySocket } from './common/types/discord.ts';
-export type { GoogleClient } from './common/types/google.ts';
+export type { GoogleClient, NewEvent } from './common/types/google.ts';
 export type { NewBot, RecallClient, VoiceConfig } from './common/types/recall.ts';
 export type { ReceivedEmail, ResendClient } from './common/types/resend.ts';
 export type { SlackApi, SlackOutcome, SlackSignIn } from './common/types/slack.ts';
@@ -19,6 +19,7 @@ export { createDiscordClient } from './discord/client.ts';
 export { discordMessageOf, discordReactionOf } from './discord/events.ts';
 export { runDiscordGateway } from './discord/gateway.ts';
 export { createEaraMailbox, NOT_STARTED } from './email/mailbox/mailbox.ts';
+export { createCalendarBooking } from './google/booking.ts';
 export { createGoogleClient } from './google/client.ts';
 export { createCalendarReader } from './google/reader.ts';
 export { readState, signState } from './google/state.ts';

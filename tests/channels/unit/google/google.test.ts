@@ -3,9 +3,10 @@ import { createGoogleClient } from '@channels/google/client.ts';
 import { readState, signState } from '@channels/google/state.ts';
 import { describe, expect, it } from 'vitest';
 
-// Google sign-in (read-only calendar) and the calendar itself, at fetch.
+// Google sign-in (calendar events) and the calendar itself, at fetch.
 
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const READ_ONLY = 'https://www.googleapis.com/auth/calendar.events.readonly';
 const idToken = (email: string) =>
   ['h', Buffer.from(JSON.stringify({ email })).toString('base64url'), 's'].join('.');
 
@@ -25,7 +26,7 @@ function clientFor(reply: (url: string, init: RequestInit) => Response) {
 }
 
 describe('Google', () => {
-  it('the sign-in URL asks for read-only calendar access offline', () => {
+  it('the sign-in URL asks for calendar events access offline', () => {
     const { client } = clientFor(() => new Response(''));
     const url = new URL(client.authUrl('state-1'));
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
@@ -51,7 +52,80 @@ describe('Google', () => {
     expect(await client.exchange('code-1')).toEqual({
       refreshToken: 'r-1',
       email: 'ada@gmail.test',
+      canWrite: true,
     });
+  });
+
+  it('a sign-in that granted only reading is kept, unable to book', async () => {
+    const { client } = clientFor(
+      () =>
+        new Response(
+          JSON.stringify({
+            access_token: 'a',
+            refresh_token: 'r-1',
+            id_token: idToken('ada@gmail.test'),
+            scope: `openid email ${READ_ONLY}`,
+          }),
+        ),
+    );
+    expect(await client.exchange('code-1')).toMatchObject({ canWrite: false });
+  });
+
+  const created = {
+    id: 'k123',
+    status: 'confirmed',
+    summary: 'Pricing review',
+    start: { dateTime: '2027-01-13T14:00:00Z' },
+    end: { dateTime: '2027-01-13T14:30:00Z' },
+    attendees: [{ email: 'ana@acme.test', displayName: 'Ana' }],
+  };
+  const booking = {
+    id: 'k123',
+    title: 'Pricing review',
+    start: new Date('2027-01-13T14:00:00Z'),
+    end: new Date('2027-01-13T14:30:00Z'),
+    attendees: ['ana@acme.test'],
+  };
+
+  it('books with the key as the event id, inviting by address', async () => {
+    const { client, calls } = clientFor(() => new Response(JSON.stringify(created)));
+    const event = await client.insertEvent('access-1', booking);
+    expect(event).toMatchObject({ id: 'k123', title: 'Pricing review' });
+    const [call] = calls;
+    const url = new URL(call?.url ?? '');
+    expect(url.pathname).toBe('/calendar/v3/calendars/primary/events');
+    expect(url.searchParams.get('sendUpdates')).toBe('all');
+    expect(call?.init.method).toBe('POST');
+    expect(JSON.parse(String(call?.init.body))).toEqual({
+      id: 'k123',
+      summary: 'Pricing review',
+      start: { dateTime: '2027-01-13T14:00:00.000Z' },
+      end: { dateTime: '2027-01-13T14:30:00.000Z' },
+      attendees: [{ email: 'ana@acme.test' }],
+    });
+  });
+
+  it('a 409 for that id returns the event already made', async () => {
+    const { client, calls } = clientFor((url, init) =>
+      init.method === 'POST'
+        ? new Response('{}', { status: 409 })
+        : new Response(JSON.stringify(created)),
+    );
+    expect(await client.insertEvent('access-1', booking)).toMatchObject({ id: 'k123' });
+    expect(calls.at(-1)?.url).toContain('/events/k123');
+  });
+
+  it('a write is not retried on a 503', async () => {
+    const { client, calls } = clientFor(() => new Response('', { status: 503 }));
+    await expect(client.insertEvent('access-1', booking)).rejects.toMatchObject({
+      code: 'unavailable',
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('an event looked up by a key never used is none', async () => {
+    const { client } = clientFor(() => new Response('{}', { status: 404 }));
+    expect(await client.eventById('access-1', 'k404')).toBeNull();
   });
 
   it('refuses a sign-in where calendar access was not granted', async () => {
@@ -134,6 +208,7 @@ describe('Google', () => {
         title: 'Offsite',
         attendees: [],
         iCalUid: 'u3',
+        id: '',
       },
       {
         start: new Date('2026-03-19T09:00:00Z'),
@@ -145,6 +220,7 @@ describe('Google', () => {
           { name: null, email: 'nova@assistant.test' },
         ],
         iCalUid: 'u1',
+        id: '',
       },
     ]);
     const url = new URL(calls[0]?.url ?? '');

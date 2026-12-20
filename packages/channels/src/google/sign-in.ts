@@ -6,8 +6,10 @@ import { askGoogle, unavailable } from './api.ts';
 
 // OAuth, offline: a refresh token that outlives the sign-in.
 
-/** Read-only access to events: the narrowest scope that lists a day's meetings. */
-const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+/** Events, read and added: the narrowest scope that lists a day and books a meeting. */
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+/** What connections made before booking was possible granted. */
+const READ_ONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
@@ -57,13 +59,19 @@ export function googleSignIn(
       const tokens = Tokens.safeParse(await jsonOf(response));
       if (!tokens.success) throw unavailable();
       // The person can untick calendar access on Google's screen.
-      if (!tokens.data.scope.split(' ').includes(CALENDAR_SCOPE)) {
+      const granted = tokens.data.scope.split(' ');
+      const canWrite = granted.includes(CALENDAR_SCOPE);
+      if (!canWrite && !granted.includes(READ_ONLY_SCOPE)) {
         throw new EaraError('invalid_input', 'Calendar access was not granted');
       }
       // Straight from Google's token endpoint over TLS: its claims need no signature check.
       const claims = IdClaims.safeParse(claimsOf(tokens.data.id_token));
       if (!claims.success) throw unavailable();
-      return { refreshToken: tokens.data.refresh_token, email: claims.data.email.toLowerCase() };
+      return {
+        refreshToken: tokens.data.refresh_token,
+        email: claims.data.email.toLowerCase(),
+        canWrite,
+      };
     },
     accessToken: async (refreshToken) => {
       const response = await post(TOKEN_URL, {

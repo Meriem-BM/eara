@@ -26,6 +26,7 @@ import { EaraError } from '@eara/core';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createAgentLog,
+  createAgentOperations,
   createPgAssistantDirectory,
   createPgAssistantStore,
   createPgCalendarAccounts,
@@ -294,6 +295,7 @@ export const calendar = {
     exchange: async (code: string) => ({
       refreshToken: `refresh-${code}`,
       email: 'sara@gmail.test',
+      canWrite: true,
     }),
     accessToken: async (refreshToken: string) => `access-${refreshToken}`,
     revoke: async (refreshToken: string) => {
@@ -301,6 +303,10 @@ export const calendar = {
       revoked.push(refreshToken);
     },
     events: async () => [],
+    insertEvent: async () => {
+      throw new Error('not in these tests');
+    },
+    eventById: async () => null,
   } satisfies GoogleClient,
   reset() {
     revoked.length = 0;
@@ -332,6 +338,7 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
           model: scriptedChat(...options.agent).model,
           reader: read,
           log: createAgentLog(appDb),
+          operations: createAgentOperations(appDb),
           clock,
           ids,
         });
