@@ -18,14 +18,7 @@ export interface Place {
   style: 'slack' | 'discord' | 'telegram' | 'email' | null;
 }
 
-export const PLACE_IDS = [
-  'slack-dm',
-  'slack-channel',
-  'telegram',
-  'discord',
-  'email',
-  'app',
-] as const;
+const PLACE_IDS = ['slack-dm', 'slack-channel', 'telegram', 'discord', 'email', 'app'] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 
 /** The channel each place is on: the same for every company. */
@@ -132,7 +125,7 @@ export const RawCase = z.object({
 });
 export type RawCase = z.infer<typeof RawCase>;
 
-export const CASE_KINDS = [
+const CASE_KINDS = [
   'conversation',
   'channels',
   'tools',

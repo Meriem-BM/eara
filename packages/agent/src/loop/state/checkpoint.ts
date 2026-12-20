@@ -12,9 +12,9 @@ import type { RunState } from './run-state.ts';
 // version, or one that doesn't parse, is no checkpoint, and the run starts over.
 
 export const CHECKPOINT_VERSION = 5;
-export const CHECKPOINT_TTL_MS = 24 * 60 * 60_000;
+const CHECKPOINT_TTL_MS = 24 * 60 * 60_000;
 
-export const CALENDAR_NOT_KEPT =
+const CALENDAR_NOT_KEPT =
   '{"note":"A calendar was read here. It is not kept; read it again if you need it."}';
 
 const When = z.iso.datetime().transform((text) => new Date(text));

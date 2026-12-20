@@ -106,7 +106,7 @@ describe('Google', () => {
   });
 
   it('a 409 for that id returns the event already made', async () => {
-    const { client, calls } = clientFor((url, init) =>
+    const { client, calls } = clientFor((_url, init) =>
       init.method === 'POST'
         ? new Response('{}', { status: 409 })
         : new Response(JSON.stringify(created)),

@@ -1,5 +1,6 @@
 import type { AgentReply, AgentRequest } from '@eara/core';
-import { type AgentDeps, runAgent } from './loop/run.ts';
+import type { AgentDeps } from './loop/deps.ts';
+import { runAgent } from './loop/run.ts';
 
 export interface Agent {
   run(request: AgentRequest): Promise<AgentReply>;

@@ -180,7 +180,7 @@ const SIGN_OFF =
   /^(best|regards|kind regards|thanks|cheers|sincerely|cordialement|bien à vous|bien à toi|merci|à bientôt|bonne journée)(?!\p{L})[^\n]{0,20}$/iu;
 
 /** Whatever breaks the channel's own rules, in plain words; none when it fits. */
-export function formatProblems(place: Place, text: string, askedBy: string): string[] {
+function formatProblems(place: Place, text: string, askedBy: string): string[] {
   const problems: string[] = [];
   const budget =
     place.place.kind === 'email'

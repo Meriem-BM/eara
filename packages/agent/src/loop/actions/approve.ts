@@ -2,7 +2,7 @@ import type { AgentLog, AgentOperation, AgentOperations, Clock, ToolCall } from 
 import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import type { MachineState } from '../machine.ts';
 import type { RunState } from '../state/run-state.ts';
-import { resultFor } from '../steps/calls.ts';
+import { resultFor } from '../steps/result.ts';
 import { decisionOf } from './approval-words.ts';
 import { executeOnce, settledOutcome } from './execute.ts';
 

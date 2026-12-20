@@ -6,7 +6,7 @@ import { type EvalQuestion, loadQuestions } from './questions.ts';
 
 const DIR = join(import.meta.dirname, '../../fixtures/fernway');
 
-export const Label = z.object({
+const Label = z.object({
   id: z.string().min(1),
   kind: z.string().min(1),
   description: z.string().min(1),

@@ -53,6 +53,9 @@ describe('removing secrets from text', () => {
     'the password is wrong!',
     'Pin: the launch post',
     'pwd: /home/sara/projects',
+    'The re_index_all_documents_nightly job ran.',
+    'Run re_engagement_campaign_for_q1_2026 next week.',
+    'We use sk-learn-pipeline-for-the-new-model-xx.',
   ])('leaves ordinary text alone: %s', (text) => {
     expect(redactSensitive(text)).toEqual({ text, kinds: [] });
   });

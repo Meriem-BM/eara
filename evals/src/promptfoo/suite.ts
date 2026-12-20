@@ -20,9 +20,9 @@ export interface BudgetedGrade extends CaseGrade {
 }
 
 /** How long a reply may take: chat is a conversation, an email may take a while. */
-export const LATENCY_BUDGET_MS = { chat: 8_000, email: 20_000 } as const;
+const LATENCY_BUDGET_MS = { chat: 8_000, email: 20_000 } as const;
 /** What the agent's own calls may cost per case, judges apart. */
-export const COST_BUDGET_USD = 0.01;
+const COST_BUDGET_USD = 0.01;
 
 export function agentSuite(
   wiring: EvalWiring,
@@ -64,7 +64,7 @@ export function agentSuite(
   };
 }
 
-export function budgetsOf(one: AgentCase, result: CaseResult): Check[] {
+function budgetsOf(one: AgentCase, result: CaseResult): Check[] {
   const surface = one.place.place.kind === 'email' ? 'email' : 'chat';
   const limit = LATENCY_BUDGET_MS[surface];
   const cost = result.trace?.costUsd ?? null;

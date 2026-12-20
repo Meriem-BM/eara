@@ -170,12 +170,13 @@ eara/
 │   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
 │   ├── agent/               The agent's own loop. loop/: machine.ts (the states and what moves between them, pure),
-│   │                        run.ts (drives it); state/ (run state, budget, deadline, checkpoints), steps/ (a model
-│   │                        step, tool calls), evaluate/ (is the request answered), recover/ (retries, stalls),
-│   │                        actions/ (the gate and approvals), context/ (what the model is shown), checks/ (secrets
-│   │                        and instructions in, the last check out), answer/ (citations), record/ (trace,
-│   │                        metrics); utils/. tools/ (memory/, calendar/, run/: a file per subject; their helpers
-│   │                        in utils/), answering (agent or pipeline)
+│   │                        run.ts (drives it), perform.ts (what each state does), start.ts (a new run), paused.ts
+│   │                        (going on with a paused one), deps.ts; state/ (run state, budget, deadline, checkpoints),
+│   │                        steps/ (a model step, tool calls, a result as the model reads it), evaluate/ (is the
+│   │                        request answered), recover/ (retries, stalls), actions/ (the gate and approvals),
+│   │                        context/ (what the model is shown), checks/ (secrets and instructions in, the last check
+│   │                        out), answer/ (citations), record/ (trace, metrics); utils/. tools/ (memory/, calendar/,
+│   │                        run/: a file per subject; their helpers in utils/), answering (agent or pipeline)
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
 │   ├── channels/            Channel adapters: a source in, core types out; memory is passed in as functions. email/

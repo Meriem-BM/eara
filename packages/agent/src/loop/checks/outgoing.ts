@@ -12,7 +12,7 @@ export type OutputChange = 'secret' | 'calendar' | 'noted';
 /** A run of this many characters from a calendar item, in a group reply, is too much. */
 const CALENDAR_RUN = 20;
 
-export const PRIVATE_ONLY = "I can't share that here: ask me in a private chat.";
+const PRIVATE_ONLY = "I can't share that here: ask me in a private chat.";
 
 const KIND_WORDS: Record<SensitiveKind, string> = {
   private_key: 'a private key',
