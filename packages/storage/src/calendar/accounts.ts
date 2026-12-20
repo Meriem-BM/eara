@@ -13,7 +13,7 @@ export function createPgCalendarAccounts(db: Database, key: Buffer): CalendarAcc
       runInScope(db, scope, async (trx) => {
         const row = await trx
           .selectFrom('calendar_accounts')
-          .select(['account_email', 'refresh_token_sealed', 'status'])
+          .select(['account_email', 'refresh_token_sealed', 'status', 'can_write'])
           .where('person_id', '=', scope.personId)
           .where('provider', '=', PROVIDER)
           .executeTakeFirst();
@@ -22,6 +22,7 @@ export function createPgCalendarAccounts(db: Database, key: Buffer): CalendarAcc
           email: row.account_email,
           refreshToken: openToken(key, row.refresh_token_sealed),
           status: row.status === 'revoked' ? 'revoked' : 'active',
+          canWrite: row.can_write,
         };
       }),
     save: (scope, account) =>
@@ -35,11 +36,13 @@ export function createPgCalendarAccounts(db: Database, key: Buffer): CalendarAcc
             provider: PROVIDER,
             account_email: account.email,
             refresh_token_sealed: sealed,
+            can_write: account.canWrite,
           })
           .onConflict((conflict) =>
             conflict.columns(['workspace_id', 'person_id', 'provider']).doUpdateSet({
               account_email: account.email,
               refresh_token_sealed: sealed,
+              can_write: account.canWrite,
               status: 'active',
               created_at: sql`now()`,
             }),

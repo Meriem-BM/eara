@@ -75,13 +75,18 @@ export interface CalendarAccount {
   refreshToken: string;
   /** Revoked: Google refused the token; the person has to connect again. */
   status: 'active' | 'revoked';
+  /** Granted adding events, not only reading them. */
+  canWrite: boolean;
 }
 
 /** A member's own connected calendar (Google); nobody else can read it. */
 export interface CalendarAccountStore {
   get(scope: Scope): Promise<CalendarAccount | null>;
   /** Connects, or reconnects (active again, with the new token). */
-  save(scope: Scope, account: { email: string; refreshToken: string }): Promise<void>;
+  save(
+    scope: Scope,
+    account: { email: string; refreshToken: string; canWrite: boolean },
+  ): Promise<void>;
   markRevoked(scope: Scope): Promise<void>;
   remove(scope: Scope): Promise<void>;
 }

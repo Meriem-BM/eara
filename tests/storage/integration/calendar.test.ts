@@ -108,12 +108,17 @@ describe('calendar stores (Postgres)', () => {
 
   it('a calendar connection is readable only by its owner', async () => {
     const accounts = createPgCalendarAccounts(app, KEY);
-    await accounts.save(ada, { email: 'ada@gmail.test', refreshToken: 'refresh-secret' });
+    await accounts.save(ada, {
+      email: 'ada@gmail.test',
+      refreshToken: 'refresh-secret',
+      canWrite: true,
+    });
     expect(await accounts.get(bo)).toBeNull();
     expect(await accounts.get(ada)).toEqual({
       email: 'ada@gmail.test',
       refreshToken: 'refresh-secret',
       status: 'active',
+      canWrite: true,
     });
     const row = await withAdmin((client) =>
       client.query('SELECT refresh_token_sealed FROM calendar_accounts WHERE person_id = $1', [
