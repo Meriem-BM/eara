@@ -1,6 +1,6 @@
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { NOT_DECIDED, NOTHING_YET } from '@memory/retrieval/answer/citations.ts';
-import { ask } from '@memory/retrieval/ask.ts';
+import { ask } from '@memory/retrieval/questions.ts';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import { LINA, OMAR, SARA } from '@support/fixtures/people.ts';
 import {

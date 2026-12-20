@@ -1,4 +1,4 @@
-import { meetingContext } from '@memory/retrieval/meeting-context.ts';
+import { meetingContext } from '@memory/retrieval/meetings.ts';
 import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';

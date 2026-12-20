@@ -1,4 +1,4 @@
-import { shareCompanyKnowledge } from '@memory/consolidation/sharing/share-company-knowledge.ts';
+import { shareCompanyKnowledge } from '@memory/consolidation/sharing.ts';
 import { ingestConversation } from '@memory/ingestion/ingest.ts';
 import { withAdmin } from '@support/db.ts';
 import { chat, said } from '@support/fixtures/conversations.ts';

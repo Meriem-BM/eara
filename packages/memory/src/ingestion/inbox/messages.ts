@@ -1,7 +1,34 @@
-import type { ConversationInput, InboundRow, ReadyThread } from '@eara/core';
+import type {
+  Connection,
+  ConversationInput,
+  InboundMessage,
+  InboundRow,
+  ReadyThread,
+} from '@eara/core';
 import type { WriteDeps } from '../../deps.ts';
 import { ingestConversation } from '../ingest.ts';
-import { dueRows } from './due.ts';
+import { dueRows } from './retries.ts';
+
+// Chat and email wait here until their thread goes quiet, then become memory together.
+
+/** Keeps a message until its thread is ready. Channels redeliver: the second copy is dropped. */
+export function bufferMessage(
+  deps: WriteDeps,
+  connection: Connection,
+  message: InboundMessage,
+): Promise<'buffered' | 'duplicate'> {
+  return deps.systemStore.withSystemScope(connection.workspaceId, (tx) =>
+    tx.bufferMessage({
+      id: deps.ids.uuid(),
+      connectionId: connection.connectionId,
+      channel: message.channel,
+      threadExternalId: message.threadExternalId,
+      messageExternalId: message.message.externalId,
+      payload: message,
+      receivedAt: deps.clock.now(),
+    }),
+  );
+}
 
 const MAX_BATCH = 30;
 const KEEP_PROCESSED_MS = 7 * 24 * 60 * 60 * 1000;

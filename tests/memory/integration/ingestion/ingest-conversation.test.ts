@@ -1,5 +1,5 @@
 import { ingestConversation } from '@memory/ingestion/ingest.ts';
-import { ask } from '@memory/retrieval/ask.ts';
+import { ask } from '@memory/retrieval/questions.ts';
 import { chat, said } from '@support/fixtures/conversations.ts';
 import { citing, readHarness } from '@support/harnesses/read.ts';
 import { addContacts, addIdentity } from '@support/harnesses/workspace.ts';

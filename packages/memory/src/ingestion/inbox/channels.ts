@@ -1,5 +1,5 @@
 import { type ConversationChannel, EaraError, type Handle, type Scope } from '@eara/core';
-import { assertMember } from '../../common/member.ts';
+import { assertMember } from '../../common/members.ts';
 import type { WriteDeps } from '../../deps.ts';
 
 export interface LinkRequest {

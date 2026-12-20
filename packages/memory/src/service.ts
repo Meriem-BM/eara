@@ -23,22 +23,17 @@ import type {
   Scope,
   TranscriptInput,
 } from '@eara/core';
-import { type DeleteResult, deleteThread } from './consolidation/deletion/delete-thread.ts';
-import {
-  type ShareResult,
-  shareCompanyKnowledge,
-} from './consolidation/sharing/share-company-knowledge.ts';
+import { findMember } from './common/members.ts';
+import { type DeleteResult, deleteThread } from './consolidation/deletion.ts';
+import { type ShareResult, shareCompanyKnowledge } from './consolidation/sharing.ts';
 import type { ReadDeps, WriteDeps } from './deps.ts';
-import { bufferMessage } from './ingestion/inbox/buffer.ts';
-import { drainThread } from './ingestion/inbox/drain.ts';
-import { type LinkRequest, linkChannel } from './ingestion/inbox/link.ts';
+import { type LinkRequest, linkChannel } from './ingestion/inbox/channels.ts';
+import { bufferMessage, drainThread } from './ingestion/inbox/messages.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
-import { ask, findMember } from './retrieval/ask.ts';
-import { type BriefingQuery, briefingFacts } from './retrieval/briefing.ts';
-import { find } from './retrieval/find.ts';
-import { meetingContext } from './retrieval/meeting-context.ts';
-import { projectState } from './retrieval/project-state.ts';
-import { cite, searchReceipts } from './retrieval/receipts.ts';
+import { type BriefingQuery, briefingFacts } from './retrieval/briefings.ts';
+import { meetingContext } from './retrieval/meetings.ts';
+import { projectState } from './retrieval/projects.ts';
+import { ask, cite, find, searchReceipts } from './retrieval/questions.ts';
 import {
   listRecords,
   type RecordListFilter,

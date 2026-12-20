@@ -1,6 +1,6 @@
 import type { ExtractedRecord } from '@eara/core';
-import { nameKey } from '../people/collect.ts';
-import { type EpisodeChunk, turnAt } from './chunk.ts';
+import { nameKey } from '../people/participants.ts';
+import { type EpisodeChunk, turnAt } from './chunks.ts';
 
 // Model output is never trusted for what code can verify.
 

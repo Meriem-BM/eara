@@ -1,13 +1,12 @@
 import type { ConversationLine, EntityKind, ExtractionOutput } from '@eara/core';
-import { sha256Hex } from '../../common/hash.ts';
 import type { WriteDeps } from '../../deps.ts';
+import { sha256Hex } from '../../utils/hash.ts';
+import { at } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
-import { nameKey, type Participant } from '../people/collect.ts';
+import { nameKey, type Participant } from '../people/participants.ts';
 import { type CheckedRecord, checkExtraction } from './checks.ts';
-import { chunkLimitsFor, chunkTurns, type EpisodeChunk } from './chunk.ts';
-import { embedAll } from './embed.ts';
-import { buildEmbedText } from './embed-text.ts';
-import { linesOf } from './lines.ts';
+import { chunkLimitsFor, chunkTurns, type EpisodeChunk, linesOf } from './chunks.ts';
+import { buildEmbedText, embedAll } from './embedding.ts';
 
 export interface PreparedEpisode {
   chunk: EpisodeChunk;
@@ -176,11 +175,4 @@ function uniqueEntities(
     }
   }
   return [...byKey.values()];
-}
-
-/** Index into a list that embedAll guarantees has the same length. */
-function at<T>(list: readonly T[], index: number): T {
-  const value = list[index];
-  if (value === undefined) throw new Error(`missing item ${index}`);
-  return value;
 }

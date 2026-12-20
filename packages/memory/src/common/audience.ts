@@ -1,11 +1,10 @@
-import { sha256Hex } from './hash.ts';
+import { sha256Hex } from '../utils/hash.ts';
+import { uniqueSorted } from '../utils/lists.ts';
 
 /** sha256 of the sorted, de-duplicated person ids. Same people → same hash → same set. */
 export function audienceHash(personIds: readonly string[]): Promise<string> {
   return sha256Hex(uniqueSorted(personIds).join(','));
 }
-
-export const uniqueSorted = (ids: readonly string[]): string[] => [...new Set(ids)].sort();
 
 /**
  * A record may only be seen by people who could see ALL its sources.

@@ -1,6 +1,7 @@
 import type { SystemTx } from '@eara/core/system-store';
-import { audienceHash, uniqueSorted } from '../../common/audience.ts';
-import type { WriteDeps } from '../../deps.ts';
+import { audienceHash } from '../common/audience.ts';
+import type { WriteDeps } from '../deps.ts';
+import { uniqueSorted } from '../utils/lists.ts';
 
 export interface ShareResult {
   /** How many threads, episodes and records the person was added to. */

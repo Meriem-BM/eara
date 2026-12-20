@@ -157,12 +157,15 @@ eara/
 │   │       └── errors.ts
 │   ├── memory/              Write path + read path. Pure orchestration over ports.
 │   │   └── src/
-│   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunk, embed,
-│   │       │                   checks), people/, write/ (thread, episodes, records), inbox/ (link, buffer, drain)
+│   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunks,
+│   │       │                   embedding, checks), people/ (participants, matching), write/ (batch, entities),
+│   │       │                   inbox/ (channels, messages, retries)
 │   │       ├── consolidation/  fitting them into memory and keeping it consistent: resolution/ (duplicate, supersede,
-│   │       │                   contradict, fulfil), deletion/ (forget a thread, reopen earlier versions)
-│   │       ├── retrieval/      getting knowledge out: ask, records (list, history), search/, answer/
-│   │       ├── common/         rules used by more than one of the above: audience, sources
+│   │       │                   contradict, fulfil), deletion (forget a thread, reopen earlier versions), sharing
+│   │       ├── retrieval/      getting knowledge out: questions (ask, find, cite), records, projects, briefings,
+│   │       │                   meetings, search/, answer/
+│   │       ├── common/         rules used by more than one of the above: audience, sources, members
+│   │       ├── utils/          plain helpers: hash, lists, text
 │   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
 │   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
