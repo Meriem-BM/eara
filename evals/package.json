@@ -18,6 +18,7 @@
     "@eara/config": "workspace:*",
     "@eara/core": "workspace:*",
     "@eara/db": "workspace:*",
+    "@eara/guard": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/prompts": "workspace:*",

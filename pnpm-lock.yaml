@@ -218,6 +218,9 @@ importers:
       '@eara/db':
         specifier: workspace:*
         version: link:../db
+      '@eara/guard':
+        specifier: workspace:*
+        version: link:../packages/guard
       '@eara/llm':
         specifier: workspace:*
         version: link:../packages/llm
