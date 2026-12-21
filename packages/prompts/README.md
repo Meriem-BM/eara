@@ -41,7 +41,8 @@ const summarize = prompts
   .on({ model, modelRef: 'openai:gpt-x', timeoutMs: 30_000 });
 
 summarize.version; // 'summarize@v1-3fa9c2/openai:gpt-x': save it with the result
-const { summary, actionItems } = await summarize.run(`<transcript>${transcript}</transcript>`);
+// Untrusted text goes in as data its tag can't escape: asData from @eara/guard does that
+const { summary, actionItems } = await summarize.run(asData('transcript', transcript));
 ```
 
 The prompt's text is instructions only. What it works on (a transcript, an email) goes in the
