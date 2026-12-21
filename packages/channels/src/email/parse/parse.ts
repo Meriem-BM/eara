@@ -14,7 +14,7 @@ export async function parseInboundEmail(raw: Buffer, options: EmailOptions): Pro
   const mail = await simpleParser(raw, { skipHtmlToText: false });
   const { messageId, date, sender } = required(mail);
   const from = { person: sender, verified: options.senderVerified };
-  const { note, messages } = messagesOf(mail.text ?? '', from, date);
+  const { note, messages } = messagesOf(mail.text ?? '', mail.subject ?? null, from, date);
 
   const references = threadIdsOf(mail);
   const to = peopleOf(mail.to);
@@ -49,10 +49,11 @@ function required({ messageId, date, from }: ParsedMail) {
 /** What the sender wrote, then the message they forward, if any. Never empty. */
 function messagesOf(
   text: string,
+  subject: string | null,
   from: ParsedEmail['from'],
   sentAt: Date,
 ): { note: string; messages: EmailMessage[] } {
-  const { note, forwarded } = splitForwarded(text);
+  const { note, forwarded } = splitForwarded(text, subject);
   const own = { sender: from.person, verified: from.verified, at: sentAt, text: note };
   if (forwarded === null) return { note, messages: [own] };
   const original = {
