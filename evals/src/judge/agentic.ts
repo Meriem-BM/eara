@@ -1,3 +1,4 @@
+import { asData } from '@eara/guard';
 import type { PromptedModel } from '@eara/llm';
 import { z } from 'zod';
 import { askAgain } from './judge.ts';
@@ -119,11 +120,8 @@ export function createAgenticJudge(models: {
   };
 }
 
-/** Each part in its own tag: text as it is, anything else as JSON. */
+/** Each part in its own tag, as data. */
 const tagged = (parts: Record<string, unknown>) =>
   Object.entries(parts)
-    .map(([tag, value]) => {
-      const body = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-      return `<${tag}>\n${body}\n</${tag}>`;
-    })
+    .map(([tag, value]) => asData(tag, value))
     .join('\n\n');
