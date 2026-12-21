@@ -1,6 +1,7 @@
-import type { StepInput } from '@eara/core';
+import { EaraError, type StepInput } from '@eara/core';
 import { createChatModel } from '@llm/tasks/agent/chat-model.ts';
 import { callingTools, captureLogs } from '@support/mocks/ai-sdk.ts';
+import { APICallError } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -26,7 +27,7 @@ const chatModelOver = (model: ReturnType<typeof callingTools>) => {
     prompt: 'AGENT PROMPT',
     promptVersion: 1,
     timeoutMs: 5_000,
-    telemetry: logs.telemetry,
+    prompts: logs.prompts,
   });
   return { chat, logs };
 };
@@ -112,5 +113,30 @@ describe('createChatModel', () => {
       }),
     ).rejects.toThrow();
     expect(calls).toBe(1);
+  });
+
+  it('reports a provider that stays down as unavailable, the error the agent retries on', async () => {
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new APICallError({
+          message: 'overloaded',
+          url: 'https://example.test',
+          statusCode: 503,
+          requestBodyValues: {},
+        });
+      },
+    });
+    const chat = createChatModel({
+      model,
+      modelRef: 'openai:mock-model',
+      prompt: 'AGENT PROMPT',
+      promptVersion: 1,
+      timeoutMs: 5_000,
+      retryDelayMs: 1,
+      prompts: captureLogs().prompts,
+    });
+    const step = chat.step({ messages: [{ role: 'user', content: 'When?' }], tools });
+    await expect(step).rejects.toBeInstanceOf(EaraError);
+    await expect(step).rejects.toMatchObject({ code: 'unavailable' });
   });
 });

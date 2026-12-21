@@ -1,33 +1,14 @@
 import type { ResolveInput, Resolver } from '@eara/core';
-import type { LanguageModel } from 'ai';
-import { callStructured } from '../../runtime/structured-call.ts';
-import type { Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
+import { asData } from '@eara/guard';
+import { promptOf, type TaskOptions } from '../../runtime/task.ts';
 import { ResolveWire, toResolveOutput } from './schema.ts';
 
-export interface ResolverOptions {
-  model: LanguageModel;
-  modelRef: string;
-  prompt: string;
-  promptVersion: number;
-  timeoutMs: number;
-  telemetry: Telemetry;
-}
-
-export function createResolver(options: ResolverOptions): Resolver {
+export function createResolver(options: TaskOptions): Resolver {
+  const prompt = promptOf('resolve', options, ResolveWire);
   return {
-    version: taskVersion('resolve', options.promptVersion, options.prompt, options.modelRef),
+    version: prompt.version,
     classify: async (input) => {
-      const wire = await callStructured({
-        task: 'resolve',
-        model: options.model,
-        modelRef: options.modelRef,
-        system: options.prompt,
-        userMessage: resolutionMessage(input),
-        schema: ResolveWire,
-        timeoutMs: options.timeoutMs,
-        telemetry: options.telemetry,
-      });
+      const wire = await prompt.run(resolutionMessage(input));
       return toResolveOutput(
         wire,
         input.existing.map((record) => record.id),
@@ -55,13 +36,5 @@ function resolutionMessage(input: ResolveInput): string {
     validFrom: record.validFrom.toISOString(),
     commitmentState: record.commitmentState,
   }));
-  return [
-    '<candidate>',
-    JSON.stringify(candidate),
-    '</candidate>',
-    '',
-    '<existing_records>',
-    JSON.stringify(existing),
-    '</existing_records>',
-  ].join('\n');
+  return [asData('candidate', candidate), '', asData('existing_records', existing)].join('\n');
 }

@@ -9,7 +9,7 @@ const checker = (model: ReturnType<typeof replyingModel>) =>
     prompt: 'ADDRESS PROMPT',
     promptVersion: 1,
     timeoutMs: 1_500,
-    telemetry: captureLogs().telemetry,
+    prompts: captureLogs().prompts,
   });
 const input = { recent: ['Thursday works.'], line: 'Dira. Can you check the billing migration?' };
 

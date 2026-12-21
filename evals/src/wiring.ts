@@ -15,13 +15,14 @@ import type {
   Telemetry,
 } from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
-import { createModels, type ModelCallLog, readLlmEnv } from '@eara/llm';
+import { createModels, readLlmEnv } from '@eara/llm';
 import {
   createMemoryReader,
   createMemoryWriter,
   type MemoryReader,
   type MemoryWriter,
 } from '@eara/memory';
+import type { CallLog } from '@eara/prompts';
 import {
   createAgentLog,
   createAgentOperations,
@@ -77,7 +78,7 @@ export interface EvalWiring {
   /** The plan of the last ask; null when the planner wasn't called (always, for the agent). */
   takePlan(): QueryPlan | null;
   /** Model calls since the last take. */
-  takeModelCalls(): ModelCallLog[];
+  takeModelCalls(): CallLog[];
   /** How the last agent run went; null since the last take, or for the pipeline. */
   takeAgentRun(): AgentOutcome | null;
   /** The judges of agent runs: plan, task, channel. */
@@ -118,8 +119,8 @@ export async function wireEval(
   const dbEnv = readDbEnv();
   const llmEnv = readLlmEnv(env);
   const watch = watchEvals(readTelemetryEnv(env));
-  let calls: ModelCallLog[] = [];
-  const logCall = (entry: ModelCallLog) => {
+  let calls: CallLog[] = [];
+  const logCall = (entry: CallLog) => {
     calls.push(entry);
     watch?.telemetry.recordModelCall(entry);
   };
@@ -176,6 +177,8 @@ export async function wireEval(
   const agentLog = createAgentLog(db);
   const agentDeps = {
     model: models.agent,
+    replies: models.replies,
+    instructions: models.instructions,
     reader: toolReads.reader,
     log: agentLog,
     operations: createAgentOperations(db),

@@ -1,8 +1,7 @@
+import type { Prompts } from '@eara/prompts';
+import { versionLabel } from '@eara/prompts';
 import type { LanguageModel } from 'ai';
 import type { z } from 'zod';
-import { callStructured } from './structured-call.ts';
-import type { Telemetry } from './telemetry.ts';
-import { taskVersion } from './version.ts';
 
 /** One prompt on one model, for a caller with a task of its own (the evals' judge). */
 export interface PromptedModel {
@@ -21,19 +20,13 @@ export interface PromptedTask {
 
 export function promptedModel(
   { task, modelRef, prompt, promptVersion, temperature }: PromptedTask,
-  runtime: { model: LanguageModel; timeoutMs: number; telemetry: Telemetry },
+  runtime: { model: LanguageModel; timeoutMs: number; prompts: Prompts },
 ): PromptedModel {
+  const { prompts, ...call } = runtime;
   return {
-    version: taskVersion(task, promptVersion, prompt, modelRef),
+    version: versionLabel(task, promptVersion, prompt, modelRef),
+    // Its own schema each time: a judge asks many questions of one prompt.
     ask: (userMessage, schema) =>
-      callStructured({
-        task,
-        modelRef,
-        system: prompt,
-        userMessage,
-        schema,
-        ...runtime,
-        ...(temperature === undefined ? {} : { temperature }),
-      }),
+      prompts.call({ ...call, task, modelRef, system: prompt, userMessage, schema, temperature }),
   };
 }

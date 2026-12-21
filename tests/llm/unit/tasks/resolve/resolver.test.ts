@@ -43,7 +43,7 @@ const resolverReplying = (reply: unknown) => {
     prompt: 'RESOLVE PROMPT',
     promptVersion: 1,
     timeoutMs: 5_000,
-    telemetry: captureLogs().telemetry,
+    prompts: captureLogs().prompts,
   });
   return { model, resolver };
 };

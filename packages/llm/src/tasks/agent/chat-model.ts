@@ -1,24 +1,13 @@
-import type { ChatMessage, ChatModel, StepInput, ToolSpec } from '@eara/core';
-import {
-  generateText,
-  jsonSchema,
-  type LanguageModel,
-  type ModelMessage,
-  type ToolSet,
-  tool,
-} from 'ai';
+import { versionLabel } from '@eara/prompts';
+import type { ChatMessage, ChatModel, StepInput, ToolSpec } from '@eara/runtime';
+import { generateText, jsonSchema, type ModelMessage, type ToolSet, tool } from 'ai';
 import { z } from 'zod';
-import { type RetryOptions, withRetries } from '../../runtime/retry.ts';
-import { recordCall, type Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
+import type { TaskOptions } from '../../runtime/task.ts';
 
-export interface ChatModelOptions extends RetryOptions {
-  model: LanguageModel;
-  modelRef: string;
-  /** The agent's versioned prompt. Instructions only: questions and tool output go in messages. */
-  prompt: string;
-  promptVersion: number;
-  telemetry: Telemetry;
+/** The prompt is instructions only: questions and tool output go in messages. */
+interface ChatModelOptions extends TaskOptions {
+  /** First backoff; tests shorten it. */
+  retryDelayMs?: number;
 }
 
 /**
@@ -29,23 +18,25 @@ export interface ChatModelOptions extends RetryOptions {
  */
 export function createChatModel(options: ChatModelOptions): ChatModel {
   return {
-    version: taskVersion('agent', options.promptVersion, options.prompt, options.modelRef),
+    version: versionLabel('agent', options.promptVersion, options.prompt, options.modelRef),
     step: async (input) => {
       const startedAt = performance.now();
-      const result = await withRetries({ ...options, signal: input.signal }, (abortSignal) =>
-        generateText({
-          model: options.model,
-          system: options.prompt,
-          messages: input.messages.map(toModelMessage),
-          tools: toolSet(offered(input)),
-          toolChoice: 'required',
-          maxRetries: 0,
-          abortSignal,
-        }),
+      const result = await options.prompts.withRetries(
+        { ...options, signal: input.signal },
+        (abortSignal) =>
+          generateText({
+            model: options.model,
+            system: options.prompt,
+            messages: input.messages.map(toModelMessage),
+            tools: toolSet(offered(input)),
+            toolChoice: 'required',
+            maxRetries: 0,
+            abortSignal,
+          }),
       );
       const inputTokens = result.usage.inputTokens ?? 0;
       const outputTokens = result.usage.outputTokens ?? 0;
-      const cost = recordCall(options.telemetry, {
+      const cost = options.prompts.record({
         task: 'agent',
         model: options.modelRef,
         inputTokens,

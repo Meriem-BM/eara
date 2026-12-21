@@ -1,21 +1,14 @@
 import type { VoiceAnswerer, VoiceAnswerInput } from '@eara/core';
-import { type LanguageModel, streamText } from 'ai';
-import { recordCall, type Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
+import { asData } from '@eara/guard';
+import { versionLabel } from '@eara/prompts';
+import { streamText } from 'ai';
+import type { TaskOptions } from '../../runtime/task.ts';
 import { createPieceSplitter } from './pieces.ts';
 
-export interface VoiceAnswererOptions {
-  model: LanguageModel;
-  modelRef: string;
-  prompt: string;
-  promptVersion: number;
-  timeoutMs: number;
-  telemetry: Telemetry;
-}
-
-export function createVoiceAnswerer(options: VoiceAnswererOptions): VoiceAnswerer {
+/** Streamed, so the first words can be said while the rest is written. */
+export function createVoiceAnswerer(options: TaskOptions): VoiceAnswerer {
   return {
-    version: taskVersion('voice-answer', options.promptVersion, options.prompt, options.modelRef),
+    version: versionLabel('voice-answer', options.promptVersion, options.prompt, options.modelRef),
     stream: async (input, onPiece, signal) => {
       const startedAt = performance.now();
       const result = streamText({
@@ -35,7 +28,7 @@ export function createVoiceAnswerer(options: VoiceAnswererOptions): VoiceAnswere
       }
       splitter.end();
       const usage = await result.totalUsage;
-      recordCall(options.telemetry, {
+      options.prompts.record({
         task: 'voice-answer',
         model: options.modelRef,
         inputTokens: usage.inputTokens ?? 0,
@@ -50,20 +43,12 @@ export function createVoiceAnswerer(options: VoiceAnswererOptions): VoiceAnswere
 
 function voiceMessage(input: VoiceAnswerInput): string {
   return [
-    '<meeting>',
-    JSON.stringify(input.recent),
-    '</meeting>',
+    asData('meeting', input.recent),
     '',
-    '<found_in_memory>',
-    input.found,
-    '</found_in_memory>',
+    asData('found_in_memory', input.found),
     '',
-    '<names>',
-    JSON.stringify(input.names),
-    '</names>',
+    asData('names', input.names),
     '',
-    '<question>',
-    JSON.stringify(input.question),
-    '</question>',
+    asData('question', input.question),
   ].join('\n');
 }

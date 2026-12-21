@@ -12,7 +12,7 @@ function judgeOn(
   const on = (model: MockModel, task: string, prompt: string) =>
     promptedModel(
       { task, modelRef: `openai:${model.modelId}`, prompt, promptVersion: 2, temperature },
-      { model, timeoutMs: 5_000, telemetry: captureLogs().telemetry },
+      { model, timeoutMs: 5_000, prompts: captureLogs().prompts },
     );
   return createJudge({
     grader: on(grader, 'judge-answer', 'GRADE PROMPT'),

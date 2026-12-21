@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { QueryPlan } from '@eara/core';
-import type { ModelCallLog } from '@eara/llm';
+import type { CallLog } from '@eara/prompts';
 import type { RunOutput } from '../runner/run.ts';
 import { resultsPrefix } from './baseline.ts';
 import { isCorrect, leaksIn, type Metric, type QuestionRun, scoresOf } from './metrics.ts';
@@ -38,7 +38,7 @@ export interface Usage {
   costUsd: number;
 }
 
-function usageOf(calls: readonly ModelCallLog[]): Usage {
+function usageOf(calls: readonly CallLog[]): Usage {
   return calls.reduce<Usage>(
     (sum, call) => ({
       calls: sum.calls + 1,
@@ -52,7 +52,7 @@ function usageOf(calls: readonly ModelCallLog[]): Usage {
 }
 
 /** Per model task (extract, resolve, answer, ...): where the money goes. */
-export function usageByTask(calls: readonly ModelCallLog[]): Record<string, Usage> {
+export function usageByTask(calls: readonly CallLog[]): Record<string, Usage> {
   const tasks = [...new Set(calls.map((call) => call.task))];
   return Object.fromEntries(
     tasks.map((task) => [task, usageOf(calls.filter((call) => call.task === task))]),

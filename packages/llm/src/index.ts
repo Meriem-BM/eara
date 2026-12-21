@@ -6,19 +6,21 @@ import type {
   EmailAskChecker,
   Embedder,
   Extractor,
+  InstructionCheck,
   LiveTranscriber,
   QueryPlanner,
+  ReplyReader,
   Resolver,
   Speaker,
   VoiceAnswerer,
 } from '@eara/core';
+import type { CallLogger } from '@eara/prompts';
 import type { LlmEnv, ModelRef } from './runtime/config.ts';
-import { MODEL_PRICES } from './runtime/prices.ts';
 import { type PromptedModel, type PromptedTask, promptedModel } from './runtime/prompted-model.ts';
-import { loadPrompt } from './runtime/prompts.ts';
+import { earaPrompts, loadPrompt } from './runtime/prompts.ts';
 import { createModelRegistry } from './runtime/registry.ts';
 import { readSpeechEnv, type SpeechEnv } from './runtime/speech-config.ts';
-import { logModelCallToConsole, type ModelCallLogger } from './runtime/telemetry.ts';
+import { logModelCallToConsole } from './runtime/telemetry.ts';
 import { createAddressChecker } from './tasks/address/checker.ts';
 import { createChatModel } from './tasks/agent/chat-model.ts';
 import { createAnswerer } from './tasks/answer/answerer.ts';
@@ -26,7 +28,9 @@ import { createContradictionChecker } from './tasks/contradiction/checker.ts';
 import { createEmailAskChecker } from './tasks/email-ask/checker.ts';
 import { createEmbedder } from './tasks/embed/embedder.ts';
 import { createExtractor } from './tasks/extract/extractor.ts';
+import { createInstructionCheck } from './tasks/instructions/check.ts';
 import { createPlanner } from './tasks/plan/planner.ts';
+import { createReplyReader } from './tasks/reply/reader.ts';
 import { createResolver } from './tasks/resolve/resolver.ts';
 import { auraSpeaker } from './tasks/speech/aura.ts';
 import { fluxTranscriber } from './tasks/speech/flux.ts';
@@ -35,12 +39,7 @@ import { createVoiceAnswerer } from './tasks/voice/answerer.ts';
 export { type LlmEnv, ModelRef, readLlmEnv } from './runtime/config.ts';
 export type { PromptedModel } from './runtime/prompted-model.ts';
 export { loadPrompt } from './runtime/prompts.ts';
-export {
-  logModelCalls,
-  logModelCallToConsole,
-  type ModelCallLog,
-  type ModelCallLogger,
-} from './runtime/telemetry.ts';
+export { logModelCalls, logModelCallToConsole } from './runtime/telemetry.ts';
 export { readSpeechEnv, type SpeechEnv };
 
 /** Prompt versions in use. Changing a prompt's meaning = a new file and a bump here. */
@@ -54,6 +53,8 @@ const PROMPTS = {
   'voice-answer': 1,
   agent: 1,
   'email-ask': 1,
+  reply: 1,
+  instructions: 1,
 } as const;
 
 export interface Models {
@@ -66,6 +67,10 @@ export interface Models {
   agent: ChatModel;
   /** Email to the assistant: does the newest message ask it something? */
   emailAsk: EmailAskChecker;
+  /** A short reply the agent's word lists don't know: a yes, a no, "try again", in any language. */
+  replies: ReplyReader;
+  /** Items a tool read that try to give the agent orders, in any language. */
+  instructions: InstructionCheck;
   /** Live meetings: talk that works from a changed record. */
   checker: ContradictionChecker;
   /** Live meetings: was a line the name matcher missed said to Eara? */
@@ -79,10 +84,10 @@ export interface Models {
 /** Builds every model adapter. Loads the prompts, so a missing one fails startup. */
 export async function createModels(
   env: LlmEnv,
-  log: ModelCallLogger = logModelCallToConsole,
+  log: CallLogger = logModelCallToConsole,
 ): Promise<Models> {
   const registry = createModelRegistry(env);
-  const telemetry = { log, prices: MODEL_PRICES };
+  const prompts = earaPrompts(log);
   const timeoutMs = env.LLM_TIMEOUT_MS;
   const task = async (name: keyof typeof PROMPTS, modelRef: LlmEnv['MODEL_EXTRACT']) => ({
     model: registry.languageModel(modelRef),
@@ -90,22 +95,37 @@ export async function createModels(
     prompt: await loadPrompt(name, PROMPTS[name]),
     promptVersion: PROMPTS[name],
     timeoutMs,
-    telemetry,
+    prompts,
   });
   const voiceRef = env.MODEL_VOICE ?? env.MODEL_CHECK ?? env.MODEL_RESOLVE;
-  const [extract, resolve, plan, answer, check, address, voiceAnswer, agent, emailAsk] =
-    await Promise.all([
-      task('extract', env.MODEL_EXTRACT),
-      task('resolve', env.MODEL_RESOLVE),
-      task('plan', env.MODEL_PLAN),
-      task('answer', env.MODEL_ANSWER),
-      task('check', env.MODEL_CHECK ?? env.MODEL_RESOLVE),
-      task('address', voiceRef),
-      task('voice-answer', voiceRef),
-      task('agent', env.MODEL_AGENT ?? env.MODEL_ANSWER),
-      // A small judgement, like a plan: the plan model is enough.
-      task('email-ask', env.MODEL_PLAN),
-    ]);
+  const [
+    extract,
+    resolve,
+    plan,
+    answer,
+    check,
+    address,
+    voiceAnswer,
+    agent,
+    emailAsk,
+    reply,
+    instructions,
+  ] = await Promise.all([
+    task('extract', env.MODEL_EXTRACT),
+    task('resolve', env.MODEL_RESOLVE),
+    task('plan', env.MODEL_PLAN),
+    task('answer', env.MODEL_ANSWER),
+    task('check', env.MODEL_CHECK ?? env.MODEL_RESOLVE),
+    task('address', voiceRef),
+    task('voice-answer', voiceRef),
+    task('agent', env.MODEL_AGENT ?? env.MODEL_ANSWER),
+    // A small judgement, like a plan: the plan model is enough.
+    task('email-ask', env.MODEL_PLAN),
+    // A few words to place: the cheap check model.
+    task('reply', env.MODEL_CHECK ?? env.MODEL_PLAN),
+    // Run on every read: the cheap check model.
+    task('instructions', env.MODEL_CHECK ?? env.MODEL_PLAN),
+  ]);
   const voice = { timeoutMs: env.VOICE_TIMEOUT_MS };
   const realtime = { model: registry.realtimeLanguageModel(voiceRef) };
   return {
@@ -113,7 +133,7 @@ export async function createModels(
       model: registry.embeddingModel(env.MODEL_EMBED),
       modelRef: env.MODEL_EMBED,
       timeoutMs,
-      telemetry,
+      prompts,
     }),
     extractor: createExtractor(extract),
     resolver: createResolver(resolve),
@@ -121,6 +141,11 @@ export async function createModels(
     answerer: createAnswerer(answer),
     agent: createChatModel(agent),
     emailAsk: createEmailAskChecker({ ...emailAsk, timeoutMs: 10_000 }),
+    // Read before the run's own deadline starts, while someone waits in a chat: one try, and
+    // past this the reply goes on as an ordinary message.
+    replies: createReplyReader({ ...reply, timeoutMs: 3_000, retries: 0 }),
+    // Inside a step's time: past this, the patterns' verdict stands.
+    instructions: createInstructionCheck({ ...instructions, timeoutMs: 5_000 }),
     checker: createContradictionChecker(check),
     // Longer than this and the person has already repeated themselves.
     addressChecker: createAddressChecker({ ...address, ...realtime, timeoutMs: 1_500 }),
@@ -139,12 +164,12 @@ export async function createModels(
 export function createPromptedModel(
   env: LlmEnv,
   task: PromptedTask & { modelRef: ModelRef },
-  log: ModelCallLogger = logModelCallToConsole,
+  log: CallLogger = logModelCallToConsole,
 ): PromptedModel {
   return promptedModel(task, {
     model: createModelRegistry(env).languageModel(task.modelRef),
     timeoutMs: env.LLM_TIMEOUT_MS,
-    telemetry: { log, prices: MODEL_PRICES },
+    prompts: earaPrompts(log),
   });
 }
 

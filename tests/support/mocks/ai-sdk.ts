@@ -1,4 +1,5 @@
-import type { ModelCallLog } from '@llm/runtime/telemetry.ts';
+import type { CallLog } from '@eara/prompts';
+import { earaPrompts } from '@llm/runtime/prompts.ts';
 import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test';
 
 // The AI SDK's own mock models: the real generateText / embedMany code runs, only
@@ -80,6 +81,6 @@ export function callingTools(...calls: Array<{ id: string; name: string; input: 
 
 /** Collects log entries so tests can check what is (and is not) logged. */
 export function captureLogs() {
-  const entries: ModelCallLog[] = [];
-  return { entries, telemetry: { log: (entry: ModelCallLog) => entries.push(entry), prices: {} } };
+  const entries: CallLog[] = [];
+  return { entries, prompts: earaPrompts((entry: CallLog) => entries.push(entry), {}) };
 }

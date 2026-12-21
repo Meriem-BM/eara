@@ -1,18 +1,7 @@
 import type { ContradictionChecker, ContradictionCheckInput } from '@eara/core';
-import type { LanguageModel } from 'ai';
+import { asData } from '@eara/guard';
 import { z } from 'zod';
-import { callStructured } from '../../runtime/structured-call.ts';
-import type { Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
-
-export interface CheckerOptions {
-  model: LanguageModel;
-  modelRef: string;
-  prompt: string;
-  promptVersion: number;
-  timeoutMs: number;
-  telemetry: Telemetry;
-}
+import { promptOf, type TaskOptions } from '../../runtime/task.ts';
 
 /** Records by number, not id: one token, can't be miscopied. `reason` first, to weigh before deciding. */
 const CheckWire = z.object({
@@ -26,20 +15,12 @@ const CheckWire = z.object({
   ),
 });
 
-export function createContradictionChecker(options: CheckerOptions): ContradictionChecker {
+export function createContradictionChecker(options: TaskOptions): ContradictionChecker {
+  const prompt = promptOf('check', options, CheckWire);
   return {
-    version: taskVersion('check', options.promptVersion, options.prompt, options.modelRef),
+    version: prompt.version,
     check: async (input) => {
-      const wire = await callStructured({
-        task: 'check',
-        model: options.model,
-        modelRef: options.modelRef,
-        system: options.prompt,
-        userMessage: checkMessage(input),
-        schema: CheckWire,
-        timeoutMs: options.timeoutMs,
-        telemetry: options.telemetry,
-      });
+      const wire = await prompt.run(checkMessage(input));
       // What code can check, it does: a quote must be words actually said, and the
       // record one that was given. Anything else is dropped, never repaired.
       const conflicts = wire.conflicts.flatMap((conflict) => {
@@ -63,13 +44,5 @@ function checkMessage(input: ContradictionCheckInput): string {
     content: record.content,
     decided: record.validFrom.toISOString().slice(0, 10),
   }));
-  return [
-    '<talk>',
-    JSON.stringify(talk),
-    '</talk>',
-    '',
-    '<records>',
-    JSON.stringify(records),
-    '</records>',
-  ].join('\n');
+  return [asData('talk', talk), '', asData('records', records)].join('\n');
 }

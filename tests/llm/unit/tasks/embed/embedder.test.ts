@@ -8,7 +8,7 @@ const embedderWith = (model: ReturnType<typeof embeddingModel>, logs = captureLo
     model,
     modelRef: 'openai:mock-embedding',
     timeoutMs: 5_000,
-    telemetry: logs.telemetry,
+    prompts: logs.prompts,
   });
 
 describe('createEmbedder', () => {

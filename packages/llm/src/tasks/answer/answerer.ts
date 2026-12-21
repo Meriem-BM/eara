@@ -1,33 +1,14 @@
 import type { Answerer, AnswerInput } from '@eara/core';
-import type { LanguageModel } from 'ai';
-import { callStructured } from '../../runtime/structured-call.ts';
-import type { Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
+import { asData, asJson } from '@eara/guard';
+import { promptOf, type TaskOptions } from '../../runtime/task.ts';
 import { AnswerWire, toAnswerOutput } from './schema.ts';
 
-export interface AnswererOptions {
-  model: LanguageModel;
-  modelRef: string;
-  prompt: string;
-  promptVersion: number;
-  timeoutMs: number;
-  telemetry: Telemetry;
-}
-
-export function createAnswerer(options: AnswererOptions): Answerer {
+export function createAnswerer(options: TaskOptions): Answerer {
+  const prompt = promptOf('answer', options, AnswerWire);
   return {
-    version: taskVersion('answer', options.promptVersion, options.prompt, options.modelRef),
+    version: prompt.version,
     answer: async (input) => {
-      const wire = await callStructured({
-        task: 'answer',
-        model: options.model,
-        modelRef: options.modelRef,
-        system: options.prompt,
-        userMessage: answerMessage(input),
-        schema: AnswerWire,
-        timeoutMs: options.timeoutMs,
-        telemetry: options.telemetry,
-      });
+      const wire = await prompt.run(answerMessage(input));
       return toAnswerOutput(
         wire,
         input.items.map((item) => item.id),
@@ -48,16 +29,12 @@ function answerMessage(input: AnswerInput): string {
     text: item.text,
   }));
   return [
-    `Asker: ${input.askerName}`,
+    `Asker: ${asJson(input.askerName)}`,
     `Today: ${input.today.toISOString().slice(0, 10)}`,
     ...(input.asOf === undefined ? [] : [`As of: ${input.asOf.toISOString().slice(0, 10)}`]),
     '',
-    '<question>',
-    input.question,
-    '</question>',
+    asData('question', input.question),
     '',
-    '<items>',
-    JSON.stringify(items),
-    '</items>',
+    asData('items', items),
   ].join('\n');
 }

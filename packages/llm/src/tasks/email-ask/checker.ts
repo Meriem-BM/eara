@@ -1,38 +1,20 @@
 import type { EmailAskChecker, EmailAskInput } from '@eara/core';
-import type { LanguageModel } from 'ai';
+import { asData, asJson } from '@eara/guard';
 import { z } from 'zod';
-import { callStructured } from '../../runtime/structured-call.ts';
-import type { Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
-
-export interface EmailAskCheckerOptions {
-  model: LanguageModel;
-  modelRef: string;
-  prompt: string;
-  promptVersion: number;
-  timeoutMs: number;
-  telemetry: Telemetry;
-}
+import { promptOf, type TaskOptions } from '../../runtime/task.ts';
 
 /** `reason` first, to weigh before deciding. */
 const EmailAskWire = z.object({ reason: z.string(), asks: z.boolean() });
 
-export function createEmailAskChecker(options: EmailAskCheckerOptions): EmailAskChecker {
+export function createEmailAskChecker(options: TaskOptions): EmailAskChecker {
+  const prompt = promptOf('email-ask', options, EmailAskWire, {
+    retries: 1,
+    reasoningEffort: 'none',
+  });
   return {
-    version: taskVersion('email-ask', options.promptVersion, options.prompt, options.modelRef),
+    version: prompt.version,
     asks: async (input) => {
-      const wire = await callStructured({
-        task: 'email-ask',
-        model: options.model,
-        modelRef: options.modelRef,
-        system: options.prompt,
-        userMessage: emailMessage(input),
-        schema: EmailAskWire,
-        timeoutMs: options.timeoutMs,
-        retries: 1,
-        reasoningEffort: 'none',
-        telemetry: options.telemetry,
-      });
+      const wire = await prompt.run(emailMessage(input));
       return wire.asks;
     },
   };
@@ -40,14 +22,10 @@ export function createEmailAskChecker(options: EmailAskCheckerOptions): EmailAsk
 
 function emailMessage(input: EmailAskInput): string {
   return [
-    `Assistant: ${JSON.stringify(input.assistantName)}`,
+    `Assistant: ${asJson(input.assistantName)}`,
     '',
-    '<subject>',
-    JSON.stringify(input.subject),
-    '</subject>',
+    asData('subject', input.subject),
     '',
-    '<text>',
-    JSON.stringify(input.text),
-    '</text>',
+    asData('text', input.text),
   ].join('\n');
 }

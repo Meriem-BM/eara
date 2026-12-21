@@ -23,7 +23,7 @@ describe('contradiction checker', () => {
       prompt: 'CHECK PROMPT',
       promptVersion: 1,
       timeoutMs: 5_000,
-      telemetry: captureLogs().telemetry,
+      prompts: captureLogs().prompts,
     });
 
     const result = await checker.check({

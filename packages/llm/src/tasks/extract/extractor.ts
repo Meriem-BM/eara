@@ -1,33 +1,14 @@
 import type { ConversationLine, ExtractionInput, Extractor } from '@eara/core';
-import type { LanguageModel } from 'ai';
-import { callStructured } from '../../runtime/structured-call.ts';
-import type { Telemetry } from '../../runtime/telemetry.ts';
-import { taskVersion } from '../../runtime/version.ts';
+import { asData } from '@eara/guard';
+import { promptOf, type TaskOptions } from '../../runtime/task.ts';
 import { ExtractWire, toExtractionOutput } from './schema.ts';
 
-export interface ExtractorOptions {
-  model: LanguageModel;
-  modelRef: string;
-  prompt: string;
-  promptVersion: number;
-  timeoutMs: number;
-  telemetry: Telemetry;
-}
-
-export function createExtractor(options: ExtractorOptions): Extractor {
+export function createExtractor(options: TaskOptions): Extractor {
+  const prompt = promptOf('extract', options, ExtractWire);
   return {
-    version: taskVersion('extract', options.promptVersion, options.prompt, options.modelRef),
+    version: prompt.version,
     extract: async (input) => {
-      const wire = await callStructured({
-        task: 'extract',
-        model: options.model,
-        modelRef: options.modelRef,
-        system: options.prompt,
-        userMessage: extractionMessage(input),
-        schema: ExtractWire,
-        timeoutMs: options.timeoutMs,
-        telemetry: options.telemetry,
-      });
+      const wire = await prompt.run(extractionMessage(input));
       return toExtractionOutput(wire);
     },
   };
@@ -39,19 +20,14 @@ export function createExtractor(options: ExtractorOptions): Extractor {
  * dates are resolved from the line, not from the start of the thread.
  */
 function extractionMessage(input: ExtractionInput): string {
-  const previous = input.previousEpisode.map(renderLine).join('\n');
   return [
     `Channel: ${input.channel}`,
     `Title: ${input.title ?? '(none)'}`,
     `Participants: ${input.participants.join(', ')}`,
     '',
-    '<previous_episode>',
-    previous === '' ? '(none: this is the start)' : previous,
-    '</previous_episode>',
+    asData('previous_episode', input.previousEpisode.map(renderLine)),
     '',
-    '<episode>',
-    input.episode.map(renderLine).join('\n'),
-    '</episode>',
+    asData('episode', input.episode.map(renderLine)),
   ].join('\n');
 }
 

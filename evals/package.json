@@ -20,6 +20,7 @@
     "@eara/db": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
+    "@eara/prompts": "workspace:*",
     "@eara/storage": "workspace:*",
     "@eara/telemetry": "workspace:*",
     "kysely": "0.29.9",

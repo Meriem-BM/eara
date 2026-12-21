@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const on = (model: ReturnType<typeof replyingJson>, task: string) =>
   promptedModel(
     { task, modelRef: `openai:${model.modelId}`, prompt: 'PROMPT', promptVersion: 1 },
-    { model, timeoutMs: 5_000, telemetry: captureLogs().telemetry },
+    { model, timeoutMs: 5_000, prompts: captureLogs().prompts },
   );
 
 const sentTo = (model: ReturnType<typeof replyingJson>) => JSON.stringify(model.doGenerateCalls);

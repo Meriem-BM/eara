@@ -9,7 +9,7 @@ const checker = (model: ReturnType<typeof replyingModel>) =>
     prompt: 'EMAIL ASK PROMPT',
     promptVersion: 1,
     timeoutMs: 10_000,
-    telemetry: captureLogs().telemetry,
+    prompts: captureLogs().prompts,
   });
 const input = {
   assistantName: 'Nova',

@@ -1,13 +1,12 @@
 import { EaraError, EMBEDDING_DIMS, type Embedder } from '@eara/core';
+import type { Prompts } from '@eara/prompts';
 import { type EmbeddingModel, embedMany, InvalidResponseDataError } from 'ai';
-import { withRetries } from '../../runtime/retry.ts';
-import { recordCall, type Telemetry } from '../../runtime/telemetry.ts';
 
-export interface EmbedderOptions {
+interface EmbedderOptions {
   model: EmbeddingModel;
   modelRef: string;
   timeoutMs: number;
-  telemetry: Telemetry;
+  prompts: Prompts;
 }
 
 /** The model must support reduced dimensions: storage columns are halfvec(768). */
@@ -20,7 +19,7 @@ export function createEmbedder(options: EmbedderOptions): Embedder {
       const startedAt = performance.now();
       let result: Awaited<ReturnType<typeof embedMany>>;
       try {
-        result = await withRetries(options, (abortSignal) =>
+        result = await options.prompts.withRetries(options, (abortSignal) =>
           embedMany({
             model: options.model,
             values: [...texts],
@@ -36,7 +35,7 @@ export function createEmbedder(options: EmbedderOptions): Embedder {
         throw error;
       }
       const { embeddings, usage } = result;
-      recordCall(options.telemetry, {
+      options.prompts.record({
         task: 'embed',
         model: options.modelRef,
         inputTokens: usage.tokens,
