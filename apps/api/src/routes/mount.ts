@@ -1,5 +1,7 @@
 import { createRegistration, createWebInterview } from '@eara/channels';
+import { EaraError } from '@eara/core';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { AppDeps } from '../common/types/app.ts';
 import { requireScope } from '../middlewares/scope.ts';
 import { requireUser } from '../middlewares/user.ts';
@@ -21,8 +23,20 @@ import { inviteRoutes } from './workspace/invite.ts';
 import { registrationRoutes } from './workspace/registration.ts';
 import { teamRoutes } from './workspace/team.ts';
 
+/** Webhooks are public: a body this large is turned away before it is read. */
+const WEBHOOK_MAX_BYTES = 1024 * 1024;
+
+const webhookLimit = bodyLimit({
+  maxSize: WEBHOOK_MAX_BYTES,
+  onError: () => {
+    throw new EaraError('invalid_input', 'The request body is too large');
+  },
+});
+
 export function mountPublicRoutes(app: Hono, deps: AppDeps) {
   const { channels, write, assistants, meetings, slack } = deps;
+  app.use('/channels/*', webhookLimit);
+  app.use('/meetings/recall/*', webhookLimit);
   app.route('/', healthRoutes(deps));
   if (channels) app.route('/', channelWebhooks(channels, write, assistants));
   if (meetings) app.route('/', meetingWebhook(meetings));
