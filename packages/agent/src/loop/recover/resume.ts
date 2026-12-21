@@ -1,3 +1,4 @@
+import { asData } from '@eara/guard';
 import { clarifyTool } from '../../tools/run/finish.ts';
 import { errorText } from '../messages.ts';
 import type { RunState } from '../state/run-state.ts';
@@ -29,6 +30,6 @@ export function withReply(state: RunState, reply: string): void {
   });
   state.messages.push({
     role: 'user',
-    content: `<reply_from_asker>${JSON.stringify(reply)}</reply_from_asker>`,
+    content: asData('reply_from_asker', reply),
   });
 }

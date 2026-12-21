@@ -25,4 +25,9 @@ describe('small talk', () => {
       expect(isSmallTalk(line), line).toBe(line === 'cool');
     }
   });
+
+  it('never drops words in another script to find small talk', () => {
+    for (const line of ['ok, 我们什么时候发布', 'thanks, Léa', 'merci, quand lançons-nous'])
+      expect(isSmallTalk(line), line).toBe(false);
+  });
 });

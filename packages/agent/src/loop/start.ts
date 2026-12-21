@@ -1,11 +1,11 @@
 import type { AgentRequest, AssistantIdentity, Person } from '@eara/core';
 import { DEFAULT_ASSISTANT } from '@eara/core';
+import { NOTHING_SPENT } from '@eara/runtime';
 import { TOOLS, toolsetFor } from '../tools/registry.ts';
 import { createLedger } from './answer/ledger.ts';
 import type { AgentDeps } from './deps.ts';
 import { firstMessage, whereOf } from './messages.ts';
 import { createTrace } from './record/trace.ts';
-import { NOTHING_SPENT } from './state/budget.ts';
 import { NO_PROGRESS_YET, type RunState } from './state/run-state.ts';
 import type { Toolset } from './steps/step.ts';
 

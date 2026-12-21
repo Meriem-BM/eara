@@ -11,6 +11,9 @@
     "paths": {
       "@core/*": ["../packages/core/src/*"],
       "@agent/*": ["../packages/agent/src/*"],
+      "@guard/*": ["../packages/guard/src/*"],
+      "@runtime/*": ["../packages/runtime/src/*"],
+      "@prompts/*": ["../packages/prompts/src/*"],
       "@memory/*": ["../packages/memory/src/*"],
       "@storage/*": ["../packages/storage/src/*"],
       "@llm/*": ["../packages/llm/src/*"],

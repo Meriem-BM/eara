@@ -1,10 +1,18 @@
-import type { AgentLog, AgentOperation, AgentOperations, Clock, ToolCall } from '@eara/core';
+import type {
+  AgentLog,
+  AgentOperation,
+  AgentOperations,
+  Clock,
+  ReplyReader,
+  ToolCall,
+} from '@eara/core';
+import { asData } from '@eara/guard';
 import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import type { MachineState } from '../machine.ts';
 import type { RunState } from '../state/run-state.ts';
 import { resultFor } from '../steps/result.ts';
-import { decisionOf } from './approval-words.ts';
 import { executeOnce, settledOutcome } from './execute.ts';
+import { mayBeDecision, readDecision } from './read-reply.ts';
 
 // The asker's answer to a change the run proposed. A plain yes runs it, once; a no ends
 // the run with nothing done; anything else declines this proposal and goes to the model
@@ -21,6 +29,7 @@ export interface Settled {
 export interface ApprovalDeps {
   operations: AgentOperations;
   clock: Clock;
+  replies?: ReplyReader;
 }
 
 const EXPIRED: ToolOutcome = {
@@ -93,7 +102,7 @@ export async function answerApproval(
     state.machine = STEP;
     return;
   }
-  const decision = decisionOf(message);
+  const decision = await readDecision(deps.replies, message);
   const startedAt = deps.clock.now();
   const outcome = await decided(deps, ctx, run.tools.get(pending.tool), operation, decision);
   if (outcome === DECLINED) {
@@ -114,7 +123,7 @@ export async function answerApproval(
   if (decision !== 'yes') {
     state.messages.push({
       role: 'user',
-      content: `<reply_from_asker>${JSON.stringify(message)}</reply_from_asker>`,
+      content: asData('reply_from_asker', message),
     });
   }
   state.machine = STEP;
@@ -136,13 +145,14 @@ export async function answerWithoutRun(
 ): Promise<Settled | null> {
   const operation = await deps.operations.latestOf(ctx.scope, runId);
   if (operation === null) return null;
-  const decision = decisionOf(message);
+  // A run that can go on reads the reply itself: read here, it would be read twice.
+  if (!unsaved && operation.status === 'proposed') return null;
+  const decision = await readDecision(deps.replies, message);
   if (decision === null) {
     if (unsaved)
       await deps.operations.decide(ctx.scope, operation.id, 'declined', deps.clock.now());
     return null;
   }
-  if (!unsaved && operation.status === 'proposed') return null;
   return settle(deps, ctx, tools, operation, decision);
 }
 
@@ -159,8 +169,7 @@ export async function answerLate(
   channelRef: string,
   message: string,
 ): Promise<{ runId: string; settled: Settled } | null> {
-  const decision = decisionOf(message);
-  if (decision === null) return null;
+  if (!mayBeDecision(deps.replies, message)) return null;
   const now = deps.clock.now().getTime();
   const since = new Date(now - LATE_FOR_MS);
   const operation = await deps.operations.latestIn(ctx.scope, channelRef, since);
@@ -170,6 +179,9 @@ export async function answerLate(
   const waiting = status === 'proposed' || status === 'expired';
   const recentlyLapsed = now - expiresAt.getTime() <= TOLD_EXPIRED_FOR_MS;
   if (!justDecided && !(waiting && recentlyLapsed)) return null;
+  // Read only now, when there is a proposal it can answer: no model call for other chat.
+  const decision = await readDecision(deps.replies, message);
+  if (decision === null) return null;
   const settled = await settle(deps, ctx, tools, operation, decision);
   return { runId: operation.runId, settled };
 }

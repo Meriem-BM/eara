@@ -1,5 +1,6 @@
-import { madeProgress, progressNote, progressOf } from '@agent/loop/evaluate/progress.ts';
+import { progressNote } from '@agent/loop/evaluate/progress.ts';
 import type { ToolResult } from '@eara/core';
+import { madeProgress, progressOf } from '@eara/runtime';
 import { describe, expect, it } from 'vitest';
 
 const result = (name: string, isError = false): ToolResult => ({

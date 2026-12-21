@@ -5,7 +5,7 @@ import type {
   InboundRow,
   ReadyThread,
 } from '@eara/core';
-import { redactSensitive } from '../../common/sensitive.ts';
+import { redactSecrets } from '@eara/guard';
 import type { WriteDeps } from '../../deps.ts';
 import { ingestConversation } from '../ingest.ts';
 import { dueRows } from './retries.ts';
@@ -34,7 +34,7 @@ export function bufferMessage(
   );
 }
 
-const clean = (text: string) => redactSensitive(text).text;
+const clean = (text: string) => redactSecrets(text).text;
 
 const withoutSecrets = (inbound: InboundMessage): InboundMessage => ({
   ...inbound,

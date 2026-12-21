@@ -77,6 +77,8 @@ const agent =
   env.ASK_ENGINE === 'agent'
     ? createAgent({
         model: models.agent,
+        replies: models.replies,
+        instructions: models.instructions,
         reader: read,
         log: createAgentLog(db),
         operations: createAgentOperations(db),

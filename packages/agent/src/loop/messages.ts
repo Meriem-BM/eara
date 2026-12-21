@@ -7,10 +7,11 @@ import type {
   Person,
   RecentTurn,
 } from '@eara/core';
+import { asData, asJson } from '@eara/guard';
+import { BRIEF_CHARS, cut } from '@eara/runtime';
 import type { CitableItem } from '../tools/citable.ts';
 import type { ToolOutput } from '../tools/definition.ts';
 import { FLAG } from './checks/incoming.ts';
-import { BRIEF_CHARS, cut } from './context/bound.ts';
 import { day, minutesBefore } from './utils/time.ts';
 
 // What the model reads. Everything a person wrote or a tool returned goes in as JSON
@@ -57,27 +58,17 @@ export function firstMessage(input: {
   }));
   return [
     // Set by the workspace owner: who it speaks as, never what rules it follows.
-    '<assistant_profile>',
-    JSON.stringify(input.assistant),
-    '</assistant_profile>',
+    asData('assistant_profile', input.assistant),
     '',
-    `Asker: ${input.asker.displayName}`,
+    `Asker: ${asJson(input.asker.displayName)}`,
     `Today: ${day(now)}`,
     ...(input.asOf === undefined ? [] : [`As of: ${day(input.asOf)}`]),
     '',
-    '<where>',
-    JSON.stringify(input.where),
-    '</where>',
-    ...(recent.length === 0
-      ? []
-      : ['', '<recent_messages>', JSON.stringify(recent), '</recent_messages>']),
-    ...(turns.length === 0
-      ? []
-      : ['', '<earlier_turns>', JSON.stringify(turns), '</earlier_turns>']),
+    asData('where', input.where),
+    ...(recent.length === 0 ? [] : ['', asData('recent_messages', recent)]),
+    ...(turns.length === 0 ? [] : ['', asData('earlier_turns', turns)]),
     '',
-    '<message>',
-    JSON.stringify(input.message),
-    '</message>',
+    asData('message', input.message),
   ].join('\n');
 }
 

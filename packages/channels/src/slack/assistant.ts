@@ -1,4 +1,4 @@
-import type { SlackMessageJob } from '@eara/core';
+import type { Scope, SlackMessageJob } from '@eara/core';
 import type { SlackAssistantDeps, SlackOutcome, SlackProgress } from '../common/types/slack.ts';
 import { contextOf } from './context.ts';
 import { memberOf, reactorOf } from './members.ts';
@@ -43,32 +43,54 @@ export const createSlackAssistant = (deps: SlackAssistantDeps) => ({
       await save({ remembered: true }, workspaceId);
     }
     if (personId === null) return 'remembered';
-    const scope = { workspaceId, personId };
-
-    if (direct) {
-      const text = message.text.replaceAll(`<@${install.botUserId}>`, '').trim();
-      if (text === '') {
-        await deps.slack.post(token, { channel: message.channel, text: HELLO });
-        return 'answered';
-      }
-      const context = await contextOf(deps, { token, botUserId: install.botUserId, message, ref });
-      const answer = await deps.reply(scope, text, context);
-      if (answer === null) return 'remembered';
-      await postAnswer(deps, { scope, token, teamId: message.teamId }, answer, {
-        channel: message.channel,
-      });
-      return 'answered';
-    }
-    const question = withoutMention(message.text, install.botUserId);
-    if (question === null) return 'remembered';
-    const botUserId = install.botUserId;
-    if (question === '') {
-      const threadTs = message.threadTs ?? message.ts;
-      await deps.slack.post(token, { channel: message.channel, text: HELLO, threadTs });
-      return 'answered';
-    }
-    const context = await contextOf(deps, { token, botUserId, message, ref });
-    await answerInChannel(deps, { scope, token, botUserId, message, question, context });
-    return 'answered';
+    const asked: Asked = {
+      message,
+      token,
+      botUserId: install.botUserId,
+      scope: { workspaceId, personId },
+      ref,
+    };
+    return direct ? answerDirect(deps, asked) : answerMention(deps, asked);
   },
 });
+
+/** A member's message Eara may answer, and where it came from. */
+interface Asked {
+  message: SlackMessageJob;
+  token: string;
+  botUserId: string;
+  scope: Scope;
+  /** The conversation, as the agent knows it: team and channel. */
+  ref: string;
+}
+
+async function answerDirect(deps: SlackAssistantDeps, asked: Asked): Promise<SlackOutcome> {
+  const { message, token, botUserId, scope, ref } = asked;
+  const text = message.text.replaceAll(`<@${botUserId}>`, '').trim();
+  if (text === '') {
+    await deps.slack.post(token, { channel: message.channel, text: HELLO });
+    return 'answered';
+  }
+  const context = await contextOf(deps, { token, botUserId, message, ref });
+  const answer = await deps.reply(scope, text, context);
+  if (answer === null) return 'remembered';
+  await postAnswer(deps, { scope, token, teamId: message.teamId }, answer, {
+    channel: message.channel,
+  });
+  return 'answered';
+}
+
+/** In a channel, only a message that mentions Eara is answered, in its thread. */
+async function answerMention(deps: SlackAssistantDeps, asked: Asked): Promise<SlackOutcome> {
+  const { message, token, botUserId, scope, ref } = asked;
+  const question = withoutMention(message.text, botUserId);
+  if (question === null) return 'remembered';
+  if (question === '') {
+    const threadTs = message.threadTs ?? message.ts;
+    await deps.slack.post(token, { channel: message.channel, text: HELLO, threadTs });
+    return 'answered';
+  }
+  const context = await contextOf(deps, { token, botUserId, message, ref });
+  await answerInChannel(deps, { scope, token, botUserId, message, question, context });
+  return 'answered';
+}

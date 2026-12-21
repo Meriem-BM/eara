@@ -8,6 +8,18 @@
 // '@eara/core/system-store' (only the memory write path may). Fakes for tests live in
 // tests/support/mocks, outside every package.
 
+// ---- ports: runtime and stores -------------------------------------------
+export type {
+  ChatMessage,
+  ChatModel,
+  Clock,
+  Ids,
+  StepInput,
+  StepOutput,
+  ToolCall,
+  ToolResult,
+  ToolSpec,
+} from '@eara/runtime';
 // ---- contracts -----------------------------------------------------------
 export {
   AgentOrigin,
@@ -110,6 +122,7 @@ export {
   RecordSource,
 } from './domain/memory/records.ts';
 export { SensitiveKind } from './domain/memory/sensitive.ts';
+export { foldCase, nameKey } from './domain/text.ts';
 // ---- errors --------------------------------------------------------------
 export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
 export type {
@@ -131,15 +144,6 @@ export {
   RetrievedItem,
 } from './ports/models/answerer.ts';
 export type {
-  ChatMessage,
-  ChatModel,
-  StepInput,
-  StepOutput,
-  ToolCall,
-  ToolResult,
-  ToolSpec,
-} from './ports/models/chat-model.ts';
-export type {
   Contradiction,
   ContradictionChecker,
   ContradictionCheckInput,
@@ -154,6 +158,7 @@ export {
   ExtractionOutput,
   type Extractor,
 } from './ports/models/extractor.ts';
+export type { InstructionCheck } from './ports/models/instruction-check.ts';
 export type {
   LiveTranscriber,
   LiveTranscription,
@@ -161,11 +166,14 @@ export type {
   TurnEvent,
 } from './ports/models/live-transcriber.ts';
 export { QueryPlan, type QueryPlanner } from './ports/models/planner.ts';
+export type {
+  ReplyReader,
+  ReplyReadInput,
+  ReplyReading,
+} from './ports/models/reply-reader.ts';
 export { ResolveInput, ResolveOutput, type Resolver } from './ports/models/resolver.ts';
 export type { Speaker, SpeechStream } from './ports/models/speaker.ts';
 export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/voice-answerer.ts';
-// ---- ports: runtime and stores -------------------------------------------
-export type { Clock, Ids } from './ports/runtime.ts';
 export type { EmailSender, OutgoingEmail } from './ports/senders/email-sender.ts';
 export {
   type AgentCheckpoint,

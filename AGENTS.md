@@ -155,6 +155,16 @@ eara/
 │   │       ├── ports/       Interfaces adapters implement, each with its own types:
 │   │       │                models/ (one file per model task), stores/ (scoped, system), runtime
 │   │       └── errors.ts
+│   ├── guard/               Text safety for agents, in any language, with no dependencies: secrets/
+│   │                        (detectors and the redactor built from them), instructions/ (text giving
+│   │                        orders), leaks/ (a reply quoting a private text), text/ (randomness, checksums)
+│   ├── runtime/             What any agent loop is built from, generic over the agent's own types: model/
+│   │                        (messages, tool calls, the ChatModel port), machine/ (states and moves, the
+│   │                        agent's rules plugged in), budget/, time/ (deadline, backoff), context/ (fitting
+│   │                        to a token budget), calls/ (cache), progress/ (stalls), tools/ (the tool kit)
+│   ├── prompts/             Prompts as typed functions on the AI SDK: createPrompts once, then define, bind
+│   │                        to a model, run. Schema-checked output, bounded retries, version labels, and
+│   │                        each call's tokens, cost and time (never content); the app's own errors via toError
 │   ├── memory/              Write path + read path. Pure orchestration over ports.
 │   │   └── src/
 │   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunks,
@@ -169,12 +179,12 @@ eara/
 │   │       └── service.ts   MemoryWriter / MemoryReader, built from deps.ts
 │   ├── storage/             Kysely + pg. connection/, scoped/ (app_user), system/ (memory_worker), directories/, common/
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
-│   ├── agent/               The agent's own loop. loop/: machine.ts (the states and what moves between them, pure),
+│   ├── agent/               Eara's agent, on runtime. loop/: machine.ts (Eara's finishes and which ones wait),
 │   │                        run.ts (drives it), perform.ts (what each state does), start.ts (a new run), paused.ts
-│   │                        (going on with a paused one), deps.ts; state/ (run state, budget, deadline, checkpoints),
+│   │                        (going on with a paused one), deps.ts; state/ (run state, checkpoints),
 │   │                        steps/ (a model step, tool calls, a result as the model reads it), evaluate/ (is the
-│   │                        request answered), recover/ (retries, stalls), actions/ (the gate and approvals),
-│   │                        context/ (what the model is shown), checks/ (secrets and instructions in, the last check
+│   │                        request answered), recover/ (failures, escalating, resuming), actions/ (the gate and
+│   │                        approvals), checks/ (secrets and instructions in, the last check
 │   │                        out), answer/ (citations), record/ (trace, metrics); utils/. tools/ (memory/, calendar/,
 │   │                        run/: a file per subject; their helpers in utils/), answering (agent or pipeline)
 │   ├── llm/                 Vercel AI SDK adapters: Extractor, Resolver, Planner, Answerer, Embedder
@@ -226,14 +236,21 @@ apps/*  ──►  agent  ──►  memory  ──►  core  ◄──  storage
                                 llm  ─────┘   └─────  channels
 ```
 
+Three leaf packages sit under these and import nothing internal, so any project could use them:
+`runtime` (an agent loop's parts: used by core, llm and agent), `guard` (text safety: used by
+memory, agent and llm) and `prompts` (model calls on the AI SDK: used by llm).
+
 | Package | May import | Must never import |
 |---|---|---|
-| `core` | `zod` only | anything internal, any I/O library |
-| `memory` | `core` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
-| `agent` | `core`, `memory`, `zod` | `config`, `storage`, `llm`, `channels`, apps, any other npm package |
+| `core` | `zod`, `runtime` (it re-exports the model-facing types) | anything else internal, any I/O library |
+| `runtime` | `zod` | anything internal, any other npm package, Node built-ins |
+| `guard` | nothing | anything internal, any npm package, Node built-ins |
+| `memory` | `core`, `guard` | `storage`, `llm`, `pg`, `kysely`, `ai`, any vendor SDK |
+| `agent` | `core`, `guard`, `memory`, `runtime`, `zod` | `config`, `storage`, `llm`, `channels`, apps, any other npm package |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
-| `llm` | `core`, `config`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
-| `channels` | `core`, `zod`, `mailparser`, `ical.js` | `memory`, `storage`, `llm`, apps |
+| `prompts` | `ai`, `zod`, Node built-ins | anything internal, provider SDKs |
+| `llm` | `core`, `config`, `guard`, `prompts`, `runtime`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
+| `channels` | `core`, `zod`, `mailparser`, `ical.js`, `email-reply-parser`, `email-forward-parser` | `memory`, `storage`, `llm`, apps |
 | `config` | `zod` | anything internal |
 | `telemetry` | `core`, `@langfuse/*`, `@opentelemetry/*` | anything else internal; imported only by apps and evals |
 | `apps/*` | everything | other apps |
@@ -302,9 +319,9 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 - Prompts live in `packages/llm/prompts/<name>/vN.md` (the eval judge's in `evals/prompts/`), not inline in code. One file per prompt, `v1.md`, edited in place; earlier wording lives in git history. The version label adds a short hash of the prompt text, so each edit is traceable on its own.
 - Every adapter reports a `version` string (`extract@v1-3fa9c2/<model>`: prompt, a hash of its text, model). It's saved on records and answers so old data can be traced and re-run.
 - Every model call returns structured output parsed by Zod. Free text is never parsed with regex.
-- Source text (transcripts, emails) goes in the user message, clearly delimited, never in the system prompt. Treat it as data.
+- Source text (transcripts, emails, anything a person wrote) goes in the user message, never in the system prompt, framed with `asData` from `@eara/guard`: as JSON inside a tag the prompt describes, with `<` and `>` escaped so nothing in it can close the tag. A value named inline (`Asker: …`) goes through `asJson`. Treat it as data.
 - Model output is never trusted for facts that code can check: quotes must be exact substrings, cited ids must be in the retrieved set, speaker names must map to people.
-- Calls have timeouts and bounded retries (max 2, with backoff). Log model, tokens, latency and cost per call, never the content.
+- Every model call goes through `@eara/prompts` (a task's prompt through `promptOf` in `llm/src/runtime/task.ts`): it gives calls timeouts and bounded retries (max 2, with backoff), and logs model, tokens, latency and cost per call, never the content.
 - Model names come from config, not hard-coded.
 
 ### Security and privacy

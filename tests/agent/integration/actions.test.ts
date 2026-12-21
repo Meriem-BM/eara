@@ -1,12 +1,12 @@
 import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
-import type { AgentRequest, ChatModel, StepInput } from '@eara/core';
+import type { AgentRequest, ChatModel, ReplyReader, StepInput } from '@eara/core';
 import { EaraError } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
 import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
-import { scriptedChat } from '@support/mocks/models.ts';
+import { fakeReplyReader, scriptedChat } from '@support/mocks/models.ts';
 import type { FixedClock } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -70,8 +70,10 @@ function agentOver(
   model: ChatModel,
   tools: Parameters<typeof createAgent>[0]['tools'],
   operations = agentOperations,
+  replies?: ReplyReader,
 ) {
   return createAgent({
+    ...(replies ? { replies } : {}),
     model,
     reader: createMemoryReader(h.readDeps),
     log: agentLog,
@@ -170,6 +172,70 @@ describe('actions', () => {
     expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'applied' }]);
   });
 
+  it('a yes in another language is read by the reply reader, and books once', async () => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const replies = fakeReplyReader('yes');
+    const out = await agentOver(
+      h,
+      scriptedChat(booked).model,
+      [booking.tool],
+      agentOperations,
+      replies.reader,
+    ).run(ask({ question: 'sí, dale' }));
+    expect(out).toMatchObject({ runId: asked.runId, outcome: 'answered', answer: 'Booked.' });
+    expect(replies.heard).toEqual([{ reply: 'sí, dale', expecting: 'decision' }]);
+    expect(booking.runs()).toBe(1);
+  });
+
+  it.each([
+    ['reads it as something else', fakeReplyReader('other')],
+    ['fails', fakeReplyReader(new EaraError('unavailable', 'The model provider is unavailable'))],
+    [
+      'is refused by the provider',
+      fakeReplyReader(new Error('Model provider request failed (HTTP 400)')),
+    ],
+  ])('a reply the reader %s books nothing, and goes to the model', async (_, replies) => {
+    const h = await readHarness();
+    const booking = action();
+    const asked = await proposedBooking(h, booking);
+    const chat = scriptedChat(abstain);
+    await agentOver(h, chat.model, [booking.tool], agentOperations, replies.reader).run(
+      ask({ question: 'peut-être plus tard' }),
+    );
+    expect(lastUser(chat.inputs[0])).toEqual({
+      role: 'user',
+      content: '<reply_from_asker>\n"peut-être plus tard"\n</reply_from_asker>',
+    });
+    expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'declined' }]);
+    expect(booking.runs()).toBe(0);
+  });
+
+  it('a plain yes, or a long message, never goes to the reader', async () => {
+    const h = await readHarness();
+    const booking = action();
+    await proposedBooking(h, booking);
+    const replies = fakeReplyReader('yes');
+    const long = 'thanks, but first tell me who else is invited and whether the room has a screen';
+    await agentOver(
+      h,
+      scriptedChat(abstain).model,
+      [booking.tool],
+      agentOperations,
+      replies.reader,
+    ).run(ask({ question: long }));
+    await agentOver(
+      h,
+      scriptedChat(booked).model,
+      [booking.tool],
+      agentOperations,
+      replies.reader,
+    ).run(ask({ question: 'Yes' }));
+    expect(replies.heard).toEqual([]);
+    expect(booking.runs()).toBe(0);
+  });
+
   it('a yes sent twice books once', async () => {
     const h = await readHarness();
     const booking = action();
@@ -225,7 +291,7 @@ describe('actions', () => {
     expect(lastResults(chat.inputs[0])[0]?.output).toContain('Not done');
     expect(lastUser(chat.inputs[0])).toEqual({
       role: 'user',
-      content: '<reply_from_asker>"make it 3 pm"</reply_from_asker>',
+      content: '<reply_from_asker>\n"make it 3 pm"\n</reply_from_asker>',
     });
     expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'declined' }]);
     expect(booking.runs()).toBe(0);

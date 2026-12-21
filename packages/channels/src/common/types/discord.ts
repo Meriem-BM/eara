@@ -5,7 +5,6 @@ import type {
   Clock,
   Connection,
   ConnectionDirectory,
-  DiscordMessageJob,
   InboundMessage,
   Scope,
 } from '@eara/core';
@@ -68,5 +67,3 @@ export type DiscordOutcome =
   | 'ignored'
   | 'remembered'
   | 'answered';
-
-export type { DiscordMessageJob };

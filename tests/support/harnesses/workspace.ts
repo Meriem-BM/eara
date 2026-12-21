@@ -264,5 +264,3 @@ export async function readWorkspace(workspaceId: string) {
     })),
   };
 }
-
-export type WorkspaceRows = Awaited<ReturnType<typeof readWorkspace>>;

@@ -1,11 +1,7 @@
 import type { ChannelKind, ConversationInput, TranscriptInput } from '@eara/core';
-import { redactSensitive } from '../common/sensitive.ts';
-import {
-  collectParticipants,
-  distinctPeople,
-  nameKey,
-  type Participant,
-} from './people/participants.ts';
+import { nameKey } from '@eara/core';
+import { redactSecrets } from '@eara/guard';
+import { collectParticipants, distinctPeople, type Participant } from './people/participants.ts';
 import type { Turn } from './prepare/chunks.ts';
 
 /** What one ingest adds to a thread, whatever the channel. */
@@ -95,7 +91,7 @@ export function conversationBatch(input: ConversationInput, lateFrom: Date | nul
 export function withoutSecrets(batch: Batch): { batch: Batch; redacted: number } {
   let redacted = 0;
   const clean = (text: string) => {
-    const result = redactSensitive(text);
+    const result = redactSecrets(text);
     redacted += result.kinds.length;
     return result.text;
   };

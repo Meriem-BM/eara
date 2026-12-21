@@ -1,3 +1,5 @@
+import { plainWords } from '../utils/words.ts';
+
 // The asker's answer to a proposed change, decided by code: a plain yes or no, as a whole
 // message. Anything more ("yes but at 3pm") is a reply for the model, not a yes.
 
@@ -17,16 +19,8 @@ const NO = new Set(['no', 'n', 'nope', 'cancel', "don't", 'stop', '👎', 'non',
 /** Politeness that changes nothing: "yes please", "no thanks", "oui merci". */
 const FILLERS = new Set(['please', 'thanks', 'thank', 'you', 'merci', 'thing', 'plz']);
 
-const words = (message: string) =>
-  message
-    .toLowerCase()
-    .replace(/[’]/g, "'")
-    .replace(/[^\p{L}\s'👍👎-]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
 export function decisionOf(message: string): 'yes' | 'no' | null {
-  let said = ` ${words(message)} `;
+  let said = ` ${plainWords(message)} `;
   for (const [phrase, answer] of Object.entries(PHRASES))
     said = said.replaceAll(` ${phrase} `, ` ${answer} `);
   const answers = said

@@ -1,13 +1,12 @@
 import type { AgentReply, AgentRequest, SavedRun } from '@eara/core';
+import { createDeadline } from '@eara/runtime';
 import { LIMITS } from '../limits.ts';
 import type { ToolContext } from '../tools/definition.ts';
-import { decisionOf } from './actions/approval-words.ts';
 import { answerLate, answerWithoutRun } from './actions/approve.ts';
+import { mayBeDecision, readTryAgain } from './actions/read-reply.ts';
 import type { AgentDeps } from './deps.ts';
-import { isTryAgain } from './recover/try-again.ts';
 import { toolsetOf } from './start.ts';
 import { CHECKPOINT_VERSION, fromCheckpoint } from './state/checkpoint.ts';
-import { createDeadline } from './state/deadline.ts';
 import type { RunState } from './state/run-state.ts';
 
 // A message that goes on with a paused run: which run, how, and a yes or no settled
@@ -34,7 +33,7 @@ export async function pausedRun(deps: AgentDeps, request: AgentRequest): Promise
       ? 'answer'
       : paused.outcome === 'needs_approval' && fresh
         ? 'approval'
-        : paused.outcome === 'escalated' && isTryAgain(request.question)
+        : paused.outcome === 'escalated' && (await readTryAgain(deps.replies, request.question))
           ? 'try_again'
           : null;
   if (kind === null) return null;
@@ -59,8 +58,8 @@ export async function settleApproval(
 ): Promise<AgentReply | null> {
   const { channelRef } = request;
   if (paused !== null && paused.kind !== 'approval') return null;
-  // Only a plain yes or no can be a late answer: anything else is an ordinary message.
-  if (paused === null && (channelRef === null || decisionOf(request.question) === null)) {
+  // Only a yes or no can be a late answer: anything else is an ordinary message.
+  if (paused === null && (channelRef === null || !mayBeDecision(deps.replies, request.question))) {
     return null;
   }
   const started = deps.clock.now();

@@ -6,6 +6,8 @@ import type {
   ChatModel,
   Clock,
   Ids,
+  InstructionCheck,
+  ReplyReader,
   Telemetry,
 } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
@@ -28,6 +30,10 @@ export interface AgentDeps {
   ids: Ids;
   /** Where finished runs are watched from; left out when nothing watches. */
   telemetry?: Telemetry;
+  /** Short replies the word lists don't know, in any language; left out, only they count. */
+  replies?: ReplyReader;
+  /** Orders hidden in what tools read, in any language; left out, only the patterns look. */
+  instructions?: InstructionCheck;
   /** The first wait before a read is tried again; tests set 0. */
   retryDelayMs?: number;
 }

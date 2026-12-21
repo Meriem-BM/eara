@@ -7,8 +7,8 @@ import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 // A stand-in identity provider: one ES256 key pair, tokens signed with it, and the
 // real verifier pointed at its public key. Nothing in the API is faked.
 
-export const ISSUER = 'https://auth.example.test/';
-export const AUDIENCE = 'eara-api';
+const ISSUER = 'https://auth.example.test/';
+const AUDIENCE = 'eara-api';
 const NOW = Math.floor(Date.now() / 1000);
 
 async function keyPair(kid: string) {
@@ -23,7 +23,7 @@ async function keyPair(kid: string) {
   };
 }
 
-export const providerKey = await keyPair('test-key');
+const providerKey = await keyPair('test-key');
 /** A key the API doesn't know: tokens signed with it are forgeries. */
 export const strangerKey = await keyPair('test-key');
 

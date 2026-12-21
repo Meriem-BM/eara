@@ -27,7 +27,7 @@ describe("the asker's reply to a question", () => {
     });
     expect(reply).toEqual({
       role: 'user',
-      content: '<reply_from_asker>"The Paylane one"</reply_from_asker>',
+      content: '<reply_from_asker>\n"The Paylane one"\n</reply_from_asker>',
     });
   });
 });

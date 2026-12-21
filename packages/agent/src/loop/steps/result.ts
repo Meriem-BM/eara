@@ -1,9 +1,9 @@
 import type { ToolCall, ToolResult } from '@eara/core';
+import { boundItems } from '@eara/runtime';
 import type { CitableItem } from '../../tools/citable.ts';
 import type { ToolOutcome } from '../../tools/definition.ts';
 import type { Ledger } from '../answer/ledger.ts';
 import { checkIncoming } from '../checks/incoming.ts';
-import { boundItems } from '../context/bound.ts';
 import { briefText, errorText, toolOutputText } from '../messages.ts';
 import { recordToolStep, type Trace } from '../record/trace.ts';
 import { classify, messageFor } from '../recover/failure.ts';
@@ -17,6 +17,8 @@ export interface ResultRun {
   unkeptCalls: Set<string>;
   checks: RunChecks;
   calendarReads: string[];
+  /** Items the instruction check read this run, and whether it flagged them. */
+  screened?: ReadonlyMap<string, boolean>;
 }
 
 export interface CallTiming {
@@ -82,8 +84,10 @@ export function resultFor(
 }
 
 /** One item a tool returned, its secrets out, counted on the run with any flag. */
-function checkedItem(run: Pick<ResultRun, 'checks'>, item: CitableItem) {
-  const { text, kinds, flagged } = checkIncoming(item.text);
+function checkedItem(run: Pick<ResultRun, 'checks' | 'screened'>, item: CitableItem) {
+  const incoming = checkIncoming(item.text);
+  const { text, kinds } = incoming;
+  const flagged = incoming.flagged || run.screened?.get(text) === true;
   run.checks.hidden += kinds.length;
   if (flagged) run.checks.flagged += 1;
   return { item: { ...item, text }, flagged };

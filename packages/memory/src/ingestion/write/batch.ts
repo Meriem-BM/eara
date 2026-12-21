@@ -1,4 +1,5 @@
 import type { IngestResult, NewEpisode, Thread } from '@eara/core';
+import { nameKey } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import { audienceHash } from '../../common/audience.ts';
 import {
@@ -10,7 +11,6 @@ import type { WriteDeps } from '../../deps.ts';
 import { uniqueSorted } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
 import { resolveParticipants } from '../people/matching.ts';
-import { nameKey } from '../people/participants.ts';
 import type { PreparedBatch } from '../prepare/prepare.ts';
 import { resolveEntities } from './entities.ts';
 

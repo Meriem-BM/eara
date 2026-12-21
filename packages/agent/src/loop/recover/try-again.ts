@@ -1,3 +1,5 @@
+import { plainWords } from '../utils/words.ts';
+
 // The words that ask a stopped run to go on, decided by code: anything longer is a new
 // message of its own.
 
@@ -14,10 +16,5 @@ const PHRASES = new Set([
 ]);
 
 export function isTryAgain(message: string): boolean {
-  const words = message
-    .toLowerCase()
-    .replace(/[^\p{L}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return PHRASES.has(words);
+  return PHRASES.has(plainWords(message));
 }

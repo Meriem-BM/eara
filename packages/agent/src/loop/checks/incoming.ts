@@ -1,6 +1,5 @@
 import type { AgentRequest, SensitiveKind } from '@eara/core';
-import { redactSensitive } from '@eara/memory';
-import { looksLikeInstruction } from './injection.ts';
+import { looksLikeInstruction, redactSecrets } from '@eara/guard';
 
 // Everything a run reads is checked once, where it comes in: the asker's message, the
 // messages around it, and each item a tool returns. Only kinds and counts are kept.
@@ -15,7 +14,7 @@ export interface Incoming {
 }
 
 export function checkIncoming(text: string): Incoming {
-  const { text: clean, kinds } = redactSensitive(text);
+  const { text: clean, kinds } = redactSecrets(text);
   return { text: clean, kinds, flagged: looksLikeInstruction(clean) };
 }
 

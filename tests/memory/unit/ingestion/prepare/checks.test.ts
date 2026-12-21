@@ -1,5 +1,5 @@
 import type { ExtractedRecord } from '@eara/core';
-import { nameKey } from '@memory/ingestion/people/participants.ts';
+import { nameKey } from '@eara/core';
 import { checkExtraction, type ExtractionContext } from '@memory/ingestion/prepare/checks.ts';
 import { chunkTurns } from '@memory/ingestion/prepare/chunks.ts';
 import { describe, expect, it } from 'vitest';

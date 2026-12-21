@@ -1,12 +1,12 @@
 import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
-import type { AgentRequest, ChatModel, StepInput, ToolResult } from '@eara/core';
+import type { AgentRequest, ChatModel, ReplyReader, StepInput, ToolResult } from '@eara/core';
 import { EaraError } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
 import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
-import { type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
+import { fakeReplyReader, type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -58,8 +58,10 @@ function agentOver(
   model: ChatModel,
   tools: Parameters<typeof createAgent>[0]['tools'],
   retryDelayMs = 0,
+  replies?: ReplyReader,
 ) {
   return createAgent({
+    ...(replies ? { replies } : {}),
     model,
     reader: createMemoryReader(h.readDeps),
     log: agentLog,
@@ -252,6 +254,30 @@ describe('recovering from a failure', () => {
       });
       expect(issues.calls()).toBe(1);
       expect(await runRow(stopped.runId)).toMatchObject({ status: 'completed', state: null });
+    });
+
+    it('"try again" in another language, read by the reply reader, resumes the run', async () => {
+      const h = await readHarness();
+      const issues = flakyRead(0);
+      let down = true;
+      const chat = scriptedChat([{ name: 'issues', input: {} }], cited);
+      const model: ChatModel = {
+        version: chat.model.version,
+        step: async (input) => {
+          if (chat.inputs.length === 1 && down) {
+            throw new EaraError('unavailable', 'The model provider is unavailable');
+          }
+          return chat.model.step(input);
+        },
+      };
+      const replies = fakeReplyReader('try_again');
+      const agent = agentOver(h, model, [issues.tool], 0, replies.reader);
+      const inChat = { channelRef: 'telegram:chat-reessaie' };
+      const stopped = await agent.run(ask(inChat));
+      down = false;
+      const reply = await agent.run(ask({ ...inChat, question: 'réessaie stp' }));
+      expect(reply).toMatchObject({ runId: stopped.runId, outcome: 'answered' });
+      expect(replies.heard).toEqual([{ reply: 'réessaie stp', expecting: 'go_on' }]);
     });
 
     it('only the asker\'s "try again" resumes their run', async () => {

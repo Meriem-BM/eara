@@ -66,7 +66,7 @@ export const meetingAWeekLater = (
 type Person = { name: string; telegram?: string; email?: string };
 
 /** A participant as a channel adapter gives it, with whichever handles are known. */
-export const participant = (person: Person): ConversationParticipant => ({
+const participant = (person: Person): ConversationParticipant => ({
   name: person.name,
   handles: [
     ...(person.email === undefined

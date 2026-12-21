@@ -93,44 +93,56 @@ function session(
     const send = (op: number, d: unknown) => socket.send(JSON.stringify({ op, d }));
     const beat = () => send(OP.heartbeat, sequence);
 
+    const onHello = (d: unknown) => {
+      const interval = Hello.parse(d).heartbeat_interval;
+      heartbeat = setInterval(() => {
+        // No answer to the last one: the connection is dead even if it looks open.
+        if (!acknowledged) return socket.close(4000);
+        acknowledged = false;
+        beat();
+      }, interval);
+      send(OP.identify, {
+        token: options.token,
+        intents: INTENTS,
+        properties: { os: 'linux', browser: 'eara', device: 'eara' },
+      });
+    };
+    const onDispatch = (type: string, d: unknown) => {
+      if (type === 'READY') {
+        botUserId = Ready.parse(d).user.id;
+        ready();
+        options.log('discord gateway ready', {});
+        return;
+      }
+      const handler = HANDLERS[type];
+      if (handler === undefined || botUserId === null) return;
+      Promise.resolve(options[handler](d, botUserId)).catch((error: unknown) => {
+        // An event that can't be queued (the database is down) ends the session; the
+        // next one starts after a wait.
+        options.log('discord event not queued', { error: errorName(error), event: type });
+        socket.close(4000);
+      });
+    };
+
     socket.onmessage = (event) => {
       const payload = Payload.safeParse(parseJson(String(event.data)));
       if (!payload.success) return;
       const { op, d, s, t } = payload.data;
       if (typeof s === 'number') sequence = s;
-      if (op === OP.hello) {
-        const interval = Hello.parse(d).heartbeat_interval;
-        heartbeat = setInterval(() => {
-          // No answer to the last one: the connection is dead even if it looks open.
-          if (!acknowledged) return socket.close(4000);
-          acknowledged = false;
-          beat();
-        }, interval);
-        send(OP.identify, {
-          token: options.token,
-          intents: INTENTS,
-          properties: { os: 'linux', browser: 'eara', device: 'eara' },
-        });
-      } else if (op === OP.ack) {
-        acknowledged = true;
-      } else if (op === OP.heartbeat) {
-        beat();
-      } else if (op === OP.reconnect || op === OP.invalid) {
-        socket.close(4000);
-      } else if (op === OP.dispatch && t === 'READY') {
-        botUserId = Ready.parse(d).user.id;
-        ready();
-        options.log('discord gateway ready', {});
-      } else if (op === OP.dispatch && t !== undefined && t !== null && botUserId !== null) {
-        const handler = HANDLERS[t];
-        if (handler === undefined) return;
-        const id = botUserId;
-        Promise.resolve(options[handler](d, id)).catch((error: unknown) => {
-          // An event that can't be queued (the database is down) ends the session; the
-          // next one starts after a wait.
-          options.log('discord event not queued', { error: errorName(error), event: t });
-          socket.close(4000);
-        });
+      switch (op) {
+        case OP.hello:
+          return onHello(d);
+        case OP.ack:
+          acknowledged = true;
+          return;
+        case OP.heartbeat:
+          return beat();
+        case OP.reconnect:
+        case OP.invalid:
+          return socket.close(4000);
+        case OP.dispatch:
+          if (typeof t === 'string') onDispatch(t, d);
+          return;
       }
     };
     socket.onclose = (event) => {

@@ -1,5 +1,6 @@
 import type { ChatModel, Clock, ToolCall } from '@eara/core';
-import type { Limits } from '../../limits.ts';
+import type { Limits } from '@eara/runtime';
+import { fitContext } from '@eara/runtime';
 import type { Tool } from '../../tools/definition.ts';
 import {
   AnswerInput,
@@ -11,7 +12,6 @@ import {
   ReplyInput,
   replyTool,
 } from '../../tools/run/finish.ts';
-import { fitContext } from '../context/fit.ts';
 import type { Finish } from '../machine.ts';
 import { recordModelStep } from '../record/trace.ts';
 import type { RunState } from '../state/run-state.ts';
@@ -75,27 +75,33 @@ export async function takeStep(
   return { finish, calls: output.toolCalls };
 }
 
+/** Each finishing tool, read from its call: null when the call isn't well formed. */
+const FINISHES: Readonly<Record<string, (call: ToolCall) => Finish | null>> = {
+  [noReplyTool.name]: (call) =>
+    noReplyTool.input.safeParse(call.input).success ? { kind: 'no_reply' } : null,
+  [introduceTool.name]: (call) =>
+    introduceTool.input.safeParse(call.input).success ? { kind: 'introduce' } : null,
+  [replyTool.name]: (call) => {
+    const parsed = ReplyInput.safeParse(call.input);
+    return parsed.success ? { kind: 'reply', text: parsed.data.text } : null;
+  },
+  [clarifyTool.name]: (call) => {
+    const parsed = ClarifyInput.safeParse(call.input);
+    return parsed.success
+      ? { kind: 'clarify', question: parsed.data.question, callId: call.id }
+      : null;
+  },
+  [answerTool.name]: (call) => {
+    const parsed = AnswerInput.safeParse(call.input);
+    return parsed.success ? { kind: 'answer', input: parsed.data, callId: call.id } : null;
+  },
+};
+
 /** The first well-formed finishing call that is offered ends the run; the step's other calls are dropped. */
 function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): Finish | null {
   for (const call of calls) {
-    if (!offered.includes(call.name)) continue;
-    if (call.name === noReplyTool.name && noReplyTool.input.safeParse(call.input).success)
-      return { kind: 'no_reply' };
-    if (call.name === introduceTool.name && introduceTool.input.safeParse(call.input).success)
-      return { kind: 'introduce' };
-    if (call.name === replyTool.name) {
-      const parsed = ReplyInput.safeParse(call.input);
-      if (parsed.success) return { kind: 'reply', text: parsed.data.text };
-    }
-    if (call.name === clarifyTool.name) {
-      const parsed = ClarifyInput.safeParse(call.input);
-      if (parsed.success)
-        return { kind: 'clarify', question: parsed.data.question, callId: call.id };
-    }
-    if (call.name === answerTool.name) {
-      const parsed = AnswerInput.safeParse(call.input);
-      if (parsed.success) return { kind: 'answer', input: parsed.data, callId: call.id };
-    }
+    const finish = offered.includes(call.name) ? FINISHES[call.name]?.(call) : undefined;
+    if (finish) return finish;
   }
   return null;
 }

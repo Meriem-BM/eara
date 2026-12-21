@@ -62,25 +62,34 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
       await sendAnswer(deps, scope, message.channelId, answer);
       return 'answered';
     }
-    if (!message.mentionsEara) return 'remembered';
-    const askerId = await deps.connections.findMemberByHandle(
-      connection.workspaceId,
-      'discord',
-      message.author.id,
-    );
-    if (askerId === null) {
-      await deps.discord.send(message.channelId, REPLIES.askerNotLinked);
-      return 'remembered';
-    }
-    const scope = { workspaceId: connection.workspaceId, personId: askerId };
-    const context = await contextOf(deps, message, ref);
-    // Answered by direct message: no question back, since the answer would come there.
-    const answer = await deps.answer(scope, message.text, { ...context, repliesElsewhere: true });
-    await deps.discord.send(message.channelId, REPLIES.sentPrivately);
-    await sendAnswer(deps, scope, await deps.discord.openDm(message.author.id), answer);
-    return 'answered';
+    return message.mentionsEara ? answerMention(deps, connection, message, ref) : 'remembered';
   },
 });
+
+/** A mention in a server channel: answered by direct message, to a linked member only. */
+async function answerMention(
+  deps: DiscordAssistantDeps,
+  connection: Connection,
+  message: DiscordMessageJob,
+  ref: string,
+): Promise<DiscordOutcome> {
+  const askerId = await deps.connections.findMemberByHandle(
+    connection.workspaceId,
+    'discord',
+    message.author.id,
+  );
+  if (askerId === null) {
+    await deps.discord.send(message.channelId, REPLIES.askerNotLinked);
+    return 'remembered';
+  }
+  const scope = { workspaceId: connection.workspaceId, personId: askerId };
+  const context = await contextOf(deps, message, ref);
+  // No question back, since the answer would come there.
+  const answer = await deps.answer(scope, message.text, { ...context, repliesElsewhere: true });
+  await deps.discord.send(message.channelId, REPLIES.sentPrivately);
+  await sendAnswer(deps, scope, await deps.discord.openDm(message.author.id), answer);
+  return 'answered';
+}
 
 async function link(
   deps: DiscordAssistantDeps,

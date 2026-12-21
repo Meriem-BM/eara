@@ -1,4 +1,6 @@
 import type { AgentReply, AgentRequest, RunFinish } from '@eara/core';
+import { asData } from '@eara/guard';
+import { createCallCache, createDeadline, isTerminal } from '@eara/runtime';
 import { LIMITS } from '../limits.ts';
 import type { ToolContext } from '../tools/definition.ts';
 import { answerApproval } from './actions/approve.ts';
@@ -6,7 +8,7 @@ import type { CheckedReply } from './answer/citations.ts';
 import { checkRequest } from './checks/incoming.ts';
 import { checkReply } from './checks/reply.ts';
 import type { AgentDeps } from './deps.ts';
-import { type Finish, isTerminal, type MachineEvent, type MachineState, next } from './machine.ts';
+import { type Finish, type MachineEvent, type MachineState, next } from './machine.ts';
 import {
   type Paused,
   pausedRun,
@@ -21,9 +23,7 @@ import { recordTransition } from './record/trace.ts';
 import { withReply } from './recover/resume.ts';
 import { startRun, toolsetOf, UNNAMED_ASSISTANT } from './start.ts';
 import { toCheckpoint } from './state/checkpoint.ts';
-import { createDeadline } from './state/deadline.ts';
 import type { RunState } from './state/run-state.ts';
-import { createCallCache } from './steps/cache.ts';
 
 /**
  * One run, as a state machine: `next` decides each move; this performs it (a model step,
@@ -95,7 +95,7 @@ async function openRun(deps: AgentDeps, request: AgentRequest, opening: Opening)
     if (paused.kind === 'answer') state.clarifications = 1;
     state.messages.push({
       role: 'user',
-      content: `<reply_from_asker>${JSON.stringify(opening.reply)}</reply_from_asker>`,
+      content: asData('reply_from_asker', opening.reply),
     });
   }
 
@@ -122,6 +122,7 @@ async function openRun(deps: AgentDeps, request: AgentRequest, opening: Opening)
     toolset: toolsetOf(deps, request),
     state,
     cache: createCallCache(),
+    screened: new Map(),
     saving: request.requestKey !== undefined,
     resumed: resumed !== null,
   };

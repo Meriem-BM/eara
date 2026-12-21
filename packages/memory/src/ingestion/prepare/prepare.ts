@@ -1,9 +1,10 @@
 import type { ConversationLine, EntityKind, ExtractionOutput } from '@eara/core';
+import { nameKey } from '@eara/core';
 import type { WriteDeps } from '../../deps.ts';
 import { sha256Hex } from '../../utils/hash.ts';
 import { at } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
-import { nameKey, type Participant } from '../people/participants.ts';
+import type { Participant } from '../people/participants.ts';
 import { type CheckedRecord, checkExtraction } from './checks.ts';
 import { chunkLimitsFor, chunkTurns, type EpisodeChunk, linesOf } from './chunks.ts';
 import { buildEmbedText, embedAll } from './embedding.ts';

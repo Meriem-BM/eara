@@ -65,7 +65,7 @@ import { fixedClock, sequentialIds, testUuid } from '../mocks/runtime.ts';
 // Shared by the end-to-end tests: HTTP → memory → Postgres as app_user and
 // memory_worker, with RLS on. Only the models are fakes, set per test.
 
-export const id = testUuid;
+const id = testUuid;
 export const W = id(0x4000_0);
 const users = { sara: id(0x4000_1), lina: id(0x4000_2) };
 export const people = { sara: id(0x4001_1), lina: id(0x4001_2) };
@@ -536,7 +536,7 @@ export async function ingest(api: Api, as: string, transcript: TranscriptInput) 
     .parse(await response.json());
 }
 
-export async function removeWorkspace() {
+async function removeWorkspace() {
   // Jobs not yet tied to the workspace (an unread email, a reply to an unlinked chat).
   await admin
     .deleteFrom('jobs')

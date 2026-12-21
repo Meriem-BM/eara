@@ -1,5 +1,5 @@
 import type { SensitiveKind } from '@eara/core';
-import { redactSensitive } from '@eara/memory';
+import { redactSecrets, repeatsVerbatim } from '@eara/guard';
 
 // The last look at a reply before it goes out: no secret in it, nothing from someone's
 // calendar in a group, and a word on what was left out of the asker's message.
@@ -23,16 +23,6 @@ const KIND_WORDS: Record<SensitiveKind, string> = {
   password: 'a password',
 };
 
-/** True when the answer repeats CALENDAR_RUN characters in a row of the text. */
-function repeats(answer: string, text: string): boolean {
-  const said = answer.toLowerCase();
-  const source = text.toLowerCase();
-  for (let start = 0; start + CALENDAR_RUN <= source.length; start += 1) {
-    if (said.includes(source.slice(start, start + CALENDAR_RUN))) return true;
-  }
-  return false;
-}
-
 const listed = (words: string[]): string =>
   words.length <= 1
     ? (words[0] ?? '')
@@ -43,10 +33,10 @@ export function checkOutgoing(
   ctx: { shared: boolean; calendarTexts: readonly string[]; removed: readonly SensitiveKind[] },
 ): { answer: string; changed: OutputChange[] } {
   const changed: OutputChange[] = [];
-  const redacted = redactSensitive(reply);
+  const redacted = redactSecrets(reply);
   let answer = redacted.text;
   if (redacted.kinds.length > 0) changed.push('secret');
-  if (ctx.shared && ctx.calendarTexts.some((text) => repeats(answer, text))) {
+  if (ctx.shared && ctx.calendarTexts.some((text) => repeatsVerbatim(answer, text, CALENDAR_RUN))) {
     answer = PRIVATE_ONLY;
     changed.push('calendar');
   }

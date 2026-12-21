@@ -1,26 +1,27 @@
 import type { Clock, ToolCall, ToolResult } from '@eara/core';
+import { backoffMs, type CallCache, pause, type Spent } from '@eara/runtime';
 import type { ActionTool, Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import { planTool } from '../../tools/run/plan.ts';
 import { type ActionDeps, gateAction, type Proposal } from '../actions/gate.ts';
+import { type InstructionScreen, screenOutcome } from '../checks/instructions.ts';
 import { recordToolStep } from '../record/trace.ts';
-import { backoffMs, pause } from '../recover/backoff.ts';
 import { classify } from '../recover/failure.ts';
-import type { Spent } from '../state/budget.ts';
-import type { CallCache } from './cache.ts';
 import { type CallTiming, type ResultRun, resultFor } from './result.ts';
 import { type CallVerdict, verdictOn } from './rules.ts';
 
 // A step's calls: each decided on, then run side by side (a read with its cache and
 // retries, an action through the gate), then published to the model in the order asked.
 
-interface ToolRun extends ResultRun {
+export interface ToolRun extends ResultRun {
   ctx: ToolContext;
   spent: Spent;
-  cache: CallCache;
+  cache: CallCache<ToolOutcome>;
   retry: RetryPolicy;
   actions: ActionDeps;
   /** The most of one result the model is shown. */
   resultChars: number;
+  screen: InstructionScreen;
+  screened: Map<string, boolean>;
 }
 
 /** How reads are tried again after a passing outage. */
@@ -149,6 +150,8 @@ async function runRead(
   if (cacheable && 'outcome' in result && (result.outcome.ok || passing(result))) {
     run.cache.set(call, result.outcome);
   }
+  // Before its result is published, so a flag counts for the actions after it.
+  if ('outcome' in result) await screenOutcome(run.screen, run.screened, result.outcome);
   const latencyMs = 'refuse' in verdict ? 0 : clock.now().getTime() - startedAt.getTime();
   return { call, result, startedAt, latencyMs, cached: false, retries };
 }

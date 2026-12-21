@@ -31,35 +31,58 @@ export function shareCompanyKnowledge(
     const result: ShareResult = { threads: 0, episodes: 0, records: 0 };
 
     for (const thread of await tx.listCompanyThreads()) {
-      const threadSet = await withPerson(thread.audienceSetId);
-      if (threadSet !== null) {
-        await tx.setThreadAudience(thread.id, threadSet);
-        result.threads += 1;
-      }
-      for (const episode of await tx.listThreadEpisodes(thread.id)) {
-        const episodeSet = await withPerson(episode.audienceSetId);
-        if (episodeSet !== null) {
-          await tx.setEpisodeAudience(episode.id, episodeSet);
-          result.episodes += 1;
-        }
-      }
+      await shareThread(tx, withPerson, thread, result);
       // Read after the episodes changed, so each source carries its new audience.
-      for (const { record, sources } of await tx.listRecordsSourcedFromThread(thread.id)) {
-        if (record.retractedAt !== null) continue;
-        const seesEverySource = await everyIncludes(tx, sources, personId);
-        const recordSet = seesEverySource ? await withPerson(record.audienceSetId) : null;
-        if (recordSet !== null) {
-          await tx.setRecordAudience(record.id, recordSet);
-          result.records += 1;
-        }
-      }
+      await shareRecords(tx, withPerson, thread.id, personId, result);
     }
     return result;
   });
 }
 
+type WithPerson = (audienceSetId: string) => Promise<string | null>;
+
+/** The thread and its episodes, widened to the person. */
+async function shareThread(
+  tx: SystemTx,
+  withPerson: WithPerson,
+  thread: { id: string; audienceSetId: string },
+  result: ShareResult,
+): Promise<void> {
+  const threadSet = await withPerson(thread.audienceSetId);
+  if (threadSet !== null) {
+    await tx.setThreadAudience(thread.id, threadSet);
+    result.threads += 1;
+  }
+  for (const episode of await tx.listThreadEpisodes(thread.id)) {
+    const episodeSet = await withPerson(episode.audienceSetId);
+    if (episodeSet !== null) {
+      await tx.setEpisodeAudience(episode.id, episodeSet);
+      result.episodes += 1;
+    }
+  }
+}
+
+/** Its records, widened only when the person now sees every one of their sources. */
+async function shareRecords(
+  tx: SystemTx,
+  withPerson: WithPerson,
+  threadId: string,
+  personId: string,
+  result: ShareResult,
+): Promise<void> {
+  for (const { record, sources } of await tx.listRecordsSourcedFromThread(threadId)) {
+    if (record.retractedAt !== null) continue;
+    const seesEverySource = await everyIncludes(tx, sources, personId);
+    const recordSet = seesEverySource ? await withPerson(record.audienceSetId) : null;
+    if (recordSet !== null) {
+      await tx.setRecordAudience(record.id, recordSet);
+      result.records += 1;
+    }
+  }
+}
+
 /** The set holding an audience plus the person, or null when they are already in it. */
-function audiencesWith(tx: SystemTx, deps: Deps, personId: string) {
+function audiencesWith(tx: SystemTx, deps: Deps, personId: string): WithPerson {
   return async (audienceSetId: string): Promise<string | null> => {
     const members = await tx.listAudienceMembers(audienceSetId);
     if (members.includes(personId)) return null;

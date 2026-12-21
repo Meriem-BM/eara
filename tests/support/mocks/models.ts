@@ -10,6 +10,9 @@ import {
   type Extractor,
   type QueryPlan,
   type QueryPlanner,
+  type ReplyReader,
+  type ReplyReadInput,
+  type ReplyReading,
   type ResolveInput,
   type ResolveOutput,
   type Resolver,
@@ -120,4 +123,21 @@ export function scriptedChat(...steps: ScriptedStep[]): { model: ChatModel; inpu
     },
   };
   return { model, inputs };
+}
+
+/** A reply reader that reads every reply one way (or fails), and keeps what it was given. */
+export function fakeReplyReader(reading: ReplyReading | Error): {
+  reader: ReplyReader;
+  heard: ReplyReadInput[];
+} {
+  const heard: ReplyReadInput[] = [];
+  const reader: ReplyReader = {
+    version: 'reply@fake',
+    read: async (input) => {
+      heard.push(input);
+      if (reading instanceof Error) throw reading;
+      return reading;
+    },
+  };
+  return { reader, heard };
 }

@@ -1,9 +1,9 @@
-import type { ScopedTx } from '@eara/core';
+import { nameKey, type ScopedTx } from '@eara/core';
 import type { Tx } from '../../connection/scope.ts';
 
 type ParticipantMethods = Pick<ScopedTx, 'matchParticipants'>;
 
-const key = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+const key = nameKey;
 
 export function participantMethods(trx: Tx, workspaceId: string): ParticipantMethods {
   return {

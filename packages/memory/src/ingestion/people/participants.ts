@@ -1,4 +1,9 @@
-import type { ConversationParticipant, Handle, TranscriptInput } from '@eara/core';
+import {
+  type ConversationParticipant,
+  type Handle,
+  nameKey,
+  type TranscriptInput,
+} from '@eara/core';
 
 /** Someone who took part in a conversation, as the source names them. */
 export interface Participant {
@@ -15,9 +20,6 @@ export interface Participant {
 }
 
 const normaliseEmail = (email: string): string => email.trim().toLowerCase();
-
-/** Case- and whitespace-insensitive key for matching names ("Sara  Lindqvist" = "sara lindqvist"). */
-export const nameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
  * Attendees plus anyone who spoke without being listed: they were in the room,

@@ -1,9 +1,10 @@
 import type { Handle, IdentityKind, Person } from '@eara/core';
+import { nameKey } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import type { WriteDeps } from '../../deps.ts';
 import { isDefined } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
-import { nameKey, type Participant } from './participants.ts';
+import type { Participant } from './participants.ts';
 
 // Confidence of identities learned from a source, not confirmed by the person.
 const HANDLE_CONFIDENCE = 0.8;

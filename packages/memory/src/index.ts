@@ -1,4 +1,3 @@
-export { redactSensitive } from './common/sensitive.ts';
 export type { DeleteResult } from './consolidation/deletion.ts';
 export type { ShareResult } from './consolidation/sharing.ts';
 export type { ReadDeps, WriteDeps } from './deps.ts';

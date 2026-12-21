@@ -36,7 +36,7 @@ export interface SystemTx {
   /** Serialises writers in this workspace until the transaction ends, so two ingests can't fork a chain. */
   lockWorkspaceForWrite(): Promise<void>;
 
-  // ---- People (§5.2.1) ----------------------------------------------------
+  // ---- People -------------------------------------------------------------
   /** Exact match on normalised identity values (e.g. lowercased emails). */
   findPeopleByIdentity(kind: IdentityKind, values: readonly string[]): Promise<PersonMatch[]>;
   /** Case-insensitive exact match on display names. */
@@ -50,7 +50,7 @@ export interface SystemTx {
   /** The handles of one kind a person holds, e.g. their Telegram ids. */
   findHandles(personId: string, kind: IdentityKind): Promise<string[]>;
 
-  // ---- Audiences (§5.2.2, §5.2.9) -----------------------------------------
+  // ---- Audiences ----------------------------------------------------------
   /** Returns the existing set with this hash, or creates it with `newId`. */
   findOrCreateAudienceSet(
     newId: string,
@@ -63,7 +63,7 @@ export interface SystemTx {
   /** Everyone in the workspace who can log in: who company knowledge is shared with. */
   listMemberIds(): Promise<string[]>;
 
-  // ---- Threads and episodes (§5.2.3–4, §5.4) ------------------------------
+  // ---- Threads and episodes -----------------------------------------------
   findThreadByExternalId(channel: ChannelKind, externalId: string): Promise<Thread | null>;
   findThread(threadId: string): Promise<Thread | null>;
   insertThread(thread: NewThread): Promise<Thread>;
@@ -100,13 +100,13 @@ export interface SystemTx {
   /** Removes processed rows older than `before`. Returns how many. */
   deleteProcessedBefore(before: Date): Promise<number>;
 
-  // ---- Entities (§5.2.7) --------------------------------------------------
+  // ---- Entities -----------------------------------------------------------
   /** Case-insensitive exact match on canonical names and aliases. */
   findEntitiesByName(names: readonly string[]): Promise<EntityMatch[]>;
   findMostSimilarEntity(embedding: Float32Array, minSimilarity: number): Promise<Entity | null>;
   createEntity(entity: NewEntity): Promise<Entity>;
 
-  // ---- Records (§5.2.8–10) ------------------------------------------------
+  // ---- Records ------------------------------------------------------------
   /** Current records (not closed, not retracted), best match first. */
   findResolutionCandidates(query: CandidateQuery): Promise<MemoryRecord[]>;
   /** Includes retracted versions, which still reserve their numbers. Call under the write lock. */
@@ -123,7 +123,7 @@ export interface SystemTx {
   insertDoneVersion(version: NewDoneVersion): Promise<MemoryRecord>;
   setRecordAudience(recordId: string, audienceSetId: string): Promise<void>;
 
-  // ---- Deleting (§5.4) ----------------------------------------------------
+  // ---- Deleting -----------------------------------------------------------
   /** Every record with at least one source in the thread, with ALL its sources. */
   listRecordsSourcedFromThread(threadId: string): Promise<RecordWithSources[]>;
   retractRecord(recordId: string, at: Date): Promise<void>;

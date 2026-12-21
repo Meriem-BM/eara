@@ -6,6 +6,9 @@
 // so the rules below are written against repo paths.
 
 const CORE = '^packages/core/';
+const GUARD = '^packages/guard/';
+const RUNTIME = '^packages/runtime/';
+const PROMPTS = '^packages/prompts/';
 const MEMORY = '^packages/memory/';
 const AGENT = '^packages/agent/';
 const STORAGE = '^packages/storage/';
@@ -35,7 +38,7 @@ module.exports = {
       severity: 'error',
       from: { path: CORE },
       to: {
-        path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'],
+        path: [CONFIG, GUARD, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'],
       },
     },
     {
@@ -51,6 +54,61 @@ module.exports = {
       severity: 'error',
       from: { path: CORE },
       to: { dependencyTypes: ['core'] },
+    },
+
+    // ---- guard: a leaf anyone may use, with nothing behind it -------------
+    {
+      name: 'guard-imports-nothing',
+      comment: 'guard is meant to be used on its own: no workspace package, nothing from npm.',
+      severity: 'error',
+      from: { path: GUARD },
+      to: { path: [NPM, '^packages/(?!guard/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'guard-no-io',
+      comment: 'guard is pure: no Node built-ins, so it runs anywhere JavaScript does.',
+      severity: 'error',
+      from: { path: GUARD },
+      to: { dependencyTypes: ['core'] },
+    },
+
+    // ---- runtime: an agent loop's parts, for any agent ----------------------
+    {
+      name: 'runtime-imports-nothing-internal',
+      comment: 'runtime is meant to be used on its own: no other workspace package.',
+      severity: 'error',
+      from: { path: RUNTIME },
+      to: { path: ['^packages/(?!runtime/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'runtime-only-zod',
+      comment: 'Tool inputs are zod schemas; nothing else from npm.',
+      severity: 'error',
+      from: { path: RUNTIME },
+      to: npmExcept('zod'),
+    },
+    {
+      name: 'runtime-no-io',
+      comment: 'runtime is pure: what it needs from outside (a model, a clock) comes in as ports.',
+      severity: 'error',
+      from: { path: RUNTIME },
+      to: { dependencyTypes: ['core'] },
+    },
+
+    // ---- prompts: model calls on the AI SDK, for any app -------------------
+    {
+      name: 'prompts-imports-nothing-internal',
+      comment: 'prompts is meant to be used on its own: no other workspace package.',
+      severity: 'error',
+      from: { path: PROMPTS },
+      to: { path: ['^packages/(?!prompts/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'prompts-only-ai-sdk',
+      comment: 'The AI SDK and zod; no provider SDK, so an app picks its own providers.',
+      severity: 'error',
+      from: { path: PROMPTS },
+      to: npmExcept('ai', '@ai-sdk/provider[^/]*', 'zod'),
     },
 
     // ---- memory: core only -------------------------------------------------
@@ -126,7 +184,7 @@ module.exports = {
       name: 'channels-only-parsers',
       severity: 'error',
       from: { path: CHANNELS },
-      to: npmExcept('zod', 'mailparser', 'ical.js'),
+      to: npmExcept('zod', 'mailparser', 'ical.js', 'email-reply-parser', 'email-forward-parser'),
     },
 
     // ---- telemetry: core in, Langfuse out; wired only where the app is put together ----
@@ -271,8 +329,9 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: NPM },
-    // Build output only: excluding node_modules would hide npm deps from the rules.
-    exclude: { path: ['(^|/)dist/', '(^|/)\\.next/', 'next-env\\.d\\.ts$'] },
+    // The repo's own build output only. Excluding node_modules, or a package's dist/ inside it
+    // (where most npm packages keep their entry file), would hide npm deps from the rules.
+    exclude: { path: ['^(apps|packages)/[^/]+/(dist|\\.next)/', 'next-env\\.d\\.ts$'] },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
     // tests/tsconfig.json extends the base config and adds the aliases tests use.
