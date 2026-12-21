@@ -1,0 +1,20 @@
+{
+  "name": "@eara/runtime",
+  "description": "The parts of an LLM agent loop that aren't the agent: a state machine, budgets, deadlines, retries, context fitting and a tool kit. Pure, with ports for everything outside.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}
