@@ -83,8 +83,7 @@ jobs:
           pnpm db:types
           git diff --exit-code -- packages/storage/src/generated/
 
-      # Gates 1, 2 and 3. Gate 5, the leak gate, calls real models and is off on CI
-      # for now: run `pnpm evals:leak` locally before merging memory, storage or llm.
+      # Gates 1, 2 and 3. Gate 5, the leak gate, calls real models, so it isn't run here.
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
@@ -96,3 +95,49 @@ jobs:
           EARA_API_URL: http://localhost:8787
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
+
+  # The app as `docker compose --profile app up` runs it. Building isn't enough: an image
+  # with a package missing still builds, and only fails when something imports it.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The fewest settings the API and the worker start with. No model is called.
+      - name: Write .env
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_USER=eara
+          POSTGRES_PASSWORD=eara_ci
+          POSTGRES_DB=eara
+          DATABASE_ADMIN_URL=postgres://eara:eara_ci@127.0.0.1:54320/eara
+          DATABASE_URL=postgres://app_user:app_user_ci@127.0.0.1:54320/eara
+          DATABASE_WORKER_URL=postgres://memory_worker:memory_worker_ci@127.0.0.1:54320/eara
+          AUTH_JWKS_URL=https://example.clerk.accounts.dev/.well-known/jwks.json
+          AUTH_ISSUER=https://example.clerk.accounts.dev
+          AUTH_AUDIENCE=eara-api
+          OPENAI_API_KEY=placeholder
+          MODEL_EXTRACT=openai:placeholder
+          MODEL_RESOLVE=openai:placeholder
+          MODEL_PLAN=openai:placeholder
+          MODEL_ANSWER=openai:placeholder
+          MODEL_EMBED=openai:placeholder
+          EOF
+
+      - name: Build and start the API and the worker
+        run: docker compose --profile app up --build --detach api worker
+
+      - name: The API answers and reaches its database
+        run: >-
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors
+          http://localhost:8787/health
+
+      - name: The worker starts
+        run: >-
+          timeout 30 sh -c
+          'until docker compose --profile app logs worker | grep --quiet "worker started"; do sleep 1; done'
+
+      - name: Logs
+        if: failure()
+        run: docker compose --profile app logs
