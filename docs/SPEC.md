@@ -542,7 +542,8 @@ Engineering milestones toward Phase 1:
 - [x] Deleting a meeting retracts what only it supported and makes the previous version current again (tested on Postgres with fake models)
 - [x] RLS integration tests pass: no scope = 0 rows; person B can't read person A's private records
 - [ ] `pnpm evals` meets every target in §14.3
-- [ ] `pnpm check` passes (typecheck, lint, tests and build pass; the eval leak gate needs real models)
+- [ ] `pnpm check` passes (typecheck, lint, tests)
+- [ ] `pnpm evals:leak` passes on both answer engines (needs real models)
 
 Most unchecked items need real models (OpenAI credits) and a full eval run.
 

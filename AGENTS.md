@@ -105,12 +105,13 @@ each run, so update the webhooks below when it does.
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
 | `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of both answer engines; any leak fails. Paid |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
 | `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
 | `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced; a 👍 or 👎 from the person a reply answered (Slack, Telegram, Discord DMs) is its run's `user_feedback` score |
-| `pnpm check` | What CI runs (typecheck, lint, test), plus the eval leak gate against real models |
+| `pnpm check` | Typecheck, lint and tests, as CI runs them. Free: no model is called |
 
 ---
 
@@ -350,7 +351,7 @@ Rules:
 - Unit tests don't hit the network or the DB. Integration tests don't call real models (use the fake models with set outputs).
 - There are no fake stores. Anything that reads or writes memory is tested against Postgres, so tests can't pass on behavior the database doesn't have.
 - Tests are deterministic: fixed clock, fixed ids, seeded data.
-- **The RLS tests and the eval leak gate are never skipped, never marked flaky, never deleted.**
+- **The RLS tests and the eval leak gate are never skipped, never marked flaky, never deleted.** (The gate's paid runs are on hold for now: CI gate 5.)
 - Coverage isn't a target, but `core` and `memory` should be close to fully covered.
 
 ---
@@ -361,8 +362,9 @@ Rules:
 2. `pnpm lint` (Biome + dependency-cruiser)
 3. `pnpm test` (unit + integration with a Postgres service container)
 4. Migration check: migrations apply cleanly on an empty DB, and `pnpm db:types` produces no diff
-5. Eval leak gate: the private-meeting questions run against real models; any leak fails. **Not on CI for now** (no paid model calls there): run `pnpm evals:leak` locally before merging a change to `memory`, `storage` or `llm`. It goes back into `ci.yml` once evals have a budget
-6. Full evals: no scheduled job for now. Run `pnpm evals:full` by hand before a release; it compares both suites with `evals/results/baselines/` (a committed run of each)
+5. Eval leak gate (`pnpm evals:leak`): the private-meeting questions run against real models, through both answer engines; any leak fails. **On hold** while the codebase settles, with every other paid run, so neither CI nor `pnpm check` covers it. It must pass before anyone outside the team uses Eara, and from then on before merging a change to `memory`, `storage`, `llm`, `agent` or `guard`
+6. The app's image builds, and the API and worker start from it
+7. Full evals: no scheduled job for now. Run `pnpm evals:full` by hand before a release; it compares both suites with `evals/results/baselines/` (a committed run of each)
 
 A PR can't merge with a red gate.
 
@@ -393,7 +395,7 @@ Run this on every change, whether you or an AI wrote it.
 - [ ] No dead code, no commented-out code, no TODOs without an issue link
 - [ ] No new dependency that wasn't agreed on
 - [ ] Names are clear; files are small; no copy-pasted blocks
-- [ ] Prompts changed? Evals re-run
+- [ ] Prompts changed? Evals re-run (on hold with the other paid runs: say so in the PR)
 
 **Watch for these AI habits:**
 - Tests that only check mocks were called, instead of checking behavior
