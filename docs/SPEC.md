@@ -1,6 +1,6 @@
 # Eara: Product and System Spec
 
-Version 0.2 · Updated Dec 14, 2026
+Version 0.2 · Updated Dec 22, 2026
 Owner: Meriem
 
 This spec says **what** Eara is and how every part of it must behave, built or not. `AGENTS.md` says how the code is organized and the quality bar for every change. Business, pricing, brand and go-to-market live in Notion (Eara page); this spec only repeats what the system has to enforce.
@@ -15,7 +15,7 @@ Each part carries a status: **Built** (in the repo and tested), **Next** (the cu
 
 - **Problem:** teams don't forget what was said. They forget what was decided, what changed since, and who promised what. Notetakers just add more text.
 - **What Eara does:** joins meetings, reads the threads it's given, and keeps a living record of decisions, changes and commitments, scoped to the people who were there. People ask it questions from the web app, chat apps or out loud in a meeting.
-- **The wow:** in a live meeting, it speaks up when someone works from an old decision, with the source.
+- **The wow** (Later, §12.1): in a live meeting, it speaks up when someone works from an old decision, with the source.
 - **Buyer:** team lead, founder or ops/product manager in a 5–50 person team that lives in meetings, email and chat.
 
 ### 1.1 Promises the system must keep
@@ -97,12 +97,16 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/storage` | Postgres adapters (Kysely), RLS scopes. | Built |
 | `packages/llm` | Model adapters (Vercel AI SDK as the model client only), prompts, retries, cost. | Built |
 | `apps/api` | HTTP API (Hono): auth, validate, call memory, map out. | Built |
-| `packages/agent` | Read tools, citation checks, run logs and per-surface limits. | Built |
-| `packages/channels` | The assistant's mailbox (Resend), Telegram and Recall.ai adapters. | Built |
+| `packages/agent` | Eara's agent: the loop, its tools (reading memory and calendars, booking a meeting), approvals, citation checks, run logs and per-surface limits. | Built |
+| `packages/runtime` | The parts any agent loop needs: the state machine, budgets, deadlines, context fitting, the tool kit. | Built |
+| `packages/guard` | Text safety: takes secrets out, spots text giving orders, catches a private text quoted in a reply. | Built |
+| `packages/prompts` | Prompts as typed functions: checked output, retries, versions, and the cost of each call. | Built |
+| `packages/telemetry` | Agent runs and model calls as traces in Langfuse, without their words unless set to keep them. | Built |
+| `packages/channels` | Adapters for the assistant's mailbox (Resend), Telegram, Slack, Discord, Google Calendar and Recall.ai, and the web sign-up and interview. | Built |
 | `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
-| `apps/worker` | Drains buffered conversations and runs jobs for replies, meeting transcripts and daily briefings. | Built |
+| `apps/worker` | Turns buffered conversations into memory, books meeting bots, and runs jobs for replies, meeting transcripts and daily briefings. | Built |
 | `apps/web` | Next.js web app: sign-up, onboarding (hire, interview, invite, Telegram) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
-| `apps/voice` | Live meeting sessions. The support line is planned separately. | Built (meeting worker) |
+| `apps/voice` | Eara in a live meeting: answers when asked (§12.1). The support line is planned separately. | Built (answers when asked) |
 | `packages/mcp` | Eara as an MCP server, later as an MCP client. | Later |
 | Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers (`raw_uri`). | Later |
 
@@ -116,13 +120,14 @@ The schema lives in `db/migrations/` (Kysely migrations: three until launch, edi
 |---|---|---|
 | Accounts and identity | `users`, `workspaces` (`personal` / `team`, `data_region`), `people`, `identities` | Built |
 | Access | `audience_sets`, `audience_set_members` | Built |
-| Raw sources | `connections`, `threads`, `episodes` | Built |
+| Raw sources | `connections`, `inbound_messages` (waiting to become memory), `threads`, `episodes` | Built |
 | Knowledge | `entities`, `entity_aliases`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
 | Views | `current_records`, `open_contradictions` (security invoker, so RLS applies) | Built |
 | Trust | `answers` | Built |
 | Trust | `feedback` (confirm, correct, wrong, delete, leak) | Later |
-| Agent | `agent_runs`, `agent_steps` | Built |
+| Agent | `agent_runs`, `agent_steps`, `agent_operations` (each change it proposed, and what came of it) | Built |
 | Assistant and worker | `assistants`, `jobs` | Built |
+| Meetings and accounts | `meeting_invites`, `meeting_bots`, `calendar_accounts`, `slack_installs` | Built |
 | Derived | `state_snapshots` (per subject and audience) | Later |
 | Support line | `kb_sources`, `kb_documents`, `kb_chunks`, `kb_record_links`, `kb_gaps`, `caller_history()`, `support_agent` role | Later |
 
@@ -139,7 +144,7 @@ Every new user-data table gets RLS, a policy and an RLS test in the same change.
 
 ## 6. Memory: ingestion and consolidation (packages/memory)
 
-Status: **Built** for meeting transcripts. Other channels reuse the same steps with their own normalization (§8).
+Status: **Built**. Written here for meeting transcripts; chats and emails take the same steps with their own normalization (§8).
 
 `ingestTranscript(scope, transcript) → IngestResult`
 
@@ -253,9 +258,9 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 | Channel | How it connects | Who can see the memory | Status |
 |---|---|---|---|
 | Meeting transcripts (JSON) | API | The attendees | Built |
-| Meetings (Meet, Zoom, Teams) | Recall.ai bot invited by meeting URL | Meeting participants | Built (manual join) |
+| Meetings (Meet, Zoom, Teams) | A Recall.ai bot, sent by meeting URL or by an invitation (next row) | Meeting participants | Built |
 | Meeting invitations | A member invites Eara's address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
-| Google Calendar | A member connects their own calendar, read-only (OAuth, `calendar.events.readonly`; the refresh token stored sealed). Read live for that member's briefing and private questions, never stored, never in memory | Only that member | Built |
+| Google Calendar | A member connects their own calendar (OAuth, `calendar.events`; the refresh token stored sealed). Read live for that member's briefing and private questions, never stored, never in memory. Written to only to book a meeting they said yes to; one connected earlier as read-only must be reconnected for that | Only that member | Built in the API; the web app has no screen to connect one |
 | Outlook calendar | Microsoft Graph | Only that member | Later |
 | Assistant mailbox | A verified member emails, copies or forwards to Eara's one address (`eara@<Eara's domain>`). It's filed with the sender's company, remembered, and answered only when asked | Everyone on the thread who's in the workspace, and the member who sent it. Thread replies use shared memory; private answers go to the asker alone | Built |
 | Telegram | Eara bot, 1:1 or in a group | 1:1: just you. Group: the members seen in it (the bot can't list members), and whoever linked it | Built |
@@ -280,7 +285,7 @@ Rules per channel:
 
 ## 9. Agent loop and tools (packages/agent)
 
-**Built** for chat and email, with one action (booking a meeting). The API and worker use the loop for questions when `ASK_ENGINE=agent`. The default is `pipeline`. Briefings don't use the loop (§8). More actions and the voice integration with this loop are planned.
+**Built** for chat and email, with one action (booking a meeting). The API and worker use the loop for questions when `ASK_ENGINE=agent`. The default is `pipeline`. Briefings don't use the loop (§8), and neither does voice (§12.1). More actions, and voice on this loop, are planned.
 
 ### 9.1 The loop
 
@@ -297,17 +302,17 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 
 **What the model reads.** Each tool result is bounded (an item to 1,500 characters, a result to 12,000 on chat and 24,000 on email). Before each step, the oldest results give way to short forms until the context fits its budget (24,000 tokens on chat, 48,000 on email); the latest read and what people wrote stay whole.
 
-**Checks on what comes in and goes out** (in code, no model calls). Secrets (passwords, API keys, private keys, tokens, card numbers, IBANs) are taken out of the asker's message, the messages around it and every tool item before the model sees them or the run saves them. Text that tries to give the assistant orders is marked as data, and while any is in the run every action asks first. The last check on a reply takes out any secret, refuses to repeat in a group what a calendar read showed, and tells the asker once that a secret they pasted was left out.
+**Checks on what comes in and goes out.** In code, apart from one small model call that looks for orders in what was read, in any language, where the patterns found none; if it fails, the patterns' verdict stands. Secrets (passwords, API keys, private keys, tokens, card numbers, IBANs) are taken out of the asker's message, the messages around it and every tool item before the model sees them or the run saves them. Text that tries to give the assistant orders is marked as data, and while any is in the run every action asks first. The last check on a reply takes out any secret, refuses to repeat in a group what a calendar read showed, and tells the asker once that a secret they pasted was left out.
 
 ### 9.2 Limits per surface
 
 | Surface | Max steps | Time budget | Write actions |
 |---|---|---|---|
-| Voice in a meeting | 2–3 | ~2 s to start speaking | None live; offers to do it after |
-| Chat (web, Telegram, Slack) | 6 | 20 s | Asked first: the asker replies yes or no |
+| Voice in a meeting (Later: doesn't use the loop yet) | 2–3 | ~2 s to start speaking | None live; offers to do it after |
+| Chat (Telegram, Slack, Discord, `/ask`) | 6 | 20 s | Asked first: the asker replies yes or no |
 | Email | 10 | 90 s | None yet |
-| Background jobs | more | minutes | Drafts only, a human approves |
-| Phone support line | 3–4 | ~2 s | None; knowledge base only |
+| Background jobs (Later) | more | minutes | Drafts only, a human approves |
+| Phone support line (Later) | 3–4 | ~2 s | None; knowledge base only |
 
 ### 9.3 Tools
 
@@ -316,7 +321,7 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `search_memory` | Read | Hybrid search over records and episodes the asker can see |
 | `get_record_history` | Read | A chain's versions: what it was, what changed, why |
 | `list_commitments` | Read | Open promises by person, project or due date |
-| `get_project_state` | Read | A project's current snapshot |
+| `get_project_state` | Read | A project's current records, open commitments and unresolved contradictions |
 | `get_source` | Read | The exact quote and timestamp behind a record |
 | `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
 | `plan` | Run | The goal, its parts and the steps, before anything past one lookup |
@@ -325,6 +330,7 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `clarify` | Finish | One question back to the asker, when the request can be read more than one way |
 | `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
 | `reply` | Finish | Its own words, for what isn't about the team's work; never offered after the run read memory |
+| `no_reply` | Finish | Nothing to say: the message was only a note. Offered only where a message may need no answer |
 | `flag_contradiction` | Action (Later) | Mark two records as conflicting and notify the owner |
 | `create_followup` | Action (Later) | Draft a follow-up message or task |
 | `correct_memory` | Action (Later) | Fix or delete a record |
@@ -402,7 +408,8 @@ Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 | Telegram | Private questions, owner onboarding and daily briefings. Group chats only collect messages. | Built |
 | Slack | Direct messages, and mentions in invited channels; remembers those channels | Built |
 | Discord | Direct messages, and mentions in linked servers | Built |
-| Voice in meetings | Answers when asked, speaks up on contradictions (§12) | Later |
+| Voice in meetings | Answers when asked (§12.1) | Built |
+| Voice in meetings, unprompted | Speaks up on contradictions (§12.1) | Later |
 | MCP server | Read tools (`search_memory`, `get_record_history`, `list_commitments`) from Claude, ChatGPT, Cursor; OAuth per user, runs with their permissions | Later |
 | MCP client | Linear, Notion, Jira, GitHub, HubSpot with the user's own token, allowlisted tools, writes confirmed | Later |
 | Phone support line | Answers a workspace's customers from published KB docs only (§12.2) | Later |
@@ -440,9 +447,11 @@ GDPR (DPA, subprocessor list, EU hosting option, export and delete), Morocco Law
 
 ---
 
-## 12. Voice and support line (Later)
+## 12. Voice and support line
 
 ### 12.1 Voice agent in meetings
+
+Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, and what was said becomes memory from the final transcript, after the meeting. Speaking up (4) and the recap (5) are **Later**. The design:
 
 1. The calendar connection sees a meeting; the Recall.ai bot joins as "Eara" and says it's taking notes.
 2. The live transcript is saved as episodes (memory always runs, voice or not).
@@ -452,7 +461,7 @@ GDPR (DPA, subprocessor list, EU hosting option, export and delete), Morocco Law
 
 Latency: load the meeting's snapshots and open contradictions into memory when the bot joins, instead of searching during the call. Politeness: short ("Quick heads-up: on Nov 12 we moved the launch to Jan 20."), never reveals what someone in the room can't see, can be muted or removed by the host. Voice is a Business plan feature.
 
-### 12.2 Customer support line
+### 12.2 Customer support line (Later)
 
 A phone and chat agent for a workspace's **customers**, using only what the team published to its knowledge base. Runs as `support_agent`: it can't read records or episodes at all (tested: permission denied), never answers from internal memory, has no write actions (it can open a ticket for a human). KB docs linked to internal decisions are marked stale when those decisions change; unanswered questions go to `kb_gaps`. Callers are verified (SMS or email code) before `caller_history()` shows anything.
 
@@ -475,7 +484,7 @@ A phone and chat agent for a workspace's **customers**, using only what the team
 
 ### 14.1 The Fernway story (fixtures)
 
-A fake 6-person product team: Sara (PM, lead), Omar (engineer), Lina (designer), Malik (sales), Maya (finance), and a client contact, Jonas.
+A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), Malik (sales), Maya (finance). Jonas is their client contact.
 
 | # | Date | Meeting | Attendees | What happens |
 |---|---|---|---|---|
@@ -488,7 +497,7 @@ A fake 6-person product team: Sara (PM, lead), Omar (engineer), Lina (designer),
 
 ### 14.2 Questions
 
-About 30, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided.
+36 for Fernway (four in French) and 16 for a second company, Tidewell, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french.
 
 ### 14.3 Metrics and targets
 
@@ -522,13 +531,14 @@ Engineering milestones toward Phase 1:
 
 | # | Milestone | Status |
 |---|---|---|
-| 1 | Memory core: ingestion, consolidation, retrieval, deletion, evals, sign-in | Built; evals not yet run against real models |
+| 1 | Memory core: ingestion, consolidation, retrieval, deletion, evals, sign-in | Built; met every §14.3 target on Dec 18, 2026, through the agent |
 | 2 | Agent loop and read tools, `agent_runs` / `agent_steps` | Built |
-| 2b | The loop as a state machine: plans, evaluation, recovery, questions back, approved actions, a context budget, checks on what comes in and goes out | Built; evals not yet run |
+| 2b | The loop as a state machine: plans, evaluation, recovery, questions back, approved actions, a context budget, checks on what comes in and goes out | Built; evals not run since (on hold, `AGENTS.md`) |
 | 3 | Manual Recall.ai joins, email, Telegram and queued jobs | Built |
-| 3b | Calendar (meeting invitations, Google Calendar for briefings) | Built |
+| 3b | Calendar (meeting invitations; Google Calendar for briefings, questions and booking) | Built, except the web screen that connects a Google Calendar |
 | 3c | Object storage | Next |
-| 4 | Web app | Later |
+| 3d | Slack and Discord; answering when asked in a live meeting (both early, from Phase 2) | Built |
+| 4 | Web app for daily use (§10.4); sign-up and onboarding are built | Later |
 | 5 | Consolidation workers, snapshots, feedback, retention | Later |
 
 ### 15.1 Milestone 1 acceptance checklist
@@ -556,8 +566,8 @@ Most unchecked items need real models (OpenAI credits) and a full eval run.
 - Models for extraction, resolution and answers: pick by eval score and cost, not name.
 - 768-dim embedding model: try 2–3 on the eval set.
 - Whether the query planner is worth its latency (A/B on evals).
-- Background jobs: Temporal or a lighter Postgres-backed queue for Phase 1.
-- Voice stack: LiveKit Agents (Node or Python) with a full-duplex speech model, with a speech-to-text + LLM + text-to-speech fallback.
 - How an answer looks when a record's source has expired.
+
+Decided since: background jobs run on a queue in Postgres (`jobs`), not Temporal; voice is speech-to-text, a model, then text-to-speech, in `apps/voice`, not LiveKit Agents.
 
 **Product** (Notion): languages at launch, data region (EU?), which integrations are listed at launch, trial with or without a card, showing the voice agent at launch or as "coming soon".

@@ -21,7 +21,7 @@ pnpm db:seed             # Fernway test workspace
 pnpm dev                 # API on :8787
 ```
 
-Requires Node 24.15+, pnpm 9+, Docker. Copy `.env.example` to `.env`.
+Requires Node 24.15+, Docker, and the pnpm version pinned in `package.json` (`corepack enable` gets it). Copy `.env.example` to `.env`.
 
 Or run the API, worker and web app in Docker too: `docker compose --profile app up --build`
 (migrations run first; the web app on :3000, the API on :8787; `WEB_PORT` / `API_PORT` in
@@ -83,6 +83,7 @@ each run, so update the webhooks below when it does.
   (`VOICE_*`, `DEEPGRAM_API_KEY`) are for Eara speaking in the meeting.
 - **Google Calendar**: in Google Cloud Console, an OAuth client of type *Web application* with
   the redirect `http://localhost:3000/calendar/google/callback`. Enable the Google Calendar API.
+  The web app has no screen to connect a calendar yet, nor a page at that redirect.
 
 ## Commands
 
@@ -91,6 +92,7 @@ each run, so update the webhooks below when it does.
 | `pnpm dev` | Run the API in watch mode |
 | `pnpm web` | Run the web app (sign-up and onboarding) on :3000; needs the API running |
 | `pnpm worker` | Run the worker: turns buffered chat and email into memory, runs queued work (replies, email, meetings, briefings) |
+| `pnpm voice` | Run Eara in live meetings (on :8790); needs the voice and Recall settings |
 | `pnpm build` | Build every package (Turborepo) |
 | `pnpm test` | Unit + integration tests (Vitest; integration needs Docker) |
 | `pnpm test:unit` | Unit tests only, no DB |
@@ -106,6 +108,7 @@ each run, so update the webhooks below when it does.
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
 | `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:email-ask` | Whether the check that decides if an email asks Eara something gets it right, on labelled emails. Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of both answer engines; any leak fails. Paid |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
 | `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
@@ -218,7 +221,7 @@ eara/
 │   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
 │   │                        mocks/ (fake models, mock AI SDK models, auth, clock and ids),
 │   │                        fixtures/ (people, conversations, seeded workspaces), harnesses/ (write, read, api)
-│   └── <package>/           core, memory, storage, llm, api, evals, db
+│   └── <package>/           One per package and app, plus db and evals
 │       ├── unit/            Mirrors the package's src/. No DB, no network.
 │       └── integration/     Real Postgres (Docker), fake models.
 ├── observability/           Langfuse, self-hosted: its own Compose project (pnpm observe:up)
@@ -226,7 +229,7 @@ eara/
 ├── turbo.json
 ├── biome.json
 ├── .dependency-cruiser.cjs
-├── docs/SPEC.md
+├── docs/                    SPEC.md, ARCHITECTURE.md
 └── README.md
 ```
 
@@ -412,7 +415,7 @@ Run this on every change, whether you or an AI wrote it.
 
 - Small commits, one change each. Messages follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): what changed`, e.g. `feat(memory): supersede closes previous version`, `fix(api): reject expired tokens`, `chore(deps): add husky`.
   - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`, `style`, `revert`.
-  - Scope is optional; when given it's one of `api`, `config`, `core`, `memory`, `storage`, `llm`, `db`, `evals`, `tests`, `docs`, `ci`, `deps` (set in `package.json` under `commitlint`).
+  - Scope is optional; when given it's one of those listed in `package.json` under `commitlint`.
 - Git hooks (Husky, installed by `pnpm install`):
   - pre-commit: Biome checks and formats the staged files;
   - commit-msg: commitlint checks the message.

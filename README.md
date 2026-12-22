@@ -1,6 +1,6 @@
 # Eara
 
-Eara is a founder's AI assistant. It remembers decisions and commitments from meetings, email and Telegram, answers with sources, and sends a daily briefing.
+Eara is a founder's AI assistant. It remembers decisions and commitments from meetings, email, Telegram, Slack and Discord, answers with sources, and sends a daily briefing.
 
 ## Run locally
 
@@ -14,6 +14,7 @@ Run `pnpm web` as well and open http://localhost:3000.
 2. Answer the company interview, or skip it. You can also run it from Telegram: `/onboard` starts or resumes it, `/stop` pauses it. The answers are shared with everyone in the workspace.
 3. Invite your team with the link.
 4. Connect Telegram. The daily briefing is sent there, to the person who hired the assistant.
+5. Add Slack or Discord from the Channels page. Each channel needs [its settings](AGENTS.md#channels-setup) first.
 
 For conversational replies, set `ASK_ENGINE=agent` on the API and worker. The default pipeline answers explicit questions. Briefings are written by code and work with either.
 
