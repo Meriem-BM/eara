@@ -64,9 +64,10 @@ const lookUp = kit.defineReadTool({
 });
 ```
 
-Reads run freely. Actions (`defineActionTool`) change something outside: they are checked
-and described first (`authorize`, `describe`), may wait for a person's yes
-(`approval: 'ask'`), and get a key each, so a retry can't make the change twice.
+Reads run freely. Actions (`defineActionTool`) change something outside. Each must say who may
+do it (`authorize`), what exactly it will do (`describe`) and whether a person says yes first
+(`approval: 'ask'` or `'none'`): there are no defaults, so leaving one out doesn't compile. Each
+call gets a key, so a retry can't make the change twice.
 
 ## Built on it
 

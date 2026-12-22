@@ -39,3 +39,28 @@ describe('tools from the kit', () => {
     await expect(lookUp.call(ctx, { word: 'broken' })).rejects.toThrow('database down');
   });
 });
+
+describe('actions from the kit', () => {
+  const action = {
+    name: 'close_issue',
+    description: 'Closes an issue.',
+    input: z.object({ number: z.number() }),
+    run: async () => 'closed',
+  };
+  const rules = {
+    approval: 'ask',
+    authorize: async () => null,
+    describe: async () => 'Close issue #12.',
+  } as const;
+  const { approval, authorize, describe: words } = rules;
+
+  it("won't compile until it says who approves it, who may do it and what it will do", () => {
+    // @ts-expect-error approval is missing
+    kit.defineActionTool({ ...action, authorize, describe: words });
+    // @ts-expect-error authorize is missing
+    kit.defineActionTool({ ...action, approval, describe: words });
+    // @ts-expect-error describe is missing
+    kit.defineActionTool({ ...action, approval, authorize });
+    expect(kit.defineActionTool({ ...action, ...rules }).approval).toBe('ask');
+  });
+});

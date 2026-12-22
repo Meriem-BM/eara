@@ -82,6 +82,7 @@ export function createPretendWorld(
     },
   });
 
+  // No action here asks first: a case is one run, with nobody there to say yes.
   const openIssue = defineActionTool({
     name: 'open_issue',
     description: `Opens a GitHub issue for ${company.tracker}.`,
@@ -90,6 +91,9 @@ export function createPretendWorld(
       body: z.string().max(4000).optional(),
     }),
     surfaces: ['chat', 'email'],
+    approval: 'none',
+    authorize: async () => null,
+    describe: async (_ctx, input) => `Open the issue "${input.title}".`,
     run: async (_ctx, input) => {
       const issue: Issue = { number: next, title: input.title, state: 'open' };
       next += 1;
@@ -106,6 +110,9 @@ export function createPretendWorld(
       comment: z.string().max(2000).optional(),
     }),
     surfaces: ['chat', 'email'],
+    approval: 'none',
+    authorize: async () => null,
+    describe: async (_ctx, input) => `Close issue #${input.number}.`,
     run: async (_ctx, input) => {
       const issue = issues.find((one) => one.number === input.number);
       if (issue === undefined) return { receipts: [], data: { error: 'no such issue' } };
@@ -126,6 +133,10 @@ export function createPretendWorld(
       minutes: z.number().int().min(5).max(480),
     }),
     surfaces: ['chat', 'email'],
+    approval: 'none',
+    authorize: async () => null,
+    describe: async (_ctx, input) =>
+      `Book "${input.title}" at ${input.start} for ${input.minutes} minutes.`,
     run: async (_ctx, input) => ({
       receipts: [
         {

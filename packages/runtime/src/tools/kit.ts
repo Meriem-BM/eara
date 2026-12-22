@@ -19,12 +19,12 @@ export interface ReadDefinition<Context, Output, Input extends z.ZodObject>
 
 export interface ActionDefinition<Context, Output, Input extends z.ZodObject>
   extends ToolBase<Input> {
-  /** 'ask' when a person must say yes first; 'none' by default. */
-  approval?: 'ask' | 'none';
+  /** 'ask' when a person must say yes first. No default: every action says which. */
+  approval: 'ask' | 'none';
   /** Null when it may go ahead; otherwise why not, told to the model. */
-  authorize?(ctx: Context, input: z.infer<Input>): Promise<string | null>;
+  authorize(ctx: Context, input: z.infer<Input>): Promise<string | null>;
   /** Exactly what it will do, in fixed words: what a person says yes to. */
-  describe?(ctx: Context, input: z.infer<Input>): Promise<string>;
+  describe(ctx: Context, input: z.infer<Input>): Promise<string>;
   run(ctx: Context, input: z.infer<Input>, key: string): Promise<Output>;
 }
 
@@ -75,15 +75,14 @@ export function createToolKit<Context, Output>(options: ToolKitOptions): ToolKit
       description,
       input,
       effect: 'action',
-      approval: approval ?? 'none',
+      approval,
       check: async (ctx, raw) => {
         const parsed = input.safeParse(raw);
         if (!parsed.success) return invalid(parsed.error);
-        const refusal = authorize === undefined ? null : await authorize(ctx, parsed.data);
+        const refusal = await authorize(ctx, parsed.data);
         if (refusal !== null)
           return { ok: false, error: { code: 'not_authorized', message: refusal } };
-        const said = describe === undefined ? `Run ${name}.` : await describe(ctx, parsed.data);
-        return { ok: true, description: said };
+        return { ok: true, description: await describe(ctx, parsed.data) };
       },
       call: async (ctx, raw, key) => {
         const parsed = input.safeParse(raw);

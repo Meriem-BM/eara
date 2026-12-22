@@ -39,6 +39,9 @@ describe('the tool registry', () => {
       description: 'Books a meeting.',
       input: z.object({}),
       surfaces: ['chat'],
+      approval: 'none',
+      authorize: async () => null,
+      describe: async () => 'Book a meeting.',
       run: async () => ({ receipts: [] }),
     });
     const names = (tools: Parameters<typeof toolsetFor>[2]) =>
