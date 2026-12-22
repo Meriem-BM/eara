@@ -17,4 +17,4 @@ Run `pnpm web` as well and open http://localhost:3000.
 
 For conversational replies, set `ASK_ENGINE=agent` on the API and worker. The default pipeline answers explicit questions. Briefings are written by code and work with either.
 
-See the [product spec](docs/SPEC.md) for behavior and [AGENTS.md](AGENTS.md) for package boundaries and checks.
+New to the code? Start with [how it works](docs/ARCHITECTURE.md). See the [product spec](docs/SPEC.md) for behavior and [AGENTS.md](AGENTS.md) for package boundaries and checks.

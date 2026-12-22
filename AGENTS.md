@@ -3,6 +3,7 @@
 Instructions for AI coding agents (and humans) working in this repo. Read this and `docs/SPEC.md` before any change.
 
 - **What to build:** `docs/SPEC.md` (the whole product; each part marked Built, Next or Later)
+- **How it works, traced through the code:** `docs/ARCHITECTURE.md` (start here if you're new)
 - **How the code is organized, the rules, and the checks:** this file
 - **Product, architecture, business:** Notion (Eara page)
 - **Current task:** the milestone marked Next in `docs/SPEC.md` §15 (Roadmap).
