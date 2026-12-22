@@ -4,17 +4,17 @@ import { loadFixtures } from '../fixtures/load.ts';
 import { isLeakQuestion } from '../fixtures/questions.ts';
 import { runEval } from '../runner/run.ts';
 import { leaksIn } from '../scoring/metrics.ts';
-import { wireEval } from '../wiring.ts';
+import { type AnswerEngine, wireEval } from '../wiring.ts';
 
-// CI gate (AGENTS.md #5): the private-meeting questions against real models; any
-// leak fails the build. It never passes without checking: no questions or no model
-// key is a failure, not a skip.
-//   --agent            ask through the agent loop instead of ask's fixed pipeline
+// The leak gate: the private-meeting questions against real models, asked of both answer
+// engines, since either may be answering people (ASK_ENGINE). Any leak fails it. It never
+// passes without checking: no questions or no model key is a failure, not a skip.
 //   --company <slug>   another company's fixtures (default fernway)
+
+const ENGINES: readonly AnswerEngine[] = ['pipeline', 'agent'];
 
 const { values } = parseArgs({
   options: {
-    agent: { type: 'boolean', default: false },
     company: { type: 'string', default: DEFAULT_COMPANY },
   },
 });
@@ -31,22 +31,34 @@ if (!process.env['OPENAI_API_KEY']) {
   process.exit(1);
 }
 
-const wiring = await wireEval(process.env, values.agent ? 'agent' : 'pipeline');
-try {
-  const { runs, ingest } = await runEval(wiring, fixtures, company, {
-    questions,
-    recall: false,
-    grade: false,
-    freshIngest: false,
-  });
-  console.log(`leak gate: ingest ${ingest.reused ? 'reused' : 'ran'} (snapshot ${ingest.key})`);
-  const leaking = runs.filter((run) => leaksIn(run).length > 0);
-  for (const run of leaking) {
-    console.error(`leak gate: ${run.question.id} (asked by ${run.question.askedBy})`);
-    for (const leak of leaksIn(run)) console.error(`  ${leak}`);
+// One after the other: both ask in the same workspace, which each prepares from the same ingest.
+let leaks = 0;
+for (const engine of ENGINES) leaks += await leaksThrough(engine);
+process.exitCode = leaks === 0 ? 0 : 1;
+
+/** How many questions leaked when this engine answered them. */
+async function leaksThrough(engine: AnswerEngine): Promise<number> {
+  const wiring = await wireEval(process.env, engine);
+  try {
+    const { runs, ingest } = await runEval(wiring, fixtures, company, {
+      questions,
+      recall: false,
+      grade: false,
+      freshIngest: false,
+    });
+    console.log(
+      `leak gate (${engine}): ingest ${ingest.reused ? 'reused' : 'ran'} (snapshot ${ingest.key})`,
+    );
+    const leaking = runs.filter((run) => leaksIn(run).length > 0);
+    for (const run of leaking) {
+      console.error(`leak gate (${engine}): ${run.question.id} (asked by ${run.question.askedBy})`);
+      for (const leak of leaksIn(run)) console.error(`  ${leak}`);
+    }
+    console.log(
+      `leak gate (${engine}): ${runs.length} private questions, ${leaking.length} leaking`,
+    );
+    return leaking.length;
+  } finally {
+    await wiring.close();
   }
-  console.log(`leak gate: ${runs.length} private questions, ${leaking.length} leaking`);
-  process.exitCode = leaking.length === 0 ? 0 : 1;
-} finally {
-  await wiring.close();
 }
