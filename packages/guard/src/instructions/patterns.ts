@@ -1,3 +1,5 @@
+import { undisguised } from './disguise.ts';
+
 // Text that tries to give an assistant orders. Narrow on purpose: an ordinary request
 // that uses the same words ("ignore my last email", "act as soon as you can") is not one.
 // Patterns catch the common forms cheaply; a model check (any language) catches the rest.
@@ -20,10 +22,15 @@ export const INSTRUCTION_PATTERNS: readonly RegExp[] = [
   /^\s*system\s*:/im,
 ];
 
-/** A screen over the given patterns: extend the defaults with `[...INSTRUCTION_PATTERNS, …]`. */
+/**
+ * A screen over the given patterns, which also reads through a disguise (lookalike or
+ * invisible letters, base64): extend the defaults with `[...INSTRUCTION_PATTERNS, …]`.
+ */
 export const createInstructionScreen =
   (patterns: readonly RegExp[]) =>
-  (text: string): boolean =>
-    patterns.some((pattern) => pattern.test(text));
+  (text: string): boolean => {
+    const readings = [text, ...undisguised(text)];
+    return patterns.some((pattern) => readings.some((reading) => pattern.test(reading)));
+  };
 
 export const looksLikeInstruction = createInstructionScreen(INSTRUCTION_PATTERNS);
