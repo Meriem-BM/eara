@@ -1,5 +1,5 @@
 import type { CallLog } from '@eara/prompts';
-import { earaPrompts } from '@llm/runtime/prompts.ts';
+import { earaPrompts } from '@llm/setup/prompts.ts';
 import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test';
 
 // The AI SDK's own mock models: the real generateText / embedMany code runs, only

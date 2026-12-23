@@ -1,32 +1,30 @@
 import { createApp } from '@api/app.ts';
-import { createAgent } from '@eara/agent';
+import { createAgent, createMayAsk, type QuestionLimits } from '@eara/agent';
 import {
   createRecallClient,
   createSlackApi,
   createSlackSignIn,
-  type GoogleClient,
   type ReceivedEmail,
   type ResendClient,
 } from '@eara/channels';
 import type {
   AgentLog,
-  AnswerInput,
-  AnswerOutput,
   DiscordMessageJob,
   ExtractedRecord,
   OutgoingEmail,
-  QueryPlan,
   ReadyThread,
   ReplyFeedback,
   ResolveInput,
   ResolveOutput,
+  StepInput,
   TranscriptInput,
 } from '@eara/core';
 import { EaraError } from '@eara/core';
-import { createMemoryReader, createMemoryWriter } from '@eara/memory';
+import type { GoogleClient } from '@eara/integrations';
+import { createMemoryReader, createMemoryWriter, type MemoryWriter } from '@eara/memory';
 import {
-  createAgentLog,
-  createAgentOperations,
+  createPgAgentLog,
+  createPgAgentOperations,
   createPgAssistantDirectory,
   createPgAssistantStore,
   createPgCalendarAccounts,
@@ -36,6 +34,7 @@ import {
   createPgMeetingInviteDirectory,
   createPgMeetingInvites,
   createPgMemberDirectory,
+  createPgQuestionCounter,
   createPgScopedStore,
   createPgSlackDirectory,
   createPgSlackInstalls,
@@ -45,18 +44,15 @@ import {
 } from '@eara/storage';
 import { createPgJobStore, createPgSystemStore } from '@eara/storage/system';
 import { createHandlers } from '@worker/jobs/handlers.ts';
-import { runJobs } from '@worker/jobs/runner.ts';
-import { expect } from 'vitest';
-import { z } from 'zod';
+import { retryWait } from '@worker/jobs/retry.ts';
+import { giveUpJob, tryJob } from '@worker/jobs/run.ts';
 import { openDatabases } from '../db.ts';
 import { signedIn, testAuth } from '../mocks/auth.ts';
 import {
-  fakeAnswerer,
+  citing,
   fakeEmbedder,
   fakeExtractor,
-  fakeQueryPlanner,
   fakeResolver,
-  plan,
   type ScriptedStep,
   scriptedChat,
 } from '../mocks/models.ts';
@@ -75,19 +71,18 @@ export const admin = databases.owner;
 const appDb = databases.app;
 const workerDb = databases.worker;
 
-const defaultPlan = (question: string): QueryPlan => plan(question);
-const abstain = (): AnswerOutput => ({ answer: '', abstained: true, citations: [] });
+/** Looks in memory, and finds nothing that answers. */
+const abstaining = citing('', 'nothing says this');
 
 export const models = {
   extracted: [] as ExtractedRecord[],
   resolve: (_: ResolveInput): ResolveOutput => ({ result: 'new', reason: '' }),
-  plan: defaultPlan,
-  answer: abstain as (input: AnswerInput) => AnswerOutput,
+  /** What the agent does at each step, unless the app is given steps of its own. */
+  agent: abstaining,
   reset() {
     this.extracted = [];
     this.resolve = () => ({ result: 'new', reason: '' });
-    this.plan = defaultPlan;
-    this.answer = abstain;
+    this.agent = abstaining;
   },
 };
 
@@ -98,6 +93,7 @@ const feedback: ReplyFeedback[] = [];
 /** Every job the app queues is created on the app's clock: that day, before any real one. */
 const NOW = new Date('2026-12-08T10:00:00Z');
 let settle: (options?: { untilGivenUp?: boolean }) => Promise<void> = async () => {};
+let remember: MemoryWriter['ingestTranscript'];
 let drain: (target: ReadyThread) => Promise<void> = async () => {};
 export const channels = {
   telegramSecret: 'telegram-secret-for-tests',
@@ -107,6 +103,8 @@ export const channels = {
   feedback,
   /** How many times saving which message a reply went out as fails next, as a database might. */
   failReplyRecords: 0,
+  /** How many Telegram messages fail to go out next. */
+  failSends: 0,
   /**
    * Runs the work the app queued (replies, mail, meetings), as the worker would. With
    * untilGivenUp, the clock moves an hour whenever nothing is due, so retries run too.
@@ -236,6 +234,7 @@ const slackFetch = async (url: string, init: RequestInit): Promise<Response> => 
       access_token: slack.token,
       bot_user_id: 'U0EARA',
       team: { id: 'T1', name: 'Fernway' },
+      authed_user: { id: 'U_SARA' },
     });
   }
   if (new Headers(init.headers).get('authorization') !== `Bearer ${slack.token}`) {
@@ -290,12 +289,16 @@ export const calendar = {
   revoked,
   /** Revoking at Google fails (it's down). */
   revokeFails: false,
+  /** Whether the person lets Eara add events, not only read them. */
+  canWrite: true,
   google: {
     authUrl: (state: string) => `https://accounts.google.test/auth?state=${state}`,
-    exchange: async (code: string) => ({
+    exchange: async (
+      code: string,
+    ): Promise<{ refreshToken: string; email: string; canWrite: boolean }> => ({
       refreshToken: `refresh-${code}`,
       email: 'sara@gmail.test',
-      canWrite: true,
+      canWrite: calendar.canWrite,
     }),
     accessToken: async (refreshToken: string) => `access-${refreshToken}`,
     revoke: async (refreshToken: string) => {
@@ -311,13 +314,23 @@ export const calendar = {
   reset() {
     revoked.length = 0;
     this.revokeFails = false;
+    this.canWrite = true;
   },
+};
+
+const NO_LIMITS: QuestionLimits = {
+  perMinute: Number.POSITIVE_INFINITY,
+  perPerson: Number.POSITIVE_INFINITY,
+  perCompany: Number.POSITIVE_INFINITY,
+  overall: Number.POSITIVE_INFINITY,
 };
 
 let idsStart = 0x5000_0;
 
-/** The app on fake models; with `agent`, questions go through the agent, scripted with these steps. */
-export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}) {
+/** The app on fake models; `agent` scripts the agent's steps, one by one. */
+export function app(
+  options: { agent?: ScriptedStep[]; calendar?: boolean; limits?: Partial<QuestionLimits> } = {},
+) {
   idsStart += 0x1000; // fresh ids per app instance; rows are removed by workspace between tests
   const scopedStore = createPgScopedStore(appDb);
   const embedder = fakeEmbedder();
@@ -326,22 +339,22 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
   const read = createMemoryReader({
     scopedStore,
     embedder,
-    planner: fakeQueryPlanner((question) => models.plan(question)),
-    answerer: fakeAnswerer((input) => models.answer(input)),
+    clock,
+  });
+  const mayAsk = createMayAsk(createPgQuestionCounter(appDb), clock, {
+    ...NO_LIMITS,
+    ...options.limits,
+  });
+  const steps = options.agent ?? [(input: StepInput) => models.agent(input)];
+  const agent = createAgent({
+    model: scriptedChat(...steps).model,
+    reader: read,
+    log: createPgAgentLog(appDb),
+    operations: createPgAgentOperations(appDb),
+    mayAsk,
     clock,
     ids,
   });
-  const agent =
-    options.agent === undefined
-      ? null
-      : createAgent({
-          model: scriptedChat(...options.agent).model,
-          reader: read,
-          log: createAgentLog(appDb),
-          operations: createAgentOperations(appDb),
-          clock,
-          ids,
-        });
   const write = createMemoryWriter({
     scopedStore,
     systemStore: createPgSystemStore(workerDb),
@@ -369,7 +382,9 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
     handlers: createHandlers({
       write,
       read,
-      agentLog: failingReplyRecords(createAgentLog(appDb)),
+      // Nobody is removed here.
+      owedExports: { isOwed: async () => false, sent: async () => {}, queueAgain: async () => {} },
+      agentLog: failingReplyRecords(createPgAgentLog(appDb)),
       telemetry: {
         recordRun: () => {},
         recordModelCall: () => {},
@@ -387,6 +402,10 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
       inviters: createPgMeetingInviteDirectory(appDb),
       telegram: {
         sendMessage: async (chatId, text) => {
+          if (channels.failSends > 0) {
+            channels.failSends -= 1;
+            throw new EaraError('channel_unavailable', 'telegram is down');
+          }
           sent.push({ chatId, text });
           return String(sent.length);
         },
@@ -422,15 +441,38 @@ export function app(options: { agent?: ScriptedStep[]; calendar?: boolean } = {}
     );
     await settle();
   };
+  remember = write.ingestTranscript;
   drain = async (target) => {
     await write.drainThread(target);
   };
+  // The worker's own tries, without the engine that spaces them out: its real waits are too
+  // long for a test, so the clock moves instead.
+  const waiting = new Map<string, { tries: number; due: Date }>();
+  const nextDue = async () => {
+    const pending = await admin
+      .selectFrom('jobs')
+      .select('id')
+      .where('status', '=', 'pending')
+      .orderBy('created_at')
+      .orderBy('id')
+      .execute();
+    return pending.find(({ id }) => (waiting.get(id)?.due ?? clock.now()) <= clock.now())?.id;
+  };
+  const runJob = async (id: string) => {
+    const tries = (waiting.get(id)?.tries ?? 0) + 1;
+    const error = await tryJob(worker, id);
+    if (error === null) return;
+    const wait = retryWait(error, tries);
+    if (wait === null) await giveUpJob(worker, id, error);
+    else waiting.set(id, { tries, due: new Date(clock.now().getTime() + wait) });
+  };
   settle = async (options) => {
     let idle = 0;
-    for (let pass = 0; pass < 40; pass += 1) {
-      const ran = await runJobs(worker);
-      if (ran.done + ran.retried + ran.failed > 0) {
+    for (let pass = 0; pass < 200; pass += 1) {
+      const id = await nextDue();
+      if (id !== undefined) {
         idle = 0;
+        await runJob(id);
         continue;
       }
       // Past the longest wait between tries, a few times over.
@@ -523,18 +565,9 @@ const emails: Record<string, string> = {
 /** Signed in as that member of Fernway. */
 export const headers = (personId: string) => signedIn(W, emails[personId] ?? 'nobody@example.test');
 
-export async function ingest(api: Api, as: string, transcript: TranscriptInput) {
-  const response = await api.request('/ingest/transcript', {
-    method: 'POST',
-    headers: await headers(as),
-    body: JSON.stringify(transcript),
-  });
-  expect(response.status).toBe(200);
-  return z
-    .object({ threadId: z.uuid() })
-    .loose()
-    .parse(await response.json());
-}
+/** Remembers a meeting in that member's name, as the worker does with Recall's. After `app()`. */
+export const ingest = (as: string, transcript: TranscriptInput) =>
+  remember({ workspaceId: W, personId: as }, transcript);
 
 async function removeWorkspace() {
   // Jobs not yet tied to the workspace (an unread email, a reply to an unlinked chat).
@@ -557,6 +590,7 @@ export async function seedWorkspace() {
   sent.length = 0;
   feedback.length = 0;
   channels.failReplyRecords = 0;
+  channels.failSends = 0;
   created.length = 0;
   await admin
     .insertInto('users')

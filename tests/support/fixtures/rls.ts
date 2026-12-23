@@ -29,7 +29,6 @@ export const ids = {
   otherRecord: id(9603),
   privateEntity: id(9701),
   sharedEntity: id(9702),
-  saraAnswer: id(9801),
   chain: id(9901),
   connection: id(9951),
   otherConnection: id(9952),
@@ -196,11 +195,6 @@ export async function seedFixtures(): Promise<void> {
     await q(
       `INSERT INTO record_edges (from_id, to_id, kind, created_by) VALUES ($1, $2, 'refines', 'test')`,
       [ids.sharedRecord, ids.privateRecord],
-    );
-    await q(
-      `INSERT INTO answers (id, workspace_id, asker_id, surface, question, answer, model)
-       VALUES ($1, $2, $3, 'api', 'Who leads payments?', 'Omar.', 'answer@test')`,
-      [ids.saraAnswer, ids.workspace, ids.sara],
     );
     await q(
       `INSERT INTO assistants (workspace_id, name, role, languages, timezone) VALUES

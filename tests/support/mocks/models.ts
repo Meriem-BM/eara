@@ -1,7 +1,4 @@
 import {
-  type Answerer,
-  type AnswerInput,
-  type AnswerOutput,
   type ChatModel,
   EMBEDDING_DIMS,
   type Embedder,
@@ -9,7 +6,6 @@ import {
   type ExtractionOutput,
   type Extractor,
   type QueryPlan,
-  type QueryPlanner,
   type ReplyReader,
   type ReplyReadInput,
   type ReplyReading,
@@ -18,6 +14,7 @@ import {
   type Resolver,
   type StepInput,
 } from '@eara/core';
+import { z } from 'zod';
 
 // Each fake answers through a function the test supplies, typically returning a
 // recorded model output for the given input. Outputs are typed, so a fake can
@@ -35,20 +32,6 @@ export function fakeResolver(
   version = 'resolve@fake',
 ): Resolver {
   return { version, classify: async (input) => respond(input) };
-}
-
-export function fakeQueryPlanner(
-  respond: (question: string, now: Date) => QueryPlan,
-  version = 'plan@fake',
-): QueryPlanner {
-  return { version, plan: async (question, now) => respond(question, now) };
-}
-
-export function fakeAnswerer(
-  respond: (input: AnswerInput) => AnswerOutput,
-  version = 'answer@fake',
-): Answerer {
-  return { version, answer: async (input) => respond(input) };
 }
 
 /**
@@ -96,10 +79,33 @@ export const plan = (searchText: string, overrides: Partial<QueryPlan> = {}): Qu
   ...overrides,
 });
 
+type ScriptedCalls = Array<{ name: string; input: unknown }>;
+
 /** One step's tool calls, fixed or worked out from what the model is shown. */
-export type ScriptedStep =
-  | Array<{ name: string; input: unknown }>
-  | ((input: StepInput) => Array<{ name: string; input: unknown }>);
+export type ScriptedStep = ScriptedCalls | ((input: StepInput) => ScriptedCalls);
+
+const ToolOutput = z.object({ items: z.array(z.object({ ref: z.string(), text: z.string() })) });
+
+/** Looks in memory for `quote`, then answers citing the first item that has it, or abstains. */
+export const citing =
+  (answer: string, quote: string) =>
+  (input: StepInput): ScriptedCalls => {
+    const results = input.messages.flatMap((m) => (m.role === 'tool' ? m.results : []));
+    if (results.length === 0) return [{ name: 'search_memory', input: { query: quote } }];
+    const found = results.flatMap(
+      ({ output }) => ToolOutput.safeParse(JSON.parse(output)).data?.items ?? [],
+    );
+    const item = found.find(({ text }) => text.includes(quote));
+    return [
+      {
+        name: 'answer',
+        input:
+          item === undefined
+            ? { answer: '', abstained: true, citations: [] }
+            : { answer, abstained: false, citations: [{ ref: item.ref, quote }] },
+      },
+    ];
+  };
 
 /**
  * A chat model that makes these calls step by step (the last step from then on), and
