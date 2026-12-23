@@ -14,7 +14,7 @@ const CACHE_DIR = join(import.meta.dirname, '../../.cache');
 
 /**
  * Code and schema that decide what ingest writes, and nothing more: a change to the
- * read side (planner, answer, search) must reuse the saved ingest, or every answer
+ * read side (the agent, search) must reuse the saved ingest, or every answer
  * tweak pays for a fresh one.
  */
 export const INGEST_SOURCES = [
@@ -29,13 +29,11 @@ export const INGEST_SOURCES = [
   'packages/core/src/ports/models/embedder.ts',
   'packages/core/src/ports/stores/system-store.ts',
   'packages/core/src/ports/stores/system-commands.ts',
-  'packages/storage/src/system',
+  'packages/storage/src/memory/writing',
   'packages/prompts/src',
-  'packages/llm/src/runtime/task.ts',
-  'packages/llm/src/runtime/registry.ts',
-  'packages/llm/src/tasks/extract',
-  'packages/llm/src/tasks/resolve',
-  'packages/llm/src/tasks/embed',
+  'packages/llm/src/setup/task.ts',
+  'packages/llm/src/setup/registry.ts',
+  'packages/llm/src/memory',
   'packages/llm/prompts/extract',
   'packages/llm/prompts/resolve',
   'db/migrations',

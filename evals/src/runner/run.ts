@@ -95,7 +95,6 @@ export async function askQuestion(
   wiring.clock.set(session.workspace.askDay);
   await clearAgentRuns(wiring.adminUrl, session.workspace.id);
   wiring.takeShownItems();
-  wiring.takePlan();
   wiring.takeAgentRun();
   const started = performance.now();
   const answer = await wiring.ask(scopeIn(session.workspace.id, asker), {
@@ -104,7 +103,6 @@ export async function askQuestion(
   });
   const latencyMs = Math.round(performance.now() - started);
   const shown = wiring.takeShownItems();
-  const searchPlan = wiring.takePlan();
   const agentRun = wiring.takeAgentRun();
   const askCalls = wiring.takeModelCalls();
 
@@ -137,12 +135,11 @@ export async function askQuestion(
       firstLine: item.text.split('\n')[0] ?? '',
     })),
     citedMeetings: answer.citations.map(
-      (citation) => index.threadMeeting.get(citation.source.threadId) ?? 'unknown',
+      ({ source }) => (source && index.threadMeeting.get(source.threadId)) ?? 'unknown',
     ),
     latencyMs,
     evidence: evidenceMap === null ? null : evidenceOf(question, evidenceMap, index),
     judged,
-    plan: searchPlan,
     agent: agentRun,
   };
   return { run, askCalls, judgeCalls };

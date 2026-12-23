@@ -6,19 +6,17 @@ import { type AgenticJudge, createAgenticJudge } from './agentic.ts';
 import { createJudge, type Judge } from './judge.ts';
 
 const PROMPTS_DIR = join(import.meta.dirname, '../../prompts');
-const PROMPT_VERSION = 1;
 
 /** One judge prompt on its model: the answer judge's, unless a task names its own. */
 function judgeModels(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) {
-  const answerJudge = env.MODEL_JUDGE ?? env.MODEL_ANSWER;
+  const answerJudge = env.MODEL_JUDGE ?? env.MODEL_AGENT;
   return async (task: string, modelRef = answerJudge) =>
     createPromptedModel(
       llmEnv,
       {
         task,
         modelRef,
-        prompt: await loadPrompt(task, PROMPT_VERSION, PROMPTS_DIR),
-        promptVersion: PROMPT_VERSION,
+        prompt: await loadPrompt(task, PROMPTS_DIR),
         temperature: env.JUDGE_TEMPERATURE,
       },
       log,
@@ -32,7 +30,7 @@ export async function connectJudge(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogge
     grader: await model('judge-answer'),
     matcher: await model(
       'judge-recall',
-      env.MODEL_JUDGE_RECALL ?? env.MODEL_JUDGE ?? env.MODEL_ANSWER,
+      env.MODEL_JUDGE_RECALL ?? env.MODEL_JUDGE ?? env.MODEL_AGENT,
     ),
   });
 }

@@ -1,5 +1,5 @@
 import { type AnswerToGrade, createJudge } from '@evals/judge/judge.ts';
-import { promptedModel } from '@llm/runtime/prompted-model.ts';
+import { promptedModel } from '@llm/setup/prompted-model.ts';
 import { captureLogs, replyingJson, replyingJsonInTurn } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +11,7 @@ function judgeOn(
 ) {
   const on = (model: MockModel, task: string, prompt: string) =>
     promptedModel(
-      { task, modelRef: `openai:${model.modelId}`, prompt, promptVersion: 2, temperature },
+      { task, modelRef: `openai:${model.modelId}`, prompt, temperature },
       { model, timeoutMs: 5_000, prompts: captureLogs().prompts },
     );
   return createJudge({
@@ -53,7 +53,7 @@ describe('createJudge: gradeAnswer', () => {
     expect(text).toContain('<citations>');
     expect(text).toContain('<shown>');
     expect(text).toContain('Decision: the launch moves to January 20.');
-    expect(judge.version).toMatch(/^judge-answer@v2-[0-9a-f]{6}\/openai:mock-model$/);
+    expect(judge.version).toMatch(/^judge-answer@v1-[0-9a-f]{6}\/openai:mock-model$/);
   });
 
   it('keeps an answer that writes its own closing tag inside the real one', async () => {
@@ -127,7 +127,7 @@ describe('createJudge: matchLabels', () => {
     const user = JSON.stringify(model.doGenerateCalls[0]?.prompt[1]);
     expect(user).not.toContain('r-b');
     expect(user).toContain('\\"index\\":1');
-    expect(judge.recallVersion).toMatch(/^judge-recall@v2-[0-9a-f]{6}\/openai:mock-model$/);
+    expect(judge.recallVersion).toMatch(/^judge-recall@v1-[0-9a-f]{6}\/openai:mock-model$/);
   });
 
   it('matches labels with its own model', async () => {

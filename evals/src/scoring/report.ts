@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { QueryPlan } from '@eara/core';
 import type { CallLog } from '@eara/prompts';
 import type { RunOutput } from '../runner/run.ts';
 import { resultsPrefix } from './baseline.ts';
@@ -9,26 +8,6 @@ import { isCorrect, leaksIn, type Metric, type QuestionRun, scoresOf } from './m
 
 // The fixtures are invented, so printing answers and retrieved items here is fine:
 // it's what makes a failing question debuggable. Never point this at real data.
-
-/** The search plan in one line, only the parts that are set: what a search miss is debugged from. */
-export function describePlan(plan: QueryPlan | null): string {
-  if (plan === null) return 'none';
-  const list = (label: string, values: readonly string[]) =>
-    values.length === 0 ? [] : [`${label} ${values.join(', ')}`];
-  const { asOf, from, to } = plan.timeRef;
-  return [
-    `search "${plan.searchText}"`,
-    ...list('entities', plan.entities),
-    ...list('people', plan.people),
-    ...list('conversations', plan.conversations),
-    ...list('kinds', plan.kinds),
-    ...(asOf === undefined ? [] : [`as of ${asOf}`]),
-    ...(from === undefined ? [] : [`from ${from}`]),
-    ...(to === undefined ? [] : [`to ${to}`]),
-    ...(plan.wantsHistory ? ['history'] : []),
-    ...(plan.wantsWording ? ['wording'] : []),
-  ].join(' · ');
-}
 
 export interface Usage {
   calls: number;
@@ -125,7 +104,7 @@ function printFailure(run: QuestionRun): void {
   for (const claim of run.judged?.faithful.unsupported ?? []) {
     console.log(`  unsupported: ${claim}`);
   }
-  console.log(`  plan: ${describePlan(run.plan)}`);
+  console.log(`  first looked with: ${run.agent?.firstLookups.join(', ') || 'nothing'}`);
   const scores = scoresOf(run);
   if (scores !== null) {
     const rank = scores.reciprocalRank === 0 ? 'none' : String(1 / scores.reciprocalRank);

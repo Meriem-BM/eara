@@ -48,7 +48,6 @@ const run = (overrides: Partial<QuestionRun> = {}): QuestionRun => ({
   latencyMs: 1000,
   evidence: null,
   judged: graded(),
-  plan: null,
   agent: null,
   ...overrides,
 });
@@ -81,6 +80,8 @@ const agentMetrics = (overrides: Partial<RunMetrics> = {}): RunMetrics => ({
   shortenedResults: 0,
   secretsRemoved: 0,
   inputsFlagged: 0,
+  inputsUnchecked: 0,
+  stoppedBy: null,
   outputChanged: false,
   ...overrides,
 });
@@ -297,7 +298,7 @@ describe('metrics', () => {
     expect(byName(table, 'plan made')).toMatchObject({ passed: null, target: 'report' });
   });
 
-  it('has no agent rows for the pipeline', () => {
+  it('has no agent rows when no run was recorded', () => {
     expect(byName(metrics([run()], null), 'plan made')).toBeUndefined();
   });
 });

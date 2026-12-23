@@ -18,7 +18,6 @@ import { wireEval } from '../wiring.ts';
 //   --fresh               ingest again even if a snapshot for the same inputs exists
 //   --gate baseline       full runs: fail only on a leak or a big drop vs the committed
 //                         baseline (default: fail on any missed target)
-//   --agent               answer through the agent loop instead of ask's fixed pipeline
 //   --repeat <n>          ask every question n times; metrics are over every run
 //   --company <slug>      another company's fixtures (default fernway)
 
@@ -27,7 +26,6 @@ const { values } = parseArgs({
     only: { type: 'string' },
     fresh: { type: 'boolean', default: false },
     gate: { type: 'string', default: 'targets' },
-    agent: { type: 'boolean', default: false },
     repeat: { type: 'string', default: '1' },
     company: { type: 'string', default: DEFAULT_COMPANY },
   },
@@ -46,7 +44,7 @@ if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat must be a
 const company = loadCompany(values.company);
 const fixtures = loadFixtures(company.dir);
 const questions = selectQuestions(fixtures.questions, only);
-const wiring = await wireEval(process.env, values.agent ? 'agent' : 'pipeline');
+const wiring = await wireEval(process.env);
 try {
   const subset = only.length > 0 ? ` (subset of ${fixtures.questions.length})` : '';
   console.log(
@@ -59,7 +57,7 @@ try {
     freshIngest: values.fresh,
   });
   const suite = memorySuite(
-    `Eara memory questions: ${company.name} (${values.agent ? 'agent' : 'pipeline'})`,
+    `Eara memory questions: ${company.name}`,
     wiring,
     fixtures,
     questions,

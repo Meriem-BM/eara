@@ -1,4 +1,4 @@
-// Ranking metrics over what the answer model was shown, decided in code. A record is
+// Ranking metrics over what the agent was shown, decided in code. A record is
 // relevant when it expresses one of the question's evidence labels; which records those
 // are was judged once per ingest, so these numbers don't move with a judge's mood.
 

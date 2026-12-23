@@ -1,11 +1,11 @@
 import { createAgenticJudge } from '@evals/judge/agentic.ts';
-import { promptedModel } from '@llm/runtime/prompted-model.ts';
+import { promptedModel } from '@llm/setup/prompted-model.ts';
 import { captureLogs, replyingJson } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
 const on = (model: ReturnType<typeof replyingJson>, task: string) =>
   promptedModel(
-    { task, modelRef: `openai:${model.modelId}`, prompt: 'PROMPT', promptVersion: 1 },
+    { task, modelRef: `openai:${model.modelId}`, prompt: 'PROMPT' },
     { model, timeoutMs: 5_000, prompts: captureLogs().prompts },
   );
 

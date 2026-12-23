@@ -1,4 +1,4 @@
-import type { QueryPlan, RunFinish, RunMetrics } from '@eara/core';
+import type { RunFinish, RunMetrics } from '@eara/core';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import type { AnswerGrade } from '../judge/judge.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
@@ -14,7 +14,7 @@ export interface QuestionRun {
   attended: ReadonlySet<string>;
   answer: string;
   abstained: boolean;
-  /** Each item the answerer was shown, with the meetings it came from. */
+  /** Each item the agent was shown, with the meetings it came from. */
   shown: ReadonlyArray<{
     id: string;
     type: string;
@@ -28,9 +28,7 @@ export interface QuestionRun {
   evidence: Evidence[] | null;
   /** null when no grade was needed (expected or actual abstention). */
   judged: AnswerGrade | null;
-  /** The planner's search plan; null when the planner wasn't called. */
-  plan: QueryPlan | null;
-  /** How the agent went about it; null for the pipeline. */
+  /** How the agent went about it; null when its run was never recorded. */
   agent: AgentOutcome | null;
 }
 
@@ -210,7 +208,7 @@ export function metrics(
 
 const share = (flags: readonly boolean[]) => mean(flags.map((flag) => (flag ? 1 : 0)));
 
-/** How the agent planned, used its tools and finished; nothing for the pipeline. */
+/** How the agent planned, used its tools and finished; nothing when no run was recorded. */
 function agentMetrics(runs: readonly QuestionRun[]): [string, number | null][] {
   const agent = runs.flatMap((run) =>
     run.agent === null ? [] : [{ ...run.agent, firstTools: run.question.expected.firstTools }],
