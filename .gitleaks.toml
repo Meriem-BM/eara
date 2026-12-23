@@ -1,0 +1,10 @@
+# What CI's secret scan accepts, beside gitleaks' own rules.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up values: a token a test checks is taken out, and CI's placeholder Clerk key"
+regexes = [
+  '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxIn0\.abc123def''',
+  '''pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk''',
+]
