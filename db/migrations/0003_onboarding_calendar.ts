@@ -142,7 +142,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
         AND i.kind = 'email' AND i.value = v_email AND i.confidence >= 1
       ORDER BY p.created_at LIMIT 1;
       IF FOUND THEN
-        UPDATE people SET user_id = v_user, role = 'member' WHERE id = v_person;
+        UPDATE people SET user_id = v_user, role = 'member', removed_at = NULL, export_to = NULL
+        WHERE id = v_person;
         RETURN QUERY SELECT v_workspace, v_person;
         RETURN;
       END IF;
@@ -253,26 +254,30 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     GRANT SELECT, INSERT, UPDATE, DELETE ON calendar_accounts TO app_user;
 
     -- The worker's way to the invitations it books bots for, in every workspace: the
-    -- active ones, and cancelled ones that still have a bot booked to remove.
+    -- active ones, and ones that no longer are but still have a bot booked to remove. The
+    -- meetings of someone who was removed count as cancelled, until they come back.
     CREATE FUNCTION app_meeting_invites_to_book(p_now timestamptz)
-      RETURNS TABLE (workspace_id uuid, invite_id uuid, inviter_id uuid, ics text)
+      RETURNS TABLE (workspace_id uuid, invite_id uuid, inviter_id uuid, ics text, active boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
-      SELECT i.workspace_id, i.id, i.inviter_id, i.ics FROM meeting_invites i
-      WHERE i.active OR EXISTS (
+      SELECT i.workspace_id, i.id, i.inviter_id, i.ics, i.active AND p.is_member
+      FROM meeting_invites i JOIN people p ON p.id = i.inviter_id
+      WHERE (i.active AND p.is_member) OR EXISTS (
         SELECT 1 FROM meeting_bots b WHERE b.invite_id = i.id AND b.occurrence_start > p_now
       )
     $$;
     -- Who first invited the assistant to a meeting: an outside organizer's update is
-    -- applied in that member's name (see the mailbox).
+    -- applied in that member's name (see the mailbox), while they are one.
     CREATE FUNCTION app_meeting_inviters(p_uid text)
       RETURNS TABLE (workspace_id uuid, inviter_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
-      SELECT workspace_id, inviter_id FROM meeting_invites WHERE uid = p_uid
-      ORDER BY workspace_id
+      SELECT i.workspace_id, i.inviter_id
+      FROM meeting_invites i JOIN people p ON p.id = i.inviter_id
+      WHERE i.uid = p_uid AND p.is_member
+      ORDER BY i.workspace_id
     $$;
     REVOKE ALL ON FUNCTION app_meeting_inviters(text) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION app_meeting_inviters(text) TO app_user;
@@ -337,12 +342,159 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     $$;
     REVOKE ALL ON FUNCTION app_slack_install(text) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION app_slack_install(text) TO app_user;
+
+    -- ---------------------------------------------------------------------
+    -- KEEPING, EXPORTING AND REMOVING
+    -- ---------------------------------------------------------------------
+    -- The owner says how long conversations and answers are kept; null keeps them.
+    CREATE FUNCTION app_set_keep_days(p_days int) RETURNS void
+    LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+    BEGIN
+      IF NOT app_is_workspace_owner() THEN
+        RAISE EXCEPTION 'only the owner sets this' USING ERRCODE = 'insufficient_privilege';
+      END IF;
+      UPDATE workspaces SET keep_days = p_days WHERE id = app_workspace_id();
+    END
+    $$;
+
+    -- Is the asker the only one in this audience who can sign in? Contacts can't, so what
+    -- a member shares with one is still theirs alone. Only ever about the asker's own sets.
+    CREATE FUNCTION app_only_mine(p_set uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT EXISTS (
+        SELECT 1 FROM audience_set_members m
+        WHERE m.set_id = p_set AND m.workspace_id = app_workspace_id()
+          AND m.person_id = app_person_id()
+      ) AND NOT EXISTS (
+        SELECT 1 FROM audience_set_members m JOIN people p ON p.id = m.person_id
+        WHERE m.set_id = p_set AND m.person_id <> app_person_id() AND p.user_id IS NOT NULL
+      )
+    $$;
+
+    -- The owner removes a member: they become a contact at once, and every way in closes
+    -- (sign-in, chats, calendar, paused runs, the invite link they may still have). Returns
+    -- their sign-in address, for their export. No row for anyone who isn't another member.
+    CREATE FUNCTION app_remove_member(p_person uuid, p_now timestamptz) RETURNS TABLE (email text)
+    LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+    #variable_conflict use_column
+    DECLARE
+      v_workspace uuid := app_workspace_id();
+      v_email text;
+    BEGIN
+      IF NOT app_is_workspace_owner() THEN
+        RAISE EXCEPTION 'only the owner removes members' USING ERRCODE = 'insufficient_privilege';
+      END IF;
+      SELECT u.email INTO v_email
+      FROM people p JOIN users u ON u.id = p.user_id
+      WHERE p.id = p_person AND p.workspace_id = v_workspace AND p.id <> app_person_id()
+      FOR UPDATE OF p;
+      IF NOT FOUND THEN
+        RETURN;
+      END IF;
+
+      UPDATE people SET user_id = NULL, role = NULL, removed_at = p_now, export_to = v_email
+      WHERE id = p_person;
+      UPDATE workspaces SET invite_code = NULL, invite_expires_at = NULL WHERE id = v_workspace;
+      -- A group they linked is the team's: it goes on in the owner's name.
+      UPDATE connections SET owner_id = app_person_id()
+      WHERE workspace_id = v_workspace AND owner_id = p_person AND shared;
+      UPDATE connections SET status = 'removed'
+      WHERE workspace_id = v_workspace AND owner_id = p_person AND status = 'active';
+      DELETE FROM calendar_accounts WHERE workspace_id = v_workspace AND person_id = p_person;
+      UPDATE assistants SET reports_to = NULL
+      WHERE workspace_id = v_workspace AND reports_to = p_person;
+      UPDATE agent_runs SET status = 'expired', state = NULL, state_version = NULL
+      WHERE workspace_id = v_workspace AND person_id = p_person AND state IS NOT NULL;
+      UPDATE agent_operations SET status = 'expired'
+      WHERE workspace_id = v_workspace AND person_id = p_person
+        AND status IN ('proposed', 'approved');
+      RETURN QUERY SELECT v_email;
+    END
+    $$;
+
+    -- What the worker has to erase, across every workspace: ids only.
+    CREATE FUNCTION app_workspaces_that_expire() RETURNS TABLE (workspace_id uuid, keep_days int)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT id, keep_days FROM workspaces WHERE keep_days IS NOT NULL ORDER BY id
+    $$;
+    CREATE FUNCTION app_removed_before(p_before timestamptz)
+      RETURNS TABLE (workspace_id uuid, person_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT workspace_id, id FROM people WHERE removed_at < p_before AND export_to IS NULL
+      ORDER BY removed_at, id
+    $$;
+    CREATE FUNCTION app_owed_exports() RETURNS TABLE (workspace_id uuid, person_id uuid, email text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT workspace_id, id, export_to FROM people WHERE export_to IS NOT NULL
+      ORDER BY removed_at, id
+    $$;
+    -- They have it: the time until the rest is erased starts now.
+    CREATE FUNCTION app_export_sent(p_workspace uuid, p_person uuid, p_now timestamptz) RETURNS void
+    LANGUAGE sql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      UPDATE people SET export_to = NULL, removed_at = p_now
+      WHERE workspace_id = p_workspace AND id = p_person AND export_to IS NOT NULL
+    $$;
+
+    -- Questions and answers, with their steps and approvals: so many of the ones before a
+    -- time, or all of one person's.
+    CREATE FUNCTION app_delete_agent_runs(
+      p_workspace uuid, p_person uuid, p_before timestamptz, p_limit int
+    ) RETURNS int
+    LANGUAGE sql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      WITH deleted AS (
+        DELETE FROM agent_runs WHERE id IN (
+          SELECT id FROM agent_runs
+          WHERE workspace_id = p_workspace
+            AND (person_id = p_person OR (p_person IS NULL AND created_at < p_before))
+          LIMIT p_limit
+        )
+        RETURNING 1
+      )
+      SELECT count(*)::int FROM deleted
+    $$;
+
+    REVOKE ALL ON FUNCTION app_set_keep_days(int) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_only_mine(uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_remove_member(uuid, timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_workspaces_that_expire() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_removed_before(timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_owed_exports() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_export_sent(uuid, uuid, timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_delete_agent_runs(uuid, uuid, timestamptz, int) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_set_keep_days(int) TO app_user;
+    GRANT EXECUTE ON FUNCTION app_only_mine(uuid) TO app_user;
+    GRANT EXECUTE ON FUNCTION app_remove_member(uuid, timestamptz) TO app_user;
+    GRANT EXECUTE ON FUNCTION app_workspaces_that_expire() TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_removed_before(timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_owed_exports() TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_export_sent(uuid, uuid, timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_delete_agent_runs(uuid, uuid, timestamptz, int) TO memory_worker;
   `.execute(db);
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`
     DROP FUNCTION
+      app_set_keep_days(int), app_only_mine(uuid), app_remove_member(uuid, timestamptz),
+      app_workspaces_that_expire(), app_removed_before(timestamptz),
+      app_owed_exports(), app_export_sent(uuid, uuid, timestamptz),
+      app_delete_agent_runs(uuid, uuid, timestamptz, int),
       app_member_addresses(),
       app_slack_install(text), app_meeting_invites_to_book(timestamptz),
       app_meeting_inviters(text), app_sender_companies(text, text, text),
