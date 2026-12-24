@@ -1,7 +1,7 @@
 import type { InboundMessage, NewInboundRow } from '@eara/core';
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { createPgInboundQueue } from '@storage/system/inbound-queue.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
 import { createPgSystemStore } from '@storage/system.ts';
+import { createPgInboundQueue } from '@storage/worker/queues.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import {
   at,
@@ -77,6 +77,7 @@ beforeEach(async () => {
       id: SARA_CHAT,
       channel: 'telegram',
       externalRef: 'chat-1001',
+      shared: false,
       ownerId: sys.sara,
       createdAt: at,
     }),
@@ -95,6 +96,7 @@ describe('connections', () => {
         id: id(7802),
         channel: 'telegram',
         externalRef: 'chat-1001',
+        shared: false,
         ownerId: sys.outsider,
         createdAt: at,
       }),
@@ -141,13 +143,13 @@ describe('the buffer', () => {
       signalClaimed = resolve;
     });
     const first = inWorkspace(sys.workspace, async (tx) => {
-      firstClaimed = (await tx.claimInbound(SARA_CHAT, 'chat-1001', 2)).map((r) => r.id);
+      firstClaimed = (await tx.claimInbound(SARA_CHAT, 'chat-1001', at, 2)).map((r) => r.id);
       signalClaimed();
       await firstHolds;
     });
     await claimed;
     const second = await inWorkspace(sys.workspace, async (tx) =>
-      (await tx.claimInbound(SARA_CHAT, 'chat-1001', 10)).map((r) => r.id),
+      (await tx.claimInbound(SARA_CHAT, 'chat-1001', at, 10)).map((r) => r.id),
     );
     releaseFirst();
     await first;
@@ -160,7 +162,7 @@ describe('the buffer', () => {
     const stored = row('chat-1001', 'chat-1001:9');
     await inWorkspace(sys.workspace, (tx) => tx.bufferMessage(stored));
     const [claimedRow] = await inWorkspace(sys.workspace, (tx) =>
-      tx.claimInbound(SARA_CHAT, 'chat-1001', 10),
+      tx.claimInbound(SARA_CHAT, 'chat-1001', at, 10),
     );
     expect(claimedRow).toEqual({
       id: stored.id,
@@ -178,7 +180,9 @@ describe('the buffer', () => {
       await tx.markInbound([a.id], 'retry', at);
       await tx.markInbound([b.id], 'processed', at);
     });
-    const pending = await inWorkspace(sys.workspace, (tx) => tx.claimInbound(SARA_CHAT, 't', 10));
+    const pending = await inWorkspace(sys.workspace, (tx) =>
+      tx.claimInbound(SARA_CHAT, 't', at, 10),
+    );
     expect(pending.map((r) => [r.id, r.attempts, r.triedAt])).toEqual([
       [c.id, 0, null],
       [a.id, 1, at],
@@ -193,7 +197,7 @@ describe('the buffer', () => {
       await tx.markInbound([recent.id], 'processed', minutes(60));
     });
     expect(await inWorkspace(sys.workspace, (tx) => tx.deleteProcessedBefore(minutes(30)))).toBe(1);
-    const left = await inWorkspace(sys.workspace, (tx) => tx.claimInbound(SARA_CHAT, 'p', 10));
+    const left = await inWorkspace(sys.workspace, (tx) => tx.claimInbound(SARA_CHAT, 'p', at, 10));
     expect(left.map((r) => r.id)).toEqual([pending.id]);
   });
 });
@@ -255,7 +259,7 @@ describe('threads', () => {
     });
     expect(last?.id).toBe(id(7822));
     const afterDelete = await inWorkspace(sys.workspace, async (tx) => {
-      await tx.softDeleteThreadEpisodes(threadId, at);
+      await tx.eraseEpisodes({ threadId }, at);
       return tx.findLastEpisode(threadId);
     });
     expect(afterDelete).toBeNull();

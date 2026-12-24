@@ -1,17 +1,25 @@
-export { createAgentLog } from './agent/agent-log.ts';
-export { createAgentOperations } from './agent/agent-operations.ts';
-export { createPgAssistantDirectory } from './assistants/directory.ts';
-export { createPgAssistantStore } from './assistants/store.ts';
-export { createPgCalendarAccounts } from './calendar/accounts.ts';
-export { createPgMeetingBots } from './calendar/bots.ts';
-export { createPgMeetingInviteDirectory, createPgMeetingInvites } from './calendar/invites.ts';
-export { createDatabase, type Database, type DatabaseOptions } from './connection/db.ts';
-export { pingDatabase } from './connection/health.ts';
-export { createPgConnectionDirectory } from './directories/connections.ts';
-export { createPgMemberDirectory } from './directories/members.ts';
-export { createPgWorkspaceDirectory } from './directories/workspaces.ts';
-export { createPgJobQueue } from './jobs/queue.ts';
-export { createPgScopedStore } from './scoped/store.ts';
-export { createPgSlackDirectory, createPgSlackInstalls } from './slack/installs.ts';
-export { createPgTeamStore } from './team/store.ts';
-export { createPgInviteStore } from './workspaces/invites.ts';
+export { createPgAgentLog } from './agent/log.ts';
+export { createPgAgentOperations } from './agent/operations.ts';
+export { createPgQuestionCounter } from './agent/questions.ts';
+export { createPgModelUsage } from './agent/usage.ts';
+export { createPgCalendarAccounts } from './channels/calendar.ts';
+export { createPgConnectionDirectory } from './channels/connections.ts';
+export {
+  createPgMeetingBots,
+  createPgMeetingInviteDirectory,
+  createPgMeetingInvites,
+} from './channels/meetings.ts';
+export { createPgSlackDirectory, createPgSlackInstalls } from './channels/slack.ts';
+export { createPgAssistantDirectory, createPgAssistantStore } from './company/assistant.ts';
+export { createPgInviteStore } from './company/invites.ts';
+export { createPgPrivacyControls } from './company/privacy.ts';
+export { createPgMemberDirectory, createPgWorkspaceDirectory } from './company/signup.ts';
+export { createPgTeamStore } from './company/team.ts';
+export {
+  createDatabase,
+  type Database,
+  type DatabaseOptions,
+  pingDatabase,
+} from './database/connect.ts';
+export { createPgScopedStore } from './memory/reading/store.ts';
+export { createPgJobQueue } from './worker/queues.ts';

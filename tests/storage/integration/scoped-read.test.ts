@@ -1,10 +1,9 @@
 import type { Scope, ScopedTx } from '@eara/core';
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { runInScope } from '@storage/connection/scope.ts';
-import { createPgScopedStore } from '@storage/scoped/store.ts';
-import { nearestEpisodesFor } from '@storage/scoped/tx/episodes.ts';
-import { pgScopedTx } from '@storage/scoped/tx/index.ts';
-import { nearestRecordsFor } from '@storage/scoped/tx/record-search.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
+import { runInScope } from '@storage/database/scope.ts';
+import { nearestEpisodes } from '@storage/memory/reading/conversations.ts';
+import { nearestRecords } from '@storage/memory/reading/search.ts';
+import { createPgScopedStore, pgScopedTx } from '@storage/memory/reading/store.ts';
 import { createPgSystemStore } from '@storage/system.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import {
@@ -158,6 +157,11 @@ describe('ScopedTx record search: current for the asker', () => {
     expect(await read(asLina, (tx) => textHits(tx, 'launch nonexistentword'))).toEqual([r.v1]);
     expect(await read(asLina, (tx) => textHits(tx, `"launch" -' & | ! ):*`))).toEqual([r.v1]);
     expect(await read(asLina, (tx) => textHits(tx, '   '))).toEqual([]);
+  });
+
+  it('reads a dash as punctuation, never as a word to leave out', async () => {
+    expect(await read(asLina, (tx) => textHits(tx, 'budget - launch'))).toEqual([r.v1]);
+    expect(await read(asLina, (tx) => textHits(tx, 'budget -venue'))).toEqual([]);
   });
 
   it('with asOf, shows the version current then, and nothing recorded later', async () => {
@@ -331,36 +335,10 @@ describe('ScopedTx episode search', () => {
     expect(await read(asLina, byText)).toEqual([r.sharedEpisode]);
 
     await createPgSystemStore(worker).withSystemScope(sys.workspace, (tx) =>
-      tx.softDeleteThreadEpisodes(r.sharedThread, later),
+      tx.eraseEpisodes({ threadId: r.sharedThread }, later),
     );
     expect(await read(asLina, byVector)).toEqual([]);
     expect(await read(asLina, byText)).toEqual([]);
-  });
-});
-
-describe('ScopedTx.insertAnswer', () => {
-  it("logs the answer as the asker, readable only in the asker's own log", async () => {
-    const answerId = id(6091);
-    await read(asLina, (tx) =>
-      tx.insertAnswer({
-        id: answerId,
-        surface: 'api',
-        question: 'When is the launch?',
-        answer: 'December 15.',
-        abstained: false,
-        recordIds: [r.v1],
-        episodeIds: [],
-        model: 'answer@test',
-        latencyMs: 12.6,
-        createdAt: later,
-      }),
-    );
-    const rows = await withAdmin((client) =>
-      client.query('SELECT asker_id, record_ids, latency_ms FROM answers WHERE id = $1', [
-        answerId,
-      ]),
-    );
-    expect(rows.rows).toEqual([{ asker_id: sys.lina, record_ids: [r.v1], latency_ms: 13 }]);
   });
 });
 
@@ -421,7 +399,7 @@ describe('ScopedTx vector searches use the HNSW indexes', () => {
 
   // Seq scans and sorts off: only an index yielding rows in distance order can serve
   // the query, whatever statistics other test files left. (Text search can't use
-  // its GIN index under RLS: see src/text-search.ts.)
+  // its GIN index under RLS: see common/utils/search.ts.)
   const planFor = (query: (trx: Tx) => Explainable) =>
     runInScope(app, asLina, async (trx) => {
       await sql`SET LOCAL enable_seqscan = off`.execute(trx);
@@ -432,13 +410,19 @@ describe('ScopedTx vector searches use the HNSW indexes', () => {
 
   it('records, also with asOf, and episodes', async () => {
     expect(
-      await planFor((trx) => nearestRecordsFor(trx, sys.workspace, vector(1), null, 30)),
+      await planFor((trx) =>
+        nearestRecords(trx, sys.workspace, { embedding: vector(1), asOf: null, limit: 30 }),
+      ),
     ).toMatch(/Index Scan using records_vec_current/);
     expect(
-      await planFor((trx) => nearestRecordsFor(trx, sys.workspace, vector(1), at, 30)),
+      await planFor((trx) =>
+        nearestRecords(trx, sys.workspace, { embedding: vector(1), asOf: at, limit: 30 }),
+      ),
     ).toMatch(/Index Scan using records_vec_current/);
     expect(
-      await planFor((trx) => nearestEpisodesFor(trx, sys.workspace, vector(1), null, 30)),
+      await planFor((trx) =>
+        nearestEpisodes(trx, sys.workspace, { embedding: vector(1), asOf: null, limit: 30 }),
+      ),
     ).toMatch(/Index Scan using episodes_embedding_idx/);
   });
 });

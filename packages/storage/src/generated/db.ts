@@ -129,22 +129,6 @@ export interface AgentSteps {
   workspace_id: string;
 }
 
-export interface Answers {
-  abstained: Generated<boolean>;
-  answer: string;
-  asker_id: string | null;
-  created_at: Generated<Timestamp>;
-  episode_ids: Generated<string[]>;
-  id: Generated<string>;
-  latency_ms: number | null;
-  model: string;
-  question: string;
-  record_ids: Generated<string[]>;
-  surface: string;
-  thread_id: string | null;
-  workspace_id: string;
-}
-
 export interface Assistants {
   briefing_hour: number | null;
   interview_step: Generated<number>;
@@ -191,6 +175,7 @@ export interface Connections {
   external_ref: string;
   id: Generated<string>;
   owner_id: string | null;
+  shared: Generated<boolean>;
   status: Generated<string>;
   workspace_id: string;
 }
@@ -277,21 +262,19 @@ export interface InboundMessages {
   payload: Json;
   processed_at: Timestamp | null;
   received_at: Generated<Timestamp>;
+  reserved_until: Timestamp | null;
   status: Generated<string>;
   thread_external_id: string;
   workspace_id: string;
 }
 
 export interface Jobs {
-  attempts: Generated<number>;
   created_at: Timestamp;
   dedupe_key: string;
   id: string;
   kind: string;
   last_error: string | null;
-  locked_until: Timestamp | null;
   payload: Json;
-  run_after: Timestamp;
   state: Generated<Json>;
   status: Generated<string>;
   updated_at: Timestamp;
@@ -317,6 +300,16 @@ export interface MeetingInvites {
   workspace_id: string;
 }
 
+export interface ModelUsage {
+  calls: Generated<number>;
+  cost_usd: Generated<Numeric>;
+  day: Timestamp;
+  failures: Generated<number>;
+  model: string;
+  task: string;
+  unpriced: Generated<number>;
+}
+
 export interface OpenContradictions {
   from_id: string | null;
   newer: string | null;
@@ -328,9 +321,11 @@ export interface OpenContradictions {
 export interface People {
   created_at: Generated<Timestamp>;
   display_name: string;
+  export_to: string | null;
   id: Generated<string>;
   is_member: Generated<boolean | null>;
   merged_into: string | null;
+  removed_at: Timestamp | null;
   role: string | null;
   user_id: string | null;
   workspace_id: string;
@@ -419,6 +414,7 @@ export interface Workspaces {
   id: Generated<string>;
   invite_code: string | null;
   invite_expires_at: Timestamp | null;
+  keep_days: number | null;
   kind: Generated<string>;
   name: string;
   owner_id: string;
@@ -428,7 +424,6 @@ export interface DB {
   agent_operations: AgentOperations;
   agent_runs: AgentRuns;
   agent_steps: AgentSteps;
-  answers: Answers;
   assistants: Assistants;
   audience_set_members: AudienceSetMembers;
   audience_sets: AudienceSets;
@@ -443,6 +438,7 @@ export interface DB {
   jobs: Jobs;
   meeting_bots: MeetingBots;
   meeting_invites: MeetingInvites;
+  model_usage: ModelUsage;
   open_contradictions: OpenContradictions;
   people: People;
   record_edges: RecordEdges;
