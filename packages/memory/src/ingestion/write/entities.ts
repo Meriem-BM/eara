@@ -3,10 +3,10 @@ import type { SystemTx } from '@eara/core/system-store';
 import type { WriteDeps } from '../../deps.ts';
 import type { PreparedEntity } from '../prepare/prepare.ts';
 
-/** Names that point at the same entity above this similarity are merged into it. */
+/** From this similarity on, two names mean the same thing. */
 const ENTITY_SIMILARITY = 0.85;
 
-/** Exact name or alias first, then embedding similarity, else create. Returns name key → entity id. */
+/** Finds each entity by its name, then by meaning, or adds it. Returns the ids by name key. */
 export async function resolveEntities(
   tx: SystemTx,
   deps: Pick<WriteDeps, 'ids' | 'clock'>,
@@ -16,7 +16,7 @@ export async function resolveEntities(
   for (const match of await tx.findEntitiesByName(entities.map((entity) => entity.name))) {
     resolved.set(nameKey(match.name), match.entity.mergedInto ?? match.entity.id);
   }
-  // Sequential on purpose: an entity created for one name can absorb a later, similar one.
+  // One by one, because a name can match an entity added just before it.
   for (const entity of entities) {
     const key = nameKey(entity.name);
     if (resolved.has(key)) continue;

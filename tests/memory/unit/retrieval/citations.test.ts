@@ -1,12 +1,12 @@
 import type { Episode, MemoryRecord, RecordEdge, Thread } from '@eara/core';
-import { checkAnswer, NOTHING_YET } from '@memory/retrieval/answer/citations.ts';
-import { buildItems } from '@memory/retrieval/answer/items.ts';
+import { verifyCitations } from '@memory/retrieval/citations.ts';
+import { buildItems } from '@memory/retrieval/search/items.ts';
 import type { Retrieval } from '@memory/retrieval/search/retrieve.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 
 // Item text and citation checks on a hand-built retrieval, for the cases the
-// end-to-end ask tests don't reach.
+// search tests on Postgres don't reach.
 
 const id = testUuid;
 const at = new Date('2026-11-12T13:00:00Z');
@@ -132,27 +132,16 @@ describe('buildItems', () => {
   });
 });
 
-describe('checkAnswer', () => {
-  const answer = (citations: Array<{ id: string; quote: string }>) => ({
-    answer: 'December 15.',
-    abstained: false,
-    citations,
-  });
-
+describe('verifyCitations', () => {
   it('accepts a quote from the source even when the item text cut it, and points at its turn', () => {
     const r = record(10);
-    const found = retrieval([r]);
-    const items = buildItems(found).map((item) => ({ ...item, text: 'Decision: launch.' }));
-    const checked = checkAnswer(
-      answer([{ id: r.id, quote: 'launch on December 15' }]),
-      items,
-      found,
-    );
-    expect(checked.citations).toEqual([
+    const item = { id: r.id, type: 'record' as const, text: 'Decision: launch.' };
+    const quote = 'launch on December 15';
+    expect(verifyCitations([{ item, quote }], retrieval([r]))).toEqual([
       {
         type: 'record',
         id: r.id,
-        quote: 'launch on December 15',
+        quote,
         source: {
           threadId: thread.id,
           threadTitle: 'Fernway weekly',
@@ -166,24 +155,18 @@ describe('checkAnswer', () => {
 
   it('rejects an episode quote taken from the item header rather than the transcript', () => {
     const found = retrieval([], { episodes: [episode] });
-    const items = buildItems(found);
-    expect(
-      checkAnswer(answer([{ id: episode.id, quote: 'Transcript excerpt' }]), items, found),
-    ).toEqual({
-      answer: NOTHING_YET,
-      abstained: true,
-      citations: [],
-    });
-    const lina = checkAnswer(answer([{ id: episode.id, quote: 'Agreed.' }]), items, found);
-    expect(lina.citations[0]?.source).toMatchObject({ speaker: 'Lina', startMs: 10_000 });
+    const [item] = buildItems(found);
+    if (item === undefined) throw new Error('no item');
+    expect(verifyCitations([{ item, quote: 'Transcript excerpt' }], found)).toEqual([]);
+    const [lina] = verifyCitations([{ item, quote: 'Agreed.' }], found);
+    expect(lina?.source).toMatchObject({ speaker: 'Lina', startMs: 10_000 });
   });
 
-  it('keeps each citation once, and abstains when the model does, citations or not', () => {
-    const r = record(10);
-    const found = retrieval([r]);
-    const items = buildItems(found);
-    const twice = { id: r.id, quote: 'December 15' };
-    expect(checkAnswer(answer([twice, twice]), items, found).citations).toHaveLength(1);
-    expect(checkAnswer({ ...answer([twice]), abstained: true }, items, found).abstained).toBe(true);
+  it('keeps each citation once', () => {
+    const found = retrieval([record(10)]);
+    const [item] = buildItems(found);
+    if (item === undefined) throw new Error('no item');
+    const twice = { item, quote: 'December 15' };
+    expect(verifyCitations([twice, twice], found)).toHaveLength(1);
   });
 });

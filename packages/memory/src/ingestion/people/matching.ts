@@ -1,155 +1,177 @@
-import type { Handle, IdentityKind, Person } from '@eara/core';
+import type { Person } from '@eara/core';
 import { nameKey } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import type { WriteDeps } from '../../deps.ts';
 import { isDefined } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
-import type { Participant } from './participants.ts';
+import { handleKey, type Participant } from './participants.ts';
 
-// Confidence of identities learned from a source, not confirmed by the person.
+// How sure we are of what a source told us, until the person confirms it.
 const HANDLE_CONFIDENCE = 0.8;
 const MEETING_NAME_CONFIDENCE = 0.5;
 
-const canonicalId = (person: Person): string => person.mergedInto ?? person.id;
-const handleKey = (handle: Handle): string => `${handle.kind}:${handle.value}`;
+export interface KnownPeople {
+  /** The person behind each name key. They may have been merged into someone else. */
+  known: Map<string, Person>;
+  /** Name keys of people who share a name with someone we know, but are someone else. */
+  namesakes: Set<string>;
+}
+
+export const canonicalId = (person: Person): string => person.mergedInto ?? person.id;
 
 /**
- * Who each participant already is: a handle first (email, Telegram id), then, for
- * meetings only, a name this person was seen under before, then the exact display
- * name. A display name shared by two people is NOT guessed: mapping a speaker to the
- * wrong person would show them the wrong conversations. Reads only. Returns
- * participant name key → person (as found: it may have been merged into another).
+ * Finds who the participants already are: by email or account first, then by name in meetings.
+ * When two people share a name we don't guess, because the wrong one would see the conversation.
  */
 export async function findKnownPeople(
   tx: SystemTx,
   participants: readonly Participant[],
-): Promise<Map<string, Person>> {
-  const byHandle = new Map<string, Person>();
-  const handlesByKind = new Map<IdentityKind, string[]>();
-  for (const handle of participants.flatMap((participant) => participant.handles)) {
-    handlesByKind.set(handle.kind, [...(handlesByKind.get(handle.kind) ?? []), handle.value]);
-  }
-  for (const [kind, values] of handlesByKind) {
-    for (const match of await tx.findPeopleByIdentity(kind, values)) {
-      byHandle.set(handleKey({ kind, value: match.value }), match.person);
-    }
-  }
-
-  const named = participants.filter((participant) => participant.matchByName);
-  const byMeetingName = new Map(
-    (
-      await tx.findPeopleByIdentity(
-        'meeting_name',
-        named.map((participant) => nameKey(participant.name)),
-      )
-    ).map((match) => [match.value, match.person]),
+): Promise<KnownPeople> {
+  const byHandle = await peopleByHandle(tx, participants);
+  const byName = await peopleByName(
+    tx,
+    participants.filter(({ matchByName }) => matchByName).map(({ name }) => name),
   );
-  const byDisplayName = new Map<string, Map<string, Person>>();
-  for (const match of await tx.findPeopleByDisplayName(named.map((p) => p.name))) {
-    const key = nameKey(match.value);
-    const found = byDisplayName.get(key) ?? new Map<string, Person>();
-    byDisplayName.set(key, found.set(canonicalId(match.person), match.person));
-  }
 
   const known = new Map<string, Person>();
+  const namesakes = new Set<string>();
   for (const participant of participants) {
     const key = nameKey(participant.name);
-    const byName = byDisplayName.get(key);
-    const person =
-      participant.handles.map((handle) => byHandle.get(handleKey(handle))).find(isDefined) ??
-      (participant.matchByName
-        ? (byMeetingName.get(key) ?? (byName?.size === 1 ? [...byName.values()][0] : undefined))
-        : undefined);
-    if (person !== undefined) known.set(key, person);
+    const sameHandle = participant.handles.map((h) => byHandle.get(handleKey(h))).find(isDefined);
+    const sameName = participant.matchByName ? byName(key) : undefined;
+
+    if (sameHandle !== undefined) known.set(key, sameHandle);
+    else if (sameName === undefined) continue;
+    else if (await hasOtherHandle(tx, sameName, participant)) namesakes.add(key);
+    else known.set(key, sameName);
   }
-  return known;
+  return { known, namesakes };
+}
+
+async function peopleByHandle(
+  tx: SystemTx,
+  participants: readonly Participant[],
+): Promise<Map<string, Person>> {
+  const handles = participants.flatMap((participant) => participant.handles);
+  const found = new Map<string, Person>();
+  for (const kind of new Set(handles.map((handle) => handle.kind))) {
+    const values = handles.filter((handle) => handle.kind === kind).map(({ value }) => value);
+    for (const { value, person } of await tx.findPeopleByIdentity(kind, values)) {
+      found.set(handleKey({ kind, value }), person);
+    }
+  }
+  return found;
+}
+
+/** Looks people up by a name they had in an earlier meeting, then by their own name. */
+async function peopleByName(
+  tx: SystemTx,
+  names: readonly string[],
+): Promise<(key: string) => Person | undefined> {
+  const inMeetings = new Map<string, Person>();
+  for (const { value, person } of await tx.findPeopleByIdentity('meeting_name', names.map(nameKey)))
+    inMeetings.set(value, person);
+
+  const named = new Map<string, Map<string, Person>>();
+  for (const { value, person } of await tx.findPeopleByDisplayName(names)) {
+    const key = nameKey(value);
+    const sharing = named.get(key) ?? new Map<string, Person>();
+    named.set(key, sharing.set(canonicalId(person), person));
+  }
+
+  return (key) => {
+    const [only, ...others] = named.get(key)?.values() ?? [];
+    return inMeetings.get(key) ?? (others.length === 0 ? only : undefined);
+  };
 }
 
 /**
- * Every participant as a person id: the one found before extraction, else the one
- * known now, else a new contact. Returns participant name key → person id.
+ * True when a participant came with an address we don't know, and the person with that name has
+ * another one. They may be a guest with the same name, so we don't show the person the meeting.
  */
+async function hasOtherHandle(
+  tx: SystemTx,
+  person: Person,
+  { handles }: Participant,
+): Promise<boolean> {
+  for (const { kind } of handles) {
+    if ((await tx.findHandles(canonicalId(person), kind)).length > 0) return true;
+  }
+  return false;
+}
+
+/** Gives every participant a person id, adding a contact for those we don't know. By name key. */
 export async function resolveParticipants(
   tx: SystemTx,
   deps: Pick<WriteDeps, 'ids' | 'clock'>,
   participants: readonly Participant[],
 ): Promise<Map<string, string>> {
-  const byHandle = new Map<string, string>();
-  const known = await findKnownPeople(tx, participants);
+  const { known, namesakes } = await findKnownPeople(tx, participants);
   const resolved = new Map<string, string>();
+  const addedByHandle = new Map<string, string>();
+
   for (const participant of participants) {
     const key = nameKey(participant.name);
-    const found = known.get(key);
-    const personId = participant.personId ?? (found === undefined ? undefined : canonicalId(found));
-    if (personId !== undefined) {
-      resolved.set(key, personId);
-      continue;
-    }
-    const sameHandle = participant.handles.map((h) => byHandle.get(handleKey(h))).find(isDefined);
-    if (sameHandle !== undefined) {
-      resolved.set(key, sameHandle);
-      continue;
-    }
-    const contact = await tx.createContact({
-      id: deps.ids.uuid(),
-      displayName: participant.name,
-      identities: [
-        ...participant.handles.map((handle) => ({ ...handle, confidence: HANDLE_CONFIDENCE })),
-        ...(participant.matchByName
-          ? [{ kind: 'meeting_name' as const, value: key, confidence: MEETING_NAME_CONFIDENCE }]
-          : []),
-      ],
-      createdAt: deps.clock.now(),
-    });
-    // Two participant names with one handle: the second reuses this contact.
-    for (const handle of participant.handles) byHandle.set(handleKey(handle), contact.id);
-    resolved.set(key, contact.id);
+    const person = known.get(key);
+    const knownId = participant.personId ?? (person && canonicalId(person));
+    // One person can be listed under two names with the same email.
+    const addedId = participant.handles
+      .map((handle) => addedByHandle.get(handleKey(handle)))
+      .find(isDefined);
+
+    const personId =
+      knownId ?? addedId ?? (await addContact(tx, deps, participant, namesakes.has(key)));
+    resolved.set(key, personId);
+    if (knownId === undefined && addedId === undefined)
+      for (const handle of participant.handles) addedByHandle.set(handleKey(handle), personId);
   }
   return resolved;
 }
 
+async function addContact(
+  tx: SystemTx,
+  deps: Pick<WriteDeps, 'ids' | 'clock'>,
+  { name, handles, matchByName }: Participant,
+  isNamesake: boolean,
+): Promise<string> {
+  const contact = await tx.createContact({
+    id: deps.ids.uuid(),
+    displayName: name,
+    identities: [
+      ...handles.map((handle) => ({ ...handle, confidence: HANDLE_CONFIDENCE })),
+      // The name alone can't point to a namesake, because it is someone else's name too.
+      ...(matchByName && !isNamesake
+        ? [
+            {
+              kind: 'meeting_name' as const,
+              value: nameKey(name),
+              confidence: MEETING_NAME_CONFIDENCE,
+            },
+          ]
+        : []),
+    ],
+    createdAt: deps.clock.now(),
+  });
+  return contact.id;
+}
+
 /**
- * Speakers known under another name ("Meriem" in the meeting tool, "Sara Lindqvist"
- * in Eara) are named after the person before extraction, so records say who they
- * are. A name already taken by someone else in the batch is left alone: two people
- * must not end up under one name.
+ * Gives speakers the name we know them by, so records say who they are. In the meeting tool
+ * they may be "Sara L.", for example.
  */
 export function nameKnownSpeakers(batch: Batch, known: ReadonlyMap<string, Person>): Batch {
-  const renamed = new Map<string, Participant>();
-  for (const participant of batch.participants) {
-    const key = nameKey(participant.name);
-    const person = known.get(key);
-    // A merged person's own name is not theirs any more.
-    if (person === undefined || person.mergedInto !== null) continue;
-    const target = nameKey(person.displayName);
-    if (target === key) continue;
-    const holder = batch.participants.find((other) => nameKey(other.name) === target);
-    if (holder !== undefined && known.get(target)?.id !== person.id) continue;
-    renamed.set(key, { ...participant, name: person.displayName, personId: person.id });
-  }
+  const renamed = renamedPeople(batch.participants, known);
   if (renamed.size === 0) return batch;
 
   const nameOf = (name: string) => renamed.get(nameKey(name))?.name ?? name;
-  const participants = new Map<string, Participant>();
-  for (const participant of batch.participants) {
-    const next = renamed.get(nameKey(participant.name)) ?? participant;
-    const key = nameKey(next.name);
-    const earlier = participants.get(key);
-    participants.set(
-      key,
-      earlier === undefined
-        ? next
-        : {
-            ...earlier,
-            handles: [...earlier.handles, ...next.handles],
-            ...personOf(earlier, next),
-          },
-    );
-  }
   return {
     ...batch,
     turns: batch.turns.map((turn) => ({ ...turn, speaker: nameOf(turn.speaker) })),
-    participants: [...participants.values()],
+    participants: joinByName(
+      batch.participants.map(
+        (participant) => renamed.get(nameKey(participant.name)) ?? participant,
+      ),
+    ),
     audience:
       batch.audience === 'everyone'
         ? 'everyone'
@@ -157,7 +179,40 @@ export function nameKnownSpeakers(batch: Batch, known: ReadonlyMap<string, Perso
   };
 }
 
-const personOf = (a: Participant, b: Participant) => {
-  const personId = a.personId ?? b.personId;
-  return personId === undefined ? {} : { personId };
-};
+/** The participants we know under another name, with that name. By their old name key. */
+function renamedPeople(
+  participants: readonly Participant[],
+  known: ReadonlyMap<string, Person>,
+): Map<string, Participant> {
+  const names = new Set(participants.map(({ name }) => nameKey(name)));
+  const renamed = new Map<string, Participant>();
+  for (const participant of participants) {
+    const key = nameKey(participant.name);
+    const person = known.get(key);
+    // A merged person's own name isn't theirs any more.
+    if (person === undefined || person.mergedInto !== null) continue;
+
+    const target = nameKey(person.displayName);
+    // Two people must not end up under one name.
+    const taken = names.has(target) && known.get(target)?.id !== person.id;
+    if (target === key || taken) continue;
+    renamed.set(key, { ...participant, name: person.displayName, personId: person.id });
+  }
+  return renamed;
+}
+
+/** Joins the entries that now have the same name, because they are the same person. */
+function joinByName(participants: readonly Participant[]): Participant[] {
+  const joined = new Map<string, Participant>();
+  for (const participant of participants) {
+    const key = nameKey(participant.name);
+    const earlier = joined.get(key);
+    const personId = earlier?.personId ?? participant.personId;
+    joined.set(key, {
+      ...(earlier ?? participant),
+      handles: [...(earlier?.handles ?? []), ...participant.handles],
+      ...(personId === undefined ? {} : { personId }),
+    });
+  }
+  return [...joined.values()];
+}

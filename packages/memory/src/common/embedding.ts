@@ -1,14 +1,14 @@
 import { EaraError, type Embedder } from '@eara/core';
-import { day } from '../../utils/text.ts';
+import { day } from '../utils/text.ts';
 
-/** What gets embedded for a record, so search finds it by topic, people or date. */
-export interface EmbedTextInput {
+interface EmbedTextInput {
   content: string;
   entityNames: readonly string[];
   personNames: readonly string[];
   date: Date;
 }
 
+/** The text embedded for a record, so search finds it by topic, people or date. */
 export function buildEmbedText({
   content,
   entityNames,
@@ -22,7 +22,7 @@ export function buildEmbedText({
   return parts.join('\n');
 }
 
-/** One batch call; a reply with the wrong number of vectors is model junk, not a bug. */
+/** Embeds all the texts in one call, and checks that each one got a vector of the right size. */
 export async function embedAll(
   embedder: Embedder,
   texts: readonly string[],

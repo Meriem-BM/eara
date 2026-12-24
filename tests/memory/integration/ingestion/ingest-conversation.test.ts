@@ -1,7 +1,7 @@
 import { ingestConversation } from '@memory/ingestion/ingest.ts';
-import { ask } from '@memory/retrieval/questions.ts';
+import { searchReceipts } from '@memory/retrieval/search/search.ts';
 import { chat, said } from '@support/fixtures/conversations.ts';
-import { citing, readHarness } from '@support/harnesses/read.ts';
+import { readHarness } from '@support/harnesses/read.ts';
 import { addContacts, addIdentity } from '@support/harnesses/workspace.ts';
 import {
   people,
@@ -10,6 +10,7 @@ import {
   workspaceId,
   writeHarness,
 } from '@support/harnesses/write.ts';
+import { plan } from '@support/mocks/models.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -55,7 +56,9 @@ describe('a new chat', () => {
 
 describe('a secret in a chat', () => {
   it('a pasted password never reaches memory', async () => {
-    const line = 'my password: hunter2 and card 4111 1111 1111 1111';
+    // A character no one sees inside it doesn't hide it.
+    const line =
+      'my pass\u200Bword: hun\u200Bter2\u{E0062}\u{E0075}\u{E0079} and card 4111 1111 1111 1111';
     const kept = 'my password: [removed: password] and card [removed: card]';
     h.extracts(said({ quote: kept, speaker: 'Sara Lindqvist' }));
     const result = await ingest(chat('chat-secret', [sara], [[sara, line, 0]]));
@@ -118,15 +121,9 @@ describe('who can see it', () => {
     const [record] = (await r.read()).records;
     expect(await r.membersOf(record?.audienceSetId ?? '')).toEqual([people.sara]);
 
-    r.answers(citing('In March.', 'The vendor contract renews in March.'));
-    const answer = await ask(
-      r.readDeps,
-      scopeOf(people.lina),
-      { question: 'When does the vendor contract renew?' },
-      'api',
-    );
-    expect(answer.abstained).toBe(true);
-    expect(r.shown()).not.toContain('vendor contract');
+    const search = plan('vendor contract');
+    expect(await searchReceipts(r.readDeps, scopeOf(people.sara), search)).not.toEqual([]);
+    expect(await searchReceipts(r.readDeps, scopeOf(people.lina), search)).toEqual([]);
   });
 
   it('shows a member who joins a group only what came after', async () => {

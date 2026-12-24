@@ -1,7 +1,4 @@
 import type {
-  Answer,
-  AnswerSurface,
-  AskInput,
   BriefingFacts,
   Citation,
   Connection,
@@ -12,7 +9,9 @@ import type {
   MeetingContext,
   MeetingContextInput,
   MeetingParticipant,
+  MessageRef,
   Person,
+  PersonalExport,
   ProjectState,
   QueryPlan,
   ReadyThread,
@@ -23,28 +22,44 @@ import type {
   Scope,
   TranscriptInput,
 } from '@eara/core';
-import { findMember } from './common/members.ts';
-import { type DeleteResult, deleteThread } from './consolidation/deletion.ts';
+import { assertMember } from './common/members.ts';
+import { type Correction, correct } from './consolidation/correct.ts';
+import { type DeleteResult, deleteThread } from './consolidation/forgetting/conversation.ts';
+import {
+  type ExpiryResult,
+  eraseRemovedMember,
+  expireConversations,
+} from './consolidation/forgetting/expiry.ts';
+import {
+  dropMessage,
+  type ForgetPreview,
+  type ForgetRequest,
+  type ForgetResult,
+  forget,
+  previewForget,
+} from './consolidation/forgetting/forget.ts';
 import { type ShareResult, shareCompanyKnowledge } from './consolidation/sharing.ts';
-import type { ReadDeps, WriteDeps } from './deps.ts';
-import { type LinkRequest, linkChannel } from './ingestion/inbox/channels.ts';
+import type { EditDeps, ReadDeps, WriteDeps } from './deps.ts';
+import { type LinkRequest, linkChannel } from './ingestion/inbox/link.ts';
 import { bufferMessage, drainThread } from './ingestion/inbox/messages.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
 import { type BriefingQuery, briefingFacts } from './retrieval/briefings.ts';
+import { cite } from './retrieval/citations.ts';
+import { personalExport } from './retrieval/export.ts';
 import { meetingContext } from './retrieval/meetings.ts';
 import { projectState } from './retrieval/projects.ts';
-import { ask, cite, find, searchReceipts } from './retrieval/questions.ts';
 import {
   listRecords,
   type RecordListFilter,
   recordCounts,
   recordHistory,
 } from './retrieval/records.ts';
+import { find, searchReceipts } from './retrieval/search/search.ts';
 
 /** Remembering and forgetting conversations. */
 export interface MemoryWriter {
   ingestTranscript(scope: Scope, transcript: TranscriptInput): Promise<IngestResult>;
-  /** A chat or an email thread; a thread that exists grows by these messages. */
+  /** Messages from a chat or an email, added to their thread if it exists. */
   ingestConversation(scope: Scope, input: ConversationInput): Promise<IngestResult>;
   deleteThread(scope: Scope, threadId: string): Promise<DeleteResult>;
   /** Links a chat or an address to the member's workspace. */
@@ -53,36 +68,57 @@ export interface MemoryWriter {
   bufferMessage(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
   /** Turns a ready thread's waiting messages into memory. */
   drainThread(target: ReadyThread): Promise<{ processed: number }>;
-  /** Someone joined: company knowledge written before they did is shared with them. */
+  /** Shares what the company already knows with someone who just joined. */
   shareCompanyKnowledge(workspaceId: string, personId: string): Promise<ShareResult>;
+  /** Erases the words of conversations from before then, for a company that keeps them for a time. */
+  expireConversations(workspaceId: string, before: Date): Promise<ExpiryResult>;
+  /** Erases what only someone removed before then could see. False when there is nothing to do. */
+  eraseRemovedMember(workspaceId: string, personId: string, before: Date): Promise<boolean>;
 }
 
-/** The reader has no system store, so every operation respects the asker's scope. */
+/**
+ * What a person asks Eara to correct or forget. It is refused as forbidden when it isn't theirs
+ * to change, and as not_found when they can't see it.
+ */
+export interface MemoryEditor {
+  correct(scope: Scope, correction: Correction): Promise<RecordView[]>;
+  /** What `forget` would take away, or why it can't. */
+  previewForget(scope: Scope, request: ForgetRequest): Promise<ForgetPreview>;
+  /** Erases the words too, wherever they were kept. This can't be undone. */
+  forget(scope: Scope, request: ForgetRequest): Promise<ForgetResult>;
+  /** Keeps a message that is still waiting from becoming memory. */
+  dropMessage(scope: Scope, message: MessageRef): Promise<void>;
+}
+
+/** Asking and browsing. It has no system store, so it only ever sees what the asker can see. */
 export interface MemoryReader {
-  ask(scope: Scope, input: AskInput, surface: AnswerSurface): Promise<Answer>;
-  /** What ask would answer from, without writing the answer: for live voice. */
-  find(scope: Scope, input: AskInput): Promise<Findings>;
+  /** What a search finds, and where the best match was said. For live voice. */
+  find(scope: Scope, plan: QueryPlan): Promise<Findings>;
   listRecords(scope: Scope, filter: RecordListFilter): Promise<RecordView[]>;
-  /** Counts of what the asker can see; a promise is late when due before `today`. */
+  /** How much the asker can see. A promise is late when it was due before `today`. */
   recordCounts(scope: Scope, today: Date): Promise<RecordCounts>;
   recordHistory(scope: Scope, recordId: string): Promise<RecordHistory>;
-  /** What a live meeting keeps at hand, read once when the bot joins (use a room scope). */
+  /** What a meeting is likely to be about, read when the bot joins. Use a room scope. */
   meetingContext(scope: Scope, input: MeetingContextInput): Promise<MeetingContext>;
-  /** Who each participant is (null when unknown or ambiguous), in the joiner's scope. */
+  /** Who each person in a meeting is, or null when we can't tell. */
   matchParticipants(
     scope: Scope,
     participants: readonly MeetingParticipant[],
   ): Promise<(string | null)[]>;
-  /** The asker, who must be a workspace member (someone who can log in). */
+  /** Who each email address belongs to, or null. For email, where anyone can type any name. */
+  findPeopleByEmail(scope: Scope, emails: readonly string[]): Promise<(string | null)[]>;
+  /** The asker. Refused when they aren't a member, who is someone who can sign in. */
   member(scope: Scope): Promise<Person>;
-  /** Search with a plan the caller wrote (no planner call), as receipts the caller may cite. */
+  /** What a search finds, as items the agent can cite. */
   search(scope: Scope, plan: QueryPlan, asOf?: Date): Promise<Receipt[]>;
-  /** The cited quotes that check out, read again in this scope; the rest are dropped. */
+  /** The quotes that are right and that the asker can see. The others are dropped. */
   cite(scope: Scope, cited: readonly { receipt: Receipt; quote: string }[]): Promise<Citation[]>;
-  /** A project's current records, open commitments and unresolved contradictions (at `asOf`). */
+  /** Where a project stands, now or at `asOf`. */
   projectState(scope: Scope, projectName: string, asOf?: Date): Promise<ProjectState>;
-  /** Promises due, decisions replaced and open conflicts: what a daily briefing says. */
+  /** What a daily briefing says: promises due, decisions that changed and open conflicts. */
   briefingFacts(scope: Scope, query: BriefingQuery): Promise<BriefingFacts>;
+  /** What only this person sees and what they said to others, even after they leave. */
+  personalExport(scope: Scope): Promise<PersonalExport>;
 }
 
 export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
@@ -95,23 +131,37 @@ export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
     drainThread: (target) => drainThread(deps, target),
     shareCompanyKnowledge: (workspaceId, personId) =>
       shareCompanyKnowledge(deps, workspaceId, personId),
+    expireConversations: (workspaceId, before) => expireConversations(deps, workspaceId, before),
+    eraseRemovedMember: (workspaceId, personId, before) =>
+      eraseRemovedMember(deps, workspaceId, personId, before),
+  };
+}
+
+export function createMemoryEditor(deps: EditDeps): MemoryEditor {
+  return {
+    correct: (scope, correction) => correct(deps, scope, correction),
+    previewForget: (scope, request) => previewForget(deps, scope, request),
+    forget: (scope, request) => forget(deps, scope, request),
+    dropMessage: (scope, message) => dropMessage(deps, scope, message),
   };
 }
 
 export function createMemoryReader(deps: ReadDeps): MemoryReader {
   return {
-    ask: (scope, input, surface) => ask(deps, scope, input, surface),
-    find: (scope, input) => find(deps, scope, input),
+    find: (scope, plan) => find(deps, scope, plan),
     listRecords: (scope, filter) => listRecords(deps, scope, filter),
     recordCounts: (scope, today) => recordCounts(deps, scope, today),
     recordHistory: (scope, recordId) => recordHistory(deps, scope, recordId),
     meetingContext: (scope, input) => meetingContext(deps, scope, input),
     matchParticipants: (scope, participants) =>
       deps.scopedStore.withScope(scope, (tx) => tx.matchParticipants(participants)),
-    member: (scope) => findMember(deps, scope),
+    findPeopleByEmail: (scope, emails) =>
+      deps.scopedStore.withScope(scope, (tx) => tx.findPeopleByEmail(emails)),
+    member: (scope) => assertMember(deps, scope),
     search: (scope, plan, asOf) => searchReceipts(deps, scope, plan, asOf),
     cite: (scope, cited) => cite(deps, scope, cited),
     projectState: (scope, projectName, asOf) => projectState(deps, scope, projectName, asOf),
     briefingFacts: (scope, query) => briefingFacts(deps, scope, query),
+    personalExport: (scope) => personalExport(deps, scope),
   };
 }

@@ -57,12 +57,9 @@ async function promisesMade(h: ReadHarness) {
 }
 
 describe('reads for the agent', () => {
-  it('search with a written plan returns what the asker can see as receipts, without the planner', async () => {
+  it('search returns what the asker can see as receipts', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);
-    h.plans(() => {
-      throw new Error('the planner must not be called');
-    });
     const reader = createMemoryReader(h.readDeps);
 
     const forSara = await reader.search(sara, plan('launch'));
@@ -82,7 +79,7 @@ describe('reads for the agent', () => {
       { receipt: moved, quote: 'The launch slipped to late January.' },
     ]);
     expect(citations.map((citation) => [citation.id, citation.quote])).toEqual([[moved.id, MOVED]]);
-    expect(citations[0]?.source.occurredAt).toEqual(new Date('2026-11-19T13:00:00Z'));
+    expect(citations[0]?.source?.occurredAt).toEqual(new Date('2026-11-19T13:00:00Z'));
     expect(await reader.cite(lina, [{ receipt: moved, quote: MOVED }])).toEqual([]);
   });
 

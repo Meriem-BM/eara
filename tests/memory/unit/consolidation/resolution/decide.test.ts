@@ -145,75 +145,51 @@ describe('checkResolution', () => {
 });
 
 describe('planResolution', () => {
-  it('starts a new chain for a new record', () => {
-    expect(planResolution({ kind: 'new' }, 'new-chain')).toEqual({
-      insert: { chainId: 'new-chain' },
-      addSourceTo: null,
-      closeTarget: null,
-      edge: null,
-      alsoSupersede: [],
+  const earlier = record('00000000-0000-4000-8000-00000000000e');
+
+  it('a new record has its own history and no links', () => {
+    expect(planResolution({ kind: 'new' })).toEqual({ replaces: null, links: [], replacedBy: [] });
+  });
+
+  it('a change is the next version of its target, and only links to the others it replaces', () => {
+    const plan = planResolution({
+      kind: 'supersedes',
+      target: decision,
+      alsoReplace: [earlier],
+      replacedBy: [],
+    });
+    // Forgetting the new record undoes a link, but not a closed record.
+    expect(plan).toEqual({
+      replaces: decision,
+      links: [
+        { kind: 'supersedes', toId: decision.id },
+        { kind: 'supersedes', toId: earlier.id },
+      ],
       replacedBy: [],
     });
   });
 
-  it('adds a source instead of a record for a duplicate', () => {
-    const plan = planResolution({ kind: 'duplicate', target: decision }, 'new-chain');
-    expect([plan.insert, plan.addSourceTo, plan.edge]).toEqual([null, decision.id, null]);
-  });
-
-  it("continues the target's chain and closes it on supersede", () => {
-    const plan = planResolution(
-      { kind: 'supersedes', target: decision, alsoReplace: [], replacedBy: [] },
-      'new-chain',
-    );
-    expect(plan).toMatchObject({
-      insert: { chainId: decision.chainId },
-      closeTarget: decision.id,
-      edge: { kind: 'supersedes', toId: decision.id },
+  it('an outdated record has its own history, and the newer records replace it', () => {
+    const plan = planResolution({
+      kind: 'outdated',
+      alsoReplace: [earlier],
+      replacedBy: [decision],
     });
-  });
-
-  it('links, without closing, the other records a change also replaces', () => {
-    const earlier = record('00000000-0000-4000-8000-00000000000e');
-    const plan = planResolution(
-      { kind: 'supersedes', target: decision, alsoReplace: [earlier], replacedBy: [] },
-      'new-chain',
-    );
-    // Not closed: a link is undone by retracting the new record, a valid_to is not.
-    expect(plan).toMatchObject({ closeTarget: decision.id, alsoSupersede: [earlier.id] });
-  });
-
-  it('an outdated record starts its own chain, open, linked from the newer records', () => {
-    const earlier = record('00000000-0000-4000-8000-00000000000e');
-    const plan = planResolution(
-      { kind: 'outdated', alsoReplace: [earlier], replacedBy: [decision] },
-      'new-chain',
-    );
     expect(plan).toEqual({
-      insert: { chainId: 'new-chain' },
-      addSourceTo: null,
-      closeTarget: null,
-      edge: null,
-      alsoSupersede: [earlier.id],
+      replaces: null,
+      links: [{ kind: 'supersedes', toId: earlier.id }],
       replacedBy: [decision.id],
     });
   });
 
-  it('keeps both records current and links them for contradicts and refines', () => {
-    for (const kind of ['contradicts', 'refines'] as const) {
-      const plan = planResolution({ kind, target: decision }, 'new-chain');
-      expect(plan).toMatchObject({
-        insert: { chainId: 'new-chain' },
-        closeTarget: null,
-        edge: { kind },
+  it.each(['contradicts', 'refines', 'fulfills'] as const)(
+    '%s only links to its target',
+    (kind) => {
+      expect(planResolution({ kind, target: commitment })).toEqual({
+        replaces: null,
+        links: [{ kind, toId: commitment.id }],
+        replacedBy: [],
       });
-    }
-  });
-
-  it('marks the commitment done on fulfils', () => {
-    const plan = planResolution({ kind: 'fulfills', target: commitment }, 'new-chain');
-    expect(plan).toMatchObject({
-      edge: { kind: 'fulfills', toId: commitment.id },
-    });
-  });
+    },
+  );
 });

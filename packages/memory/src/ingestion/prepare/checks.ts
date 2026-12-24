@@ -1,8 +1,9 @@
 import type { ExtractedRecord } from '@eara/core';
 import { nameKey } from '@eara/core';
+import { speechOf } from '../../common/sources.ts';
 import { type EpisodeChunk, turnAt } from './chunks.ts';
 
-// Model output is never trusted for what code can verify.
+// What the model says is checked here: the quote, who said it and who holds it.
 
 const MIN_CONFIDENCE = 0.5;
 
@@ -15,7 +16,7 @@ export type DropReason =
 export interface CheckedRecord {
   extracted: ExtractedRecord;
   assertedBy: string;
-  /** null = the group's agreed position. */
+  /** Null when the whole group agreed on it. */
   heldBy: string | null;
   charStart: number;
   charEnd: number;
@@ -30,7 +31,7 @@ export interface ExtractionCheck {
 export interface ExtractionContext {
   chunk: EpisodeChunk;
   batchStart: Date;
-  /** Person id for a name as written in the transcript; undefined if unknown. */
+  /** The person behind a name in the transcript, if we know them. */
   personIdFor: (name: string) => string | undefined;
 }
 
@@ -60,17 +61,19 @@ function checkRecord(
 ): CheckedRecord | DropReason {
   if (record.confidence < MIN_CONFIDENCE) return 'low_confidence';
 
-  // Exact substring of THIS episode, not the previous one given as context.
-  const charStart = context.chunk.content.indexOf(record.quote);
-  if (charStart === -1) return 'quote_not_in_episode';
+  const claimed = context.personIdFor(record.speaker);
+  if (claimed === undefined) return 'unknown_speaker';
 
-  const assertedBy = context.personIdFor(record.speaker);
-  if (assertedBy === undefined) return 'unknown_speaker';
+  // It has to be in this episode, not in the one the model read as context.
+  const charStart = findQuote(record.quote, claimed, context);
+  if (charStart === -1) return 'quote_not_in_episode';
+  const speaker = turnAt(context.chunk, charStart)?.speaker;
+  const assertedBy = (speaker && context.personIdFor(speaker)) ?? claimed;
 
   let heldBy: string | null = null;
   if (nameKey(record.heldBy) !== 'group') {
     const holder = context.personIdFor(record.heldBy);
-    // Guessing the group (or the speaker) would change what the record means; drop it instead.
+    // A guess would change what the record means.
     if (holder === undefined) return 'unknown_holder';
     heldBy = holder;
   }
@@ -86,7 +89,22 @@ function checkRecord(
   };
 }
 
-/** When the quote was said: meeting start + the start of the turn containing it. */
+/**
+ * Finds where the speaker said it. When only someone else did, finds that instead, because the
+ * model can name the wrong speaker.
+ */
+function findQuote(quote: string, speaker: string, context: ExtractionContext): number {
+  const { content, turns } = context.chunk;
+  for (const turn of turns) {
+    if (context.personIdFor(turn.speaker) !== speaker) continue;
+    const { start, end } = speechOf(turn);
+    const index = content.slice(start, end).indexOf(quote);
+    if (index !== -1) return start + index;
+  }
+  return content.indexOf(quote);
+}
+
+/** When the quote was said. */
 function quoteTime(context: ExtractionContext, charIndex: number): Date {
   const offsetMs = turnAt(context.chunk, charIndex)?.startMs ?? context.chunk.startMs;
   return new Date(context.batchStart.getTime() + offsetMs);

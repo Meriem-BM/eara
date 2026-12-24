@@ -3,8 +3,11 @@ import { audienceHash } from '../common/audience.ts';
 import type { WriteDeps } from '../deps.ts';
 import { uniqueSorted } from '../utils/lists.ts';
 
+// Shows someone new what the whole company was told before they joined, like the founder's
+// interview.
+
+/** How many of each the person can see now and couldn't before. */
 export interface ShareResult {
-  /** How many threads, episodes and records the person was added to. */
   threads: number;
   episodes: number;
   records: number;
@@ -12,14 +15,10 @@ export interface ShareResult {
 
 type Deps = Pick<WriteDeps, 'systemStore' | 'ids'>;
 
-/**
- * Someone joined: company knowledge written before they did (the founder's
- * interview) becomes visible to them, as it is to everyone who was there.
- *
- * Audiences only ever gain this person. A record does only when they can now see
- * every one of its sources, so a record that also quotes a private meeting stays
- * with that meeting's people. Running it again changes nothing.
- */
+/** Adds the person to an audience. Returns null when they were already in it. */
+type WithPerson = (audienceSetId: string) => Promise<string | null>;
+
+/** This only ever adds the person, so running it again changes nothing. */
 export function shareCompanyKnowledge(
   deps: Deps,
   workspaceId: string,
@@ -32,16 +31,13 @@ export function shareCompanyKnowledge(
 
     for (const thread of await tx.listCompanyThreads()) {
       await shareThread(tx, withPerson, thread, result);
-      // Read after the episodes changed, so each source carries its new audience.
+      // The records come second, because they depend on who can see the episodes.
       await shareRecords(tx, withPerson, thread.id, personId, result);
     }
     return result;
   });
 }
 
-type WithPerson = (audienceSetId: string) => Promise<string | null>;
-
-/** The thread and its episodes, widened to the person. */
 async function shareThread(
   tx: SystemTx,
   withPerson: WithPerson,
@@ -55,14 +51,16 @@ async function shareThread(
   }
   for (const episode of await tx.listThreadEpisodes(thread.id)) {
     const episodeSet = await withPerson(episode.audienceSetId);
-    if (episodeSet !== null) {
-      await tx.setEpisodeAudience(episode.id, episodeSet);
-      result.episodes += 1;
-    }
+    if (episodeSet === null) continue;
+    await tx.setEpisodeAudience(episode.id, episodeSet);
+    result.episodes += 1;
   }
 }
 
-/** Its records, widened only when the person now sees every one of their sources. */
+/**
+ * The person gets a record only if they can see all of its sources. One that also comes from a
+ * private meeting stays with the people who were there.
+ */
 async function shareRecords(
   tx: SystemTx,
   withPerson: WithPerson,
@@ -70,34 +68,32 @@ async function shareRecords(
   personId: string,
   result: ShareResult,
 ): Promise<void> {
-  for (const { record, sources } of await tx.listRecordsSourcedFromThread(threadId)) {
+  for (const { record, sources } of await tx.listRecordsWithSources({ threadId })) {
     if (record.retractedAt !== null) continue;
-    const seesEverySource = await everyIncludes(tx, sources, personId);
-    const recordSet = seesEverySource ? await withPerson(record.audienceSetId) : null;
-    if (recordSet !== null) {
-      await tx.setRecordAudience(record.id, recordSet);
-      result.records += 1;
-    }
+    if (!(await seesEvery(tx, sources, personId))) continue;
+    const recordSet = await withPerson(record.audienceSetId);
+    if (recordSet === null) continue;
+    await tx.setRecordAudience(record.id, recordSet);
+    result.records += 1;
   }
 }
 
-/** The set holding an audience plus the person, or null when they are already in it. */
-function audiencesWith(tx: SystemTx, deps: Deps, personId: string): WithPerson {
-  return async (audienceSetId: string): Promise<string | null> => {
-    const members = await tx.listAudienceMembers(audienceSetId);
-    if (members.includes(personId)) return null;
-    const widened = uniqueSorted([...members, personId]);
-    return tx.findOrCreateAudienceSet(deps.ids.uuid(), widened, await audienceHash(widened));
-  };
-}
-
-async function everyIncludes(
+async function seesEvery(
   tx: SystemTx,
   sources: readonly { audienceSetId: string }[],
   personId: string,
 ): Promise<boolean> {
-  for (const source of sources) {
-    if (!(await tx.listAudienceMembers(source.audienceSetId)).includes(personId)) return false;
+  for (const { audienceSetId } of sources) {
+    if (!(await tx.listAudienceMembers(audienceSetId)).includes(personId)) return false;
   }
   return true;
+}
+
+function audiencesWith(tx: SystemTx, { ids }: Deps, personId: string): WithPerson {
+  return async (audienceSetId) => {
+    const members = await tx.listAudienceMembers(audienceSetId);
+    if (members.includes(personId)) return null;
+    const wider = uniqueSorted([...members, personId]);
+    return tx.findOrCreateAudienceSet(ids.uuid(), wider, await audienceHash(wider));
+  };
 }

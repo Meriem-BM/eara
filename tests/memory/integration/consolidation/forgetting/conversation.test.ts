@@ -1,8 +1,8 @@
-import { deleteThread } from '@memory/consolidation/deletion.ts';
+import { deleteThread } from '@memory/consolidation/forgetting/conversation.ts';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { withAdmin } from '@support/db.ts';
 import { meeting, said } from '@support/fixtures/conversations.ts';
-import { agentLog } from '@support/harnesses/workspace.ts';
+import { agentLog, makeOwner } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, writeHarness } from '@support/harnesses/write.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ const LINA = { name: 'Lina Haddad' };
 const launch = said({ quote: 'We launch on December 1.', speaker: 'Sara Lindqvist' });
 const moved = said({ quote: 'We moved the launch to January 20.', speaker: 'Sara Lindqvist' });
 
+const launchLines: Array<[string, string]> = [['Sara Lindqvist', 'We launch on December 1.']];
 const weekly = meeting(
   'weekly-11-12',
   [SARA, LINA],
@@ -30,9 +31,31 @@ const oneOnOne = meeting(
   '2026-11-20T09:00:00Z',
 );
 
+/** A team conversation is the owner's to delete. */
+async function ownedBySara() {
+  const h = await writeHarness();
+  await makeOwner(people.sara);
+  return h;
+}
+
 describe('deleteThread', () => {
+  it('a member may not delete a conversation others spoke in, and nothing changes', async () => {
+    const h = await ownedBySara();
+    h.extracts(launch);
+    const { threadId } = await ingestTranscript(
+      h.deps,
+      scopeOf(people.sara),
+      meeting('both', [SARA, LINA], [...launchLines, ['Lina Haddad', 'Agreed.']]),
+    );
+    const before = await h.read();
+    await expect(deleteThread(h.deps, scopeOf(people.lina), threadId)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await h.read()).toEqual(before);
+  });
+
   it("answers not_found to someone who can't see the thread, and changes nothing", async () => {
-    const h = await writeHarness();
+    const h = await ownedBySara();
     h.extracts(launch);
     const { threadId } = await ingestTranscript(h.deps, scopeOf(people.sara), oneOnOne);
     const before = await h.read();
@@ -47,7 +70,7 @@ describe('deleteThread', () => {
   });
 
   it('deleting a fulfillment reopens the commitment and allows a later fulfillment', async () => {
-    const h = await writeHarness();
+    const h = await ownedBySara();
     h.extracts(
       said({
         kind: 'commitment',
@@ -98,7 +121,7 @@ describe('deleteThread', () => {
   });
 
   it('retracts what only this meeting said, and makes the previous version current again', async () => {
-    const h = await writeHarness();
+    const h = await ownedBySara();
     h.extracts(launch, moved);
     await ingestTranscript(h.deps, scopeOf(people.sara), weekly);
     h.resolves((input) => ({
@@ -108,7 +131,7 @@ describe('deleteThread', () => {
     }));
     const { threadId } = await ingestTranscript(h.deps, scopeOf(people.sara), nextWeekly);
 
-    const result = await deleteThread(h.deps, scopeOf(people.lina), threadId);
+    const result = await deleteThread(h.deps, scopeOf(people.sara), threadId);
 
     expect(result).toEqual({ threadId, episodes: 1, retracted: 1, detached: 0, reopened: 1 });
     const [v1, v2] = (await h.read()).records;
@@ -120,33 +143,37 @@ describe('deleteThread', () => {
     expect(deletedEpisodes.every((episode) => episode.deletedAt !== null)).toBe(true);
   });
 
-  it('keeps a record also heard elsewhere: drops this source and restores the wider audience', async () => {
-    const h = await writeHarness();
+  it('keeps a record the same people heard elsewhere: only drops this source', async () => {
+    const h = await ownedBySara();
     h.extracts(launch);
     await ingestTranscript(h.deps, scopeOf(people.sara), weekly);
+    const before = (await h.read()).records;
     h.resolves((input) => ({
       result: 'duplicate',
       targetId: input.existing[0]?.id ?? '',
       reason: 'same',
     }));
-    const { threadId } = await ingestTranscript(h.deps, scopeOf(people.sara), oneOnOne);
-    expect(await h.membersOf((await h.read()).records[0]?.audienceSetId ?? '')).toEqual([
-      people.sara,
-    ]);
+    const { threadId } = await ingestTranscript(
+      h.deps,
+      scopeOf(people.sara),
+      meeting(
+        'weekly-again',
+        [SARA, LINA],
+        [['Sara Lindqvist', 'We launch on December 1.']],
+        '2026-11-19T13:00:00Z',
+      ),
+    );
+    expect((await h.read()).sources).toHaveLength(2);
 
     const result = await deleteThread(h.deps, scopeOf(people.sara), threadId);
 
     expect(result).toMatchObject({ retracted: 0, detached: 1, reopened: 0 });
-    const [record] = (await h.read()).records;
-    expect(record?.retractedAt).toBeNull();
+    expect((await h.read()).records).toEqual(before);
     expect((await h.read()).sources).toHaveLength(1);
-    expect(await h.membersOf(record?.audienceSetId ?? '')).toEqual(
-      [people.sara, people.lina].sort(),
-    );
   });
 
   it('is safe to run twice', async () => {
-    const h = await writeHarness();
+    const h = await ownedBySara();
     h.extracts(launch);
     const { threadId } = await ingestTranscript(h.deps, scopeOf(people.sara), weekly);
     await deleteThread(h.deps, scopeOf(people.sara), threadId);
@@ -157,7 +184,7 @@ describe('deleteThread', () => {
   });
 
   it('deleting a thread ends the runs that still hold saved state', async () => {
-    const h = await writeHarness();
+    const h = await ownedBySara();
     h.extracts(launch);
     const { threadId } = await ingestTranscript(h.deps, scopeOf(people.sara), weekly);
     const run = testUuid(0x5e1);

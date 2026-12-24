@@ -1,121 +1,99 @@
 import type { EdgeKind, MemoryRecord, ResolveOutput } from '@eara/core';
 
-/** A resolver answer after code has checked it against the candidates it was shown. */
+// Decides what a new record does to the ones it resembles. The model suggests, and this code
+// checks it.
+
 export type Resolution =
   | { kind: 'new' }
   | {
       kind: 'supersedes';
       target: MemoryRecord;
-      /** Records from other chains the change also replaces (linked, not closed). */
+      /** Other records it also replaces. */
       alsoReplace: MemoryRecord[];
-      /** Records the resolver named that are newer than the new one: they replace it. */
+      /** Records that are newer than it, so they replace it. */
       replacedBy: MemoryRecord[];
     }
-  | {
-      /**
-       * The resolver called it a change, but the target is newer: a meeting ingested
-       * late. The new record is the older statement, so the target replaces it (a link).
-       */
-      kind: 'outdated';
-      alsoReplace: MemoryRecord[];
-      replacedBy: MemoryRecord[];
-    }
-  | {
-      kind: 'duplicate' | 'contradicts' | 'refines' | 'fulfills';
-      target: MemoryRecord;
-    };
+  /**
+   * It would replace the target, but the target is newer. This happens when an old meeting
+   * arrives late, so the target replaces it instead.
+   */
+  | { kind: 'outdated'; alsoReplace: MemoryRecord[]; replacedBy: MemoryRecord[] }
+  | { kind: 'duplicate'; target: MemoryRecord }
+  | { kind: 'contradicts' | 'refines' | 'fulfills'; target: MemoryRecord };
+
+/** What to write for a new record. A duplicate has no plan, because nothing new is written. */
+export interface ResolutionPlan {
+  /** The record it is the next version of, or null when it starts a history of its own. */
+  replaces: MemoryRecord | null;
+  /** Links from the new record to others. */
+  links: { kind: EdgeKind; toId: string }[];
+  /** Newer records that replace it. Each gets a link to it. */
+  replacedBy: string[];
+}
 
 const FULFILLABLE = new Set(['open', 'overdue']);
 
 /**
- * The target must be one of the candidates (never trust a model-chosen
- * id), and `fulfills` must point at an unfinished commitment. Anything else is
- * treated as `new`: a spare record is recoverable, a wrong link is a wrong answer.
+ * Checks the model's answer against the records it was shown. When it doesn't hold up, the
+ * record counts as new, because an extra record does less harm than a wrong link.
  */
 export function checkResolution(
-  output: ResolveOutput,
+  answer: ResolveOutput,
   candidates: readonly MemoryRecord[],
   validFrom: Date,
 ): Resolution {
-  if (output.result === 'new') return { kind: 'new' };
-  const target = candidates.find((candidate) => candidate.id === output.targetId);
+  if (answer.result === 'new') return { kind: 'new' };
+  const { result, targetId, alsoReplaces = [] } = answer;
+  const target = candidates.find(({ id }) => id === targetId);
   if (target === undefined) return { kind: 'new' };
-  if (
-    output.result === 'fulfills' &&
-    (target.kind !== 'commitment' || !FULFILLABLE.has(target.commitmentState ?? ''))
-  ) {
-    return { kind: 'new' };
-  }
-  if (output.result === 'supersedes') {
-    const wanted = new Set(output.alsoReplaces ?? []);
-    const others = candidates.filter(
-      (candidate) => wanted.has(candidate.id) && candidate.id !== target.id,
-    );
-    // Order by validity, not by arrival: a meeting ingested late must not replace
-    // what was decided after it, whatever the resolver says.
-    const isNewer = (record: MemoryRecord) => record.validFrom > validFrom;
-    const alsoReplace = others.filter((record) => !isNewer(record));
-    const replacedBy = others.filter(isNewer);
-    return isNewer(target)
-      ? { kind: 'outdated', alsoReplace, replacedBy: [target, ...replacedBy] }
-      : { kind: 'supersedes', target, alsoReplace, replacedBy };
-  }
-  return { kind: output.result, target };
+  if (result === 'fulfills' && !canBeFulfilled(target)) return { kind: 'new' };
+  if (result !== 'supersedes') return { kind: result, target };
+
+  // What counts is when it was said, not when it arrived. An old meeting that arrives late
+  // can't replace what was decided after it.
+  const isNewer = (record: MemoryRecord) => record.validFrom > validFrom;
+  const others = candidates.filter(({ id }) => id !== target.id && alsoReplaces.includes(id));
+  const alsoReplace = others.filter((record) => !isNewer(record));
+  const replacedBy = others.filter(isNewer);
+  return isNewer(target)
+    ? { kind: 'outdated', alsoReplace, replacedBy: [target, ...replacedBy] }
+    : { kind: 'supersedes', target, alsoReplace, replacedBy };
 }
 
-/** What to write for one resolved candidate. */
-export interface ResolutionPlan {
-  insert: { chainId: string } | null;
-  /** Add the candidate's quote as a source of this existing record. */
-  addSourceTo: string | null;
-  /** End the target's validity at the new record's valid_from. */
-  closeTarget: string | null;
-  edge: { kind: EdgeKind; toId: string } | null;
-  /** Other records the new one replaces: a supersedes link each, no valid_to. */
-  alsoSupersede: string[];
-  /** Newer records that replace the new one: a supersedes link from each. */
-  replacedBy: string[];
-}
-
-export function planResolution(resolution: Resolution, newChainId: string): ResolutionPlan {
-  const plan: ResolutionPlan = {
-    insert: { chainId: newChainId },
-    addSourceTo: null,
-    closeTarget: null,
-    edge: null,
-    alsoSupersede: [],
-    replacedBy: [],
-  };
-  if (resolution.kind === 'new') return plan;
-  const ids = (records: readonly MemoryRecord[]) => records.map((record) => record.id);
-  if (resolution.kind === 'outdated') {
-    // Its own chain, never closed: if the newer records are retracted, it is current again.
-    return {
-      ...plan,
-      alsoSupersede: ids(resolution.alsoReplace),
-      replacedBy: ids(resolution.replacedBy),
-    };
-  }
-
-  const { target } = resolution;
+export function planResolution(
+  resolution: Exclude<Resolution, { kind: 'duplicate' }>,
+): ResolutionPlan {
   switch (resolution.kind) {
-    case 'duplicate':
-      return { ...plan, insert: null, addSourceTo: target.id };
+    case 'new':
+      return { replaces: null, links: [], replacedBy: [] };
     case 'supersedes':
       return {
-        ...plan,
-        insert: { chainId: target.chainId },
-        closeTarget: target.id,
-        edge: { kind: 'supersedes', toId: target.id },
-        // Linked, not closed: retracting the new record then undoes it with no extra
-        // bookkeeping, because "current" also checks for a live superseding link.
-        alsoSupersede: ids(resolution.alsoReplace),
-        replacedBy: ids(resolution.replacedBy),
+        replaces: resolution.target,
+        links: [resolution.target, ...resolution.alsoReplace].map(supersedes),
+        replacedBy: resolution.replacedBy.map(({ id }) => id),
+      };
+    case 'outdated':
+      return {
+        replaces: null,
+        links: resolution.alsoReplace.map(supersedes),
+        replacedBy: resolution.replacedBy.map(({ id }) => id),
       };
     case 'contradicts':
     case 'refines':
-      return { ...plan, edge: { kind: resolution.kind, toId: target.id } };
     case 'fulfills':
-      return { ...plan, edge: { kind: 'fulfills', toId: target.id } };
+      return {
+        replaces: null,
+        links: [{ kind: resolution.kind, toId: resolution.target.id }],
+        replacedBy: [],
+      };
   }
 }
+
+/**
+ * A link is enough to replace a record, so records from other histories are never closed. If
+ * the new record is forgotten later, they become current again by themselves.
+ */
+const supersedes = ({ id }: MemoryRecord) => ({ kind: 'supersedes' as const, toId: id });
+
+const canBeFulfilled = ({ kind, commitmentState }: MemoryRecord): boolean =>
+  kind === 'commitment' && FULFILLABLE.has(commitmentState ?? '');

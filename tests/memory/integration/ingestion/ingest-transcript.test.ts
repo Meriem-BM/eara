@@ -185,6 +185,28 @@ describe('ingestTranscript: people', () => {
     expect((await h.read()).people).toHaveLength(3);
   });
 
+  it("a guest with a member's name and another email is someone else", async () => {
+    const h = await writeHarness();
+    await addIdentity(workspaceId, people.lina, 'lina@fernway.test');
+    const guest = { name: 'Lina Haddad', email: 'lina@client.example' };
+    await ingestTranscript(
+      h.deps,
+      scopeOf(people.sara),
+      meeting('with-guest', [SARA, guest], [[guest.name, 'Our offer is not public.']]),
+    );
+    const viewers = await h.membersOf((await h.read()).threads[0]?.audienceSetId ?? '');
+    expect(viewers).toHaveLength(2);
+    expect(viewers).not.toContain(people.lina);
+
+    // The guest is known by their email from now on.
+    await ingestTranscript(
+      h.deps,
+      scopeOf(people.sara),
+      meeting('with-guest-again', [SARA, guest], [[guest.name, 'Hello again.']]),
+    );
+    expect((await h.read()).people).toHaveLength(4);
+  });
+
   it('creates a contact instead of guessing between two people with the same name', async () => {
     const h = await writeHarness();
     const alex = (n: number) => ({ id: `00000000-0000-4000-8000-0000000000b${n}`, name: 'Alex' });

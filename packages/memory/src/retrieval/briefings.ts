@@ -2,17 +2,17 @@ import type { BriefingFacts, RecordEdge, RecordView, Scope } from '@eara/core';
 import type { ReadDeps } from '../deps.ts';
 import { toView } from './records.ts';
 
-/** Far more than a briefing shows; it says how many it left out. */
+/** Far more than a briefing shows. */
 const FACTS_LIMIT = 100;
 
 export interface BriefingQuery {
-  /** Promises due on or before this day, however late. */
+  /** Promises due on this day or before it. */
   dueBy: Date;
-  /** Decisions replaced since then. */
+  /** Decisions that changed since then. */
   changedSince: Date;
 }
 
-/** What a briefing is made of, all read at once in the scope of the person it is for. */
+/** Reads what a briefing is made of, as far as the person it is for can see. */
 export function briefingFacts(
   deps: Pick<ReadDeps, 'scopedStore'>,
   scope: Scope,
@@ -29,10 +29,12 @@ export function briefingFacts(
     });
     const replaced = await tx.listReplacedDecisions(changedSince, FACTS_LIMIT);
     const contradicting = await tx.listOpenContradictions(FACTS_LIMIT);
+
     const ids = [...replaced, ...contradicting].flatMap((edge) => [edge.fromId, edge.toId]);
     const records = new Map(
       (await tx.getRecords([...new Set(ids)], null)).map((record) => [record.id, record]),
     );
+
     const pairs = (edges: readonly RecordEdge[]): { from: RecordView; to: RecordView }[] =>
       edges.flatMap((edge) => {
         const from = records.get(edge.fromId);
@@ -41,6 +43,7 @@ export function briefingFacts(
           ? []
           : [{ from: toView(from, true), to: toView(to, edge.kind === 'contradicts') }];
       });
+
     return {
       promises: promises.map((record) => toView(record, true)),
       changes: pairs(replaced).map(({ from, to }) => ({ before: to, after: from })),

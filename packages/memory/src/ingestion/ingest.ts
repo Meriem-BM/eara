@@ -1,105 +1,122 @@
-import type { ConversationInput, IngestResult, Scope, Thread, TranscriptInput } from '@eara/core';
+import type {
+  ConversationInput,
+  ConversationLine,
+  IngestResult,
+  Person,
+  Scope,
+  Thread,
+  TranscriptInput,
+} from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import { assertMember } from '../common/members.ts';
 import type { WriteDeps } from '../deps.ts';
 import { type Batch, conversationBatch, transcriptBatch, withoutSecrets } from './batch.ts';
-import { findKnownPeople, nameKnownSpeakers } from './people/matching.ts';
+import { canonicalId, findKnownPeople, nameKnownSpeakers } from './people/matching.ts';
+import { type Viewing, viewersOf } from './people/viewers.ts';
 import { linesOfEpisode } from './prepare/chunks.ts';
 import { prepareBatch } from './prepare/prepare.ts';
-import { writeBatch } from './write/batch.ts';
+import { saveWithAnswers } from './write/answers.ts';
+import { saveBatch } from './write/save.ts';
 
+/** Saved in the same transaction as the memory, so both are saved or neither is. */
+type Alongside = (tx: SystemTx) => Promise<void>;
+
+const NO_RECORDS: IngestResult['records'] = {
+  created: 0,
+  duplicates: 0,
+  superseded: 0,
+  contradictions: 0,
+  fulfilled: 0,
+};
+
+/** Turns a meeting into memory. The same meeting again changes nothing. */
 export const ingestTranscript = (deps: WriteDeps, scope: Scope, transcript: TranscriptInput) =>
   ingest(deps, scope, transcriptBatch(transcript));
 
 /**
- * Callers send each message once: the channel buffer makes sure of it. `lateFrom` is
- * when messages that failed before were received. `alongside` is written in the same
- * transaction as the memory: both are saved, or neither.
+ * Turns messages into memory. The caller sends each one only once. `lateFrom` is when they were
+ * received, for messages that failed before.
  */
 export const ingestConversation = (
   deps: WriteDeps,
   scope: Scope,
   input: ConversationInput,
-  {
-    lateFrom = null,
-    alongside,
-  }: { lateFrom?: Date | null; alongside?: (tx: SystemTx) => Promise<void> } = {},
+  { lateFrom = null, alongside }: { lateFrom?: Date | null; alongside?: Alongside } = {},
 ) => ingest(deps, scope, conversationBatch(input, lateFrom), alongside);
 
-/**
- * Prepares outside the workspace lock (the model calls are slow), then resolves and
- * writes atomically under it. A batch added to a thread reads its last episode as
- * context for the first new one; a late batch doesn't, as that episode may be newer.
- */
+/** Calls the models first, then saves everything at once. No transaction waits for a model. */
 async function ingest(
   deps: WriteDeps,
   scope: Scope,
   received: Batch,
-  alongside?: (tx: SystemTx) => Promise<void>,
+  alongside?: Alongside,
 ): Promise<IngestResult> {
   const started = deps.clock.now();
   const { batch: arrived, redacted } = withoutSecrets(received);
   await assertMember(deps, scope);
+
+  const broughtBy = arrived.arrives === 'in-parts' ? scope.personId : null;
   const findThread = (tx: SystemTx) =>
     tx.findThreadByExternalId(arrived.channel, arrived.externalId);
-  const seenWhole = (thread: Thread | null): thread is Thread =>
+  const alreadySaved = (thread: Thread | null): thread is Thread =>
     thread !== null && arrived.arrives === 'whole';
-
-  const before = await deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
-    const thread = await findThread(tx);
-    const last =
-      thread === null || arrived.arrives === 'whole' || arrived.lateFrom !== null
-        ? null
-        : await tx.findLastEpisode(thread.id);
-    const known = await findKnownPeople(tx, arrived.participants);
-    return { thread, context: last === null ? [] : linesOfEpisode(last), known };
-  });
-  if (seenWhole(before.thread)) return noOp(deps, before.thread.id, started);
-  const batch = nameKnownSpeakers(arrived, before.known);
-  const prepared = await prepareBatch(deps, batch, before.context);
-
-  return deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
-    await tx.lockWorkspaceForWrite();
-    // Another ingest of the same thread may have committed while the models ran.
-    const thread = await findThread(tx);
-    if (seenWhole(thread)) return noOp(deps, thread.id, started);
-    const written = await writeBatch(tx, deps, {
-      batch,
-      prepared,
-      existing: thread,
-      broughtBy: batch.arrives === 'in-parts' ? scope.personId : null,
-    });
-    await alongside?.(tx);
-    return {
-      ...ingestResult(deps, started, written.threadId, prepared.episodes.length, written.records),
-      redacted,
-    };
-  });
-}
-
-function ingestResult(
-  deps: WriteDeps,
-  started: Date,
-  threadId: string,
-  episodes: number,
-  records: IngestResult['records'],
-): IngestResult {
-  return {
-    threadId,
-    episodes,
-    records,
+  const result = (saved: Pick<IngestResult, 'threadId'> & Partial<IngestResult>): IngestResult => ({
+    episodes: 0,
+    records: NO_RECORDS,
     extractor: deps.extractor.version,
     resolver: deps.resolver.version,
     ms: deps.clock.now().getTime() - started.getTime(),
     redacted: 0,
-  };
+    ...saved,
+  });
+
+  const before = await deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
+    const thread = await findThread(tx);
+    const { known } = await findKnownPeople(tx, arrived.participants);
+    const context = await contextFor(tx, { batch: arrived, thread, broughtBy }, known);
+    return { thread, known, context };
+  });
+  if (alreadySaved(before.thread)) return result({ threadId: before.thread.id });
+
+  const batch = nameKnownSpeakers(arrived, before.known);
+  const prepared = await prepareBatch(deps, batch, before.context);
+
+  return saveWithAnswers(deps.resolver, (resolver, allAnswered) =>
+    deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
+      await tx.lockWorkspaceForWrite();
+      // Someone else may have saved the same thread while the models ran.
+      const thread = await findThread(tx);
+      if (alreadySaved(thread)) return result({ threadId: thread.id });
+
+      // This goes first. If the messages were already saved, it stops here.
+      await alongside?.(tx);
+      const saving = { batch, prepared, thread, broughtBy };
+      const saved = await saveBatch(tx, { ...deps, resolver }, saving);
+      allAnswered();
+      return result({ ...saved, episodes: prepared.episodes.length, redacted });
+    }),
+  );
 }
 
-const noOp = (deps: WriteDeps, threadId: string, started: Date): IngestResult =>
-  ingestResult(deps, started, threadId, 0, {
-    created: 0,
-    duplicates: 0,
-    superseded: 0,
-    contradictions: 0,
-    fulfilled: 0,
+/**
+ * The thread's last episode, for the model to read before the new ones. It is left out when
+ * someone who will see the new ones can't see it.
+ */
+async function contextFor(
+  tx: SystemTx,
+  viewing: Viewing,
+  known: ReadonlyMap<string, Person>,
+): Promise<ConversationLine[]> {
+  const { batch, thread } = viewing;
+  // For a late batch, the last episode may be newer than the batch.
+  if (thread === null || batch.arrives === 'whole' || batch.lateFrom !== null) return [];
+  const last = await tx.findLastEpisode(thread.id);
+  if (last === null) return [];
+
+  const viewers = await viewersOf(tx, viewing, (key) => {
+    const person = known.get(key);
+    return person && canonicalId(person);
   });
+  const allowed = await tx.listAudienceMembers(last.audienceSetId);
+  return viewers?.every((id) => allowed.includes(id)) ? linesOfEpisode(last) : [];
+}

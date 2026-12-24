@@ -1,5 +1,12 @@
-import type { ConversationLine, EntityKind, ExtractionOutput } from '@eara/core';
+import type {
+  ConversationLine,
+  Embedder,
+  EntityKind,
+  ExtractionOutput,
+  Extractor,
+} from '@eara/core';
 import { nameKey } from '@eara/core';
+import { buildEmbedText, embedAll } from '../../common/embedding.ts';
 import type { WriteDeps } from '../../deps.ts';
 import { sha256Hex } from '../../utils/hash.ts';
 import { at } from '../../utils/lists.ts';
@@ -7,25 +14,38 @@ import type { Batch } from '../batch.ts';
 import type { Participant } from '../people/participants.ts';
 import { type CheckedRecord, checkExtraction } from './checks.ts';
 import { chunkLimitsFor, chunkTurns, type EpisodeChunk, linesOf } from './chunks.ts';
-import { buildEmbedText, embedAll } from './embedding.ts';
 
-export interface PreparedEpisode {
+// Everything that calls a model happens here, before a transaction is open.
+
+/** Keeps a long meeting from using the whole model budget at once. */
+const MAX_PARALLEL_EXTRACTIONS = 4;
+
+interface HashedChunk {
   chunk: EpisodeChunk;
   contentHash: string;
+}
+
+export interface PreparedEpisode extends HashedChunk {
   embedding: Float32Array;
 }
 
-export interface PreparedRecord {
-  /** assertedBy / heldBy here are participant name keys; mapped to person ids inside the transaction. */
+interface FoundRecord {
+  /** Its people are name keys here. They become person ids when it is saved. */
   checked: CheckedRecord;
   episodeIndex: number;
+}
+
+export interface PreparedRecord extends FoundRecord {
   embedText: string;
   embedding: Float32Array;
 }
 
-export interface PreparedEntity {
+interface NamedEntity {
   name: string;
   kind: EntityKind;
+}
+
+export interface PreparedEntity extends NamedEntity {
   embedding: Float32Array;
 }
 
@@ -36,144 +56,142 @@ export interface PreparedBatch {
   entities: PreparedEntity[];
 }
 
-type Deps = Pick<WriteDeps, 'embedder' | 'extractor'>;
-
-/** Extract and embed before taking the workspace lock; resolution needs the locked state. */
+/** Cuts a batch into episodes, finds the records in them, and embeds both. */
 export async function prepareBatch(
-  deps: Deps,
+  { embedder, extractor }: Pick<WriteDeps, 'embedder' | 'extractor'>,
   batch: Batch,
-  /** The thread's last stored episode, when the batch adds to a thread. */
+  /** The thread's last saved episode, when there is one to read as context. */
   previousEpisode: ConversationLine[],
 ): Promise<PreparedBatch> {
-  const batchStart = batch.base;
-  const participants = batch.participants;
-  const participantsByKey = new Map(
-    participants.map((participant) => [nameKey(participant.name), participant]),
-  );
-
   const chunks = await uniqueChunks(chunkTurns(batch.turns, chunkLimitsFor(batch.channel)));
-  const episodeEmbeddings = await embedAll(
-    deps.embedder,
-    chunks.map(({ chunk }) => chunk.content),
-  );
-
-  const names = participants.map(({ name }) => name);
-  const extractions = await extractEpisodes(chunks.length, (index) => {
-    const previous = chunks[index - 1];
-    return deps.extractor.extract({
-      channel: batch.channel,
-      title: batch.title,
-      participants: names,
-      episode: linesOf(at(chunks, index).chunk, batchStart),
-      previousEpisode: previous ? linesOf(previous.chunk, batchStart) : previousEpisode,
-    });
-  });
-
-  const checked = extractions.flatMap((output, episodeIndex) => {
-    const episode = chunks[episodeIndex];
-    if (episode === undefined) return [];
-    const { accepted } = checkExtraction(output.records, {
-      chunk: episode.chunk,
-      batchStart,
-      personIdFor: (name) => (participantsByKey.has(nameKey(name)) ? nameKey(name) : undefined),
-    });
-    return accepted.map((record) => ({ record, episodeIndex }));
-  });
-
-  const embedTexts = checked.map(({ record }) =>
-    buildEmbedText({
-      content: record.extracted.content,
-      entityNames: record.extracted.entities.map((entity) => entity.name),
-      personNames: [record.assertedBy, record.heldBy].flatMap((key) => {
-        const participant = key === null ? undefined : participantsByKey.get(key);
-        return participant === undefined ? [] : [participant.name];
-      }),
-      date: record.validFrom,
-    }),
-  );
-  const recordEmbeddings = await embedAll(deps.embedder, embedTexts);
-
-  const entityList = uniqueEntities(checked.map(({ record }) => record));
-  const entityEmbeddings = await embedAll(
-    deps.embedder,
-    entityList.map((entity) => entity.name),
-  );
+  const episodes = await embedEpisodes(embedder, chunks);
+  const found = await findRecords(extractor, batch, chunks, previousEpisode);
 
   return {
-    participants,
-    episodes: chunks.map(({ chunk, contentHash }, index) => ({
-      chunk,
-      contentHash,
-      embedding: at(episodeEmbeddings, index),
-    })),
-    records: checked.map(({ record, episodeIndex }, index) => ({
-      checked: record,
-      episodeIndex,
-      embedText: at(embedTexts, index),
-      embedding: at(recordEmbeddings, index),
-    })),
-    entities: entityList.map((entity, index) => ({
-      ...entity,
-      embedding: at(entityEmbeddings, index),
-    })),
+    participants: batch.participants,
+    episodes,
+    records: await embedRecords(embedder, found, batch.participants),
+    entities: await embedEntities(embedder, found),
   };
 }
 
-// A long meeting must not use the entire provider budget at once.
-const MAX_PARALLEL_EXTRACTIONS = 4;
+/**
+ * Leaves out a chunk that repeats. Messages are hashed with their ids, because "ok" today and
+ * "ok" tomorrow are two messages.
+ */
+async function uniqueChunks(chunks: readonly EpisodeChunk[]): Promise<HashedChunk[]> {
+  const unique = new Map<string, HashedChunk>();
+  for (const chunk of chunks) {
+    const messageIds = chunk.turns.flatMap((turn) => turn.messageId ?? []);
+    const contentHash = await sha256Hex(
+      messageIds.length === 0 ? chunk.content : `${chunk.content}\n${messageIds.join(',')}`,
+    );
+    if (!unique.has(contentHash)) unique.set(contentHash, { chunk, contentHash });
+  }
+  return [...unique.values()];
+}
 
-async function extractEpisodes(
+async function findRecords(
+  extractor: Extractor,
+  batch: Batch,
+  chunks: readonly HashedChunk[],
+  previousEpisode: ConversationLine[],
+): Promise<FoundRecord[]> {
+  const names = batch.participants.map(({ name }) => name);
+  const known = new Set(names.map(nameKey));
+  const personIdFor = (name: string) => (known.has(nameKey(name)) ? nameKey(name) : undefined);
+
+  const outputs = await extractInParallel(chunks.length, (index) => {
+    const previous = chunks[index - 1];
+    return extractor.extract({
+      channel: batch.channel,
+      title: batch.title,
+      participants: names,
+      episode: linesOf(at(chunks, index).chunk, batch.base),
+      previousEpisode: previous ? linesOf(previous.chunk, batch.base) : previousEpisode,
+    });
+  });
+
+  return chunks.flatMap(({ chunk }, episodeIndex) => {
+    const { records } = at(outputs, episodeIndex);
+    const { accepted } = checkExtraction(records, { chunk, batchStart: batch.base, personIdFor });
+    return accepted.map((checked) => ({ checked, episodeIndex }));
+  });
+}
+
+async function extractInParallel(
   count: number,
   extract: (index: number) => Promise<ExtractionOutput>,
 ): Promise<ExtractionOutput[]> {
   const results: ExtractionOutput[] = [];
   let next = 0;
+
   async function worker() {
     while (next < count) {
       const index = next++;
       try {
         results[index] = await extract(index);
       } catch (error) {
-        // Stop siblings picking up more work while this batch is being retried.
+        // Stops the others from starting more. The whole batch is tried again later.
         next = count;
         throw error;
       }
     }
   }
+
   await Promise.all(Array.from({ length: Math.min(count, MAX_PARALLEL_EXTRACTIONS) }, worker));
   return results;
 }
 
-/**
- * Episodes are unique per (thread, content hash); a repeated chunk adds nothing, so it
- * is skipped. Messages with ids are hashed with them: "ok" today and "ok" tomorrow are
- * two messages, while a meeting's repeated chunk is the same words twice.
- */
-async function uniqueChunks(chunks: EpisodeChunk[]) {
-  const seen = new Set<string>();
-  const unique: Array<{ chunk: EpisodeChunk; contentHash: string }> = [];
-  for (const chunk of chunks) {
-    const messageIds = chunk.turns.flatMap((turn) => turn.messageId ?? []);
-    const contentHash = await sha256Hex(
-      messageIds.length === 0 ? chunk.content : `${chunk.content}\n${messageIds.join(',')}`,
-    );
-    if (seen.has(contentHash)) continue;
-    seen.add(contentHash);
-    unique.push({ chunk, contentHash });
-  }
-  return unique;
+async function embedEpisodes(
+  embedder: Embedder,
+  chunks: readonly HashedChunk[],
+): Promise<PreparedEpisode[]> {
+  const embeddings = await embedAll(
+    embedder,
+    chunks.map(({ chunk }) => chunk.content),
+  );
+  return chunks.map((hashed, index) => ({ ...hashed, embedding: at(embeddings, index) }));
 }
 
-/** One entry per name (case-insensitive); the first kind given wins. */
-function uniqueEntities(
-  records: readonly CheckedRecord[],
-): Array<{ name: string; kind: EntityKind }> {
-  const byKey = new Map<string, { name: string; kind: EntityKind }>();
-  for (const record of records) {
-    for (const entity of record.extracted.entities) {
-      const key = nameKey(entity.name);
-      if (!byKey.has(key)) byKey.set(key, { name: entity.name.trim(), kind: entity.kind });
-    }
+async function embedRecords(
+  embedder: Embedder,
+  found: readonly FoundRecord[],
+  participants: readonly Participant[],
+): Promise<PreparedRecord[]> {
+  const nameByKey = new Map(participants.map(({ name }) => [nameKey(name), name]));
+  const texts = found.map(({ checked: { extracted, assertedBy, heldBy, validFrom } }) =>
+    buildEmbedText({
+      content: extracted.content,
+      entityNames: extracted.entities.map(({ name }) => name),
+      personNames: [assertedBy, heldBy].flatMap((key) =>
+        key === null ? [] : (nameByKey.get(key) ?? []),
+      ),
+      date: validFrom,
+    }),
+  );
+  const embeddings = await embedAll(embedder, texts);
+  return found.map((record, index) => ({
+    ...record,
+    embedText: at(texts, index),
+    embedding: at(embeddings, index),
+  }));
+}
+
+/** Embeds each entity once, however it is capitalised. The first kind given is kept. */
+async function embedEntities(
+  embedder: Embedder,
+  found: readonly FoundRecord[],
+): Promise<PreparedEntity[]> {
+  const byKey = new Map<string, NamedEntity>();
+  for (const { name, kind } of found.flatMap(({ checked }) => checked.extracted.entities)) {
+    if (!byKey.has(nameKey(name))) byKey.set(nameKey(name), { name: name.trim(), kind });
   }
-  return [...byKey.values()];
+
+  const entities = [...byKey.values()];
+  const embeddings = await embedAll(
+    embedder,
+    entities.map(({ name }) => name),
+  );
+  return entities.map((entity, index) => ({ ...entity, embedding: at(embeddings, index) }));
 }

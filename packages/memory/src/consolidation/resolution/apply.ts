@@ -1,12 +1,10 @@
-import type { MemoryRecord, RecordAttrs } from '@eara/core';
+import type { MemoryRecord } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import { audienceHash, intersectAudiences } from '../../common/audience.ts';
 import type { WriteDeps } from '../../deps.ts';
 import { checkResolution, planResolution, type Resolution } from './decide.ts';
 
-/** How many current records the resolver sees, and how similar they must be. */
-const CANDIDATE_LIMIT = 8;
-const CANDIDATE_SIMILARITY = 0.75;
+// Saves a new record, after comparing it with the ones it resembles.
 
 export interface RecordToApply {
   record: Omit<
@@ -14,7 +12,7 @@ export interface RecordToApply {
     'id' | 'chainId' | 'version' | 'audienceSetId' | 'recordedAt' | 'extractor'
   >;
   extracted: Parameters<WriteDeps['resolver']['classify']>[0]['candidate'];
-  /** The meeting audience: the record's only source is in this meeting. */
+  /** Who was in the conversation it comes from. */
   audience: { setId: string; memberIds: readonly string[] };
 }
 
@@ -22,7 +20,10 @@ export type AppliedKind = Resolution['kind'];
 
 type Deps = Pick<WriteDeps, 'resolver' | 'ids' | 'clock' | 'extractor'>;
 
-/** Finds candidates, asks the resolver, checks its answer, and writes the result. */
+/** How many records it is compared with, and how similar they have to be. */
+const CANDIDATE_LIMIT = 8;
+const CANDIDATE_SIMILARITY = 0.75;
+
 export async function applyRecord(
   tx: SystemTx,
   deps: Deps,
@@ -34,140 +35,124 @@ export async function applyRecord(
     minSimilarity: CANDIDATE_SIMILARITY,
     limit: CANDIDATE_LIMIT,
   });
-  // Nothing to compare against: no model call needed.
-  let resolution: Resolution =
-    candidates.length === 0
-      ? { kind: 'new' }
-      : checkResolution(
-          await deps.resolver.classify({ candidate: item.extracted, existing: candidates }),
-          candidates,
-          item.record.validFrom,
-        );
-
+  const resolution = await resolve(deps, item, candidates);
   if (resolution.kind === 'duplicate') {
-    const narrowed = await narrowedAudience(
-      tx,
-      deps.ids.uuid(),
-      resolution.target,
-      item.audience.memberIds,
-    );
-    // Heard in two meetings with nobody in common: keep two records, each visible to its own meeting.
-    if (narrowed === null) resolution = { kind: 'new' };
-    else {
-      await tx.addRecordSource(resolution.target.id, item.record.source);
-      if (narrowed !== resolution.target.audienceSetId)
-        await tx.setRecordAudience(resolution.target.id, narrowed);
-      return 'duplicate';
-    }
+    await tx.addRecordSource(resolution.target.id, item.record.source);
+    return 'duplicate';
   }
 
-  const plan = planResolution(resolution, deps.ids.uuid());
-  if (plan.insert === null) throw new Error('only duplicates skip the insert');
-  const version = plan.closeTarget === null ? 1 : await tx.nextRecordVersion(plan.insert.chainId);
-  const now = deps.clock.now();
-  const inserted = await tx.insertRecord({
-    ...item.record,
-    id: deps.ids.uuid(),
-    chainId: plan.insert.chainId,
-    version,
-    audienceSetId: item.audience.setId,
-    recordedAt: now,
-    extractor: deps.extractor.version,
-  });
-  if (plan.closeTarget !== null && resolution.kind === 'supersedes') {
-    // valid_to may not precede the target's valid_from (DB check), even if the model dated the change earlier.
-    const validTo = new Date(
-      Math.max(inserted.validFrom.getTime(), resolution.target.validFrom.getTime()),
-    );
-    await tx.closeRecord(plan.closeTarget, validTo);
-  }
+  const { replaces, links, replacedBy } = planResolution(resolution);
+  const inserted = await insertVersion(tx, deps, item, replaces);
+  if (replaces !== null) await tx.closeRecord(replaces.id, startOf(inserted, replaces));
   const done =
     resolution.kind === 'fulfills'
       ? await insertDoneVersion(tx, deps, resolution.target, inserted, item)
       : null;
-  const links = [
-    ...(plan.edge === null
-      ? []
-      : // A fulfilment points at the done version, which is the commitment's current one.
-        [{ kind: plan.edge.kind, fromId: inserted.id, toId: done?.id ?? plan.edge.toId }]),
-    ...plan.alsoSupersede.map((toId) => ({
-      kind: 'supersedes' as const,
-      fromId: inserted.id,
-      toId,
-    })),
-    ...plan.replacedBy.map((fromId) => ({
-      kind: 'supersedes' as const,
-      fromId,
-      toId: inserted.id,
-    })),
-  ];
-  for (const link of links) {
-    await tx.addEdge({
-      fromId: link.fromId,
-      toId: link.toId,
-      kind: link.kind,
-      createdBy: deps.resolver.version,
-      confidence: inserted.confidence,
-      recordedAt: now,
-    });
+
+  const edge = {
+    createdBy: deps.resolver.version,
+    confidence: inserted.confidence,
+    recordedAt: inserted.recordedAt,
+  };
+  for (const { kind, toId } of links) {
+    // A kept promise has a done version now, so the link goes to that one.
+    await tx.addEdge({ ...edge, kind, fromId: inserted.id, toId: done?.id ?? toId });
+  }
+  for (const fromId of replacedBy) {
+    await tx.addEdge({ ...edge, kind: 'supersedes', fromId, toId: inserted.id });
   }
   return resolution.kind;
 }
 
 /**
- * A fulfilled commitment gets a new, done version instead of changing in place, so
- * "as of" an earlier date still shows it open. Its only source is the fulfilling
- * quote (deleting that meeting reopens the commitment), and only people who were in
- * both meetings see it done: the others still see the open version, which is all
- * they know. Nobody in both: no done version, the open one stays current.
+ * Asks the model how the new record relates to the others. A repeat only joins a record that
+ * the same people heard. Otherwise one group would see the other's conversation, so we leave
+ * that record out and compare with the rest.
+ */
+async function resolve(
+  deps: Deps,
+  item: RecordToApply,
+  candidates: MemoryRecord[],
+): Promise<Resolution> {
+  if (candidates.length === 0) return { kind: 'new' };
+  const answer = await deps.resolver.classify({ candidate: item.extracted, existing: candidates });
+  const resolution = checkResolution(answer, candidates, item.record.validFrom);
+  if (resolution.kind !== 'duplicate') return resolution;
+
+  const { target } = resolution;
+  if (target.audienceSetId === item.audience.setId) return resolution;
+  const others = candidates.filter(({ id }) => id !== target.id);
+  return resolve(deps, item, others);
+}
+
+async function insertVersion(
+  tx: SystemTx,
+  deps: Deps,
+  { record, audience }: RecordToApply,
+  replaces: MemoryRecord | null,
+): Promise<MemoryRecord> {
+  const history =
+    replaces === null
+      ? { chainId: deps.ids.uuid(), version: 1 }
+      : { chainId: replaces.chainId, version: await tx.nextRecordVersion(replaces.chainId) };
+  return tx.insertRecord({
+    ...record,
+    ...history,
+    id: deps.ids.uuid(),
+    audienceSetId: audience.setId,
+    recordedAt: deps.clock.now(),
+    extractor: deps.extractor.version,
+  });
+}
+
+/**
+ * A kept promise gets a new, done version, so asking about an earlier date still shows it open.
+ * Only people who were in both conversations see it done. For the others it stays open, because
+ * that is all they know. If nobody was in both, there is no done version.
+ *
+ * Its only source is the conversation that said it was done. If that one is forgotten, the
+ * promise is open again.
  */
 async function insertDoneVersion(
   tx: SystemTx,
   deps: Deps,
-  target: MemoryRecord,
+  promise: MemoryRecord,
   fulfilling: MemoryRecord,
-  item: RecordToApply,
+  { record, audience }: RecordToApply,
 ): Promise<MemoryRecord | null> {
-  const narrowed = await narrowedAudience(tx, deps.ids.uuid(), target, item.audience.memberIds);
-  if (narrowed === null) return null;
-  // valid_to may not precede the commitment's valid_from (DB check).
-  const doneFrom = new Date(Math.max(fulfilling.validFrom.getTime(), target.validFrom.getTime()));
+  const audienceSetId = await audienceOfBoth(tx, deps, promise, audience.memberIds);
+  if (audienceSetId === null) return null;
+
+  const doneFrom = startOf(fulfilling, promise);
   const done = await tx.insertDoneVersion({
-    targetId: target.id,
+    targetId: promise.id,
     id: deps.ids.uuid(),
-    version: await tx.nextRecordVersion(target.chainId),
-    audienceSetId: narrowed,
+    version: await tx.nextRecordVersion(promise.chainId),
+    audienceSetId,
     validFrom: doneFrom,
     recordedAt: fulfilling.recordedAt,
-    // The done state is the resolver's call, so it carries the resolver's version.
+    // The resolver decided it was done, so this carries the resolver's version.
     extractor: deps.resolver.version,
-    source: item.record.source,
+    source: record.source,
   });
-  await tx.closeRecord(target.id, doneFrom);
+  await tx.closeRecord(promise.id, doneFrom);
   return done;
 }
 
-/**
- * A duplicate's audience becomes the intersection of its
- * sources' audiences. Returns the set id to use, or null if nobody is left.
- */
-async function narrowedAudience(
+/** The people who can see the record and were in this conversation, or null if nobody was. */
+async function audienceOfBoth(
   tx: SystemTx,
-  newSetId: string,
-  target: MemoryRecord,
-  meetingMembers: readonly string[],
+  deps: Deps,
+  { audienceSetId }: MemoryRecord,
+  memberIds: readonly string[],
 ): Promise<string | null> {
-  const current = await tx.listAudienceMembers(target.audienceSetId);
-  const narrowed = intersectAudiences([current, meetingMembers]);
-  if (narrowed.length === 0) return null;
-  if (narrowed.length === current.length) return target.audienceSetId;
-  return tx.findOrCreateAudienceSet(newSetId, narrowed, await audienceHash(narrowed));
+  const viewers = await tx.listAudienceMembers(audienceSetId);
+  const both = intersectAudiences([viewers, memberIds]);
+  if (both.length === 0) return null;
+  if (both.length === viewers.length) return audienceSetId;
+  return tx.findOrCreateAudienceSet(deps.ids.uuid(), both, await audienceHash(both));
 }
 
-/** Commitment attributes from the extraction; other kinds carry none yet. */
-export function recordAttrs(dueDate: string | undefined, ownerId: string | null): RecordAttrs {
-  return {
-    ...(dueDate === undefined ? {} : { dueDate }),
-    ...(ownerId === null ? {} : { ownerId }),
-  };
-}
+/** When the new version starts. The database doesn't allow it before the old one started. */
+const startOf = (next: MemoryRecord, previous: MemoryRecord): Date =>
+  new Date(Math.max(next.validFrom.getTime(), previous.validFrom.getTime()));

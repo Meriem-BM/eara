@@ -7,33 +7,48 @@ import type {
   RecordEdge,
   ScopedTx,
   SourceWithEpisode,
+  TextQuery,
   Thread,
 } from '@eara/core';
-import { contradictionEnds, settleContradictions } from './contradictions.ts';
-import { rankRecords } from './rank.ts';
-import { fuseRankings } from './rrf.ts';
+import { threadsOf } from '../../common/sources.ts';
+import { fuseRankings, type RecordHits, rankRecords } from './rank.ts';
 import type { SearchWindow } from './window.ts';
 
-/** How many hits each search returns before fusing. */
+/** How many hits each search returns, before they are put together. */
 const SEARCH_LIMIT = 30;
-/** The links followed out from the top records, and how far. */
+
+/** Which links are followed from the records found, and how far. */
 const WALK_KINDS: readonly EdgeKind[] = ['supersedes', 'contradicts', 'refines', 'fulfills'];
 const WALK_HOPS = 2;
+
+/** How many earlier versions are shown when the question is about what changed. */
 const HISTORY_VERSIONS = 3;
-/** How the planner refers to the asker ("I", "my", "our"). */
-const ASKER = 'me';
-/** Below this many relevant records, also search the transcripts. */
+
+/** With fewer relevant records than this, the conversations themselves are searched too. */
 const MIN_RELEVANT_RECORDS = 3;
 const TOP_EPISODES = 8;
 
-/** Everything the answer is built from. All of it passed RLS for the asker. */
+/** How a plan names the asker. */
+const ASKER = 'me';
+
+export interface RetrieveInput {
+  plan: QueryPlan;
+  window: SearchWindow;
+  embedding: Float32Array;
+  askerId: string;
+  /** Leaves out other kinds and dates, instead of only ranking them lower. */
+  strict: boolean;
+}
+
+/** What a search found. The asker can see all of it. */
 export interface Retrieval {
-  /** Fused search results, best first. */
+  /** The best matches first. */
   ranked: MemoryRecord[];
-  /** Reached from `ranked` along edges or chains. */
+  /** Linked to a match, or an earlier version of one. */
   related: MemoryRecord[];
+  /** The matches that really fit the question. */
   relevantIds: ReadonlySet<string>;
-  /** Edges whose two ends are both in `ranked` or `related`; contradictions settled for the asker. */
+  /** The links between the records above. */
   edges: RecordEdge[];
   episodes: Episode[];
   sources: SourceWithEpisode[];
@@ -41,125 +56,147 @@ export interface Retrieval {
   people: ReadonlyMap<string, Person>;
 }
 
-export async function retrieve(
-  tx: ScopedTx,
-  plan: QueryPlan,
-  window: SearchWindow,
-  embedding: Float32Array,
-  askerId: string,
-): Promise<Retrieval> {
-  const { asOf } = window;
-  const query = { asOf, limit: SEARCH_LIMIT };
-  const hits = {
-    vector: await tx.searchRecordsByVector({ ...query, embedding }),
-    text: await tx.searchRecordsByText({ ...query, text: plan.searchText }),
-    entity: await tx.findRecordsByEntityNames({ ...query, names: plan.entities }),
-    people: await tx.findRecordsByPeople({
-      ...query,
-      names: plan.people.filter((name) => name.toLowerCase() !== ASKER),
-      personIds: plan.people.some((name) => name.toLowerCase() === ASKER) ? [askerId] : [],
-    }),
-    conversation: await tx.findRecordsByThreadTitles({ ...query, titles: plan.conversations }),
-  };
-  const { top, relevantIds } = rankRecords(hits, plan, window);
+type SearchLimits = Omit<TextQuery, 'text'>;
 
+export async function retrieve(tx: ScopedTx, input: RetrieveInput): Promise<Retrieval> {
+  const { plan, window, embedding, strict } = input;
+  const limits: SearchLimits = {
+    asOf: window.asOf,
+    limit: SEARCH_LIMIT,
+    ...(strict ? { only: { kinds: plan.kinds, from: window.from, to: window.to } } : {}),
+  };
+
+  const { top, relevantIds } = rankRecords(await searchRecords(tx, input, limits), plan, window);
   const loaded = new Map(top.map((record) => [record.id, record]));
-  const edges = await walkEdges(tx, loaded, window);
+  const links = await followLinks(tx, loaded, window);
   if (plan.wantsHistory) await addEarlierVersions(tx, loaded, window);
 
-  const episodes =
-    relevantIds.size < MIN_RELEVANT_RECORDS || plan.wantsWording
-      ? await searchEpisodes(tx, plan, window, embedding)
-      : [];
+  const needsExcerpts = relevantIds.size < MIN_RELEVANT_RECORDS || plan.wantsWording;
+  const episodes = needsExcerpts
+    ? await searchEpisodes(tx, plan.searchText, embedding, limits)
+    : [];
 
   const records = [...loaded.values()];
   const sources = await tx.listRecordSources(records.map((record) => record.id));
-  const threadIds = [
-    ...new Set([
-      ...sources.map((source) => source.episode.threadId),
-      ...episodes.map((episode) => episode.threadId),
-    ]),
-  ];
-  const personIds = [
-    ...new Set(
-      records.flatMap((record) => [record.assertedBy, record.heldBy]).filter((id) => id !== null),
-    ),
-  ];
   const rankedIds = new Set(top.map((record) => record.id));
-  const shownEdges = edges.filter((edge) => loaded.has(edge.fromId) && loaded.has(edge.toId));
-  const ends = [...new Set(contradictionEnds(shownEdges))];
-  const currentIds = new Set(ends.length === 0 ? [] : await tx.filterCurrent(ends, asOf));
 
   return {
     ranked: top,
     related: records.filter((record) => !rankedIds.has(record.id)),
     relevantIds,
-    edges: settleContradictions(shownEdges, currentIds),
+    edges: await settleContradictions(
+      tx,
+      links.filter((link) => loaded.has(link.fromId) && loaded.has(link.toId)),
+      window,
+    ),
     episodes,
     sources,
-    threads: new Map((await tx.listVisibleThreads(threadIds)).map((t) => [t.id, t])),
-    people: new Map((await tx.listPeople(personIds)).map((p) => [p.id, p])),
+    threads: await threadsOf(tx, [...sources.map(({ episode }) => episode), ...episodes]),
+    people: await peopleIn(tx, records),
   };
 }
 
-/** Loads neighbours up to WALK_HOPS away into `loaded`; returns every edge seen. */
-async function walkEdges(
+async function searchRecords(
   tx: ScopedTx,
-  loaded: Map<string, MemoryRecord>,
-  window: SearchWindow,
-): Promise<RecordEdge[]> {
-  const edges = new Map<string, RecordEdge>();
-  let frontier = [...loaded.keys()];
-  for (let hop = 0; hop < WALK_HOPS && frontier.length > 0; hop += 1) {
-    const found = await tx.listEdges({ recordIds: frontier, kinds: WALK_KINDS, asOf: window.asOf });
-    for (const edge of found) edges.set(`${edge.fromId}|${edge.toId}|${edge.kind}`, edge);
-    const unseen = [...new Set(found.flatMap((edge) => [edge.fromId, edge.toId]))].filter(
-      (id) => !loaded.has(id),
-    );
-    const neighbours = await tx.getRecords(unseen, window.asOf);
-    for (const record of neighbours) loaded.set(record.id, record);
-    frontier = neighbours.map((record) => record.id);
-  }
-  return [...edges.values()];
-}
-
-/** For each chain, the HISTORY_VERSIONS visible versions before the newest one loaded. */
-async function addEarlierVersions(
-  tx: ScopedTx,
-  loaded: Map<string, MemoryRecord>,
-  window: SearchWindow,
-): Promise<void> {
-  const newestLoaded = new Map<string, number>();
-  for (const record of loaded.values()) {
-    newestLoaded.set(
-      record.chainId,
-      Math.max(newestLoaded.get(record.chainId) ?? 0, record.version),
-    );
-  }
-  const versions = await tx.listChainVersions([...newestLoaded.keys()], window.asOf);
-  for (const [chainId, newest] of newestLoaded) {
-    const earlier = versions
-      .filter((record) => record.chainId === chainId && record.version < newest)
-      .sort((a, b) => a.version - b.version)
-      .slice(-HISTORY_VERSIONS);
-    for (const record of earlier) loaded.set(record.id, record);
-  }
+  { plan, embedding, askerId }: RetrieveInput,
+  limits: SearchLimits,
+): Promise<RecordHits> {
+  const isAsker = (name: string) => name.toLowerCase() === ASKER;
+  return {
+    vector: await tx.searchRecordsByVector({ ...limits, embedding }),
+    text: await tx.searchRecordsByText({ ...limits, text: plan.searchText }),
+    entity: await tx.findRecordsByEntityNames({ ...limits, names: plan.entities }),
+    people: await tx.findRecordsByPeople({
+      ...limits,
+      names: plan.people.filter((name) => !isAsker(name)),
+      personIds: plan.people.some(isAsker) ? [askerId] : [],
+    }),
+    conversation: await tx.findRecordsByThreadTitles({ ...limits, titles: plan.conversations }),
+  };
 }
 
 async function searchEpisodes(
   tx: ScopedTx,
-  plan: QueryPlan,
-  window: SearchWindow,
+  text: string,
   embedding: Float32Array,
+  limits: SearchLimits,
 ): Promise<Episode[]> {
-  const query = { asOf: window.asOf, limit: SEARCH_LIMIT };
-  const byVector = await tx.searchEpisodesByVector({ ...query, embedding });
-  const byText = await tx.searchEpisodesByText({ ...query, text: plan.searchText });
-  const byId = new Map<string, Episode>();
-  for (const episode of [...byVector.map((hit) => hit.episode), ...byText]) {
-    byId.set(episode.id, episode);
+  const near = await tx.searchEpisodesByVector({ ...limits, embedding });
+  const byMeaning = near.map(({ episode }) => episode);
+  const byText = await tx.searchEpisodesByText({ ...limits, text });
+  return fuseRankings([byMeaning, byText]).slice(0, TOP_EPISODES);
+}
+
+/** Adds the records linked to those in `loaded`, a few steps away. Returns the links it saw. */
+async function followLinks(
+  tx: ScopedTx,
+  loaded: Map<string, MemoryRecord>,
+  { asOf }: SearchWindow,
+): Promise<RecordEdge[]> {
+  const links = new Map<string, RecordEdge>();
+  let frontier = [...loaded.keys()];
+
+  for (let hop = 0; hop < WALK_HOPS && frontier.length > 0; hop += 1) {
+    const found = await tx.listEdges({ recordIds: frontier, kinds: WALK_KINDS, asOf });
+    for (const link of found) links.set(`${link.fromId}|${link.toId}|${link.kind}`, link);
+
+    const ends = new Set(found.flatMap(({ fromId, toId }) => [fromId, toId]));
+    const added = await tx.getRecords(
+      [...ends].filter((id) => !loaded.has(id)),
+      asOf,
+    );
+    for (const record of added) loaded.set(record.id, record);
+    frontier = added.map((record) => record.id);
   }
-  return fuseRankings([byVector.map((hit) => hit.episode.id), byText.map((episode) => episode.id)])
-    .slice(0, TOP_EPISODES)
-    .flatMap((id) => byId.get(id) ?? []);
+  return [...links.values()];
+}
+
+/** Adds the versions that came just before the newest one we have of each record. */
+async function addEarlierVersions(
+  tx: ScopedTx,
+  loaded: Map<string, MemoryRecord>,
+  { asOf }: SearchWindow,
+): Promise<void> {
+  const newest = new Map<string, number>();
+  for (const { chainId, version } of loaded.values())
+    newest.set(chainId, Math.max(newest.get(chainId) ?? 0, version));
+
+  // They come oldest first.
+  const versions = await tx.listChainVersions([...newest.keys()], asOf);
+  for (const [chainId, last] of newest) {
+    const earlier = versions.filter(
+      (record) => record.chainId === chainId && record.version < last,
+    );
+    for (const record of earlier.slice(-HISTORY_VERSIONS)) loaded.set(record.id, record);
+  }
+}
+
+/**
+ * Marks a contradiction as resolved once one of its sides was replaced. This is worked out for
+ * each asker and never saved. If the change was made in a meeting the asker wasn't in, a
+ * resolved contradiction would tell them that something changed.
+ */
+async function settleContradictions(
+  tx: ScopedTx,
+  links: readonly RecordEdge[],
+  { asOf }: SearchWindow,
+): Promise<RecordEdge[]> {
+  const isOpen = (link: RecordEdge) => link.kind === 'contradicts' && !link.resolved;
+  const ends = new Set(links.filter(isOpen).flatMap(({ fromId, toId }) => [fromId, toId]));
+  if (ends.size === 0) return [...links];
+
+  const current = new Set(await tx.filterCurrent([...ends], asOf));
+  const stands = ({ fromId, toId }: RecordEdge) => current.has(fromId) && current.has(toId);
+  return links.map((link) => (isOpen(link) && !stands(link) ? { ...link, resolved: true } : link));
+}
+
+async function peopleIn(
+  tx: ScopedTx,
+  records: readonly MemoryRecord[],
+): Promise<Map<string, Person>> {
+  const ids = records
+    .flatMap(({ assertedBy, heldBy }) => [assertedBy, heldBy])
+    .filter((id) => id !== null);
+  const people = await tx.listPeople([...new Set(ids)]);
+  return new Map(people.map((person) => [person.id, person]));
 }
