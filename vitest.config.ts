@@ -29,6 +29,8 @@ export default defineConfig({
       '@memory/': from('./packages/memory/src/'),
       '@storage/': from('./packages/storage/src/'),
       '@llm/': from('./packages/llm/src/'),
+      '@connect/': from('./packages/connect/src/'),
+      '@integrations/': from('./packages/integrations/src/'),
       '@channels/': from('./packages/channels/src/'),
       '@web/': from('./apps/web/'),
       '@worker/': from('./apps/worker/src/'),

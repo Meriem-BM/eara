@@ -14,6 +14,8 @@ const AGENT = '^packages/agent/';
 const STORAGE = '^packages/storage/';
 const LLM = '^packages/llm/';
 const CHANNELS = '^packages/channels/';
+const CONNECT = '^packages/connect/';
+const INTEGRATIONS = '^packages/integrations/';
 const CONFIG = '^packages/config/';
 const TELEMETRY = '^packages/telemetry/';
 const APPS = '^apps/';
@@ -38,7 +40,20 @@ module.exports = {
       severity: 'error',
       from: { path: CORE },
       to: {
-        path: [CONFIG, GUARD, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'],
+        path: [
+          CONFIG,
+          GUARD,
+          AGENT,
+          MEMORY,
+          STORAGE,
+          LLM,
+          CHANNELS,
+          INTEGRATIONS,
+          CONNECT,
+          APPS,
+          '^db/',
+          '^evals/',
+        ],
       },
     },
     {
@@ -116,7 +131,20 @@ module.exports = {
       name: 'memory-only-core',
       severity: 'error',
       from: { path: MEMORY },
-      to: { path: [CONFIG, AGENT, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: {
+        path: [
+          CONFIG,
+          AGENT,
+          STORAGE,
+          LLM,
+          CHANNELS,
+          INTEGRATIONS,
+          CONNECT,
+          APPS,
+          '^db/',
+          '^evals/',
+        ],
+      },
     },
     {
       name: 'memory-no-vendor',
@@ -133,7 +161,9 @@ module.exports = {
         'The loop reaches models, stores and channels only through ports, wired in a composition root.',
       severity: 'error',
       from: { path: AGENT },
-      to: { path: [CONFIG, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: {
+        path: [CONFIG, STORAGE, LLM, CHANNELS, INTEGRATIONS, CONNECT, APPS, '^db/', '^evals/'],
+      },
     },
     {
       name: 'agent-only-zod',
@@ -148,7 +178,7 @@ module.exports = {
       name: 'storage-no-memory-llm-apps',
       severity: 'error',
       from: { path: STORAGE },
-      to: { path: [CONFIG, AGENT, MEMORY, LLM, CHANNELS, APPS] },
+      to: { path: [CONFIG, AGENT, MEMORY, LLM, CHANNELS, INTEGRATIONS, CONNECT, APPS] },
     },
     {
       name: 'storage-only-kysely-pg',
@@ -162,7 +192,7 @@ module.exports = {
       name: 'llm-no-memory-storage-apps',
       severity: 'error',
       from: { path: LLM },
-      to: { path: [AGENT, MEMORY, STORAGE, CHANNELS, APPS] },
+      to: { path: [AGENT, MEMORY, STORAGE, CHANNELS, INTEGRATIONS, CONNECT, APPS] },
     },
     {
       name: 'llm-no-db-drivers',
@@ -178,7 +208,7 @@ module.exports = {
       comment: 'Channel adapters turn a source into core types; memory, storage and llm stay out.',
       severity: 'error',
       from: { path: CHANNELS },
-      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/'] },
+      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, INTEGRATIONS, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'channels-only-parsers',
@@ -187,12 +217,57 @@ module.exports = {
       to: npmExcept('zod', 'mailparser', 'ical.js', 'email-reply-parser', 'email-forward-parser'),
     },
 
+    // ---- integrations: the tools Eara uses, kept apart from channels ----------
+    {
+      name: 'integrations-only-core-connect',
+      comment:
+        'A channel is where people talk to Eara, an integration is what it uses: neither needs the other.',
+      severity: 'error',
+      from: { path: INTEGRATIONS },
+      to: { path: [CONFIG, GUARD, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'integrations-only-zod',
+      comment: 'Services are called over HTTP. A vendor SDK needs a decision first.',
+      severity: 'error',
+      from: { path: INTEGRATIONS },
+      to: npmExcept('zod'),
+    },
+
+    // ---- connect: what channels and integrations share --------------------------
+    {
+      name: 'connect-only-core',
+      severity: 'error',
+      from: { path: CONNECT },
+      to: { path: ['^packages/(?!connect/|core/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'connect-only-zod',
+      severity: 'error',
+      from: { path: CONNECT },
+      to: npmExcept('zod'),
+    },
+
     // ---- telemetry: core in, Langfuse out; wired only where the app is put together ----
     {
       name: 'telemetry-only-core',
       severity: 'error',
       from: { path: TELEMETRY },
-      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: {
+        path: [
+          CONFIG,
+          AGENT,
+          MEMORY,
+          STORAGE,
+          LLM,
+          CHANNELS,
+          INTEGRATIONS,
+          CONNECT,
+          APPS,
+          '^db/',
+          '^evals/',
+        ],
+      },
     },
     {
       name: 'telemetry-only-langfuse-otel',
