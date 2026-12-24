@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@eara/connect": "workspace:*",
     "@eara/core": "workspace:*",
     "email-forward-parser": "1.8.5",
     "email-reply-parser": "3.0.1",

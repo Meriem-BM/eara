@@ -9,10 +9,12 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@dbos-inc/dbos-sdk": "5.9.0",
     "@eara/agent": "workspace:*",
     "@eara/channels": "workspace:*",
     "@eara/config": "workspace:*",
     "@eara/core": "workspace:*",
+    "@eara/integrations": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
