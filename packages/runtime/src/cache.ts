@@ -1,16 +1,15 @@
-import type { ToolCall } from '../model/chat-model.ts';
+import type { ToolCall } from './model.ts';
 
 /**
- * What a run's reads returned, by tool and input: the same read again is served from
- * here, not run. Only for this request, and never saved; emptied once anything changed.
+ * Remembers what a run's reads returned, so the same read isn't done twice. It lasts for one
+ * request and is never saved.
  */
 export interface CallCache<Outcome> {
   get(call: ToolCall): Outcome | undefined;
   set(call: ToolCall, outcome: Outcome): void;
+  /** Used after a change, because it may affect what was read. */
   clear(): void;
 }
-
-const keyOf = (call: ToolCall): string => `${call.name}\u0000${JSON.stringify(call.input)}`;
 
 export function createCallCache<Outcome>(): CallCache<Outcome> {
   const outcomes = new Map<string, Outcome>();
@@ -22,3 +21,5 @@ export function createCallCache<Outcome>(): CallCache<Outcome> {
     clear: () => outcomes.clear(),
   };
 }
+
+const keyOf = ({ name, input }: ToolCall): string => `${name}\u0000${JSON.stringify(input)}`;

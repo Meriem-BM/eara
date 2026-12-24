@@ -9,16 +9,16 @@ rules.
 It's pure: no I/O, and the only dependency is `zod` (tool inputs are schemas). What it needs
 from outside comes in as ports: a `ChatModel` to call, a `Clock`, `Ids`.
 
-| Module | What it gives you |
+| File | What it gives you |
 |---|---|
-| `model/` | Messages, tool calls, and the `ChatModel` port a model adapter implements |
-| `machine/` | The run's states and the one pure function that moves between them |
-| `budget/` | Limits (steps, tool calls, tokens, cost, time) and the check before each step |
-| `time/` | A deadline that keeps the end for the finishing step; backoff, and waits a signal cuts short |
-| `context/` | Fitting the conversation to a token budget: older results shrink to their brief first |
-| `calls/` | A cache, so the same read in one run isn't run twice |
-| `progress/` | Whether the run is getting anywhere, or stalled |
-| `tools/` | A tool kit: inputs parsed, expected failures turned into outcomes the model recovers from |
+| `model.ts` | Messages, tool calls, and the `ChatModel` port a model adapter implements |
+| `machine.ts` | The run's states and the one pure function that moves between them |
+| `budget.ts` | Limits (steps, tool calls, tokens, cost, time) and the check before each step |
+| `time.ts` | A deadline that keeps the end for the finishing step; backoff, and waits a signal cuts short |
+| `context.ts` | Fitting the conversation to a token budget: older results shrink to their brief first |
+| `cache.ts` | A cache, so the same read in one run isn't run twice |
+| `progress.ts` | Whether the run is getting anywhere, or stalled |
+| `tools.ts` | A tool kit: inputs parsed, expected failures turned into outcomes the model recovers from |
 
 ## The machine
 
@@ -64,9 +64,11 @@ const lookUp = kit.defineReadTool({
 });
 ```
 
-Reads run freely. Actions (`defineActionTool`) change something outside. Each must say who may
-do it (`authorize`), what exactly it will do (`describe`) and whether a person says yes first
-(`approval: 'ask'` or `'none'`): there are no defaults, so leaving one out doesn't compile. Each
+Reads run freely. Actions (`defineActionTool`) change something outside. Each must say
+whether a person says yes first (`approval: 'ask'` or `'none'`), and `prepare` returns either why
+it may not go ahead, or a description of exactly what it will do and the `change` itself. That
+change is kept until the yes and is all `run` gets, so what was approved is what is done. There
+are no defaults, so leaving one out doesn't compile. Each
 call gets a key, so a retry can't make the change twice.
 
 ## Built on it

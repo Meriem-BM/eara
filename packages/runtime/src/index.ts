@@ -2,13 +2,12 @@ export {
   type BudgetCheck,
   type BudgetReason,
   checkBudget,
+  type Limits,
   NOTHING_SPENT,
   type Spent,
-} from './budget/budget.ts';
-export type { Limits } from './budget/limits.ts';
-export { type CallCache, createCallCache } from './calls/cache.ts';
-export { BRIEF_CHARS, boundItems, cut, ITEM_CHARS } from './context/bound.ts';
-export { estimateTokens, fitContext } from './context/fit.ts';
+} from './budget.ts';
+export { type CallCache, createCallCache } from './cache.ts';
+export { BRIEF_CHARS, boundItems, cut, estimateTokens, fitContext, ITEM_CHARS } from './context.ts';
 export {
   createMachine,
   isTerminal,
@@ -17,34 +16,34 @@ export {
   type MachineRules,
   type MachineState,
   type StepState,
+  type StopReason,
+  stopReasonIn,
   type Transition,
-} from './machine/machine.ts';
+} from './machine.ts';
 export type {
   ChatMessage,
   ChatModel,
+  Clock,
+  Ids,
   StepInput,
   StepOutput,
   ToolCall,
   ToolResult,
   ToolSpec,
-} from './model/chat-model.ts';
-export type { Clock, Ids } from './model/ports.ts';
-export { madeProgress, type Progress, progressOf } from './progress/progress.ts';
-export { backoffMs, pause } from './time/backoff.ts';
-export { createDeadline, type Deadline } from './time/deadline.ts';
+} from './model.ts';
+export { madeProgress, type Progress, progressOf } from './progress.ts';
+export { backoffMs, createDeadline, type Deadline, pause } from './time.ts';
 export {
+  type ActionCheck,
   type ActionDefinition,
+  type ActionTool,
   createToolKit,
   type ReadDefinition,
+  type ReadTool,
+  type TerminalTool,
+  type ToolBase,
+  type ToolError,
   type ToolKit,
   type ToolKitOptions,
-} from './tools/kit.ts';
-export type {
-  ActionCheck,
-  ActionTool,
-  ReadTool,
-  TerminalTool,
-  ToolBase,
-  ToolError,
-  ToolOutcome,
-} from './tools/tool.ts';
+  type ToolOutcome,
+} from './tools.ts';
