@@ -1,7 +1,6 @@
 import { z } from 'zod';
-
 import { CommitmentState, RecordAttrs, RecordKind } from '../domain/memory/records.ts';
-import { CitationSource } from './ask.ts';
+import type { CitationSource } from './ask.ts';
 
 // Browsing memory (GET /records, /records/:id/history): records as an asker sees them.
 
@@ -27,15 +26,15 @@ export const RecordView = z.object({
 });
 export type RecordView = z.infer<typeof RecordView>;
 
-export const SourceView = CitationSource.extend({ quote: z.string().nullable() });
-export type SourceView = z.infer<typeof SourceView>;
+export interface SourceView extends CitationSource {
+  quote: string | null;
+}
 
 /** GET /records/:id/history: the visible versions, oldest first, each with its sources. */
-export const RecordHistory = z.object({
-  chainId: z.uuid(),
-  versions: z.array(RecordView.extend({ sources: z.array(SourceView) })),
-});
-export type RecordHistory = z.infer<typeof RecordHistory>;
+export interface RecordHistory {
+  chainId: string;
+  versions: (RecordView & { sources: SourceView[] })[];
+}
 
 /** GET /records/counts: how much the asker can see, as numbers only. */
 export const RecordCounts = z.object({
@@ -50,7 +49,7 @@ export type RecordCounts = z.infer<typeof RecordCounts>;
 
 /** What a briefing is made of, as the person briefed can see it. */
 export interface BriefingFacts {
-  /** Open promises with a due day, up to the day asked about; late ones included. */
+  /** Open promises with a due day, up to the day asked about, late ones included. */
   promises: RecordView[];
   /** Decisions replaced since the time asked about, newest first. */
   changes: { before: RecordView; after: RecordView }[];
@@ -59,12 +58,11 @@ export interface BriefingFacts {
 }
 
 /** A project as it stands for the asker: what's current, what's promised, what conflicts. */
-export const ProjectState = z.object({
-  project: z.string(),
+export interface ProjectState {
+  project: string;
   /** Current records about the project, apart from open commitments. */
-  records: z.array(RecordView),
-  openCommitments: z.array(RecordView),
+  records: RecordView[];
+  openCommitments: RecordView[];
   /** Unresolved contradictions between two of its current records. */
-  contradictions: z.array(z.object({ a: RecordView, b: RecordView })),
-});
-export type ProjectState = z.infer<typeof ProjectState>;
+  contradictions: { a: RecordView; b: RecordView }[];
+}

@@ -13,13 +13,12 @@ export const EntityKind = z.enum([
 ]);
 export type EntityKind = z.infer<typeof EntityKind>;
 
-export const Entity = z.object({
-  id: z.uuid(),
-  workspaceId: z.uuid(),
-  kind: EntityKind,
-  canonicalName: z.string().min(1),
-  description: z.string().nullable(),
-  mergedInto: z.uuid().nullable(),
-  createdAt: z.date(),
-});
-export type Entity = z.infer<typeof Entity>;
+export interface Entity {
+  id: string;
+  workspaceId: string;
+  kind: EntityKind;
+  canonicalName: string;
+  description: string | null;
+  mergedInto: string | null;
+  createdAt: Date;
+}

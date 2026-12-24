@@ -1,15 +1,15 @@
 import { z } from 'zod';
-
-import type { AssistantIdentity } from '../domain/assistant/profile.ts';
+import type { AssistantIdentity } from '../domain/assistant.ts';
 import type { Scope } from '../domain/conversation/people.ts';
-import { Answer } from './ask.ts';
+import type { Answer } from './ask.ts';
+import type { MessageRef } from './conversation.ts';
 
 // Talking to Eara's agent: a question from some surface in, a checked reply out.
 
 /** Sets the agent's limits and tools: a chat waits a few seconds, an email can wait longer. */
 export type AgentSurface = 'chat' | 'email';
 
-/** Where the request came from; saved on the run. */
+/** Where the request came from, saved on the run. */
 export const AgentOrigin = z.enum([
   'api',
   'cli',
@@ -23,10 +23,9 @@ export const AgentOrigin = z.enum([
 export type AgentOrigin = z.infer<typeof AgentOrigin>;
 
 /**
- * How a run ended. Answered; partly answered; nothing found to answer with; a source it
- * needed was out of reach; out of time, steps or money; waiting on the asker (a question
- * to answer, an action to approve); the asker said no; handed back to the asker; or
- * nothing to say.
+ * How a run ended. `unavailable` is a source it needed being out of reach, and `declined`
+ * is the asker saying no. The two `needs_` ones wait for the asker, and `escalated` hands
+ * the request back to them.
  */
 export const AgentOutcome = z.enum([
   'answered',
@@ -44,9 +43,9 @@ export type AgentOutcome = z.infer<typeof AgentOutcome>;
 
 /** Where the conversation is happening, so the reply fits it. */
 export interface ConversationPlace {
-  /** A chat with the asker alone; a channel or group others read; an email thread; the web app. */
+  /** `direct` is a chat with the asker alone, `group` one that others read too. */
   kind: 'direct' | 'group' | 'email' | 'app';
-  /** The channel or group ("#general"), or the email's subject; null when it has none. */
+  /** The channel or group ("#general"), or the email's subject. Null when it has none. */
   name: string | null;
 }
 
@@ -59,7 +58,7 @@ export interface ChatLine {
 
 /** What a channel knows about the conversation a question came from. */
 export interface ChatContext {
-  /** The chat or thread; follow-ups are read from it. */
+  /** The chat or thread. Follow-ups are read from it. */
   channelRef: string;
   place: ConversationPlace;
   recentMessages: readonly ChatLine[];
@@ -68,21 +67,23 @@ export interface ChatContext {
    * isn't in this conversation: the agent doesn't ask them anything back.
    */
   repliesElsewhere?: boolean;
+  /** The message itself, as memory keeps it: one that asks to forget isn't remembered. */
+  message?: MessageRef;
 }
 
 export interface AgentRequest {
   scope: Scope;
   surface: AgentSurface;
   origin: AgentOrigin;
-  /** The chat or thread the question came from; follow-ups are read from it. */
+  /** The chat or thread the question came from. Follow-ups are read from it. */
   channelRef: string | null;
   question: string;
   asOf?: Date;
   /** Chat 1:1 only: the agent may decide the message is a note that needs no reply. */
   allowNoReply: boolean;
-  /** Who it speaks as; Eara, the team's assistant, when not given. */
+  /** Who it speaks as. Eara, the team's assistant, when not given. */
   assistant?: AssistantIdentity;
-  /** Where it is being talked to; unknown when not given. */
+  /** Where it is being talked to. Unknown when not given. */
   place?: ConversationPlace;
   /**
    * The latest messages in this chat, oldest first, read live from the channel. Only
@@ -91,6 +92,8 @@ export interface AgentRequest {
   recentMessages?: readonly ChatLine[];
   /** See `ChatContext.repliesElsewhere`. */
   repliesElsewhere?: boolean;
+  /** See `ChatContext.message`. */
+  message?: MessageRef;
   /**
    * Set by a caller that may send the same request again (a retried job): the same key
    * resumes that run instead of starting over.
@@ -98,10 +101,12 @@ export interface AgentRequest {
   requestKey?: string;
 }
 
-/** An answer with its receipts, the run that produced it, whether to say anything, and how it ended. */
-export const AgentReply = Answer.extend({
-  runId: z.uuid(),
-  noReply: z.boolean(),
-  outcome: AgentOutcome,
-});
-export type AgentReply = z.infer<typeof AgentReply>;
+/**
+ * An answer with its receipts, the run that produced it, whether to say anything, and how
+ * it ended.
+ */
+export interface AgentReply extends Answer {
+  runId: string;
+  noReply: boolean;
+  outcome: AgentOutcome;
+}

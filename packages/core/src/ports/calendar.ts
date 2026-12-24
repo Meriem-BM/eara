@@ -20,7 +20,7 @@ export type CalendarDay =
   | { status: 'connected'; date: string; timezone: string; meetings: CalendarMeeting[] };
 
 export interface CalendarReader {
-  /** The asker's own meetings on a day (YYYY-MM-DD, the assistant's time zone); today when null. */
+  /** The asker's own meetings on a day (YYYY-MM-DD, the assistant's time zone). Today when null. */
   meetingsOn(scope: Scope, date: string | null): Promise<CalendarDay>;
 }
 
@@ -61,6 +61,7 @@ export interface AttendeeMatch {
 export interface CalendarBooking {
   /** Whether the asker's calendar can take a booking now. */
   access(scope: Scope): Promise<'ok' | 'not_connected' | 'read_only' | 'revoked'>;
+  /** Each is a member's name or sign-in address. */
   attendees(scope: Scope, names: readonly string[]): Promise<AttendeeMatch>;
   /** The key makes it once: booking again under it returns the event already made. */
   book(scope: Scope, booking: Booking, key: string): Promise<BookResult>;

@@ -1,7 +1,10 @@
-import type { Assistant, AssistantUpdate, InterviewState } from '../../domain/assistant/profile.ts';
+import type { Assistant, AssistantUpdate, InterviewState } from '../../domain/assistant.ts';
 import type { Scope } from '../../domain/conversation/people.ts';
 
-/** The workspace's assistant, read and changed in a scope: every member reads, only the owner writes. */
+/**
+ * The workspace's assistant, read and changed in a scope: every member reads, only the
+ * owner writes.
+ */
 export interface AssistantStore {
   /** The assistant, or the default one when the workspace never changed it. */
   get(scope: Scope): Promise<Assistant>;
@@ -38,7 +41,7 @@ export interface SenderCompany {
   known: boolean;
 }
 
-/** Lookups that run before there is a scope (a webhook, the worker); they reveal ids only. */
+/** Lookups that run before there is a scope (a webhook, the worker). They reveal ids only. */
 export interface AssistantDirectory {
   /**
    * The companies whose member has this email, each with whether it already has that

@@ -3,7 +3,7 @@ import { IdentityKind } from '../domain/conversation/people.ts';
 import { ChannelKind } from '../domain/conversation/threads.ts';
 
 // Any conversation memory can take in, whatever the channel: an email thread, a
-// chat. Channel adapters turn their source into this; memory never sees the source.
+// chat. Channel adapters turn their source into this. Memory never sees the source.
 
 /** A way to recognise a person: an email address, a Telegram user id. Already normalised. */
 export const Handle = z.object({ kind: IdentityKind, value: z.string().min(1) });
@@ -24,9 +24,15 @@ export const ConversationMessage = z.object({
 });
 export type ConversationMessage = z.infer<typeof ConversationMessage>;
 
-/** Meetings arrive as transcripts; every other channel arrives as a conversation. */
+/** Meetings arrive as transcripts. Every other channel arrives as a conversation. */
 export const ConversationChannel = ChannelKind.exclude(['meeting']);
 export type ConversationChannel = z.infer<typeof ConversationChannel>;
+
+/** A channel's own id for one message. */
+export interface MessageRef {
+  channel: ConversationChannel;
+  externalId: string;
+}
 
 export const ConversationInput = z.object({
   channel: ConversationChannel,
@@ -61,6 +67,15 @@ export const InboundMessage = z.object({
   audience: z.array(ConversationParticipant),
   keepEarlierAudience: z.boolean().optional(),
   sharedWithCompany: z.boolean().optional(),
+  /** Nothing more is coming in this thread: it is read now, not once it goes quiet. */
+  endsThread: z.boolean().optional(),
   message: ConversationMessage,
 });
 export type InboundMessage = z.infer<typeof InboundMessage>;
+
+/** A chat someone can be written to in: the channel, and its own name for the chat. */
+export const ChatRef = z.object({
+  channel: z.enum(['telegram', 'slack', 'discord']),
+  ref: z.string().min(1),
+});
+export type ChatRef = z.infer<typeof ChatRef>;

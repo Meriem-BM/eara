@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Scope } from '../domain/conversation/people.ts';
+import { ChatRef } from './conversation.ts';
 
 /**
  * Work handed to the worker, and what each job carries. Adding one: describe it here,
@@ -17,8 +18,10 @@ export const JOBS = {
       ask: z.object({
         scope: Scope,
         text: z.string().min(1),
-        /** An /ask always gets an answer; a plain message may be only a note. */
+        /** An /ask always gets an answer. A plain message may be only a note. */
         command: z.boolean(),
+        /** The message as memory keeps it. None for a command, which isn't kept. */
+        messageId: z.string().min(1).optional(),
       }),
     }),
   ]),
@@ -32,15 +35,18 @@ export const JOBS = {
     user: z.string().min(1),
     text: z.string().min(1),
     ts: z.string().min(1),
-    /** The thread it was written in; null for a message in the channel itself. */
+    /** The thread it was written in. Null for a message in the channel itself. */
     threadTs: z.string().nullable(),
   }),
+
+  /** Someone added Eara to their Slack: greet them there. */
+  slack_welcome: z.object({ teamId: z.string().min(1), user: z.string().min(1) }),
 
   /** A message someone wrote where Eara is in Discord: remembered, and answered when asked. */
   discord_message: z.object({
     messageId: z.string().min(1),
     channelId: z.string().min(1),
-    /** The server; null for a direct message. */
+    /** The server. Null for a direct message. */
     guildId: z.string().nullable(),
     author: z.object({ id: z.string().min(1), name: z.string().min(1) }),
     /** Without the mention of Eara. */
@@ -63,7 +69,7 @@ export const JOBS = {
 
   /**
    * A 👍 or 👎 on a message Eara sent (`ref`, as saved on its run). Who reacted is matched
-   * to a member here; only the person the reply answered can rate it.
+   * to a member here. Only the person the reply answered can rate it.
    */
   reply_reaction: z.discriminatedUnion('channel', [
     z.object({
@@ -89,6 +95,15 @@ export const JOBS = {
     }),
   ]),
 
+  /** Someone's own data, emailed to their sign-in address: they asked, or were removed. */
+  personal_export: z.object({
+    scope: Scope,
+    email: z.email(),
+    removed: z.boolean(),
+    /** Where whoever asked is told if it can't be sent. Null when nobody is to be. */
+    askedIn: ChatRef.nullable(),
+  }),
+
   /** Someone joined: company knowledge written before they did is shared with them. */
   share_company_knowledge: z.object({ workspaceId: z.uuid(), personId: z.uuid() }),
 };
@@ -99,5 +114,45 @@ export type JobKind = z.infer<typeof JobKind>;
 export type JobPayload<K extends JobKind> = z.infer<(typeof JOBS)[K]>;
 export type TelegramReplyJob = JobPayload<'telegram_reply'>;
 export type SlackMessageJob = JobPayload<'slack_message'>;
+export type SlackWelcomeJob = JobPayload<'slack_welcome'>;
 export type DiscordMessageJob = JobPayload<'discord_message'>;
 export type ReplyReactionJob = JobPayload<'reply_reaction'>;
+
+/** What a job of any kind is: its kind, and what that kind carries. */
+export type JobContent = { [K in JobKind]: { kind: K; payload: JobPayload<K> } }[JobKind];
+
+/**
+ * Which queue a job waits in. Someone waiting for a reply in a chat never waits behind an
+ * email or a meeting, which can take minutes. In chat, what one person writes in one
+ * conversation is handled in order, one message at a time.
+ */
+export type JobLane =
+  | { queue: 'chat'; conversation: string }
+  | { queue: 'background'; conversation: null };
+
+const chat = (...ids: Array<string | null>): JobLane => ({
+  queue: 'chat',
+  conversation: ids.filter((id) => id !== null).join(':'),
+});
+
+export function laneOf(job: JobContent): JobLane {
+  switch (job.kind) {
+    case 'telegram_reply':
+      return chat('telegram', job.payload.chatId);
+    case 'slack_message': {
+      const { teamId, channel, threadTs, user } = job.payload;
+      return chat('slack', teamId, channel, threadTs, user);
+    }
+    case 'slack_welcome':
+      return chat('slack', job.payload.teamId, job.payload.user);
+    case 'discord_message':
+      return chat('discord', job.payload.channelId, job.payload.author.id);
+    case 'reply_reaction':
+    case 'assistant_email':
+    case 'meeting_transcript':
+    case 'briefing':
+    case 'personal_export':
+    case 'share_company_knowledge':
+      return { queue: 'background', conversation: null };
+  }
+}

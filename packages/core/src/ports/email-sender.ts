@@ -6,7 +6,9 @@ export interface OutgoingEmail {
   cc: string[];
   subject: string;
   text: string;
-  /** The Message-ID it answers, so mail clients thread it; null for a new thread. */
+  /** Text files, sent with it. */
+  attachments?: readonly { filename: string; content: string }[];
+  /** The Message-ID it answers, so mail clients thread it. Null for a new thread. */
   inReplyTo: string | null;
   /** The thread's Message-IDs, oldest first. */
   references: string[];

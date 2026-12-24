@@ -13,14 +13,17 @@ export interface SavedInvitation {
   active: boolean;
 }
 
-/** Invitations to the assistant, workspace-wide; the first member who sent one is its inviter. */
+/**
+ * Invitations to the assistant, workspace-wide. The first member who sent one is its
+ * inviter. Once they left, the next member to send it is.
+ */
 export interface MeetingInviteStore {
   get(scope: Scope, uid: string): Promise<{ id: string; ics: string } | null>;
   save(scope: Scope, invitation: SavedInvitation): Promise<{ id: string }>;
   /**
    * Reads what is stored for the UID and saves what `change` makes of it, one update of
    * a UID at a time: two emails about one meeting never overwrite each other. `change`
-   * returning null saves nothing.
+   * returning null saves nothing. An invitation whose inviter left reads as not stored.
    */
   update(
     scope: Scope,
@@ -35,15 +38,17 @@ export interface ActiveInvitation {
   /** Who joins the meeting's memory: the member who first invited the assistant. */
   inviterId: string;
   ics: string;
+  /** False once cancelled, or once its inviter left: only its bots are left to remove. */
+  active: boolean;
 }
 
 /**
- * The worker's view across workspaces: every invitation not cancelled, and cancelled
- * ones that still have a bot booked after `now` (to remove).
+ * The worker's view across workspaces: every active invitation, and the others that
+ * still have a bot booked after `now` (to remove).
  */
 export interface MeetingInviteDirectory {
   invitesToBook(now: Date): Promise<ActiveInvitation[]>;
-  /** In each company that has that meeting, who first invited the assistant to it. */
+  /** In each company that has that meeting, the member who invited the assistant to it. */
   invitersOf(uid: string): Promise<Scope[]>;
 }
 
@@ -73,13 +78,13 @@ export interface CalendarAccount {
   /** The Google account's address. */
   email: string;
   refreshToken: string;
-  /** Revoked: Google refused the token; the person has to connect again. */
+  /** Revoked: Google refused the token. The person has to connect again. */
   status: 'active' | 'revoked';
   /** Granted adding events, not only reading them. */
   canWrite: boolean;
 }
 
-/** A member's own connected calendar (Google); nobody else can read it. */
+/** A member's own connected calendar (Google). Nobody else can read it. */
 export interface CalendarAccountStore {
   get(scope: Scope): Promise<CalendarAccount | null>;
   /** Connects, or reconnects (active again, with the new token). */

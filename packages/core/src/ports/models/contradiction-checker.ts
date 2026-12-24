@@ -8,9 +8,9 @@ export interface ContradictionCheckInput {
 }
 
 export interface Contradiction {
-  /** One of the input records; checked in code. */
+  /** One of the input records. Checked in code. */
   recordId: string;
-  /** Exact words from one of the lines; checked in code. */
+  /** Exact words from one of the lines. Checked in code. */
   quote: string;
   confidence: number;
 }

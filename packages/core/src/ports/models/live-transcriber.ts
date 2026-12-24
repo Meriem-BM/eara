@@ -18,7 +18,7 @@ export interface Turn {
 export interface LiveTranscription {
   /** 16 kHz mono 16-bit PCM. */
   send(pcm: Uint8Array): void;
-  /** Names to expect (Eara, participants, projects); takes effect mid-stream. */
+  /** Names to expect (Eara, participants, projects). Takes effect mid-stream. */
   setKeyterms(terms: readonly string[]): void;
   close(): void;
 }

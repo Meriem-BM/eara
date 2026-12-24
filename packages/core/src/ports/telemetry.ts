@@ -1,7 +1,8 @@
+import type { StopReason } from '@eara/runtime';
 import type { AgentOrigin, AgentOutcome, AgentSurface } from '../contracts/agent.ts';
 
 // Where runs and model calls are watched from outside the app: timings, tokens and
-// costs always; their words only where the adapter is set to keep them.
+// costs always. Their words only where the adapter is set to keep them.
 
 /** One model step: what it cost, and the tools it chose to call. */
 export interface TracedModelStep {
@@ -26,7 +27,7 @@ export interface TracedToolStep {
   latencyMs: number;
   tool: string;
   input: unknown;
-  /** What the model read back; null when it showed a calendar, which is never kept. */
+  /** What the model read back. Null when it showed a calendar, which is never kept. */
   output: string | null;
   /** How many items it returned, calendar ones included. */
   found: number;
@@ -82,11 +83,11 @@ export interface RunMetrics {
   planned: boolean;
   /** Plans after the first. */
   replans: number;
-  /** Share of the planned lookups it made; null without a plan or with none planned. */
+  /** Share of the planned lookups it made. Null without a plan or with none planned. */
   planAdherence: number | null;
   /** Lookups of a tool the plan didn't name. */
   unplannedLookups: number;
-  /** It ended the way it planned (an abstention is an `answer`); null without a plan. */
+  /** It ended the way it planned (an abstention is an `answer`). Null without a plan. */
   finishedAsPlanned: boolean | null;
   modelSteps: number;
   lookups: number;
@@ -129,6 +130,10 @@ export interface RunMetrics {
   secretsRemoved: number;
   /** Items that read like an instruction to the assistant. */
   inputsFlagged: number;
+  /** Items the instruction check couldn't read: down, or no time left. */
+  inputsUnchecked: number;
+  /** The first limit that left it only finishing. Null when it ended by itself. */
+  stoppedBy: StopReason | null;
   /** The last check changed the reply before it went out. */
   outputChanged: boolean;
 }
@@ -147,7 +152,7 @@ export interface AgentRunTrace {
   /** Null when it failed. */
   outcome: AgentOutcome | null;
   finish: RunFinish;
-  /** The first plan; null when it made none. */
+  /** The first plan. Null when it made none. */
   plan: AgentPlan | null;
   metrics: RunMetrics;
   startedAt: Date;

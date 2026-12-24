@@ -30,7 +30,7 @@ export const AssistantProfile = z.object({
   role: Line(80),
   /** The member it reports to: the person it briefs and works for first. */
   reportsTo: z.uuid().nullable(),
-  /** ISO 639-1 codes; the first is the default for anyone who writes in another. */
+  /** ISO 639-1 codes. The first is the default for anyone who writes in another. */
   languages: z
     .array(z.string().regex(/^[a-z]{2}$/))
     .min(1)
@@ -38,7 +38,7 @@ export const AssistantProfile = z.object({
   /** Shapes its tone, never its rules. */
   personality: z.string().trim().max(300),
   timezone: Timezone,
-  /** The local hour of the daily briefing; null when there's none. */
+  /** The local hour of the daily briefing. Null when there's none. */
   briefingHour: z.number().int().min(0).max(23).nullable(),
 });
 export type AssistantProfile = z.infer<typeof AssistantProfile>;
@@ -58,7 +58,10 @@ export const DEFAULT_ASSISTANT: AssistantProfile = {
   briefingHour: null,
 };
 
-/** Where the founder is in the onboarding interview: the next question, and whether it's running. */
+/**
+ * Where the founder is in the onboarding interview: the next question, and whether it's
+ * running.
+ */
 export interface InterviewState {
   step: number;
   active: boolean;
@@ -71,7 +74,7 @@ export interface Assistant extends AssistantProfile {
   interview: InterviewState;
   /** Whether the asker owns the workspace, so may change the assistant and run the interview. */
   canEdit: boolean;
-  /** Whether the owner hired it yet; until then it's the default assistant. */
+  /** Whether the owner hired it yet. Until then it's the default assistant. */
   hired: boolean;
 }
 
@@ -82,7 +85,7 @@ export interface AssistantIdentity {
   company: string;
   /** The display name of the person it reports to, or null. */
   reportsTo: string | null;
-  /** ISO 639-1 codes; the first is the fallback language. */
+  /** ISO 639-1 codes. The first is the fallback language. */
   languages: string[];
   personality: string;
 }

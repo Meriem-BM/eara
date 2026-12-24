@@ -1,4 +1,4 @@
-// An email to Eara's address is always remembered; it's answered only when its new
+// An email to Eara's address is always remembered. It's answered only when its new
 // text asks the assistant something. Otherwise the assistant stays out of the thread.
 
 export interface EmailAskInput {

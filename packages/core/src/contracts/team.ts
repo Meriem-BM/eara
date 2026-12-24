@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Role } from '../domain/conversation/people.ts';
 
 // What the dashboard shows about the people in a workspace and the channels of the
 // person looking at it.
@@ -7,7 +8,7 @@ import { z } from 'zod';
 export const MemberView = z.object({
   personId: z.uuid(),
   name: z.string(),
-  role: z.enum(['owner', 'admin', 'member']),
+  role: Role,
   /** Whether they linked a Telegram chat, so they can ask and get briefings there. */
   telegram: z.boolean(),
   /** The person asking. */
@@ -27,7 +28,7 @@ export const MyChannels = z.object({
 });
 export type MyChannels = z.infer<typeof MyChannels>;
 
-/** Whether this server can offer a channel; for the owner, the settings it still needs. */
+/** Whether this server can offer a channel and, for the owner, the settings it still needs. */
 const ChannelReady = z.object({ ready: z.boolean(), missing: z.array(z.string()) });
 
 export const CHANNEL_NAMES = [
@@ -51,6 +52,9 @@ export const ChannelSetup = z.object({
 });
 export type ChannelSetup = z.infer<typeof ChannelSetup>;
 
-/** GET /slack: the company's Slack, or null before the owner adds it. */
-export const SlackStatus = z.object({ teamName: z.string().nullable() });
+/** GET /slack: the company's Slack. Both null before the owner adds it. */
+export const SlackStatus = z.object({
+  teamId: z.string().nullable(),
+  teamName: z.string().nullable(),
+});
 export type SlackStatus = z.infer<typeof SlackStatus>;

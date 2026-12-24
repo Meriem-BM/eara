@@ -32,7 +32,10 @@ export const Thread = z.object({
 });
 export type Thread = z.infer<typeof Thread>;
 
-/** Position of one transcript turn inside an episode, so a receipt can point to the exact second. */
+/**
+ * Position of one transcript turn inside an episode, so a receipt can point to the exact
+ * second.
+ */
 export const EpisodeTurn = z.object({
   speaker: z.string().min(1),
   personId: z.uuid().nullable(),
