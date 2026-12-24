@@ -1,4 +1,11 @@
-import { generateText, type LanguageModel, NoObjectGeneratedError, Output } from 'ai';
+import {
+  generateText,
+  type LanguageModel,
+  type LanguageModelUsage,
+  NoObjectGeneratedError,
+  NoOutputGeneratedError,
+  Output,
+} from 'ai';
 import type { z } from 'zod';
 import { PromptError } from './errors.ts';
 import type { PriceTable } from './prices.ts';
@@ -19,20 +26,31 @@ export interface PromptCall<S extends z.ZodType> extends RetryOptions {
   temperature?: number | undefined;
   /** Left to the model's default when unset; 'none' where thinking costs the moment. */
   reasoningEffort?: 'none' | 'low' | undefined;
+  /** Told what the call cost, when the model's price is known, even if its output is refused. */
+  onCost?: ((costUsd: number) => void) | undefined;
 }
 
-const invalid = (task: string) =>
-  new PromptError('output_invalid', `${task}: model output did not match the schema`);
-
-/** One structured call. Output is schema-checked by the SDK, and again here. */
+/** One structured call. The SDK checks the output against the schema, and we check it again. */
 export async function callPrompt<S extends z.ZodType>(
   call: PromptCall<S>,
   report: { log: CallLogger; prices: PriceTable },
 ): Promise<z.infer<S>> {
   const startedAt = performance.now();
-  let result: Awaited<ReturnType<typeof generateText>>;
+
+  const count = (usage: LanguageModelUsage) => {
+    const cost = recordCall(report.log, report.prices, {
+      task: call.task,
+      model: call.modelRef,
+      inputTokens: usage.inputTokens ?? 0,
+      cachedInputTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+      startedAt,
+    });
+    if (cost !== undefined) call.onCost?.(cost);
+  };
+
   try {
-    result = await withRetries(call, (abortSignal) =>
+    const result = await withRetries(call, (abortSignal) =>
       generateText({
         model: call.model,
         system: call.system,
@@ -42,24 +60,21 @@ export async function callPrompt<S extends z.ZodType>(
         ...(call.reasoningEffort === undefined
           ? {}
           : { providerOptions: { openai: { reasoningEffort: call.reasoningEffort } } }),
-        // Ours, not the SDK's: it would retry anything and keep the prompt in its error.
+        // We retry ourselves. The SDK would retry anything, and keep the prompt in its error.
         maxRetries: 0,
         abortSignal,
       }),
     );
+    count(result.usage);
+    const parsed = call.schema.safeParse(result.output);
+    if (parsed.success) return parsed.data;
   } catch (error) {
-    if (NoObjectGeneratedError.isInstance(error)) throw invalid(call.task);
-    throw error;
+    // Output that isn't the JSON we asked for was still paid for.
+    if (NoObjectGeneratedError.isInstance(error)) {
+      if (error.usage !== undefined) count(error.usage);
+    } else if (!NoOutputGeneratedError.isInstance(error)) {
+      throw error;
+    }
   }
-  recordCall(report.log, report.prices, {
-    task: call.task,
-    model: call.modelRef,
-    inputTokens: result.usage.inputTokens ?? 0,
-    cachedInputTokens: result.usage.inputTokenDetails.cacheReadTokens ?? 0,
-    outputTokens: result.usage.outputTokens ?? 0,
-    startedAt,
-  });
-  const parsed = call.schema.safeParse(result.output);
-  if (!parsed.success) throw invalid(call.task);
-  return parsed.data;
+  throw new PromptError('output_invalid', `${call.task}: model output did not match the schema`);
 }

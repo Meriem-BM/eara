@@ -11,6 +11,12 @@ export {
   type Prompts,
   type PromptsOptions,
 } from './prompts.ts';
-export { type CallLog, type CallLogger, type CallUsage, recordCall } from './record.ts';
+export {
+  type CallLog,
+  type CallLogger,
+  type CallName,
+  type CallUsage,
+  recordCall,
+} from './record.ts';
 export { MAX_RETRIES, type RetryOptions, withRetries } from './retry.ts';
 export { versionLabel } from './version.ts';

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { APICallError } from 'ai';
 import { PromptError } from './errors.ts';
 
@@ -33,7 +34,10 @@ export async function withRetries<T>(
       if (last || options.signal?.aborted === true || !isRetryable(error)) {
         throw failureOf(error, options);
       }
-      await sleep((options.retryDelayMs ?? RETRY_DELAY_MS) * 2 ** tries);
+      // Ends early when the caller gives up. The next try would then fail at once anyway.
+      await sleep((options.retryDelayMs ?? RETRY_DELAY_MS) * 2 ** tries, undefined, {
+        signal: options.signal,
+      }).catch(() => options.signal?.throwIfAborted());
     }
   }
 }
@@ -56,5 +60,3 @@ function failureOf(error: unknown, options: RetryOptions): unknown {
 const isRetryable = (error: unknown) =>
   (error instanceof Error && error.name === 'TimeoutError') ||
   (APICallError.isInstance(error) && error.isRetryable);
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

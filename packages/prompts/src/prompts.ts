@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { callPrompt, type PromptCall } from './call.ts';
 import { PromptError } from './errors.ts';
 import type { PriceTable } from './prices.ts';
-import { type CallLogger, type CallUsage, recordCall } from './record.ts';
+import { type CallLogger, type CallName, type CallUsage, recordCall } from './record.ts';
 import { type RetryOptions, withRetries } from './retry.ts';
 import { versionLabel } from './version.ts';
 
@@ -29,7 +29,7 @@ export interface ModelBinding extends Omit<RetryOptions, 'signal'> {
 export interface BoundPrompt<S extends z.ZodType> {
   /** Saved with what it produces: `name@v1-<hash>/<model>`. */
   readonly version: string;
-  run(message: string, options?: { signal?: AbortSignal | undefined }): Promise<z.infer<S>>;
+  run(message: string, options?: Pick<PromptCall<S>, 'signal' | 'onCost'>): Promise<z.infer<S>>;
 }
 
 export interface Prompt<S extends z.ZodType> {
@@ -40,6 +40,8 @@ export interface Prompt<S extends z.ZodType> {
 export interface PromptsOptions {
   /** Each call's counts and timings; never its content. */
   log: CallLogger;
+  /** Told of each call that failed after its retries, unless its caller gave up on it. */
+  onFailure?: (call: CallName) => void;
   /** Prices by model ref, for each call's cost; none known when left out. */
   prices?: PriceTable;
   /** Your own error for an expected failure, where callers already know how to handle one. */
@@ -51,7 +53,10 @@ export interface Prompts {
   /** A one-off call with its own schema, for a caller that asks many (an eval's judge). */
   call<S extends z.ZodType>(call: PromptCall<S>): Promise<z.infer<S>>;
   /** For model calls that aren't one prompt and one answer: tool steps, streams, embeddings. */
-  withRetries<T>(options: RetryOptions, attempt: (signal: AbortSignal) => Promise<T>): Promise<T>;
+  withRetries<T>(
+    options: RetryOptions & { task: string; modelRef: string },
+    attempt: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T>;
   /** Logs such a call; its cost, when the model's price is known. */
   record(usage: CallUsage): number | undefined;
 }
@@ -59,15 +64,21 @@ export interface Prompts {
 /** Built once where the app is put together; every prompt then shares its log and prices. */
 export function createPrompts(options: PromptsOptions): Prompts {
   const report = { log: options.log, prices: options.prices ?? {} };
-  const { toError } = options;
-  const translated = <T>(pending: Promise<T>): Promise<T> =>
-    toError === undefined
-      ? pending
-      : pending.catch((error: unknown) => {
-          throw error instanceof PromptError ? toError(error) : error;
-        });
+  const { toError, onFailure } = options;
+  const watched = <T>(
+    {
+      task,
+      modelRef,
+      signal,
+    }: { task: string; modelRef: string; signal?: AbortSignal | undefined },
+    pending: Promise<T>,
+  ): Promise<T> =>
+    pending.catch((error: unknown) => {
+      if (signal?.aborted !== true) onFailure?.({ task, model: modelRef });
+      throw error instanceof PromptError && toError !== undefined ? toError(error) : error;
+    });
 
-  const call: Prompts['call'] = (prompt) => translated(callPrompt(prompt, report));
+  const call: Prompts['call'] = (prompt) => watched(prompt, callPrompt(prompt, report));
 
   return {
     define: (definition) => ({
@@ -89,11 +100,12 @@ export function createPrompts(options: PromptsOptions): Prompts {
             temperature: definition.temperature,
             reasoningEffort: definition.reasoningEffort,
             signal: runOptions?.signal,
+            onCost: runOptions?.onCost,
           }),
       }),
     }),
     call,
-    withRetries: (retry, attempt) => translated(withRetries(retry, attempt)),
+    withRetries: (retry, attempt) => watched(retry, withRetries(retry, attempt)),
     record: (usage) => recordCall(report.log, report.prices, usage),
   };
 }

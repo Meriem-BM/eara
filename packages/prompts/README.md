@@ -17,7 +17,7 @@ needs around every call:
   name and version, a hash of its text, and the model. Edit the prompt and the hash changes, so
   any saved output can be traced to the exact wording that made it.
 - **Each call's cost and time, never its content**: tokens (cached ones too), latency and cost
-  from your price table, to a logger you give it.
+  from your price table, to a logger you give it. A call whose output is refused still counts.
 
 ```ts
 import { createPrompts, loadPrompt } from '@eara/prompts';

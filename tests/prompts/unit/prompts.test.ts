@@ -70,6 +70,29 @@ describe('a prompt run on a model', () => {
 });
 
 describe('retries and failures', () => {
+  it('reports a call that failed after every try, not one its caller gave up on', async () => {
+    const failures: unknown[] = [];
+    const prompts = createPrompts({ log: () => {}, onFailure: (call) => failures.push(call) });
+    const run = (respond: Parameters<typeof scriptedModel>[0], signal?: AbortSignal) =>
+      testPrompt(prompts)
+        .on({
+          model: scriptedModel(respond),
+          modelRef: 'openai:mock-model',
+          timeoutMs: 30,
+          retryDelayMs: 1,
+        })
+        .run('USER', { signal });
+
+    await expect(
+      run(async (n) => (n === 0 ? hang(AbortSignal.timeout(1)) : '{"ok":true}')),
+    ).resolves.toEqual({ ok: true });
+    await expect(run((_, signal) => hang(signal), AbortSignal.timeout(1))).rejects.toThrow();
+    expect(failures).toEqual([]);
+
+    await expect(run((_, signal) => hang(signal))).rejects.toThrow(PromptError);
+    expect(failures).toEqual([{ task: 'test', model: 'openai:mock-model' }]);
+  });
+
   it('gives each attempt its own timeout, so one stuck request is retried', async () => {
     const model = scriptedModel((n, signal) =>
       n === 0 ? hang(signal) : Promise.resolve('{"ok":true}'),
@@ -107,6 +130,51 @@ describe('retries and failures', () => {
     const failed = call(model);
     await expect(failed).rejects.toThrow(PromptError);
     await expect(failed).rejects.toMatchObject({ code: 'output_invalid' });
+    expect(model.doGenerateCalls).toHaveLength(1);
+  });
+
+  it('counts what a call cost even when its output is refused', async () => {
+    for (const refused of [
+      reply('not json'),
+      reply('{"ok":"yes"}'),
+      { ...reply(''), finishReason: { unified: 'content-filter' as const, raw: 'filtered' } },
+    ]) {
+      const entries: CallLog[] = [];
+      const costs: number[] = [];
+      const prompts = createPrompts({
+        log: (entry) => entries.push(entry),
+        prices: { 'openai:mock-model': { inputPerMillion: 1, outputPerMillion: 1 } },
+      });
+      const model = new MockLanguageModelV4({
+        modelId: 'mock-model',
+        doGenerate: async () => refused,
+      });
+      const run = testPrompt(prompts)
+        .on({ model, modelRef: 'openai:mock-model', timeoutMs: 30 })
+        .run('USER', { onCost: (cost) => costs.push(cost) });
+
+      await expect(run).rejects.toMatchObject({ code: 'output_invalid' });
+      expect(entries).toMatchObject([{ inputTokens: 10, outputTokens: 5 }]);
+      expect(costs).toEqual([0.000015]);
+    }
+  });
+
+  it('stops at once when its caller gives up between two tries', async () => {
+    const caller = new AbortController();
+    const model = scriptedModel(async () => {
+      setTimeout(() => caller.abort(), 5);
+      throw new APICallError({
+        message: 'down',
+        url: 'https://example.test',
+        statusCode: 503,
+        requestBodyValues: {},
+      });
+    });
+    const run = testPrompt()
+      .on({ model, modelRef: 'openai:mock-model', timeoutMs: 30, retryDelayMs: 60_000 })
+      .run('USER', { signal: caller.signal });
+
+    await expect(run).rejects.toMatchObject({ name: 'AbortError' });
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 

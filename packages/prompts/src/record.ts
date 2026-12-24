@@ -15,6 +15,12 @@ export interface CallLog {
 
 export type CallLogger = (entry: CallLog) => void;
 
+/** Which call, when that is all there is to say: one that failed. */
+export interface CallName {
+  task: string;
+  model: string;
+}
+
 /** What one call used, as the SDK reports it, and when it started (`performance.now()`). */
 export interface CallUsage {
   task: string;
