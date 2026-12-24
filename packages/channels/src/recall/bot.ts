@@ -1,7 +1,40 @@
-import type { MeetingToJoin, NewBot, VoiceConfig } from '../common/types/recall.ts';
+import type { Scope } from '@eara/core';
 import { signMeetingSession } from './session.ts';
 
-/** The bot to send to a meeting, now or at `joinAt`. Its session is signed now; the meeting is dated from its start. */
+export interface NewBot {
+  meetingUrl: string;
+  botName: string;
+  /** Our page the bot opens: it carries meeting audio to the voice agent and back. */
+  outputMediaUrl: string;
+  /** Where the bot streams live transcript and participant events. */
+  realtimeUrl: string;
+  /** Returned on every webhook about this bot. */
+  metadata: Record<string, string>;
+  /** Schedule it to join then, rather than now. */
+  joinAt?: Date;
+}
+
+export interface VoiceConfig {
+  sessionSecret: string;
+  voice: { pageUrl: string; realtimeUrl: string };
+}
+
+/** A meeting the assistant should join. */
+export interface MeetingToJoin {
+  scope: Scope;
+  meetingUrl: string;
+  botName: string;
+  title: string;
+  seriesKey?: string | undefined;
+  joinAt?: Date;
+  /** Names the booking, so its bot can be found again. */
+  bookingRef?: string;
+}
+
+/**
+ * The bot to send to a meeting, now or at `joinAt`. Its session is signed now, and the
+ * meeting is dated from its start.
+ */
 export function meetingBot(config: VoiceConfig, meeting: MeetingToJoin, now: Date): NewBot {
   const { scope, meetingUrl, botName, title, seriesKey, joinAt, bookingRef } = meeting;
   const session = signMeetingSession(
@@ -46,7 +79,7 @@ export const botRequest = (bot: NewBot) => ({
   bot_name: bot.botName,
   ...(bot.joinAt === undefined ? {} : { join_at: bot.joinAt.toISOString() }),
   metadata: bot.metadata,
-  // The page runs voice detection and audio playback; the 2-core default stutters.
+  // The page runs voice detection and audio playback, and the 2-core default stutters.
   variant: { google_meet: 'web_4_core', zoom: 'web_4_core', microsoft_teams: 'web_4_core' },
   output_media: { camera: { kind: 'webpage', config: { url: bot.outputMediaUrl } } },
   automatic_leave: { everyone_left_timeout: { timeout: 30 } },

@@ -1,7 +1,7 @@
 import EmailForwardParser, { type EmailForwardMailbox } from 'email-forward-parser';
-import type { EmailPerson, ForwardedPart } from '../../common/types/email.ts';
 import { readDate } from './dates.ts';
 import { stripQuotedHistory } from './quotes.ts';
+import type { EmailPerson, ForwardedPart } from './types.ts';
 
 // A forwarded email carries the original inside its body, under a block the mail client
 // writes, in the sender's language (Gmail, Outlook, Apple Mail, Thunderbird, …). The

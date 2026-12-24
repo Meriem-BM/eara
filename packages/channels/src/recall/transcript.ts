@@ -1,6 +1,14 @@
 import type { TranscriptInput } from '@eara/core';
-import type { MeetingMeta } from '../common/types/recall.ts';
 import { nameOf, type RecallTranscript, textOf } from './schemas.ts';
+
+/** What a finished meeting's transcript doesn't say itself. */
+export interface MeetingMeta {
+  title: string;
+  startedAt: Date;
+  seriesKey: string | null;
+  /** From the calendar invite, when there is one: emails match people best. */
+  invitees: { name: string; email?: string }[];
+}
 
 /**
  * The meeting as memory ingests it. The bot id is the meeting's external id, so a
@@ -35,7 +43,7 @@ export function toTranscriptInput(
   };
 }
 
-/** Everyone invited, then whoever else spoke; once each by name. */
+/** Everyone invited, then whoever else spoke, once each by name. */
 function attendeesOf(
   invitees: MeetingMeta['invitees'],
   utterances: RecallTranscript,

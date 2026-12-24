@@ -1,5 +1,5 @@
+import { openToken, signToken } from '@eara/connect';
 import { z } from 'zod';
-import { openToken, signToken } from '../common/utils/signed-token.ts';
 
 // The bot opens our page and streams events to our socket. Both URLs carry this
 // signed session, so the voice worker knows whose meeting it is and in which
@@ -10,7 +10,7 @@ const MeetingSession = z.object({
   joinerId: z.uuid(),
   title: z.string().min(1),
   seriesKey: z.string().min(1).nullable(),
-  /** Unix seconds; a meeting session lasts the day it was started. */
+  /** Unix seconds. A meeting session lasts the day it was started. */
   expiresAt: z.number().int(),
 });
 export type MeetingSession = z.infer<typeof MeetingSession>;

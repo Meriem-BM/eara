@@ -1,7 +1,7 @@
 import ICAL from 'ical.js';
-import type { Occurrence } from '../common/types/calendar.ts';
 import {
   eventsOf,
+  instantOf,
   isCancelled,
   keyOf,
   linkOf,
@@ -9,8 +9,15 @@ import {
   SERIES,
   seriesOf,
   titleOf,
+  zoneNamedBy,
 } from './ics.ts';
-import { instantOf, zoneNamedBy } from './time.ts';
+
+export interface Occurrence {
+  start: Date;
+  end: Date;
+  link: string | null;
+  title: string;
+}
 
 /** Past this many occurrences of one series, the rest are not looked at. */
 const MAX_OCCURRENCES = 5000;
@@ -33,7 +40,7 @@ export function occurrencesBetween(ics: string, from: Date, to: Date): Occurrenc
     .toSorted((a, b) => a.start.getTime() - b.start.getTime());
 }
 
-/** The event's own time; nothing for a whole-day event, which has no time to join at. */
+/** The event's own time, or nothing for a whole-day event, which has no time to join at. */
 function single(component: ICAL.Component): Occurrence[] {
   const event = new ICAL.Event(component);
   if (event.startDate.isDate) return [];

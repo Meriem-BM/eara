@@ -4,7 +4,7 @@
 
 import { foldCase } from '@eara/core';
 
-/** Languages whose month names are read; any locale the runtime knows can be added. */
+/** Languages whose month names are read. Any locale the runtime knows can be added. */
 const LOCALES = [
   'en',
   'fr',

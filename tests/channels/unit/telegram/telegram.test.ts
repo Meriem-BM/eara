@@ -1,8 +1,8 @@
-import { signLinkCode, verifyLinkCode } from '@channels/common/utils/link-code.ts';
-import { answeredInterview, startInterview } from '@channels/interview/interview.ts';
-import { INTERVIEW } from '@channels/interview/questions.ts';
+import { signLinkCode, verifyLinkCode } from '@channels/common/link-code.ts';
+import { answeredInterview, startInterview } from '@channels/onboarding/interview.ts';
+import { INTERVIEW } from '@channels/onboarding/questions.ts';
 import { createTelegramClient } from '@channels/telegram/client.ts';
-import { classifyUpdate } from '@channels/telegram/route-update.ts';
+import { classifyUpdate } from '@channels/telegram/events.ts';
 import { TelegramUpdate } from '@channels/telegram/update.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
@@ -39,6 +39,13 @@ describe('classifyUpdate', () => {
         at: '2026-12-01T09:00:00.000Z',
         text: 'I owe Ana the deck by Friday.',
       },
+    });
+  });
+
+  it('keeps what is written under a photo or a file', () => {
+    expect(classify({ chat: dm, from: sara, caption: 'The signed contract' })).toMatchObject({
+      kind: 'message',
+      message: { text: 'The signed contract' },
     });
   });
 

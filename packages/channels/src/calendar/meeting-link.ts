@@ -1,5 +1,5 @@
 // Where a meeting happens, as a link the meeting bot can open. Only the video services
-// the bot can join count; any other link (an agenda, a look-alike host) does not.
+// the bot can join count, never any other link (an agenda, a look-alike host).
 
 const URLS = /https:\/\/[^\s<>"'\\]+/g;
 

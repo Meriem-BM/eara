@@ -1,13 +1,8 @@
 import { EaraError } from '@eara/core';
 import { type ParsedMail, simpleParser } from 'mailparser';
-import type {
-  EmailMessage,
-  EmailOptions,
-  EmailPerson,
-  ParsedEmail,
-} from '../../common/types/email.ts';
 import { splitForwarded } from './forwarded.ts';
 import { calendarOf, isAutomated, peopleOf, subjectOf, threadIdsOf } from './headers.ts';
+import type { EmailMessage, EmailOptions, EmailPerson, ParsedEmail } from './types.ts';
 
 /** Raw mail (RFC 822) as we use it: who wrote what, on which thread. */
 export async function parseInboundEmail(raw: Buffer, options: EmailOptions): Promise<ParsedEmail> {

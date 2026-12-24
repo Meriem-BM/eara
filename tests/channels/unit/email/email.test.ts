@@ -1,6 +1,6 @@
 import { parseInboundEmail } from '@channels/email/parse/parse.ts';
 import { stripQuotedHistory } from '@channels/email/parse/quotes.ts';
-import { emailToInbound } from '@channels/email/to-inbound.ts';
+import { emailToInbound } from '@channels/email/remember.ts';
 import { describe, expect, it } from 'vitest';
 
 const OURS = {

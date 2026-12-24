@@ -1,12 +1,21 @@
-import { EaraError } from '@eara/core';
+import { type HttpOptions, jsonOf, request } from '@eara/connect';
+import { type ChatLine, EaraError } from '@eara/core';
 import { z } from 'zod';
-import type { DiscordClient } from '../common/types/discord.ts';
-import type { HttpOptions } from '../common/types/http.ts';
-import { jsonOf, request } from '../common/utils/http.ts';
-import { splitText } from '../common/utils/split-text.ts';
+import { splitText } from '../common/split-text.ts';
+import { DiscordUser, nameOf, readableText } from './text.ts';
 
-// Discord's REST API, as the bot. The token is in the Authorization header; no
+// Discord's REST API, as the bot. The token is in the Authorization header, and no
 // error raised here carries it, the response or the text.
+
+/** Writing as the bot. */
+export interface DiscordClient {
+  /** Sends it (in parts when long). Gives the last part's message id, or null when Discord didn't say. */
+  send(channelId: string, text: string): Promise<string | null>;
+  /** The direct message channel with this user. */
+  openDm(userId: string): Promise<string>;
+  /** The latest messages before `before` (a message id), oldest first. */
+  history(channelId: string, query: { before: string; limit: number }): Promise<ChatLine[]>;
+}
 
 const API = 'https://discord.com/api/v10';
 /** Discord refuses a longer message. */
@@ -18,11 +27,8 @@ const Messages = z.array(
   z.object({
     content: z.string(),
     timestamp: z.iso.datetime({ offset: true }),
-    author: z.object({
-      username: z.string(),
-      global_name: z.string().nullish(),
-      bot: z.boolean().optional(),
-    }),
+    author: DiscordUser,
+    mentions: z.array(DiscordUser).default([]),
   }),
 );
 
@@ -33,6 +39,23 @@ export function createDiscordClient(options: HttpOptions & { token: string }): D
       headers: { authorization: `Bot ${options.token}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+  const read = (path: string) =>
+    request(options, `${API}${path}`, {
+      method: 'GET',
+      headers: { authorization: `Bot ${options.token}` },
+    });
+
+  let ownId: string | null = null;
+  /** The bot's own user id, asked for once. */
+  const findOwnId = async (): Promise<string> => {
+    if (ownId !== null) return ownId;
+    const response = await read('/users/@me');
+    const self = response?.ok ? DiscordUser.safeParse(await jsonOf(response)) : null;
+    if (!self?.success) throw new EaraError('channel_unavailable', 'Discord named no bot');
+    ownId = self.data.id;
+    return ownId;
+  };
+
   return {
     send: async (channelId, text) => {
       let last: string | null = null;
@@ -52,20 +75,21 @@ export function createDiscordClient(options: HttpOptions & { token: string }): D
     },
     history: async (channelId, { before, limit }) => {
       const query = new URLSearchParams({ before, limit: String(limit) });
-      const response = await request(options, `${API}/channels/${channelId}/messages?${query}`, {
-        method: 'GET',
-        headers: { authorization: `Bot ${options.token}` },
-      });
+      const response = await read(`/channels/${channelId}/messages?${query}`);
       const messages = response?.ok ? Messages.safeParse(await jsonOf(response)) : null;
       if (!messages?.success) throw new EaraError('channel_unavailable', 'Discord listed nothing');
+
+      const eara = { id: await findOwnId(), name: 'you' };
+      const speakerOf = (author: DiscordUser) => {
+        if (author.id === eara.id) return 'You (the assistant)';
+        return author.bot ? 'A bot' : nameOf(author);
+      };
       // Discord lists newest first.
       return messages.data
         .filter((message) => message.content !== '')
         .map((message) => ({
-          speaker: message.author.bot
-            ? 'A bot'
-            : (message.author.global_name ?? message.author.username),
-          text: message.content,
+          speaker: speakerOf(message.author),
+          text: readableText(message.content, message.mentions, eara),
           at: new Date(message.timestamp),
         }))
         .toReversed();

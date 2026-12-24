@@ -24,7 +24,43 @@ function merged(...names: string[]): ReturnType<typeof mergeInvitation> {
   return last;
 }
 
+/** A one-off meeting, as short as an invitation gets. */
+const invitation = (...lines: string[]) =>
+  [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'METHOD:REQUEST',
+    ...lines,
+    'BEGIN:VEVENT',
+    'UID:one-off',
+    'DTSTART;TZID=Europe/Paris:20260401T100000',
+    'LOCATION:https://meet.google.com/abc-defg-hij',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
 describe('invitations', () => {
+  it("never takes a time zone from someone else's invitation", () => {
+    const wrongParis = [
+      'BEGIN:VTIMEZONE',
+      'TZID:Europe/Paris',
+      'BEGIN:STANDARD',
+      'DTSTART:19700101T000000',
+      'TZOFFSETFROM:-1100',
+      'TZOFFSETTO:-1100',
+      'END:STANDARD',
+      'END:VTIMEZONE',
+    ];
+    // Described in the file: its own meaning, for its own meeting only.
+    expect(starts(invitation(...wrongParis))).toEqual(['2026-04-01T21:00:00.000Z']);
+    expect(starts(invitation())).toEqual(['2026-04-01T08:00:00.000Z']);
+  });
+
+  it('gives a meeting without a title one, so its bot and transcript are accepted', () => {
+    const [meeting] = occurrencesBetween(invitation(), MARCH, MAY);
+    expect(meeting?.title).toBe('Untitled meeting');
+  });
+
   it('reads who, what and where from an invitation', () => {
     expect(readInvitation(fixture('google-weekly'))).toEqual({
       uid: 'weekly-1@google.com',
