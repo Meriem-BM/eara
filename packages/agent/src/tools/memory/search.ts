@@ -1,14 +1,17 @@
 import { RecordKind } from '@eara/core';
 import { z } from 'zod';
+import { dayEnd, dayStart } from '../../utils/dates.ts';
 import { defineReadTool } from '../definition.ts';
-import { dayEnd, dayStart, PastDay } from '../utils/days.ts';
+import { PastDay } from './helpers.ts';
+
+// Searches everything the team said, as far as the asker can see.
 
 const day = z.iso.date();
 
 export const searchMemoryTool = defineReadTool({
   name: 'search_memory',
   description:
-    'Search what the team said, decided, promised and asked, in meetings, emails and chats the asker can see. Returns records and, when few match or wording is asked for, transcript excerpts.',
+    'Search what the team said, decided, promised and asked, in meetings, emails and chats the asker can see. Returns records and, when few match or wording is asked for, transcript excerpts. What is linked to a match comes too, whatever its kind or date.',
   input: z.object({
     query: z.string().min(1).describe('What to look for, in a few words.'),
     people: z

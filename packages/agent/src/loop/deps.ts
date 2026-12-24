@@ -10,30 +10,37 @@ import type {
   ReplyReader,
   Telemetry,
 } from '@eara/core';
-import type { MemoryReader } from '@eara/memory';
-import type { Tool } from '../tools/definition.ts';
+import type { MemoryEditor, MemoryReader } from '@eara/memory';
+import type { MayAsk } from '../limits.ts';
+import type { DataAccess, Tool } from '../tools/definition.ts';
 
-/** Everything a run is built from: the composition root hands these in. */
+/** Everything the agent needs from outside. Each app passes these in. */
 export interface AgentDeps {
   model: ChatModel;
   clock: Clock;
-  /** The tools on offer; the registry's when left out. */
+  /** Uses every tool in the registry when left out. */
   tools?: readonly Tool[];
   reader: MemoryReader;
-  /** Members' own calendars; left out when calendars aren't set up. */
+  /** Corrects and forgets memories. Left out where memory can't be changed. */
+  editor?: MemoryEditor;
+  /** Manages how long data is kept, exports and members. Left out where that isn't possible. */
+  data?: DataAccess;
+  /** Reads members' calendars. Left out when calendars aren't set up. */
   calendar?: CalendarReader;
-  /** Booking on them; left out when calendars aren't set up. */
+  /** Books meetings. Left out when calendars aren't set up. */
   booking?: CalendarBooking;
   log: AgentLog;
-  /** What the agent changes outside Eara: each change proposed, decided, run once. */
+  /** Keeps track of every change, from proposal to result. */
   operations: AgentOperations;
   ids: Ids;
-  /** Where finished runs are watched from; left out when nothing watches. */
+  /** Stops people who asked too many questions. No limits when left out. */
+  mayAsk?: MayAsk;
+  /** Receives finished runs, for monitoring. */
   telemetry?: Telemetry;
-  /** Short replies the word lists don't know, in any language; left out, only they count. */
+  /** Reads short replies the known phrases don't cover. Without it, only those phrases count. */
   replies?: ReplyReader;
-  /** Orders hidden in what tools read, in any language; left out, only the patterns look. */
+  /** Finds hidden orders in any language. Without it, only the patterns are used. */
   instructions?: InstructionCheck;
-  /** The first wait before a read is tried again; tests set 0. */
+  /** The first wait before trying a read again. Tests set it to 0. */
   retryDelayMs?: number;
 }

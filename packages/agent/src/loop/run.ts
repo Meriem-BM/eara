@@ -1,68 +1,70 @@
 import type { AgentReply, AgentRequest, RunFinish } from '@eara/core';
-import { asData } from '@eara/guard';
-import { createCallCache, createDeadline, isTerminal } from '@eara/runtime';
-import { LIMITS } from '../limits.ts';
-import type { ToolContext } from '../tools/definition.ts';
-import { answerApproval } from './actions/approve.ts';
+import { isTerminal } from '@eara/runtime';
+import { resumeWithAnswer } from './actions/resume.ts';
 import type { CheckedReply } from './answer/citations.ts';
-import { checkRequest } from './checks/incoming.ts';
-import { checkReply } from './checks/reply.ts';
 import type { AgentDeps } from './deps.ts';
+import { type CheckedRequest, checkRequest } from './guardrails/input.ts';
+import { checkReply } from './guardrails/output.ts';
 import { type Finish, type MachineEvent, type MachineState, next } from './machine.ts';
-import {
-  type Paused,
-  pausedRun,
-  RESUMED_BY,
-  resumable,
-  savedReply,
-  settleApproval,
-} from './paused.ts';
 import { finishing, perform, type Run } from './perform.ts';
-import { recordRun } from './record/save.ts';
-import { recordTransition } from './record/trace.ts';
-import { withReply } from './recover/resume.ts';
-import { startRun, toolsetOf, UNNAMED_ASSISTANT } from './start.ts';
+import { settleApproval } from './setup/approval.ts';
+import { openRun } from './setup/open.ts';
+import { type Paused, pausedRun, resumable, savedReply } from './setup/paused.ts';
+import { countSideCosts } from './setup/side-costs.ts';
 import { toCheckpoint } from './state/checkpoint.ts';
-import type { RunState } from './state/run-state.ts';
+import { askedToChangeMemory, forgot } from './tracing/memory.ts';
+import { recordRun } from './tracing/save.ts';
+import { recordTransition } from './tracing/trace.ts';
+
+// Drives a run from start to finish. `next` decides each move, and this file does the work,
+// records it and saves the progress.
+
+/** Why an earlier run continued, for the trace. */
+const RESUMED_BY: Record<Paused['kind'], string> = {
+  answer: 'answered',
+  approval: 'approval answered',
+  try_again: 'try again',
+};
+
+/** How the run ended, and the reply to send. */
+interface Ended {
+  finish: Finish | null;
+  reply: CheckedReply | null;
+}
 
 /**
- * One run, as a state machine: `next` decides each move; this performs it (a model step,
- * the calls it made, the reply), traces it and saves where the run got to. Reads run in
- * the asker's scope; every citation is checked against what this run's tools returned.
- * A request sent again under the same key resumes its run, or gets its reply back. An
- * unexpected failure fails the run (its state kept for a retry) and is thrown, never
- * shown to the model.
+ * Answers one request, reading everything with the asker's own access. When the same request
+ * is sent again, it continues the earlier run or returns its reply. An unexpected error fails
+ * the run and is thrown, so the model never sees it.
  */
-export async function runAgent(deps: AgentDeps, received: AgentRequest): Promise<AgentReply> {
-  // Secrets are out of it before anything reads it, saves it or sends it on.
+export async function runAgent(given: AgentDeps, received: AgentRequest): Promise<AgentReply> {
+  const { deps, countOn } = countSideCosts(given);
+  // Remove secrets before anything reads, saves or sends the message.
   const { request: asked, ...incoming } = checkRequest(received);
+
   const paused = await pausedRun(deps, asked);
   const settled = await settleApproval(deps, asked, paused);
   if (settled !== null) return settled;
-  // Nothing saved to go on from: the question it stopped on, asked again (with the
-  // asker's reply, when it was a question or a change put to them).
-  const request =
-    paused !== null && paused.state === null ? { ...asked, question: paused.question } : asked;
-  const saved =
-    request.requestKey === undefined
-      ? null
-      : await deps.log.findRun(request.scope, request.requestKey);
-  const given = saved === null ? null : savedReply(saved);
-  if (given !== null) return given;
+
+  // Nothing was saved, so we ask the original question again.
+  const request = paused?.state === null ? { ...asked, question: paused.question } : asked;
+  const { scope, requestKey } = request;
+  const saved = requestKey === undefined ? null : await deps.log.findRun(scope, requestKey);
+  const replied = saved && savedReply(saved);
+  if (replied !== null) return replied;
 
   const run = await openRun(deps, request, {
     paused,
-    resumed: paused?.state ?? (saved === null ? null : resumable(saved, deps.clock.now())),
-    reply: asked.question,
+    resumed: paused?.state ?? (saved && resumable(saved, deps.clock.now())),
+    message: asked.question,
   });
-  const { checks } = run.state;
-  checks.removed.push(...incoming.removed);
-  checks.hidden += incoming.removed.length + incoming.hidden;
-  checks.flagged += incoming.flagged;
+  countOn(run.state.spent);
+  countIncoming(run, incoming);
 
   let ended: Ended;
   try {
-    ended = await drive(run, paused, asked.question);
+    if (run.resumed) await resume(run, paused, asked.question);
+    ended = await drive(run);
   } catch (error) {
     await fail(run);
     throw error;
@@ -72,122 +74,71 @@ export async function runAgent(deps: AgentDeps, received: AgentRequest): Promise
   return conclude(run, ended);
 }
 
-/** What a run was opened from: a paused or saved run to go on with, and the asker's message. */
-interface Opening {
-  paused: Paused | null;
-  resumed: RunState | null;
-  reply: string;
+/** Adds what we found in the asker's message to the run's checks. */
+function countIncoming(
+  { state: { checks } }: Run,
+  { removed, hidden, flagged }: Omit<CheckedRequest, 'request'>,
+): void {
+  checks.removed.push(...removed);
+  checks.hidden += removed.length + hidden;
+  checks.flagged += flagged;
 }
 
-/** The run this request goes on with, or a new one, with everything it runs with. */
-async function openRun(deps: AgentDeps, request: AgentRequest, opening: Opening): Promise<Run> {
-  const { paused, resumed } = opening;
-  const assistant = request.assistant ?? UNNAMED_ASSISTANT;
-  const asker = await deps.reader.member(request.scope);
-  const state = resumed ?? (await startRun(deps, request, assistant, asker));
-  if (resumed !== null) {
-    const { machine } = state;
-    // A paused run goes on from where it stopped.
-    if (machine.phase === 'waiting') state.machine = machine.resumeAt;
-    if (paused?.kind === 'answer') withReply(state, opening.reply);
-  } else if (paused !== null && paused.kind !== 'try_again') {
-    // It asked already: this run answers with what they said.
-    if (paused.kind === 'answer') state.clarifications = 1;
-    state.messages.push({
-      role: 'user',
-      content: asData('reply_from_asker', opening.reply),
-    });
+/** Settles the proposed change before anything else, and traces why the run continued. */
+async function resume(run: Run, paused: Paused | null, message: string): Promise<void> {
+  const { deps, state, ctx, toolset, limits } = run;
+  if (paused?.kind === 'approval') {
+    const resumed = { state, ctx, tools: toolset.byName, resultChars: limits.resultChars };
+    await resumeWithAnswer(deps, resumed, message);
   }
-
-  const limits = LIMITS[request.surface];
-  const deadline = createDeadline(deps.clock, limits);
-  const ctx: ToolContext = {
-    scope: request.scope,
-    asker,
-    reader: deps.reader,
-    now: state.startedAt,
-    ...(request.asOf === undefined ? {} : { asOf: request.asOf }),
-    resolve: (ref) => state.ledger.get(ref),
-    calendar: deps.calendar ?? null,
-    booking: deps.booking ?? null,
-    signal: deadline.signalFor(false),
-  };
-  return {
-    deps,
-    request,
-    assistant,
-    limits,
-    deadline,
-    ctx,
-    toolset: toolsetOf(deps, request),
-    state,
-    cache: createCallCache(),
-    screened: new Map(),
-    saving: request.requestKey !== undefined,
-    resumed: resumed !== null,
-  };
+  recordTransition(state.trace, {
+    from: 'saved',
+    to: state.machine.phase,
+    reason: paused === null ? 'resumed' : RESUMED_BY[paused.kind],
+    at: deps.clock.now(),
+  });
 }
 
-/** How the machine ended: the finish it took, and the reply as it goes out. */
-interface Ended {
-  finish: Finish | null;
-  reply: CheckedReply | null;
-}
-
-/** Moves the machine until it ends, every reply through the last check. */
-async function drive(run: Run, paused: Paused | null, message: string): Promise<Ended> {
-  const { deps, state } = run;
-  if (run.resumed) {
-    // A change it proposed: the asker's answer decides it first.
-    if (paused?.kind === 'approval') {
-      const { ctx, toolset, limits } = run;
-      await answerApproval(
-        deps,
-        { state, ctx, tools: toolset.byName, resultChars: limits.resultChars },
-        message,
-      );
-    }
-    recordTransition(state.trace, {
-      from: 'saved',
-      to: state.machine.phase,
-      reason: paused === null ? 'resumed' : RESUMED_BY[paused.kind],
-      at: deps.clock.now(),
-    });
-  }
-  let ended: Ended = { finish: null, reply: null };
+/** Moves the run from state to state until it ends. */
+async function drive(run: Run): Promise<Ended> {
+  const { state } = run;
+  const ended: Ended = { finish: null, reply: null };
   while (!isTerminal(state.machine)) {
     if (state.machine.phase === 'finish') {
-      ended = { ...ended, finish: finishing(state, state.machine.finish) };
+      ended.finish = finishing(state, state.machine.finish);
     }
-    const performed = await perform(run);
-    if (performed.reply !== undefined) {
-      const reply =
-        performed.reply === null
-          ? null
-          : checkReply(state, performed.reply, {
-              shared: run.request.scope.listenerIds !== undefined,
-              proposal: ended.finish?.kind === 'approve',
-              at: deps.clock.now(),
-            });
-      ended = { ...ended, reply };
-    }
-    await move(run, performed.event);
+    const { event, reply } = await perform(run);
+    if (reply !== undefined) ended.reply = reply && lastCheck(run, reply, ended.finish);
+    await move(run, event);
   }
   return ended;
 }
 
-/** Saves a run that waits for its asker, logs how it ended, and gives the reply. */
+/** Every reply goes through this check before it is sent. */
+const lastCheck = (run: Run, reply: CheckedReply, finish: Finish | null): CheckedReply =>
+  checkReply(run.state, reply, {
+    shared: run.request.scope.listenerIds !== undefined,
+    finish: finish?.kind ?? null,
+    actions: run.toolset.actions,
+    wording: run.ctx.wording,
+    at: run.deps.clock.now(),
+  });
+
+/** Saves a paused run, logs how it ended and returns the reply. */
 async function conclude(run: Run, { finish, reply }: Ended): Promise<AgentReply> {
   const { deps, state } = run;
   const { machine } = state;
   const outcome =
     machine.phase === 'completed' || machine.phase === 'waiting' ? machine.outcome : 'no_reply';
   if (machine.phase === 'waiting') {
-    // Kept for the person's reply, whether or not this request could be sent again.
+    // We always need the state here, because the asker's reply will continue this run.
     run.saving = true;
     await save(run);
   }
+
+  await dropRequest(run);
   await recordRun(deps, recordOf(run), { finish: runFinishOf(finish, reply), outcome }, reply);
+
   return {
     runId: state.runId,
     latencyMs: deps.clock.now().getTime() - state.startedAt.getTime(),
@@ -199,7 +150,14 @@ async function conclude(run: Run, { finish, reply }: Ended): Promise<AgentReply>
   };
 }
 
-/** Moves to the next state, traces the move, and saves where the run is unless it ended. */
+/** A request to forget or correct something should not become a memory itself. */
+async function dropRequest({ deps, request, state, toolset }: Run): Promise<void> {
+  if (deps.editor === undefined || request.message === undefined) return;
+  if (!askedToChangeMemory(state.trace.steps, toolset.byName)) return;
+  await deps.editor.dropMessage(request.scope, request.message);
+}
+
+/** Moves to the next state, and saves the run unless it ended. */
 async function move(run: Run, event: MachineEvent): Promise<void> {
   const { state } = run;
   const transition = next(state.machine, event);
@@ -209,8 +167,8 @@ async function move(run: Run, event: MachineEvent): Promise<void> {
 }
 
 /**
- * The run failed: its state is saved as it stood before (with the failure in its trace),
- * so the same request sent again resumes there; then it is logged as failed.
+ * Saves the state from just before the failure, so a retry can continue there. Then logs the
+ * run as failed.
  */
 async function fail(run: Run): Promise<void> {
   const { deps, state } = run;
@@ -230,8 +188,7 @@ function traceMove(run: Run, from: MachineState, to: MachineState, reason: strin
 async function save(run: Run): Promise<void> {
   if (!run.saving) return;
   const { deps, request, state } = run;
-  // What the model wrote after reading a calendar may quote it: none of it is kept, so a
-  // retry starts over and reads the calendar again.
+  // What the model wrote may quote the calendar, so we save none of it. A retry starts over.
   if (state.unkeptCalls.size > 0) {
     run.saving = false;
     await deps.log.dropCheckpoint(request.scope, state.runId);
@@ -249,9 +206,10 @@ const recordOf = ({ request, state, toolset }: Run) => ({
   trace: state.trace,
   ledger: state.ledger,
   checks: state.checks,
+  forgot: forgot(state.trace.steps, toolset.byName),
 });
 
-/** How the run finished, as telemetry counts it: an answer that found nothing is an abstention. */
+/** How telemetry counts the run. An answer that found nothing counts as "abstain". */
 function runFinishOf(finish: Finish | null, reply: CheckedReply | null): RunFinish {
   if (finish === null) return 'failed';
   return finish.kind === 'answer' && reply?.abstained === true ? 'abstain' : finish.kind;

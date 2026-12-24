@@ -2,11 +2,16 @@ import {
   type AgentSurface,
   type CalendarBooking,
   type CalendarReader,
+  type ChatRef,
+  type ConversationChannel,
+  EaraError,
   isEaraError,
   type Person,
+  type PrivacyControls,
   type Scope,
+  type TeamStore,
 } from '@eara/core';
-import type { MemoryReader } from '@eara/memory';
+import type { MemoryEditor, MemoryReader } from '@eara/memory';
 import {
   type ActionDefinition,
   createToolKit,
@@ -18,33 +23,55 @@ import {
   type ToolBase,
 } from '@eara/runtime';
 import type { z } from 'zod';
+import type { Wording } from '../wording/wording.ts';
 import type { CitableItem } from './citable.ts';
 
-// Eara's tools on the runtime's kit: what a call may use and what it finds, and the
-// fields only Eara reads (where a tool is on offer).
+// What Eara's tools can use and return. The runtime provides the general tool kit.
 
-/** What a tool may use: the asker's own scope and memory as they see it, nothing more. */
+/** Lets a tool change memory for the asker. */
+export interface MemoryChanges {
+  editor: MemoryEditor;
+  /** What the asker wrote in this request. Corrections must come from these words. */
+  words: readonly string[];
+  /** Where they wrote it. */
+  channel: ConversationChannel;
+}
+
+/** Lets a tool manage the company's data and members. */
+export interface DataAccess {
+  privacy: PrivacyControls;
+  team: Pick<TeamStore, 'memberAddresses'>;
+  /** False when no email can be sent, because exports go by email. */
+  canEmail: boolean;
+}
+
+/** What every tool gets. It never gives more access than the asker has. */
 export interface ToolContext {
   scope: Scope;
   asker: Person;
   reader: MemoryReader;
   now: Date;
-  /** Set when the question asks how things stood at a past date. */
+  /** Set when the question is about a past date. */
   asOf?: Date;
-  /** Something this run already returned, by the ref the model saw; undefined for any other ref. */
+  /** Finds an item this run returned, by the ref the model saw. */
   resolve(ref: string): CitableItem | undefined;
-  /** The asker's own calendar; null when calendars aren't set up. */
+  /** Null when calendars aren't set up. */
   calendar: CalendarReader | null;
-  /** Booking on that calendar; null when calendars aren't set up. */
+  /** Null when calendars aren't set up. */
   booking: CalendarBooking | null;
-  /** Aborts when the run is out of time: a call still running then comes back out_of_time. */
+  /** Null where memory can't be changed. */
+  changes: MemoryChanges | null;
+  /** Null where the company's data can't be managed. */
+  data: DataAccess | null;
+  /** The asker's private chat, for news that comes later. Null in a group. */
+  askedIn: ChatRef | null;
+  /** What to say in fixed words, in the company's language. */
+  wording: Wording;
+  /** Stops the call when the run is out of time. */
   signal: AbortSignal;
 }
 
-/**
- * What a tool found. The model reads `receipts` as items it may cite (each with a ref
- * the loop gives it), plus anything in `data` that isn't itself citable.
- */
+/** What a tool found. The model can cite `receipts`, and can read `data` but not cite it. */
 export interface ToolOutput {
   receipts: readonly CitableItem[];
   data?: Readonly<Record<string, unknown>>;
@@ -52,11 +79,15 @@ export interface ToolOutput {
 
 export type ToolOutcome = RuntimeToolOutcome<ToolOutput>;
 
-/** Where a tool is on offer. */
+/** Where a tool can be used. */
 interface Offered {
   readonly surfaces: readonly AgentSurface[];
-  /** Only when the conversation is the asker's alone (no one else listening). */
+  /** Only when nobody else can read the conversation. */
   readonly privateOnly?: true;
+  /** Only where memory can be changed. */
+  readonly changesMemory?: 'corrects' | 'forgets';
+  /** Only where the company's data can be managed. */
+  readonly managesData?: true;
 }
 
 export interface ReadTool extends RuntimeReadTool<ToolContext, ToolOutput>, Offered {}
@@ -64,22 +95,31 @@ export interface ActionTool extends RuntimeActionTool<ToolContext, ToolOutput>, 
 export interface TerminalTool extends RuntimeTerminalTool, Offered {}
 export type Tool = ReadTool | ActionTool | TerminalTool;
 
+/** An error whose message is written for the asker, in their language. */
+export class AskerError extends EaraError {}
+
 const kit = createToolKit<ToolContext, ToolOutput>({
-  // A ref it never saw, a record it can't see: the model's to fix.
-  expected: (error) => (isEaraError(error) ? { code: error.code, message: error.message } : null),
+  // The model can recover from these errors.
+  expected: (error) => {
+    if (!isEaraError(error)) return null;
+    const { code, message } = error;
+    return error instanceof AskerError ? { code, message, forPerson: true } : { code, message };
+  },
 });
 
-const offered = ({ surfaces, privateOnly }: Offered): Offered => ({
+const offered = ({ surfaces, privateOnly, changesMemory, managesData }: Offered): Offered => ({
   surfaces,
   ...(privateOnly === undefined ? {} : { privateOnly }),
+  ...(changesMemory === undefined ? {} : { changesMemory }),
+  ...(managesData === undefined ? {} : { managesData }),
 });
 
 export const defineReadTool = <Input extends z.ZodObject>(
   definition: ReadDefinition<ToolContext, ToolOutput, Input> & Offered,
 ): ReadTool => ({ ...kit.defineReadTool(definition), ...offered(definition) });
 
-export const defineActionTool = <Input extends z.ZodObject>(
-  definition: ActionDefinition<ToolContext, ToolOutput, Input> & Offered,
+export const defineActionTool = <Input extends z.ZodObject, Change extends z.ZodObject>(
+  definition: ActionDefinition<ToolContext, ToolOutput, Input, Change> & Offered,
 ): ActionTool => ({ ...kit.defineActionTool(definition), ...offered(definition) });
 
 export const defineTerminalTool = (definition: ToolBase & Offered): TerminalTool => ({

@@ -1,16 +1,14 @@
 import type { CitableItem } from '../../tools/citable.ts';
 
-/**
- * Everything the run's tools returned that an answer may cite. The model sees short
- * refs (m1, m2, ...) instead of ids: cheaper to read, and a ref it never saw can't
- * point at anything. The same record found twice keeps its first ref. Something live (an
- * issue) can change during a run, so it keeps its ref only while what it says is the same.
- */
+// The numbered list of everything this run found. The model sees short refs like m1 and m2
+// instead of ids, so it can't cite something it never saw.
+
 export interface Ledger {
-  add(receipts: readonly CitableItem[]): { ref: string; receipt: CitableItem }[];
+  /** The same item always keeps its first ref. */
+  add(items: readonly CitableItem[]): { ref: string; receipt: CitableItem }[];
   get(ref: string): CitableItem | undefined;
   all(): CitableItem[];
-  /** In ref order, for saving: a calendar item is never kept, so its ref stays taken by nothing. */
+  /** In ref order, for saving. Calendar items are left out, but their numbers stay taken. */
   entries(): LedgerEntry[];
 }
 
@@ -21,33 +19,37 @@ export interface LedgerEntry {
 
 export const createLedger = (): Ledger => restoreLedger([]);
 
-/** A ledger as it was saved: refs left empty stay taken, so numbering carries on. */
+/** Restores a saved ledger. Empty refs stay taken, so numbering continues correctly. */
 export function restoreLedger(saved: readonly LedgerEntry[]): Ledger {
-  const byRef = new Map<string, CitableItem>();
-  const refByItem = new Map<string, string>();
-  const keyOf = (item: CitableItem) =>
-    item.type === 'live' ? `live:${item.id}:${item.text}` : `${item.type}:${item.id}`;
-  let taken = 0;
   const entries: LedgerEntry[] = [];
-  const file = (ref: string, item: CitableItem | null) => {
-    taken += 1;
+  const itemByRef = new Map<string, CitableItem>();
+  const refByKey = new Map<string, string>();
+
+  const store = (ref: string, item: CitableItem | null) => {
     entries.push({ ref, item: item?.type === 'calendar' ? null : item });
     if (item === null) return;
-    byRef.set(ref, item);
-    refByItem.set(keyOf(item), ref);
+    itemByRef.set(ref, item);
+    refByKey.set(keyOf(item), ref);
   };
-  for (const entry of saved) file(entry.ref, entry.item);
+
+  const refFor = (item: CitableItem): string => {
+    const known = refByKey.get(keyOf(item));
+    if (known !== undefined) return known;
+    const ref = `m${entries.length + 1}`;
+    store(ref, item);
+    return ref;
+  };
+
+  for (const { ref, item } of saved) store(ref, item);
+
   return {
-    add: (receipts) =>
-      receipts.map((receipt) => {
-        const known = refByItem.get(keyOf(receipt));
-        if (known !== undefined) return { ref: known, receipt };
-        const ref = `m${taken + 1}`;
-        file(ref, receipt);
-        return { ref, receipt };
-      }),
-    get: (ref) => byRef.get(ref),
-    all: () => [...byRef.values()],
+    add: (items) => items.map((item) => ({ ref: refFor(item), receipt: item })),
+    get: (ref) => itemByRef.get(ref),
+    all: () => [...itemByRef.values()],
     entries: () => [...entries],
   };
 }
+
+/** What makes two items the same. A live item gets a new ref when its text changes. */
+const keyOf = ({ type, id, text }: CitableItem): string =>
+  type === 'live' ? `${type}:${id}:${text}` : `${type}:${id}`;

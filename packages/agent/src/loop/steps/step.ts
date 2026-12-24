@@ -1,6 +1,5 @@
-import type { ChatModel, Clock, ToolCall } from '@eara/core';
-import type { Limits } from '@eara/runtime';
-import { fitContext } from '@eara/runtime';
+import type { ChatModel, Clock, StepOutput, ToolCall } from '@eara/core';
+import { fitContext, type Limits, type Spent } from '@eara/runtime';
 import type { Tool } from '../../tools/definition.ts';
 import {
   AnswerInput,
@@ -13,11 +12,13 @@ import {
   replyTool,
 } from '../../tools/run/finish.ts';
 import type { Finish } from '../machine.ts';
-import { recordModelStep } from '../record/trace.ts';
-import type { RunState } from '../state/run-state.ts';
+import type { RunState } from '../state/types.ts';
+import { recordModelStep } from '../tracing/trace.ts';
 import { isLookup, offeredFinishes } from './rules.ts';
 
-/** The tools on offer for this request, and the ones that end the run. */
+// Takes one step with the model.
+
+/** The tools for this request. */
 export interface Toolset {
   tools: readonly Tool[];
   byName: ReadonlyMap<string, Tool>;
@@ -26,24 +27,22 @@ export interface Toolset {
   actions: ReadonlySet<string>;
 }
 
+interface StepOptions {
+  toolset: Toolset;
+  limits: Limits;
+  /** The model may only end the run now. */
+  finishOnly: boolean;
+  signal: AbortSignal;
+}
+
 /**
- * One model step: what it may call, the call, what it spent. Ends the run when it made
- * a well-formed finishing call that was offered; otherwise its calls are to be run.
+ * Asks the model what to do next. The run ends if it picked a valid way to finish. Otherwise
+ * we run the tools it asked for.
  */
 export async function takeStep(
   deps: { model: ChatModel; clock: Clock },
   run: RunState,
-  {
-    toolset,
-    limits,
-    finishOnly,
-    signal,
-  }: {
-    toolset: Toolset;
-    limits: Limits;
-    finishOnly: boolean;
-    signal: AbortSignal;
-  },
+  { toolset, limits, finishOnly, signal }: StepOptions,
 ): Promise<{ finish: Finish | null; calls: ToolCall[] }> {
   const offered = offeredFinishes(toolset.finishing, {
     last: finishOnly,
@@ -51,6 +50,7 @@ export async function takeStep(
     looked: run.trace.steps.some(isLookup),
     clarified: run.clarifications > 0,
   });
+
   const context = fitContext(run.messages, limits.contextTokens);
   const calledAt = deps.clock.now();
   const output = await deps.model.step({
@@ -59,23 +59,31 @@ export async function takeStep(
     signal,
     ...(finishOnly ? { only: offered } : {}),
   });
+
   recordModelStep(run.trace, output, {
     at: calledAt,
     latencyMs: deps.clock.now().getTime() - calledAt.getTime(),
     contextTokens: context.tokens,
     shortened: context.shortened,
   });
-  run.spent.steps += 1;
-  run.spent.inputTokens += output.inputTokens;
-  run.spent.outputTokens += output.outputTokens;
-  if (output.costUsd !== null) run.spent.costUsd = (run.spent.costUsd ?? 0) + output.costUsd;
+  addToSpent(run.spent, output);
   run.messages.push({ role: 'assistant', toolCalls: output.toolCalls });
 
   const finish = finishingCall(output.toolCalls.slice(0, limits.maxCallsPerStep), offered);
   return { finish, calls: output.toolCalls };
 }
 
-/** Each finishing tool, read from its call: null when the call isn't well formed. */
+function addToSpent(spent: Spent, output: StepOutput): void {
+  spent.steps += 1;
+  spent.inputTokens += output.inputTokens;
+  spent.outputTokens += output.outputTokens;
+  if (output.costUsd !== null) spent.costUsd = (spent.costUsd ?? 0) + output.costUsd;
+}
+
+/**
+ * Reads how the run should end from each finishing tool. Returns null when the input is
+ * invalid.
+ */
 const FINISHES: Readonly<Record<string, (call: ToolCall) => Finish | null>> = {
   [noReplyTool.name]: (call) =>
     noReplyTool.input.safeParse(call.input).success ? { kind: 'no_reply' } : null,
@@ -97,7 +105,7 @@ const FINISHES: Readonly<Record<string, (call: ToolCall) => Finish | null>> = {
   },
 };
 
-/** The first well-formed finishing call that is offered ends the run; the step's other calls are dropped. */
+/** The first valid finishing call ends the run. Other calls in that step are ignored. */
 function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): Finish | null {
   for (const call of calls) {
     const finish = offered.includes(call.name) ? FINISHES[call.name]?.(call) : undefined;

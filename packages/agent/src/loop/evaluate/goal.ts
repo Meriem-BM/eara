@@ -1,8 +1,8 @@
 import type { ToolCall, ToolResult } from '@eara/core';
 import { PlanInput, planTool } from '../../tools/run/plan.ts';
 
-// What the request asks for, as the model stated it with `plan`. The answer is checked
-// against its parts; a request planned without parts, or never planned, has none.
+// What was asked, as the model listed it in its plan. The answer is checked against these
+// parts. Without a plan, there are no parts to check.
 
 export interface Part {
   id: string;
@@ -14,20 +14,19 @@ export interface Goal {
   parts: Part[];
 }
 
-/** The goal after a step: the last plan in it that ran replaces the one before. */
+/** Reads the goal from this step's plan. A new plan replaces the previous one. */
 export function goalFrom(
   calls: readonly ToolCall[],
   results: readonly ToolResult[],
   current: Goal | null,
 ): Goal | null {
+  const succeeded = new Set(results.filter(({ isError }) => !isError).map(({ callId }) => callId));
+
   let goal = current;
-  for (const call of calls) {
-    if (call.name !== planTool.name) continue;
-    const result = results.find((each) => each.callId === call.id);
-    if (result === undefined || result.isError) continue;
-    const parsed = PlanInput.safeParse(call.input);
-    if (!parsed.success) continue;
-    goal = { text: parsed.data.goal, parts: parsed.data.parts ?? [] };
+  for (const { id, name, input } of calls) {
+    if (name !== planTool.name || !succeeded.has(id)) continue;
+    const plan = PlanInput.safeParse(input).data;
+    if (plan !== undefined) goal = { text: plan.goal, parts: plan.parts ?? [] };
   }
   return goal;
 }

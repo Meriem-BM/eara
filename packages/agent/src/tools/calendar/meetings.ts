@@ -1,10 +1,10 @@
-import type { CalendarDay } from '@eara/core';
+import type { CalendarDay, CalendarMeeting } from '@eara/core';
 import { z } from 'zod';
+import type { CalendarItem } from '../citable.ts';
 import { defineReadTool } from '../definition.ts';
-import { calendarItems } from '../utils/calendar.ts';
 
-// The asker's own calendar, read live. Only in a private chat (see `privateOnly`): one
-// person's meetings never reach a group, a thread or an email.
+// Reads the asker's own calendar. Only offered in a private chat, so nobody else sees their
+// meetings.
 
 export const listMeetingsTool = defineReadTool({
   name: 'list_meetings',
@@ -18,11 +18,44 @@ export const listMeetingsTool = defineReadTool({
   }),
   surfaces: ['chat'],
   privateOnly: true,
-  run: async (ctx, input) => {
+  run: async (ctx, { date }) => {
     const day: CalendarDay =
       ctx.calendar === null
         ? { status: 'not_connected' }
-        : await ctx.calendar.meetingsOn(ctx.scope, input.date ?? null);
-    return { receipts: calendarItems(day), data: { status: day.status } };
+        : await ctx.calendar.meetingsOn(ctx.scope, date ?? null);
+    return { receipts: itemsOf(day), data: { status: day.status } };
   },
 });
+
+/** A free day or a missing calendar is an item too, so the model can cite it. */
+function itemsOf(day: CalendarDay): CalendarItem[] {
+  if (day.status === 'not_connected') {
+    return [item('status', 'No calendar is connected. The asker can connect one in Channels.')];
+  }
+  if (day.status === 'revoked') {
+    return [
+      item('status', 'The calendar was disconnected. The asker can reconnect it in Channels.'),
+    ];
+  }
+
+  const { date, timezone, meetings } = day;
+  if (meetings.length === 0) return [item(date, `${date}: no meetings on the asker's calendar.`)];
+  return meetings.map((meeting, index) =>
+    item(`${date}#${index}`, meetingText(meeting, date, timezone)),
+  );
+}
+
+const item = (id: string, text: string): CalendarItem => ({ type: 'calendar', id, text });
+
+/**
+ * For example: "2026-12-08, 10:00 to 10:30: Pricing review, with Omar Said. The assistant is
+ * invited."
+ */
+function meetingText(meeting: CalendarMeeting, date: string, timeZone: string): string {
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
+  const at = (instant: string) => clock.format(new Date(instant));
+  const when = meeting.allDay ? 'all day' : `${at(meeting.start)} to ${at(meeting.end)}`;
+  const company = meeting.attendees.length === 0 ? '' : `, with ${meeting.attendees.join(', ')}`;
+  const joining = meeting.assistantJoining ? ' The assistant is invited.' : '';
+  return `${date}, ${when}: ${meeting.title}${company}.${joining}`;
+}

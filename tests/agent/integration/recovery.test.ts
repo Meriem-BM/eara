@@ -111,10 +111,10 @@ describe('recovering from a failure', () => {
       name: 'close_issue',
       description: 'Closes one.',
       input: z.object({}),
+      change: z.object({}),
       surfaces: ['chat'],
       approval: 'none',
-      authorize: async () => null,
-      describe: async () => 'Close the issue.',
+      prepare: async (_ctx, change) => ({ description: 'Close the issue.', change }),
       run: async () => {
         calls += 1;
         throw new EaraError('unavailable', 'Issues are unavailable');

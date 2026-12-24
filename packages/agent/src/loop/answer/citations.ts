@@ -1,92 +1,92 @@
 import type { Citation, Receipt } from '@eara/core';
+import { type CitableItem, isFromMemory } from '../../tools/citable.ts';
 import type { AnswerInput } from '../../tools/run/finish.ts';
+import type { Wording } from '../../wording/wording.ts';
 import type { Ledger } from './ledger.ts';
 
-export const NOTHING_YET = "I don't have anything on that yet.";
-export const NOT_DECIDED = 'Nobody has decided that yet.';
+// Checks that an answer is backed by something this run really found.
+
+/** Asks memory to confirm quotes, using the asker's own access. Returns the ones that pass. */
+export type Cite = (cited: { receipt: Receipt; quote: string }[]) => Promise<Citation[]>;
+
+/** A fact in the answer, and whether a valid citation supports it. */
+interface Claim {
+  claim: string;
+  supported: boolean;
+}
 
 export interface CheckedReply {
   answer: string;
   abstained: boolean;
   citations: Citation[];
   /**
-   * The model's citations that failed the check. A calendar or live one that passed
-   * isn't shown, but isn't rejected either.
+   * Citations that failed the check. Calendar and live items that passed are not shown, but
+   * they don't count here.
    */
   rejected: number;
-  /** Each fact the answer states, and whether a citation that checks out supports it. */
-  claims: { claim: string; supported: boolean }[];
+  claims: Claim[];
 }
 
+/** A citation the model gave, with the item it points at. */
+type Cited = AnswerInput['citations'][number] & { item: CitableItem | undefined };
+
 /**
- * The model's citations are claims. A citation survives only if its ref is something
- * this run's tools returned and memory confirms the quote, read again in the asker's
- * scope. A quote from the asker's calendar, or from what an outside tool returned in
- * this run, supports an answer too, but isn't a source to show. An answer with nothing left to support it is an abstention, whatever the model
- * said, so nothing unsupported reaches anyone.
+ * Checks every citation the model gave. Calendar and live items can support an answer, but
+ * are never shown as sources. If nothing valid is left, the answer becomes "I don't know".
  */
-export async function checkReply(
+export async function checkCitations(
   ledger: Ledger,
   output: AnswerInput,
-  cite: (cited: { receipt: Receipt; quote: string }[]) => Promise<Citation[]>,
-  where: { shared: boolean } = { shared: false },
+  cite: Cite,
+  { shared, wording }: { shared: boolean; wording: Wording['reply'] },
 ): Promise<CheckedReply> {
-  const cited = output.abstained
-    ? []
-    : output.citations.flatMap(({ ref, quote }) => {
-        const receipt = ledger.get(ref);
-        return receipt === undefined ? [] : [{ receipt, quote }];
-      });
-  const remembered = cited.flatMap(({ receipt, quote }) =>
-    receipt.type === 'calendar' || receipt.type === 'live' ? [] : [{ receipt, quote }],
+  const unknown = { answer: abstention(ledger, shared, wording), abstained: true, citations: [] };
+  if (output.abstained) return { ...unknown, rejected: 0, claims: [] };
+
+  const cited = output.citations.map((citation) => ({
+    ...citation,
+    item: ledger.get(citation.ref),
+  }));
+  const remembered = cited.flatMap(({ item, quote }) =>
+    isFromMemory(item) ? [{ receipt: item, quote }] : [],
   );
-  // Read live moments ago, in this run: what the tool returned is all there is to check.
-  const readLive = cited.filter(
-    ({ receipt, quote }) =>
-      (receipt.type === 'calendar' || receipt.type === 'live') && receipt.text.includes(quote),
-  ).length;
   const citations = remembered.length === 0 ? [] : await cite(remembered);
-  const proposed = output.abstained ? 0 : output.citations.length;
-  const rejected = Math.max(0, proposed - citations.length - readLive);
-  const claims = output.abstained ? [] : claimsOf(output, ledger, citations);
-  if (citations.length === 0 && readLive === 0) {
-    const answer = abstention(ledger, where.shared);
-    return { answer, abstained: true, citations: [], rejected, claims };
-  }
+  const live = cited.filter(quotesLiveItem).length;
+
+  const rejected = Math.max(0, cited.length - citations.length - live);
+  const claims = claimsOf(cited, citations);
+  if (citations.length === 0 && live === 0) return { ...unknown, rejected, claims };
   return { answer: output.answer, abstained: false, citations, rejected, claims };
 }
 
+/** We read these during this run, so we check the quote against what the tool returned. */
+const quotesLiveItem = ({ item, quote }: Cited): boolean =>
+  item !== undefined && !isFromMemory(item) && item.text.includes(quote);
+
 /**
- * The answer's claims, in the order first cited: a claim is supported when one of its
- * citations survived (memory confirmed it, or a calendar or live item read in this run
- * contains it). A citation that names no claim stands for one of its own.
+ * Lists the answer's claims in the order they were cited. One valid citation is enough to
+ * support a claim. A citation without a claim counts as its own claim.
  */
-function claimsOf(
-  output: AnswerInput,
-  ledger: Ledger,
-  confirmed: readonly Citation[],
-): { claim: string; supported: boolean }[] {
+function claimsOf(cited: readonly Cited[], confirmed: readonly Citation[]): Claim[] {
   const claims = new Map<string, boolean>();
-  for (const { ref, quote, claim } of output.citations) {
-    const key = claim ?? `${ref}: ${quote}`;
-    const receipt = ledger.get(ref);
-    const survived =
-      receipt !== undefined &&
-      (receipt.type === 'calendar' || receipt.type === 'live'
-        ? receipt.text.includes(quote)
-        : confirmed.some((citation) => citation.id === receipt.id && citation.quote === quote));
-    claims.set(key, (claims.get(key) ?? false) || survived);
+  for (const citation of cited) {
+    const { ref, quote, item } = citation;
+    const claim = citation.claim ?? `${ref}: ${quote}`;
+    const valid = isFromMemory(item)
+      ? confirmed.some((each) => each.id === item.id && each.quote === quote)
+      : quotesLiveItem(citation);
+    claims.set(claim, valid || claims.get(claim) === true);
   }
   return [...claims].map(([claim, supported]) => ({ claim, supported }));
 }
 
 /**
- * "Not decided" only when the run found an open question on it, and only to the asker
- * alone: where others read along, the answer may exist but be theirs not to see, and
- * "nobody has decided" would then be false.
+ * We only say "nobody has decided" when the run found an open question and the asker is
+ * alone. In a group, a decision may exist that some people there can't see.
  */
-const abstention = (ledger: Ledger, shared: boolean) =>
-  !shared &&
-  ledger.all().some((receipt) => receipt.type === 'record' && receipt.recordKind === 'question')
-    ? NOT_DECIDED
-    : NOTHING_YET;
+function abstention(ledger: Ledger, shared: boolean, wording: Wording['reply']): string {
+  const openQuestion = ledger
+    .all()
+    .some((item) => item.type === 'record' && item.recordKind === 'question');
+  return openQuestion && !shared ? wording.notDecided : wording.nothingYet;
+}

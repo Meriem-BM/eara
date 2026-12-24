@@ -1,0 +1,109 @@
+import type { SensitiveKind } from '@eara/core';
+
+// What Eara says in fixed words, in English. Every other language has the same lines.
+
+const secrets: Record<SensitiveKind, string> = {
+  private_key: 'a private key',
+  api_key: 'an API key',
+  token: 'a token',
+  card: 'a card number',
+  iban: 'an IBAN',
+  password: 'a password',
+};
+
+export const en = {
+  /** How dates and lists are written. */
+  locale: 'en-GB',
+
+  reply: {
+    introduction: (name: string, role: string, company: string) =>
+      `I'm ${name}, an AI working as ${role} for ${company}. I remember what was decided and promised in the conversations you can see, and I show where each answer comes from. Ask me about a decision, a promise or a date.`,
+    nothingYet: "I don't have anything on that yet.",
+    notDecided: 'Nobody has decided that yet.',
+    stopped:
+      "I couldn't finish: something I rely on isn't answering right now. Say \"try again\" and I'll pick up where I left off.",
+    foundSoFar: (found: number) =>
+      `I had found ${found} ${found === 1 ? 'thing' : 'things'} so far.`,
+  },
+
+  approval: {
+    ask: 'Shall I go ahead?',
+    declined: "No problem, I'll leave it as it is.",
+    done: 'Done.',
+    expired: "That one waited too long, so I didn't do it. Just ask me again if you still want it.",
+    unsure: "I'm not sure that went through. Have a look before asking me again.",
+    failed: "That didn't work, so nothing was changed.",
+    alreadyTried: "I already did that, or tried to, so I won't do it again.",
+  },
+
+  /** Added to a reply when it may not match what really happened. */
+  changes: {
+    done: '(The change you asked for was made.)',
+    notDone: '(Nothing has been booked or changed.)',
+    notAll: "(Not all of it was done: the last change didn't go through.)",
+    unknown: '(That may or may not have gone through: check before trying again.)',
+  },
+
+  privacy: {
+    privateOnly: "I can't share that here: ask me in a private chat.",
+    secrets,
+    leftOut: (what: string) => `(I left out what looked like ${what}; I don't keep those.)`,
+  },
+
+  memory: {
+    correct: (content: string) => `Correct what I remember to: “${content}”`,
+    forget: (text: string) => `I'll forget this for good: “${text}”`,
+    forgetAll: (texts: readonly string[]) =>
+      `I'll forget these for good:\n${texts.map((text) => `- “${text}”`).join('\n')}`,
+    forgetConversation: (title: string | null, date: string | null) =>
+      `I'll forget all of ${title === null ? 'that conversation' : `“${title}”`}${date === null ? '' : ` from ${date}`} for good, and what I learned from it.`,
+    forgotten: 'Forgotten for good.',
+  },
+
+  booking: {
+    meeting: ({ title, day, from, to, timezone, people }: MeetingWords) =>
+      `"${title}" on ${day}, ${from}–${to} (${timezone}), with ${people.length === 0 ? 'no one else' : people.join(', ')}`,
+    propose: (meeting: string) =>
+      `Book ${meeting}, on your Google Calendar; they get an invitation.`,
+    booked: (meeting: string) => `Booked ${meeting}.`,
+    notSetUp: "Calendars aren't set up.",
+    connect: 'Connect your Google Calendar first, from the Channels page.',
+    reconnect: 'Reconnect your calendar so I can add events to it.',
+    unknownPerson: (name: string) =>
+      `Who is ${name}? I can only invite members of the team, by name.`,
+    whichPerson: (name: string) =>
+      `Which ${name}? More than one member has that name: give their full name.`,
+    invalidTime: 'That date or time is not valid.',
+    timePassed: 'That time has passed.',
+    notAsAsked: 'Something was added, but not as asked: check your calendar.',
+  },
+
+  data: {
+    periods: { 90: '90 days', 365: '1 year' },
+    keptForGood: 'Conversations and answers are kept for good.',
+    keptFor: (period: string) =>
+      `Conversations and answers are kept for ${period}, then erased. What was learned from them stays.`,
+    keepForGood:
+      "I'll keep conversations and my answers for good from now on. What was erased already can't come back.",
+    keepFor: (period: string) =>
+      `I'll keep conversations and my answers for ${period}, for everyone. Anything older is erased for good within the hour, and the rest as it gets that old. What I learned from them stays, without the quotes.`,
+    sendMine: 'Email you a file of your own data, to your sign-in address.',
+    onItsWay: 'Your data is on its way to your sign-in address.',
+    sentAlready: 'You asked for it already within the hour: that email is the one to look for.',
+    remove: (name: string, email: string) =>
+      `I'll remove ${name} (${email}). They lose access right away, and I email them what is theirs. What only they could see is erased 30 days after that email; what the team shares stays, and groups they linked carry on in your name. The current invite link stops working, so nobody can use it to come back in.`,
+    removed: (name: string) => `${name} no longer has access.`,
+  },
+};
+
+/** The lines every language must have. */
+export type Wording = typeof en;
+
+export interface MeetingWords {
+  title: string;
+  day: string;
+  from: string;
+  to: string;
+  timezone: string;
+  people: readonly string[];
+}

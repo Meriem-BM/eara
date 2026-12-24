@@ -3,66 +3,54 @@ import { z } from 'zod';
 import type { ActionTool, ReadTool, Tool } from '../../tools/definition.ts';
 import { answerTool, clarifyTool, introduceTool, replyTool } from '../../tools/run/finish.ts';
 import { planTool } from '../../tools/run/plan.ts';
+import { REFUSED } from './failure.ts';
 
-// What the loop allows at each step: which tools may end the run, and which calls it
-// refuses to run. Pure decisions; step.ts and calls.ts carry them out.
+// Decides what is allowed at each step. That means which tools can end the run, and which
+// calls we refuse.
 
-/** Codes the loop gives a call it won't run. The metrics count these as refused. */
-const REFUSAL_CODES: ReadonlySet<string> = new Set([
-  'unknown_tool',
-  'invalid_input',
-  'not_offered',
-  'too_many_calls',
-  'needs_plan',
-  'one_action',
-]);
+/** The call never ran, because the loop refused it or its input was invalid. */
+export const refused = ({ errorCode }: TracedToolStep) =>
+  errorCode !== null && (REFUSED.has(errorCode) || errorCode === 'invalid_input');
 
-export const refused = (step: TracedToolStep) =>
-  step.errorCode !== null && REFUSAL_CODES.has(step.errorCode);
-
-/**
- * A lookup that ran (whatever it found), as opposed to a plan or a call the loop refused.
- * The loop decides with it whether the run looked, and the metrics count with it.
- */
+/** True for a lookup that ran, even if it found nothing. Plans and refused calls don't count. */
 export const isLookup = (step: TracedStep): step is TracedToolStep =>
   step.kind === 'tool' && step.tool !== planTool.name && !refused(step);
 
 interface Refusal {
   code: string;
-  /** Told to the model, so it can do otherwise. */
+  /** Tells the model why, so it can do something else. */
   message: string;
 }
 
-/** Where the run is when the model takes its next step. */
+/** What has happened so far, before the model's next step. */
 export interface StepState {
-  /** The last step may only finish, so a run never just stops. */
+  /** The last step may only finish, so a run always ends with a reply. */
   last: boolean;
-  /** Something from memory is in the conversation. */
+  /** The model has seen something from memory. */
   readMemory: boolean;
-  /** A lookup ran (whatever it found). */
+  /** At least one lookup ran, even if it found nothing. */
   looked: boolean;
-  /** The run asked the asker a question already. */
+  /** The run already asked the asker a question. */
   clarified: boolean;
 }
 
-/** The finishing tools the model may end the run with at this step. */
+/** The tools the model may use to end the run at this step. */
 export function offeredFinishes(finishing: readonly string[], step: StepState): string[] {
-  // By the last step it was looking something up: an introduction, or a question back
-  // after a long search, would be no answer.
+  // After looking things up, an introduction or a question would not be a useful ending.
   const notLast = new Set([introduceTool.name, clarifyTool.name]);
   const ending = step.last ? finishing.filter((name) => !notLast.has(name)) : finishing;
   return ending.filter(
     (name) =>
-      // Once memory was read, an uncited reply could repeat it: only `answer` may finish.
+      // After reading memory, the model must use `answer`, so that every fact is cited.
       !(step.readMemory && name === replyTool.name) &&
-      // One question per run: once answered, it answers.
+      // Only one question per run.
       !(step.clarified && name === clarifyTool.name) &&
-      // An answer, an abstention too, comes after a look: "nothing found" must mean it looked.
+      // It must look something up before it answers, or before it says it found nothing.
       !(!step.looked && !step.last && name === answerTool.name),
   );
 }
 
-/** Whether the loop runs a call: the tool to run, or why it won't. */
+/** The tool to run, or why we refuse. */
 export type CallVerdict = { run: ReadTool | ActionTool } | { refuse: Refusal };
 
 export function verdictOn(
@@ -76,12 +64,12 @@ export function verdictOn(
   }
   if (tool === undefined) return refuse('unknown_tool', `There is no tool named "${call.name}".`);
   if (tool.effect === 'terminal') {
-    // A well-formed one gets here only when it wasn't offered at this step.
+    // The call is valid, but this tool isn't allowed at this step.
     const issues = tool.input.safeParse(call.input).error;
     if (issues !== undefined) return refuse('invalid_input', z.prettifyError(issues));
     return refuse('not_offered', notOfferedBecause(tool.name));
   }
-  // Nothing changes outside Eara before the run has said what it will do.
+  // A change needs a plan first.
   if (tool.effect === 'action' && !state.planned) {
     return refuse(
       'needs_plan',
@@ -91,11 +79,15 @@ export function verdictOn(
   return { run: tool };
 }
 
-const notOfferedBecause = (name: string): string =>
-  name === clarifyTool.name
-    ? 'You asked already, and they replied: answer with what they said, or abstain.'
-    : name === replyTool.name
-      ? 'You looked up the team memory in this conversation: finish with `answer`, citing what you found, or abstain.'
-      : name === answerTool.name
-        ? 'Look it up first: search memory (or use a more specific tool) before you answer or abstain.'
-        : 'Not offered at this step.';
+function notOfferedBecause(name: string): string {
+  switch (name) {
+    case clarifyTool.name:
+      return 'You asked already, and they replied: answer with what they said, or abstain.';
+    case replyTool.name:
+      return 'You looked up the team memory in this conversation: finish with `answer`, citing what you found, or abstain.';
+    case answerTool.name:
+      return 'Look it up first: search memory (or use a more specific tool) before you answer or abstain.';
+    default:
+      return 'Not offered at this step.';
+  }
+}

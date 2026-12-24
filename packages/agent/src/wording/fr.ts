@@ -1,0 +1,96 @@
+import type { Wording } from './en.ts';
+
+// The same lines in French. They avoid words that would give Eara a gender.
+
+export const fr: Wording = {
+  locale: 'fr-FR',
+
+  reply: {
+    introduction: (name, role, company) =>
+      `Je m'appelle ${name}, je suis une IA et je travaille pour ${company} (${role}). Je retiens ce qui a été décidé et promis dans les conversations auxquelles vous avez accès, et je montre d'où vient chaque réponse. Demandez-moi une décision, une promesse ou une date.`,
+    nothingYet: "Je n'ai encore rien à ce sujet.",
+    notDecided: "Personne n'a encore tranché.",
+    stopped:
+      "Je n'ai pas pu terminer : un service dont j'ai besoin ne répond pas en ce moment. Dites « réessaie » et je reprendrai où j'en étais.",
+    foundSoFar: (found) =>
+      `J'avais trouvé ${found} ${found === 1 ? 'élément' : 'éléments'} jusque-là.`,
+  },
+
+  approval: {
+    ask: 'Je le fais ?',
+    declined: 'Pas de souci, je laisse comme ça.',
+    done: "C'est fait.",
+    expired:
+      "Cette demande a attendu trop longtemps, alors je n'ai rien fait. Redemandez-moi si vous le voulez toujours.",
+    unsure: 'Je ne sais pas si ça a marché. Vérifiez avant de me redemander.',
+    failed: "Ça n'a pas marché, alors rien n'a changé.",
+    alreadyTried: "Je l'ai déjà fait, ou j'ai déjà essayé, alors je ne recommence pas.",
+  },
+
+  changes: {
+    done: '(Le changement demandé a été fait.)',
+    notDone: "(Rien n'a été réservé ni modifié.)",
+    notAll: "(Tout n'a pas été fait : le dernier changement n'a pas abouti.)",
+    unknown: '(Je ne sais pas si ça a abouti : vérifiez avant de réessayer.)',
+  },
+
+  privacy: {
+    privateOnly: 'Je ne peux pas partager ça ici : demandez-moi en message privé.',
+    secrets: {
+      private_key: 'une clé privée',
+      api_key: 'une clé API',
+      token: "un jeton d'accès",
+      card: 'un numéro de carte',
+      iban: 'un IBAN',
+      password: 'un mot de passe',
+    },
+    leftOut: (what) =>
+      `(J'ai laissé de côté ce qui semblait être ${what}. Je ne garde pas ce genre d'information.)`,
+  },
+
+  memory: {
+    correct: (content) => `Corriger ce que je retiens ainsi : « ${content} »`,
+    forget: (text) => `Je vais oublier ceci définitivement : « ${text} »`,
+    forgetAll: (texts) =>
+      `Je vais oublier ceci définitivement :\n${texts.map((text) => `- « ${text} »`).join('\n')}`,
+    forgetConversation: (title, date) =>
+      `Je vais oublier définitivement toute la conversation${title === null ? '' : ` « ${title} »`}${date === null ? '' : ` du ${date}`}, et ce que j'en ai appris.`,
+    forgotten: "C'est oublié, définitivement.",
+  },
+
+  booking: {
+    meeting: ({ title, day, from, to, timezone, people }) =>
+      `« ${title} » le ${day}, ${from}–${to} (${timezone}), ${people.length === 0 ? 'sans autre participant' : `avec ${people.join(', ')}`}`,
+    propose: (meeting) =>
+      `Réserver ${meeting}, dans votre Google Agenda. Les participants reçoivent une invitation.`,
+    booked: (meeting) => `C'est réservé : ${meeting}.`,
+    notSetUp: 'Les agendas ne sont pas configurés.',
+    connect: "Connectez d'abord votre Google Agenda, depuis la page Channels.",
+    reconnect: 'Reconnectez votre agenda pour que je puisse y ajouter des événements.',
+    unknownPerson: (name) =>
+      `Qui est ${name} ? Je ne peux inviter que des membres de l'équipe, par leur nom.`,
+    whichPerson: (name) =>
+      `De quel ou quelle ${name} s'agit-il ? Plusieurs membres portent ce nom : donnez le nom complet.`,
+    invalidTime: "Cette date ou cette heure n'est pas valide.",
+    timePassed: 'Cette heure est déjà passée.',
+    notAsAsked: 'Quelque chose a été ajouté, mais pas comme demandé : vérifiez votre agenda.',
+  },
+
+  data: {
+    periods: { 90: '90 jours', 365: '1 an' },
+    keptForGood: 'Les conversations et les réponses sont gardées sans limite de durée.',
+    keptFor: (period) =>
+      `Les conversations et les réponses sont gardées ${period}, puis effacées. Ce qui en a été retenu reste.`,
+    keepForGood:
+      'Je garderai désormais les conversations et mes réponses sans limite de durée. Ce qui a déjà été effacé ne peut pas revenir.',
+    keepFor: (period) =>
+      `Je garderai les conversations et mes réponses pendant ${period}, pour tout le monde. Ce qui est plus ancien est effacé définitivement dans l'heure, et le reste le sera en atteignant cet âge. Ce que j'en ai appris reste, sans les citations.`,
+    sendMine: 'Vous envoyer un fichier de vos données, à votre adresse de connexion.',
+    onItsWay: 'Vos données sont en route vers votre adresse de connexion.',
+    sentAlready:
+      "Vous les avez déjà demandées il y a moins d'une heure : c'est cet e-mail qu'il faut chercher.",
+    remove: (name, email) =>
+      `Je vais retirer ${name} (${email}) de l'entreprise. Son accès s'arrête tout de suite, et je lui envoie ses données par e-mail. Ce que cette personne était seule à voir est effacé 30 jours après cet e-mail. Ce que l'équipe partage reste, et les groupes qu'elle a reliés continuent à votre nom. Le lien d'invitation actuel ne marche plus, donc personne ne peut s'en servir pour revenir.`,
+    removed: (name) => `${name} n'a plus accès.`,
+  },
+};

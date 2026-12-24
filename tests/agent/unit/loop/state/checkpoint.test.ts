@@ -1,7 +1,8 @@
 import { createLedger } from '@agent/loop/answer/ledger.ts';
-import { createTrace, recordTransition } from '@agent/loop/record/trace.ts';
-import { CHECKPOINT_VERSION, fromCheckpoint, toCheckpoint } from '@agent/loop/state/checkpoint.ts';
-import type { RunState } from '@agent/loop/state/run-state.ts';
+import { fromCheckpoint, toCheckpoint } from '@agent/loop/state/checkpoint.ts';
+import { CHECKPOINT_VERSION } from '@agent/loop/state/schema.ts';
+import type { RunState } from '@agent/loop/state/types.ts';
+import { createTrace, recordTransition } from '@agent/loop/tracing/trace.ts';
 import { NOTHING_SPENT } from '@eara/runtime';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
@@ -67,7 +68,7 @@ function stateWithCalendar(): RunState {
       input: { answer: 'Feb 3.', abstained: false, citations: [] },
       callId: 'c3',
     },
-    checks: { removed: ['password'], hidden: 1, flagged: 1 },
+    checks: { removed: ['password'], hidden: 1, flagged: 1, unchecked: 1 },
     calendarReads: [],
   };
 }

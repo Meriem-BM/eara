@@ -1,14 +1,12 @@
-import { type AgentOperations, type Clock, Receipt } from '@eara/core';
+import { type AgentOperation, type AgentOperations, type Clock, Receipt } from '@eara/core';
 import { z } from 'zod';
 import type { ActionTool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 
-// An approved operation, carried out once. Only the caller that moves it to executing
-// calls out; one whose outcome nobody knows stays executing, for the provider to settle.
+// Makes an approved change, once. Only one caller can mark it as executing, and only that
+// caller makes the change.
 
-export interface OperationRun {
-  operations: AgentOperations;
-  clock: Clock;
-}
+/** After these errors, the change may still have gone through. */
+const UNCERTAIN: ReadonlySet<string> = new Set(['unavailable', 'out_of_time']);
 
 const ALREADY: ToolOutcome = {
   ok: false,
@@ -20,48 +18,8 @@ const UNKNOWN: ToolOutcome = {
   error: { code: 'unavailable', message: 'It may or may not have gone through.' },
 };
 
-/** Runs the approved operation `id` once; what it did, as the call's outcome. */
-export async function executeOnce(
-  deps: OperationRun,
-  ctx: ToolContext,
-  tool: ActionTool,
-  operation: { id: string; input: unknown },
-): Promise<ToolOutcome> {
-  const { operations, clock } = deps;
-  if (!(await operations.begin(ctx.scope, operation.id, clock.now()))) {
-    return settledOutcome(await operations.get(ctx.scope, operation.id));
-  }
-  // A throw here leaves it executing: whether it happened is for the provider to say.
-  const outcome = await tool.call(ctx, operation.input, operation.id);
-  if (outcome.ok) {
-    const receipt = { receipts: outcome.output.receipts, data: outcome.output.data ?? null };
-    await operations.settle(ctx.scope, operation.id, { status: 'applied', receipt }, clock.now());
-  } else if (outcome.error.code !== 'unavailable' && outcome.error.code !== 'out_of_time') {
-    await operations.settle(
-      ctx.scope,
-      operation.id,
-      { status: 'failed', receipt: null },
-      clock.now(),
-    );
-  }
-  return outcome;
-}
-
-/** What an operation another caller ran came to, told without running it again. */
-export function settledOutcome(
-  operation: Awaited<ReturnType<AgentOperations['get']>>,
-): ToolOutcome {
-  if (operation?.status === 'applied') {
-    const receipts = receiptsOf(operation.receipt);
-    return { ok: true, output: { receipts, data: { alreadyDone: true } } };
-  }
-  // Called and not settled: it may have gone through; the reconciler will say.
-  if (operation?.status === 'executing') return UNKNOWN;
-  return ALREADY;
-}
-
-/** What an applied operation kept: the items its call returned. */
-const Kept = z.object({
+/** What we saved after the change was made. */
+const SavedReceipt = z.object({
   receipts: z.array(
     z.union([
       Receipt,
@@ -70,4 +28,39 @@ const Kept = z.object({
   ),
 });
 
-const receiptsOf = (receipt: unknown) => Kept.safeParse(receipt).data?.receipts ?? [];
+/** Makes the approved change and returns what happened. */
+export async function executeOnce(
+  { operations, clock }: { operations: AgentOperations; clock: Clock },
+  ctx: ToolContext,
+  tool: ActionTool,
+  { id, input }: { id: string; input: unknown },
+): Promise<ToolOutcome> {
+  const mine = await operations.begin(ctx.scope, id, clock.now());
+  if (!mine) return settledOutcome(await operations.get(ctx.scope, id));
+
+  // If this throws or we can't tell whether it worked, the change stays executing until a
+  // scheduled check asks the provider.
+  const outcome = await tool.call(ctx, input, id);
+  if (outcome.ok) {
+    const { receipts, data = null } = outcome.output;
+    const receipt = { receipts, data };
+    await operations.settle(ctx.scope, id, { status: 'applied', receipt }, clock.now());
+  } else if (!UNCERTAIN.has(outcome.error.code)) {
+    await operations.settle(ctx.scope, id, { status: 'failed', receipt: null }, clock.now());
+  }
+  return outcome;
+}
+
+/** The result of a change that was already started. Never makes it again. */
+export function settledOutcome(operation: AgentOperation | null): ToolOutcome {
+  switch (operation?.status) {
+    case 'applied': {
+      const receipts = SavedReceipt.safeParse(operation.receipt).data?.receipts ?? [];
+      return { ok: true, output: { receipts, data: { alreadyDone: true } } };
+    }
+    case 'executing':
+      return UNKNOWN;
+    default:
+      return ALREADY;
+  }
+}

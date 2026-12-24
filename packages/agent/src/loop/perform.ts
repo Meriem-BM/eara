@@ -13,21 +13,29 @@ import type { CheckedReply } from './answer/citations.ts';
 import { outcomeOf } from './answer/outcome.ts';
 import { replyFor } from './answer/reply.ts';
 import type { AgentDeps } from './deps.ts';
-import { assessCompletion, needsRepair, repairMessage } from './evaluate/completion.ts';
+import {
+  assessCompletion,
+  type Completion,
+  needsRepair,
+  repairMessage,
+} from './evaluate/completion.ts';
 import { goalFrom } from './evaluate/goal.ts';
 import { progressNote } from './evaluate/progress.ts';
 import type { Finish, MachineEvent } from './machine.ts';
-import { errorText } from './messages.ts';
-import type { RunState } from './state/run-state.ts';
+import type { PendingChange, RunState } from './state/types.ts';
 import { executeCalls, type ToolRun } from './steps/calls.ts';
+import { errorText, resultsOfLastStep } from './steps/messages.ts';
 import { type Toolset, takeStep } from './steps/step.ts';
 
-// What each state of the machine does, as the event it produced.
+// Does the work of each state and returns what happened as an event.
 
-/** The first wait before a read briefly unavailable is tried again. */
+/** The first wait before trying a failed read again. */
 const RETRY_DELAY_MS = 250;
 
-/** One request's run, as the driver holds it while it moves the machine. */
+/** These ways of ending wait for the asker's reply. */
+const WAITS: ReadonlySet<Finish['kind']> = new Set(['clarify', 'approve', 'escalate']);
+
+/** Everything we need while working on one request. */
 export interface Run {
   deps: AgentDeps;
   request: AgentRequest;
@@ -37,22 +45,22 @@ export interface Run {
   ctx: ToolContext;
   toolset: Toolset;
   state: RunState;
-  /** This request's reads, served again without running; not saved. */
+  /** Results of this request's reads, so none runs twice. Not saved. */
   cache: CallCache<ToolOutcome>;
-  /** What the instruction check said of each item it read; not saved. */
+  /** What the instruction check said about each item. Not saved. */
   screened: Map<string, boolean>;
   /**
-   * Whether its state is saved: only a request that may be sent again can resume, and
-   * never once it read a calendar, or once its run was ended elsewhere.
+   * Whether to save the run's state. We only save when the request can be retried, and we stop
+   * after a calendar was read or when the run ended elsewhere.
    */
   saving: boolean;
-  /** It goes on with a paused or saved run, rather than a new one. */
+  /** True when this continues an earlier run. */
   resumed: boolean;
 }
 
 type Performed = { event: MachineEvent; reply?: CheckedReply | null };
 
-/** What the current state does, as the event it produced. */
+/** Does the current state's work and returns what happened. */
 export async function perform(run: Run): Promise<Performed> {
   const machine = run.state.machine;
   switch (machine.phase) {
@@ -73,14 +81,17 @@ export async function perform(run: Run): Promise<Performed> {
   }
 }
 
+/** What is left of the steps, time and cost this request may use. */
 const budgetOf = ({ deps, limits, deadline, state }: Run) =>
   checkBudget(limits, state.spent, deadline.at, deps.clock.now());
 
+/** Checks what is left, and tells the model when it is stuck. */
 function evaluate(run: Run): MachineEvent {
   const { limits, state } = run;
   const budget = budgetOf(run);
   const measured = progressOf(state.progress.stepsWithoutProgress, limits.stallSteps);
-  // Told once already (an answer went back since): carry on, not told again.
+
+  // The model was already told it is stuck, so don't tell it again.
   const progress = measured === 'stalled' && state.progress.noted ? 'moving' : measured;
   if (progress === 'stalled' && budget.verdict === 'open') {
     state.progress.stalls += 1;
@@ -90,6 +101,7 @@ function evaluate(run: Run): MachineEvent {
   return { type: 'evaluated', budget, progress };
 }
 
+/** Asks the model what to do next. */
 async function step(run: Run, finishOnly: boolean): Promise<MachineEvent> {
   const signal = run.deadline.signalFor(finishOnly);
   run.ctx.signal = signal;
@@ -102,10 +114,10 @@ async function step(run: Run, finishOnly: boolean): Promise<MachineEvent> {
     });
     return { type: 'model_called', ...taken };
   } catch (error) {
-    // Cut off by the deadline, not broken.
+    // We ran out of time. The model didn't fail.
     if (signal.aborted) return { type: 'model_timed_out' };
-    // Out of retries in a chat: the asker is told, and may say "try again" there. An
-    // email's job retries it instead; with no conversation, it fails as before.
+
+    // In a chat, we tell the asker, who can say "try again". An email job is retried by itself.
     const { surface, channelRef } = run.request;
     const inChat = surface === 'chat' && channelRef !== null;
     if (isEaraError(error) && error.code === 'unavailable' && inChat) {
@@ -115,6 +127,7 @@ async function step(run: Run, finishOnly: boolean): Promise<MachineEvent> {
   }
 }
 
+/** Runs the tools the model asked for. */
 async function act(run: Run, calls: ToolCall[]): Promise<MachineEvent> {
   const { state } = run;
   const refsBefore = state.ledger.entries().length;
@@ -125,11 +138,12 @@ async function act(run: Run, calls: ToolCall[]): Promise<MachineEvent> {
     calls,
     run.limits.maxCallsPerStep,
   );
-  // A proposed action's result comes with the asker's answer, in a message of its own.
+  // A proposed change gets its result later, when the asker answers.
   if (results.length > 0) state.messages.push({ role: 'tool', results });
   if (proposal !== null) {
     return { type: 'approval_needed', finish: { kind: 'approve', ...proposal } };
   }
+
   state.goal = goalFrom(calls, results, state.goal);
   const refs = { refs: state.ledger.entries().length };
   if (madeProgress({ refs: refsBefore }, refs, results, run.toolset.actions)) {
@@ -141,7 +155,7 @@ async function act(run: Run, calls: ToolCall[]): Promise<MachineEvent> {
   return { type: 'calls_ran' };
 }
 
-/** What a step's calls run with: the run's state, its caches, the gate, and the time left. */
+/** Collects what a step's tool calls need to run. */
 function toolRunOf({ deps, limits, deadline, state, ctx, cache, screened, request }: Run): ToolRun {
   const reserveAt = deadline.at.getTime() - limits.reserveMs;
   return {
@@ -171,6 +185,7 @@ function toolRunOf({ deps, limits, deadline, state, ctx, cache, screened, reques
   };
 }
 
+/** Builds the reply. An incomplete answer goes back to the model once. */
 async function finish(run: Run, asked: Finish): Promise<Performed> {
   const { deps, state } = run;
   const { scope } = run.request;
@@ -178,58 +193,54 @@ async function finish(run: Run, asked: Finish): Promise<Performed> {
   const reply = await replyFor(final, {
     ledger: state.ledger,
     assistant: run.assistant,
+    wording: run.ctx.wording,
     shared: scope.listenerIds !== undefined,
     cite: (cited) => deps.reader.cite(scope, cited),
   });
+
+  let completion: Completion | null = null;
+  if (final.kind === 'answer' && reply !== null) {
+    completion = assessCompletion(state.goal, final.input, reply);
+    if (needsRepair(completion) && state.repairs === 0) {
+      sendBack(state, final, completion);
+      return { event: { type: 'needs_repair' } };
+    }
+  }
+
   if (final.kind === 'clarify') state.clarifications += 1;
   if (final.kind === 'approve') state.pending = pendingOf(state, final);
-  if (final.kind === 'escalate' || final.kind === 'clarify' || final.kind === 'approve') {
-    return { event: { type: 'paused', outcome: outcomeOf(final, reply) }, reply };
-  }
-  if (final.kind !== 'answer' || reply === null) {
-    return { event: { type: 'replied', outcome: outcomeOf(final, reply) }, reply };
-  }
-  const completion = assessCompletion(state.goal, final.input, reply);
-  if (needsRepair(completion) && state.repairs === 0) {
-    state.repairs += 1;
-    state.fallback = final;
-    sendBack(state, final.callId, repairMessage(completion));
-    return { event: { type: 'needs_repair' } };
-  }
-  return { event: { type: 'replied', outcome: outcomeOf(final, reply, completion) }, reply };
+  const type = WAITS.has(final.kind) ? 'paused' : 'replied';
+  return { event: { type, outcome: outcomeOf(final, reply, completion) }, reply };
 }
 
-/** The change that waits for the asker's yes, and the tool that proposed it. */
-function pendingOf(state: RunState, proposed: Extract<Finish, { kind: 'approve' }>) {
+/** Sends an answer back to the model, saying what is missing. */
+function sendBack(
+  state: RunState,
+  answer: Extract<Finish, { kind: 'answer' }>,
+  completion: Completion,
+): void {
+  state.repairs += 1;
+  state.fallback = answer;
+  const output = errorText({ code: 'incomplete', message: repairMessage(completion) });
+  const results = resultsOfLastStep(state.messages, (call) =>
+    call.id === answer.callId ? { output, isError: true } : null,
+  );
+  state.messages.push(results);
+}
+
+/** The proposed change, and the tool that proposed it. */
+function pendingOf(state: RunState, proposed: Extract<Finish, { kind: 'approve' }>): PendingChange {
   const tool = state.messages
     .findLast((message) => message.role === 'assistant')
     ?.toolCalls.find((call) => call.id === proposed.callId)?.name;
   return { operationId: proposed.operationId, callId: proposed.callId, tool: tool ?? '' };
 }
 
-/** Out of budget, or stopped, after an answer went back: that answer goes out, as it stood. */
+/**
+ * If we sent an answer back to be fixed and then ran out of time or budget, the original
+ * answer goes out.
+ */
 export const finishing = (state: RunState, finish: Finish): Finish =>
   (finish.kind === 'out_of_budget' || finish.kind === 'escalate') && state.fallback !== null
     ? state.fallback
     : finish;
-
-/**
- * The answer goes back as its call's result. Every other call of that step gets one too
- * (not run: the step finished), since a model call left without a result is refused.
- */
-function sendBack(state: RunState, answerCallId: string, message: string): void {
-  const last = state.messages.at(-1);
-  const calls = last?.role === 'assistant' ? last.toolCalls : [];
-  state.messages.push({
-    role: 'tool',
-    results: calls.map((call) => ({
-      callId: call.id,
-      name: call.name,
-      isError: true,
-      output:
-        call.id === answerCallId
-          ? errorText({ code: 'incomplete', message })
-          : errorText({ code: 'not_run', message: 'The step finished; this call was not run.' }),
-    })),
-  });
-}

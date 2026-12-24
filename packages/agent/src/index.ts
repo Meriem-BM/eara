@@ -1,10 +1,21 @@
-// @eara/agent: Eara's own agent loop. A question comes in; the model picks tools step
-// by step; this package runs them in the asker's scope, checks every citation against
-// what the tools returned, and logs each run and step.
+// Eara's own agent loop. The model picks tools step by step. This package runs them with the
+// asker's access, checks every citation and logs each step.
 
-export { type Agent, createAgent } from './agent.ts';
-export { type Answering, answerQuestion, type Question, replyToMessage } from './answering.ts';
-export { LIMITS } from './limits.ts';
+export {
+  type Agent,
+  type Answering,
+  answerQuestion,
+  createAgent,
+  type Question,
+  replyToMessage,
+} from './agent.ts';
+export {
+  createMayAsk,
+  LIMITS,
+  type MayAsk,
+  QUESTIONS_PER_MINUTE,
+  type QuestionLimits,
+} from './limits.ts';
 export type { AgentDeps } from './loop/deps.ts';
 export type { LiveItem } from './tools/citable.ts';
 export {

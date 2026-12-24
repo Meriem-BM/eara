@@ -1,5 +1,5 @@
-import { createAgent, defineReadTool, TOOLS } from '@eara/agent';
-import type { AgentRequest, ChatModel, StepInput } from '@eara/core';
+import { createAgent, defineReadTool, type MayAsk, TOOLS } from '@eara/agent';
+import { type AgentRequest, type ChatModel, LimitReached, type StepInput } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
@@ -60,7 +60,7 @@ function flaky(crashAt: number | null, ...steps: ScriptedStep[]) {
   return { model, calls: () => calls };
 }
 
-function agentOver(h: ReadHarness, model: ChatModel) {
+function agentOver(h: ReadHarness, model: ChatModel, mayAsk?: MayAsk) {
   return createAgent({
     model,
     reader: createMemoryReader(h.readDeps),
@@ -69,6 +69,7 @@ function agentOver(h: ReadHarness, model: ChatModel) {
     clock: h.deps.clock,
     ids: h.deps.ids,
     tools: [issues, calendarDay, ...TOOLS],
+    ...(mayAsk === undefined ? {} : { mayAsk }),
   });
 }
 
@@ -99,6 +100,20 @@ describe('resuming a run', () => {
     expect(await runsWithKey('k-crash')).toEqual([
       { id: crashed?.id, status: 'completed', outcome: 'answered', state: null },
     ]);
+  });
+
+  it('a retry of a question already let through is not refused', async () => {
+    const h = await readHarness();
+    const chat = flaky(1, cite('January 20', 'January 20.'));
+    let asked = 0;
+    const agent = agentOver(h, chat.model, async () => {
+      asked += 1;
+      if (asked > 1) throw new LimitReached('person');
+    });
+
+    await expect(agent.run(ask('k-limit'))).rejects.toThrow('provider down');
+    expect(await agent.run(ask('k-limit'))).toMatchObject({ noReply: false });
+    await expect(agent.run(ask('k-next'))).rejects.toMatchObject({ code: 'limit_reached' });
   });
 
   it('the same key after the run completed returns its reply without running again', async () => {
