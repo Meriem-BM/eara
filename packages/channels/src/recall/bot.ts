@@ -64,6 +64,12 @@ export function meetingBot(config: VoiceConfig, meeting: MeetingToJoin, now: Dat
   };
 }
 
+/**
+ * How long Recall keeps a meeting's recording and transcript. The transcript is fetched as
+ * soon as it's ready: the rest is time to notice a failure and try again.
+ */
+const KEEP_HOURS = 72;
+
 const REALTIME_EVENTS = [
   'transcript.data',
   'transcript.partial_data',
@@ -84,6 +90,8 @@ export const botRequest = (bot: NewBot) => ({
   output_media: { camera: { kind: 'webpage', config: { url: bot.outputMediaUrl } } },
   automatic_leave: { everyone_left_timeout: { timeout: 30 } },
   recording_config: {
+    // Without this, Recall keeps them forever.
+    retention: { type: 'timed', hours: KEEP_HOURS },
     // Without this, Recall sends no join, leave or speech events.
     participant_events: {},
     // Accuracy mode delays live events by minutes: too late to talk.
