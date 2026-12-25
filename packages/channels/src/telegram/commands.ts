@@ -1,5 +1,5 @@
 import { isEaraError, type TelegramReplyJob } from '@eara/core';
-import { verifyLinkCode } from '../common/link-code.ts';
+import { verifyLinkCode } from '../common/signatures.ts';
 import { INTERVIEW } from '../onboarding/questions.ts';
 import { welcome } from '../onboarding/welcome.ts';
 import type { TelegramCommand } from './events.ts';

@@ -1,5 +1,7 @@
 import type { Answer, Citation } from '@eara/core';
 
+// How what Eara says is written out: answers with their sources, lists and long messages.
+
 /** What Eara says when nothing it can see answers the question. */
 const DONT_KNOW = "I don't know: nothing I can see answers that.";
 
@@ -58,4 +60,30 @@ function named(citations: readonly Citation[], style: Exclude<AnswerStyle, 'emai
 export function listed(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+/**
+ * The text in messages of at most `maxLength`: split at line breaks, a too-long line cut.
+ * Never an empty one, since the chat apps refuse it.
+ */
+export function splitText(text: string, maxLength: number): string[] {
+  const [first = '', ...rest] = text.split('\n').flatMap((line) => cut(line, maxLength));
+  const parts: string[] = [];
+  let current = first;
+  for (const line of rest) {
+    if (current.length + 1 + line.length <= maxLength) {
+      current = `${current}\n${line}`;
+    } else {
+      parts.push(current);
+      current = line;
+    }
+  }
+  return [...parts, current].filter((part) => part.trim() !== '');
+}
+
+function cut(line: string, maxLength: number): string[] {
+  const pieces = Math.max(1, Math.ceil(line.length / maxLength));
+  return Array.from({ length: pieces }, (_, index) =>
+    line.slice(index * maxLength, (index + 1) * maxLength),
+  );
 }

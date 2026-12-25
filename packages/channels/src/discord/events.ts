@@ -1,6 +1,6 @@
 import type { DiscordMessageJob, ReplyReactionJob } from '@eara/core';
 import { z } from 'zod';
-import { helpfulFrom, replyRef } from '../common/reaction.ts';
+import { helpfulFrom, replyRef } from '../common/replies.ts';
 import { DiscordUser, nameOf, readableText } from './text.ts';
 
 // A message the Gateway announced, as the worker queues it: who wrote what, where,

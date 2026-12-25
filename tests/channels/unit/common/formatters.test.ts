@@ -1,3 +1,4 @@
+import { splitText } from '@channels/common/formatters.ts';
 import { formatAnswer } from '@eara/channels';
 import type { Answer, Citation } from '@eara/core';
 import { describe, expect, it } from 'vitest';
@@ -74,4 +75,9 @@ describe('answers as each channel shows them', () => {
     const silent = answer({ answer: '', abstained: true, citations: [] });
     expect(formatAnswer(silent, 'slack')).toBe("I don't know: nothing I can see answers that.");
   });
+});
+
+it('never makes an empty message, which the chat apps refuse', () => {
+  const parts = splitText(`${'a'.repeat(10)}\n\n${'b'.repeat(12)}`, 10);
+  expect(parts).toEqual(['a'.repeat(10), 'b'.repeat(10), 'bb']);
 });

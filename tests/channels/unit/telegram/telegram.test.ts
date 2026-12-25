@@ -1,4 +1,4 @@
-import { signLinkCode, verifyLinkCode } from '@channels/common/link-code.ts';
+import { signLinkCode, verifyLinkCode } from '@channels/common/signatures.ts';
 import { answeredInterview, startInterview } from '@channels/onboarding/interview.ts';
 import { INTERVIEW } from '@channels/onboarding/questions.ts';
 import { createTelegramClient } from '@channels/telegram/client.ts';

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { ReplyReactionJob, SlackMessageJob } from '@eara/core';
 import { z } from 'zod';
-import { helpfulFrom, replyRef } from '../common/reaction.ts';
+import { helpfulFrom, replyRef } from '../common/replies.ts';
 
 // What Slack posts to the webhook: the one-time URL check, or an event. Only what
 // people write is kept, so edits, joins and other bots' messages are not.

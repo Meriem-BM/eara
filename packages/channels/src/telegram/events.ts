@@ -1,5 +1,5 @@
 import type { ConversationMessage, ConversationParticipant, ReplyReactionJob } from '@eara/core';
-import { helpfulFrom, replyRef } from '../common/reaction.ts';
+import { helpfulFrom, replyRef } from '../common/replies.ts';
 import type { ForwardOrigin, TelegramUpdate, TelegramUser } from './update.ts';
 
 export interface TelegramChat {

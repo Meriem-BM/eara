@@ -6,7 +6,7 @@ import type {
   Scope,
   SlackMessageJob,
 } from '@eara/core';
-import { RECENT, recentOrNone } from '../common/recent.ts';
+import { RECENT, recentOrNone } from '../common/replies.ts';
 import type { SlackUser } from './client.ts';
 import { namesIn } from './people.ts';
 import { readableText } from './text.ts';

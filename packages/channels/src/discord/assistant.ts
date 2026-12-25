@@ -9,11 +9,9 @@ import {
   isEaraError,
   type Scope,
 } from '@eara/core';
-import { COULD_NOT_ANSWER, formatAnswer } from '../common/format-answer.ts';
-import { verifyLinkCode } from '../common/link-code.ts';
-import { SENT_PRIVATELY } from '../common/place-answer.ts';
-import { replyRef } from '../common/reaction.ts';
-import { RECENT, recentOrNone } from '../common/recent.ts';
+import { COULD_NOT_ANSWER, formatAnswer } from '../common/formatters.ts';
+import { RECENT, recentOrNone, replyRef, SENT_PRIVATELY } from '../common/replies.ts';
+import { verifyLinkCode } from '../common/signatures.ts';
 import { INTERVIEW } from '../onboarding/questions.ts';
 import type { InterviewStore } from '../onboarding/store.ts';
 import { welcome } from '../onboarding/welcome.ts';

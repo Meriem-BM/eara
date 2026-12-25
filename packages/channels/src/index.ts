@@ -4,10 +4,9 @@
 
 export { mergeInvitation } from './calendar/merge.ts';
 export { occurrencesBetween } from './calendar/occurrences.ts';
-export { type AnswerStyle, COULD_NOT_ANSWER, formatAnswer } from './common/format-answer.ts';
-export { signLinkCode, verifyLinkCode } from './common/link-code.ts';
-export { replyRef } from './common/reaction.ts';
-export { verifySvixWebhook } from './common/svix.ts';
+export { type AnswerStyle, COULD_NOT_ANSWER, formatAnswer } from './common/formatters.ts';
+export { replyRef } from './common/replies.ts';
+export { signLinkCode, verifyLinkCode, verifySvixWebhook } from './common/signatures.ts';
 export { createDiscordAssistant } from './discord/assistant.ts';
 export { createDiscordClient, type DiscordClient } from './discord/client.ts';
 export { discordMessageOf, discordReactionOf } from './discord/events.ts';

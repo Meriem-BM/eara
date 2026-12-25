@@ -144,7 +144,7 @@ eara/
 │   │                        functions, and types sit beside their code. slack/, discord/, telegram/, email/ (Eara's
 │   │                        mailbox on Resend, parse/ for raw mail), calendar/ (invitations, which come by email),
 │   │                        recall/ (meeting bots), onboarding/ (sign-up, joining, the founder's interview, the
-│   │                        welcome), common/ (formatting, link codes, and place-answer.ts: may everyone read it?)
+│   │                        welcome), common/ (formatters, signatures, and replies: may everyone read it?)
 │   ├── integrations/        What Eara uses to get things done, a folder per provider and plugin:
 │   │                        google/calendar/ (sign-in, a day's meetings, booking). MCP connections go here later
 │   ├── connect/             What channels and integrations share: requests with retries, signed links, time zones

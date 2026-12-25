@@ -1,5 +1,5 @@
 import type { OutgoingEmail } from '@eara/core';
-import { listed } from '../common/format-answer.ts';
+import { listed } from '../common/formatters.ts';
 import type { ParsedEmail } from './parse/types.ts';
 import type { Sender } from './types.ts';
 

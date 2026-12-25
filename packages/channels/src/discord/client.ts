@@ -1,7 +1,7 @@
 import { type HttpOptions, jsonOf, request } from '@eara/connect';
 import { type ChatLine, EaraError } from '@eara/core';
 import { z } from 'zod';
-import { splitText } from '../common/split-text.ts';
+import { splitText } from '../common/formatters.ts';
 import { DiscordUser, nameOf, readableText } from './text.ts';
 
 // Discord's REST API, as the bot. The token is in the Authorization header, and no
