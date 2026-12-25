@@ -3,19 +3,24 @@ import type { ResolveInput, ResolveOutput, Resolver } from '@eara/core';
 /** Thrown inside the transaction to undo a save that had to guess. */
 class Unanswered extends Error {}
 
+/** Two are usual. More are for answers that change what the next records are compared with. */
+const MAX_TRIES = 5;
+
 /**
  * Runs a save that needs the model's answers, without calling the model inside the transaction.
  *
  * The first try guesses "new" wherever an answer is missing, and is undone. The model then
  * answers with nothing locked, and the save starts again. If the records changed in between,
- * the model is asked again. `save` has to call `allAnswered` at the end.
+ * the model is asked again. The last try keeps "new" where an answer is still missing, because an
+ * extra record does less harm than a meeting that is never saved. `save` has to call `allAnswered`
+ * at the end.
  */
 export async function saveWithAnswers<T>(
   resolver: Resolver,
   save: (resolver: Resolver, allAnswered: () => void) => Promise<T>,
 ): Promise<T> {
   const answers = new Map<string, { input: ResolveInput; output: ResolveOutput }>();
-  for (;;) {
+  for (let attempt = 1; ; attempt += 1) {
     const missing = new Map<string, ResolveInput>();
     const answered: Resolver = {
       version: resolver.version,
@@ -29,7 +34,7 @@ export async function saveWithAnswers<T>(
     };
     try {
       return await save(answered, () => {
-        if (missing.size > 0) throw new Unanswered();
+        if (missing.size > 0 && attempt < MAX_TRIES) throw new Unanswered();
       });
     } catch (error) {
       if (!(error instanceof Unanswered)) throw error;
