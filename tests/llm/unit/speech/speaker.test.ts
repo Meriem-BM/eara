@@ -60,6 +60,15 @@ describe('live speaker', () => {
     expect(types(fake.sockets[0]?.sent ?? [])).toEqual(['Interrupt']);
   });
 
+  it.each(['aura-2-andromeda-en', 'flux-hannah-en'])(
+    'keeps its words out of training: %s',
+    (voice) => {
+      const fake = fakeConnect();
+      createSpeaker({ apiKey: 'k', voice, connect: fake.connect }).open(() => {});
+      expect(new URL(fake.sockets[0]?.url ?? '').searchParams.get('mip_opt_out')).toBe('true');
+    },
+  );
+
   it('opens nothing more once the meeting has ended', () => {
     vi.useFakeTimers();
     const fake = fakeConnect();

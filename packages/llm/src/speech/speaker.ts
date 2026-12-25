@@ -1,4 +1,5 @@
 import type { Speaker, SpeechStream } from '@eara/core';
+import { deepgramUrl } from './deepgram.ts';
 import { type Connect, connectWebSocket, createReconnectWait, type Socket } from './socket.ts';
 
 export interface SpeakerOptions {
@@ -77,11 +78,5 @@ function openSpeech(
 }
 
 /** Flux voices are only on v2. */
-function speechUrl(voice: string, isFlux: boolean): string {
-  const query = new URLSearchParams({
-    model: voice,
-    encoding: 'linear16',
-    sample_rate: '16000',
-  });
-  return `wss://api.deepgram.com/${isFlux ? 'v2' : 'v1'}/speak?${query}`;
-}
+const speechUrl = (voice: string, isFlux: boolean): string =>
+  deepgramUrl(`/${isFlux ? 'v2' : 'v1'}/speak`, { model: voice }).href;

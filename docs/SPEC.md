@@ -466,7 +466,7 @@ Eara is the processor; the customer is the controller. Their data is used only t
 
 | Data | Rule |
 |---|---|
-| Audio | Not stored. Used for transcription, then deleted (at most 24–72 h buffer). |
+| Audio | Not stored by us. Recall deletes the recording and its transcript 72 hours after the meeting; Deepgram, which hears the call live, is told not to keep it or train on it. **Built.** |
 | Episodes (transcripts, emails, messages) | Kept as receipts for as long as the owner chooses: 90 days, 1 year or forever (the default), counted from when Eara got them. Checked every hour. **Built.** |
 | Records | Kept. When their source expires, the record stays and shows "source deleted" instead of a quote. |
 | Answers log | Same retention as episodes. **Built.** |

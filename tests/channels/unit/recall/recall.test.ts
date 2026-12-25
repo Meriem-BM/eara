@@ -84,7 +84,7 @@ describe('toTranscriptInput', () => {
 });
 
 describe('creating a bot', () => {
-  it('asks for the 4-core page, participant events, an English live transcript, and leaving once everyone has gone', async () => {
+  it('asks for the 4-core page, participant events, an English live transcript, leaving once everyone has gone, and the recording deleted after 3 days', async () => {
     const bodies: unknown[] = [];
     const client = createRecallClient({
       apiKey: 'key',
@@ -105,6 +105,7 @@ describe('creating a bot', () => {
       variant: { google_meet: 'web_4_core', zoom: 'web_4_core', microsoft_teams: 'web_4_core' },
       automatic_leave: { everyone_left_timeout: { timeout: 30 } },
       recording_config: {
+        retention: { type: 'timed', hours: 72 },
         participant_events: {},
         // Recall refuses low latency without English named.
         transcript: {

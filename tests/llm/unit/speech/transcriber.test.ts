@@ -6,12 +6,16 @@ const AUDIO = new Uint8Array(2);
 
 /** A transcription on fake connections, each opened or closed by the test. */
 function transcribe(keyterms: string[]) {
-  const sockets: Array<{ handlers: SocketHandlers; sent: Array<string | Uint8Array> }> = [];
+  const sockets: Array<{
+    url: string;
+    handlers: SocketHandlers;
+    sent: Array<string | Uint8Array>;
+  }> = [];
   const transcription = createTranscriber({
     apiKey: 'k',
     model: 'flux-general-en',
-    connect: (_url, _headers, handlers) => {
-      const socket = { handlers, sent: [] as Array<string | Uint8Array> };
+    connect: (url, _headers, handlers) => {
+      const socket = { url, handlers, sent: [] as Array<string | Uint8Array> };
       sockets.push(socket);
       return { send: (data) => socket.sent.push(data), close: () => {} };
     },
@@ -20,6 +24,12 @@ function transcribe(keyterms: string[]) {
 }
 
 describe('live transcriber', () => {
+  it('keeps the meeting out of training', () => {
+    const { sockets, transcription } = transcribe([]);
+    transcription.send(AUDIO);
+    expect(new URL(sockets[0]?.url ?? '').searchParams.get('mip_opt_out')).toBe('true');
+  });
+
   it('passes on names that arrive while it is still connecting', () => {
     const { sockets, transcription } = transcribe(['Eara']);
     transcription.send(AUDIO);
