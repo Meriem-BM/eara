@@ -6,6 +6,26 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## The owner merges duplicates, and a merge is only a link
+
+*2026-12-25*
+
+"Omar H. is Omar Said", or "Payments and Payments revamp are the same", in a private chat with Eara.
+The duplicate keeps its row and points to the real one (`merged_into`). Everything that asks who
+someone is follows the link. "They're not the same" removes it.
+
+- **Why a link:** no memory is rewritten, so undoing it is one update.
+- **Why only the owner, after a yes:** the person then sees everything their duplicate was part of,
+  private meetings included. Eara never merges people from a guess.
+- **Who can't be merged:** two people who can both sign in, and someone removed whose private memory
+  isn't erased yet. Nor can the owner merge anyone into themselves: they could then read any private
+  meeting a guest was in.
+- **Topics show nobody anything new:** a memory keeps the topic name that was used. Searching follows
+  the link only between names the person has already heard.
+- **A merge is not a sign-in:** someone writing from a duplicate's address or account is not treated
+  as the member. They still have to link it.
+- **Cost:** the owner's own duplicates stay separate. What Eara learns while two people are one stays with the real person after they are separated.
+
 ## Channels and integrations are separate packages
 
 *2026-12-24*

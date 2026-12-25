@@ -237,13 +237,20 @@ Who may change what, checked by code under the write lock:
 | What someone else said | Only that person |
 | A whole meeting or email thread | Whoever is alone in it or alone spoke, else the owner |
 
+**Merging duplicates (Built).** In a private chat, the owner says that two people, or two topics, are the same. Eara shows what changes and waits for a yes. Saying they aren't the same undoes it.
+
+- **People:** a contact is merged into a member or another contact, who then sees everything the contact was part of. Two members can't be merged, nor someone removed whose memory isn't erased yet, and the owner can't merge anyone into themselves.
+- **Topics:** a search for one finds both, among the names the asker has already heard. Nobody gains a memory or a name.
+- The duplicate stays and points to the real one (`merged_into`), so no memory is rewritten.
+- **Later:** Eara notices likely duplicates and asks the owner once.
+
 Something the asker can't see is "not found", as if it didn't exist. Database backups keep what was forgotten until they expire.
 
 Conversations also expire when the owner sets a limit (§11.2): a record outlives its source, can still be cited, and says the source was deleted instead of quoting it.
 
 ### 6.4 Background consolidation (Later)
 
-Workers between sources: rebuild `state_snapshots` per subject and audience (a snapshot never mixes in what some of its audience can't see), merge duplicate records and entities, mark snapshots and KB docs stale when a source record changes, flip overdue commitments.
+Workers between sources: rebuild `state_snapshots` per subject and audience (a snapshot never mixes in what some of its audience can't see), merge duplicate records, mark snapshots and KB docs stale when a source record changes, flip overdue commitments.
 
 ---
 
@@ -358,6 +365,8 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `correct_memory` | Action | Puts right what the asker says is wrong, at once, from their own words. Private chats only |
 | `forget_memory` | Action | Forgets records, or messages of theirs, after their yes. Private chats only |
 | `forget_conversation` | Action | Forgets a whole meeting or email thread, after their yes. Private chats only |
+| `merge_duplicates` | Action | Makes two people, or two topics, one (§6.3). Owner only, after a yes. Private chats only |
+| `split_duplicates` | Action | Undoes a merge. Owner only, after a yes. Private chats only |
 | `answer` | Finish | A short answer with citations, or "I don't know"; checked before it goes out |
 | `clarify` | Finish | One question back to the asker, when the request can be read more than one way |
 | `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
