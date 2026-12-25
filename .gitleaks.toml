@@ -3,8 +3,10 @@
 useDefault = true
 
 [[allowlists]]
-description = "Made-up values: a token a test checks is taken out, and CI's placeholder Clerk key"
+description = "Made-up values: a token a test checks is taken out, CI's placeholder Clerk key, and a test's WebSocket key (digits and letters in order, plain and in base64)"
 regexes = [
   '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxIn0\.abc123def''',
   '''pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk''',
+  '''MDEyMzQ1Njc4OWFiY2RlZg==''',
+  '''0123456789abcdef''',
 ]
