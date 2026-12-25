@@ -2,14 +2,14 @@ import { UNNAMED_ASSISTANT } from '@agent/loop/setup/context.ts';
 import { AskerError } from '@agent/tools/definition.ts';
 import { fr } from '@agent/wording/fr.ts';
 import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
-import type { AgentRequest, ChatModel, ReplyReader, StepInput } from '@eara/core';
+import type { AgentRequest, ChatModel, ConfirmationReader, StepInput } from '@eara/core';
 import { EaraError } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
 import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
-import { fakeReplyReader, scriptedChat } from '@support/mocks/models.ts';
+import { fakeConfirmationReader, scriptedChat } from '@support/mocks/models.ts';
 import type { FixedClock } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -89,7 +89,7 @@ function agentOver(
   model: ChatModel,
   tools: Parameters<typeof createAgent>[0]['tools'],
   operations = agentOperations,
-  replies?: ReplyReader,
+  replies?: ConfirmationReader,
 ) {
   return createAgent({
     ...(replies ? { replies } : {}),
@@ -251,7 +251,7 @@ describe('actions', () => {
     const h = await readHarness();
     const booking = action();
     const asked = await proposedBooking(h, booking);
-    const replies = fakeReplyReader('yes');
+    const replies = fakeConfirmationReader('yes');
     const out = await agentOver(
       h,
       scriptedChat(booked).model,
@@ -265,11 +265,14 @@ describe('actions', () => {
   });
 
   it.each([
-    ['reads it as something else', fakeReplyReader('other')],
-    ['fails', fakeReplyReader(new EaraError('unavailable', 'The model provider is unavailable'))],
+    ['reads it as something else', fakeConfirmationReader('other')],
+    [
+      'fails',
+      fakeConfirmationReader(new EaraError('unavailable', 'The model provider is unavailable')),
+    ],
     [
       'is refused by the provider',
-      fakeReplyReader(new Error('Model provider request failed (HTTP 400)')),
+      fakeConfirmationReader(new Error('Model provider request failed (HTTP 400)')),
     ],
   ])('a reply the reader %s books nothing, and goes to the model', async (_, replies) => {
     const h = await readHarness();
@@ -291,7 +294,7 @@ describe('actions', () => {
     const h = await readHarness();
     const booking = action();
     await proposedBooking(h, booking);
-    const replies = fakeReplyReader('yes');
+    const replies = fakeConfirmationReader('yes');
     const long = 'thanks, but first tell me who else is invited and whether the room has a screen';
     await agentOver(
       h,

@@ -102,4 +102,4 @@ A new language for passwords or secrets is a few words in `src/secrets/words.ts`
 instruction patterns: `createInstructionScreen([...INSTRUCTION_PATTERNS, /your pattern/])`.
 
 Patterns are the cheap first pass. They catch the common forms at no cost; a model that
-reads any language (Eara's `InstructionCheck` port) catches what they miss.
+reads any language (Eara's `InjectionCheck` port) catches what they miss.

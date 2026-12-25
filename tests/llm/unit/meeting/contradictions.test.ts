@@ -1,4 +1,4 @@
-import { createContradictionChecker } from '@llm/meeting/contradictions.ts';
+import { contradictionChecker } from '@llm/meeting/contradictions.ts';
 import { captureLogs, replyingJson } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -6,7 +6,7 @@ const LAUNCH = '00000000-0000-4000-8000-00000000000a';
 
 describe('contradiction checker', () => {
   it('keeps only conflicts that quote the talk exactly and cite a given record', async () => {
-    const checker = createContradictionChecker({
+    const checker = contradictionChecker.create({
       model: replyingJson({
         conflicts: [
           { reason: 'date moved', record: 1, quote: 'we launch on December 15', confidence: 0.9 },

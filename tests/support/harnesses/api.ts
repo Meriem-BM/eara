@@ -397,7 +397,7 @@ export function app(
       members: createPgMemberDirectory(appDb),
       connections,
       clock,
-      emailAsk: { version: 'email-ask@fake', asks: async () => mail.asks },
+      emailCheck: { version: 'email-ask@fake', needsReply: async () => mail.asks },
       invites: createPgMeetingInvites(appDb),
       inviters: createPgMeetingInviteDirectory(appDb),
       telegram: {

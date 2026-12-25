@@ -14,7 +14,7 @@ import type {
   CalendarReader,
   Clock,
   ConnectionDirectory,
-  EmailAskChecker,
+  EmailReplyChecker,
   JobKind,
   JobPayload,
   JobStore,
@@ -65,7 +65,7 @@ export interface HandlerDeps {
   members: MemberDirectory;
   connections: ConnectionDirectory;
   /** Does an email ask the assistant something? */
-  emailAsk: EmailAskChecker;
+  emailCheck: EmailReplyChecker;
   /** Meeting invitations the assistant receives. */
   invites: MeetingInviteStore;
   inviters: MeetingInviteDirectory;
@@ -100,7 +100,7 @@ export type MailboxDeps = Pick<
   | 'directory'
   | 'members'
   | 'connections'
-  | 'emailAsk'
+  | 'emailCheck'
   | 'invites'
   | 'inviters'
 >;

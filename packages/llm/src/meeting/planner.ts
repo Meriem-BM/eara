@@ -1,7 +1,7 @@
 import { QueryPlan, type QueryPlanner, RecordKind } from '@eara/core';
 import { asData } from '@eara/guard';
 import { z } from 'zod';
-import { promptOf, type TaskOptions } from '../setup/task.ts';
+import { defineTask, promptOf } from '../setup/task.ts';
 
 const PlanWire = z.object({
   searchText: z.string(),
@@ -21,15 +21,25 @@ const PlanWire = z.object({
 const IsoDateTime = QueryPlan.shape.timeRef.shape.from;
 
 /** Turns a spoken question into what to search for. One try, because a late plan is no use. */
-export function createPlanner(options: TaskOptions): QueryPlanner {
-  const prompt = promptOf('plan', options, PlanWire, { retries: 0, reasoningEffort: 'none' });
+export const queryPlanner = defineTask(
+  {
+    name: 'plan',
+    // Someone is waiting in silence.
+    timeoutMs: 3_000,
+    retries: 0,
+    reasoningEffort: 'none',
+    realtime: true,
+  },
+  (task): QueryPlanner => {
+    const prompt = promptOf(task, PlanWire);
 
-  return {
-    version: prompt.version,
-    plan: async (question, now) =>
-      toQueryPlan(await prompt.run(planningMessage(question, now)), question),
-  };
-}
+    return {
+      version: prompt.version,
+      plan: async (question, now) =>
+        toQueryPlan(await prompt.run(planningMessage(question, now)), question),
+    };
+  },
+);
 
 /** Drops what doesn't make sense, like a bad date, because a wider search still works. */
 function toQueryPlan(wire: z.infer<typeof PlanWire>, question: string): QueryPlan {

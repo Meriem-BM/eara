@@ -1,9 +1,9 @@
-import { createReplyReader } from '@llm/agent/reply-reader.ts';
+import { confirmationReader } from '@llm/agent/confirmation-reader.ts';
 import { captureLogs, replyingJson, replyingModel } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
 const reader = (model: ReturnType<typeof replyingModel>) =>
-  createReplyReader({
+  confirmationReader.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'REPLY PROMPT',

@@ -1,11 +1,4 @@
-export {
-  createModels,
-  createPromptedModel,
-  createSpeechModels,
-  type Models,
-  type SpeechModels,
-} from './models.ts';
-export { logModelCalls, logModelCallToConsole } from './setup/call-log.ts';
+export { createModels, type Models } from './models.ts';
 export {
   type LlmEnv,
   ModelRef,
@@ -14,5 +7,6 @@ export {
   type SpeechEnv,
 } from './setup/config.ts';
 export { requireAgentPrices } from './setup/prices.ts';
-export type { PromptedModel } from './setup/prompted-model.ts';
-export { loadPrompt } from './setup/prompts.ts';
+export { createPromptedModel, type PromptedModel } from './setup/prompted-model.ts';
+export { loadPrompt, logModelCalls, logModelCallToConsole } from './setup/prompts.ts';
+export { createSpeechModels, type SpeechModels } from './speech/models.ts';

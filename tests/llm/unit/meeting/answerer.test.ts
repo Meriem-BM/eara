@@ -1,4 +1,4 @@
-import { createVoiceAnswerer } from '@llm/meeting/answerer.ts';
+import { voiceAnswerer } from '@llm/meeting/answerer.ts';
 import { earaPrompts } from '@llm/setup/prompts.ts';
 import { APICallError } from 'ai';
 import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
@@ -39,16 +39,16 @@ const refusing = () =>
 
 function answererOn(model: MockLanguageModelV4) {
   const failures: unknown[] = [];
-  const answerer = createVoiceAnswerer({
+  const answerer = voiceAnswerer.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'SYSTEM',
     timeoutMs: 1_000,
-    prompts: earaPrompts(
-      () => {},
-      {},
-      (call) => failures.push(call),
-    ),
+    prompts: earaPrompts({
+      log: () => {},
+      prices: {},
+      onFailure: (call) => failures.push(call),
+    }),
   });
   return { answerer, failures };
 }

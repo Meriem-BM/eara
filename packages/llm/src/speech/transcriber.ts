@@ -1,6 +1,6 @@
 import type { LiveTranscriber, LiveTranscription, Turn } from '@eara/core';
 import { z } from 'zod';
-import { deepgramUrl } from './deepgram.ts';
+import { deepgramAuth, deepgramUrl } from './deepgram.ts';
 import { type Connect, connectWebSocket, createReconnectWait, type Socket } from './socket.ts';
 
 export interface TranscriberOptions {
@@ -41,30 +41,26 @@ function openTranscription(
 
   const start = () => {
     const inUrl = keyterms;
-    return connect(
-      transcriptionUrl(model, keyterms),
-      { Authorization: `Token ${apiKey}` },
-      {
-        onOpen: () => {
-          isOpen = true;
-          wait.reset();
-          // Someone may have joined while we were connecting.
-          if (keyterms !== inUrl) sendKeyterms();
-        },
-        onMessage: (data) => {
-          if (typeof data !== 'string') return;
-          const parsed = TurnInfo.safeParse(JSON.parse(data));
-          if (!parsed.success) return;
-          const { event, transcript } = parsed.data;
-          onTurn({ event, transcript });
-        },
-        onClose: () => {
-          isOpen = false;
-          socket = null;
-          connectAgainAt = Date.now() + wait.next();
-        },
+    return connect(transcriptionUrl(model, keyterms), deepgramAuth(apiKey), {
+      onOpen: () => {
+        isOpen = true;
+        wait.reset();
+        // Someone may have joined while we were connecting.
+        if (keyterms !== inUrl) sendKeyterms();
       },
-    );
+      onMessage: (data) => {
+        if (typeof data !== 'string') return;
+        const parsed = TurnInfo.safeParse(JSON.parse(data));
+        if (!parsed.success) return;
+        const { event, transcript } = parsed.data;
+        onTurn({ event, transcript });
+      },
+      onClose: () => {
+        isOpen = false;
+        socket = null;
+        connectAgainAt = Date.now() + wait.next();
+      },
+    });
   };
 
   return {

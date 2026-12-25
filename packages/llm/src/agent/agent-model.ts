@@ -2,31 +2,24 @@ import type { ChatMessage, ChatModel, StepInput, ToolSpec } from '@eara/runtime'
 import { generateText, jsonSchema, type ModelMessage, type ToolSet, tool } from 'ai';
 import { z } from 'zod';
 import { labelOf } from '../setup/prompts.ts';
-import type { TaskOptions } from '../setup/task.ts';
-
-interface ChatModelOptions extends TaskOptions {
-  /** The first wait before a retry. Tests shorten it. */
-  retryDelayMs?: number;
-}
+import { defineTask, recordUsage } from '../setup/task.ts';
 
 /**
  * The agent's model, called once for each step. It only says which tools to call. The agent checks
  * and runs them, so a bad call becomes a result the model can fix in its next step.
  */
-export function createChatModel(options: ChatModelOptions): ChatModel {
-  const { model, modelRef, prompt, prompts } = options;
-
+export const agentModel = defineTask({ name: 'agent' }, (task): ChatModel => {
   return {
-    version: labelOf('agent', options),
+    version: labelOf(task.name, task),
 
     step: async (input) => {
       const startedAt = performance.now();
-      const result = await prompts.withRetries(
-        { ...options, task: 'agent', signal: input.signal },
+      const { toolCalls, usage } = await task.prompts.withRetries(
+        { ...task, task: task.name, signal: input.signal },
         (abortSignal) =>
           generateText({
-            model,
-            system: prompt,
+            model: task.model,
+            system: task.prompt,
             messages: input.messages.map(toModelMessage),
             tools: toolSet(offered(input)),
             toolChoice: 'required',
@@ -35,30 +28,17 @@ export function createChatModel(options: ChatModelOptions): ChatModel {
           }),
       );
 
-      const inputTokens = result.usage.inputTokens ?? 0;
-      const outputTokens = result.usage.outputTokens ?? 0;
-      const cost = prompts.record({
-        task: 'agent',
-        model: modelRef,
-        inputTokens,
-        cachedInputTokens: result.usage.inputTokenDetails.cacheReadTokens ?? 0,
-        outputTokens,
-        startedAt,
-      });
-
       return {
-        toolCalls: result.toolCalls.map((call) => ({
+        toolCalls: toolCalls.map((call) => ({
           id: call.toolCallId,
           name: call.toolName,
           input: call.input,
         })),
-        inputTokens,
-        outputTokens,
-        costUsd: cost ?? null,
+        ...recordUsage(task, usage, startedAt),
       };
     },
   };
-}
+});
 
 /** The tools for this step. Sometimes only a few of them may be used. */
 const offered = (input: StepInput): readonly ToolSpec[] =>

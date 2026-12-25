@@ -1,5 +1,5 @@
 import { EaraError, type StepInput } from '@eara/core';
-import { createChatModel } from '@llm/agent/chat-model.ts';
+import { agentModel } from '@llm/agent/agent-model.ts';
 import { callingTools, captureLogs } from '@support/mocks/ai-sdk.ts';
 import { APICallError } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
@@ -21,7 +21,7 @@ const tools: StepInput['tools'] = [
 
 const chatModelOver = (model: ReturnType<typeof callingTools>) => {
   const logs = captureLogs();
-  const chat = createChatModel({
+  const chat = agentModel.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'AGENT PROMPT',
@@ -31,7 +31,7 @@ const chatModelOver = (model: ReturnType<typeof callingTools>) => {
   return { chat, logs };
 };
 
-describe('createChatModel', () => {
+describe('agentModel', () => {
   it('returns the tool calls the model made, as written, with tokens', async () => {
     const model = callingTools(
       { id: 'c1', name: 'search_memory', input: { query: 'launch' } },
@@ -125,7 +125,7 @@ describe('createChatModel', () => {
         });
       },
     });
-    const chat = createChatModel({
+    const chat = agentModel.create({
       model,
       modelRef: 'openai:mock-model',
       prompt: 'AGENT PROMPT',

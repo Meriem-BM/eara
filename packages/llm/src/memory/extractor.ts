@@ -9,7 +9,7 @@ import {
 } from '@eara/core';
 import { asData } from '@eara/guard';
 import { z } from 'zod';
-import { promptOf, type TaskOptions } from '../setup/task.ts';
+import { defineTask, promptOf } from '../setup/task.ts';
 
 // Providers need every field present, so "not given" is null. Ranges and dates are checked after.
 const ExtractWire = z.object({
@@ -29,14 +29,14 @@ const ExtractWire = z.object({
 });
 
 /** Finds what is worth remembering in a conversation. */
-export function createExtractor(options: TaskOptions): Extractor {
-  const prompt = promptOf('extract', options, ExtractWire);
+export const extractor = defineTask({ name: 'extract' }, (task): Extractor => {
+  const prompt = promptOf(task, ExtractWire);
 
   return {
     version: prompt.version,
     extract: async (input) => toExtractionOutput(await prompt.run(extractionMessage(input))),
   };
-}
+});
 
 /** Drops a record with a bad date or an empty quote, and keeps the rest of the meeting. */
 function toExtractionOutput(wire: z.infer<typeof ExtractWire>): ExtractionOutput {

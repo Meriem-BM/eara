@@ -82,5 +82,8 @@ export function callingTools(...calls: Array<{ id: string; name: string; input: 
 /** Collects log entries so tests can check what is (and is not) logged. */
 export function captureLogs() {
   const entries: CallLog[] = [];
-  return { entries, prompts: earaPrompts((entry: CallLog) => entries.push(entry), {}) };
+  return {
+    entries,
+    prompts: earaPrompts({ log: (entry: CallLog) => entries.push(entry), prices: {} }),
+  };
 }

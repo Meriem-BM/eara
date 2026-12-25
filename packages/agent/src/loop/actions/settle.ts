@@ -1,4 +1,4 @@
-import type { AgentLog, AgentOperation, ReplyReader } from '@eara/core';
+import type { AgentLog, AgentOperation, ConfirmationReader } from '@eara/core';
 import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import type { Wording } from '../../wording/wording.ts';
 import { mayBeDecision, readDecision } from '../intent/read.ts';
@@ -20,7 +20,7 @@ const LATE_FOR_MS = 2 * TOLD_EXPIRED_FOR_MS;
 
 export interface SettleDeps extends DecisionDeps {
   log: AgentLog;
-  replies?: ReplyReader;
+  replies?: ConfirmationReader;
 }
 
 /** What to reply, and how the run ended. */

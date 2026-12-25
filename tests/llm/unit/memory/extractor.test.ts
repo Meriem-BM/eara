@@ -1,5 +1,5 @@
 import { EaraError, type ExtractionInput } from '@eara/core';
-import { createExtractor } from '@llm/memory/extractor.ts';
+import { extractor } from '@llm/memory/extractor.ts';
 import { captureLogs, replyingJson, replyingModel } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +33,7 @@ const wireRecord = {
 };
 
 function extractorWith(model: ReturnType<typeof replyingModel>, logs = captureLogs()) {
-  return createExtractor({
+  return extractor.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'EXTRACT PROMPT',
@@ -42,7 +42,7 @@ function extractorWith(model: ReturnType<typeof replyingModel>, logs = captureLo
   });
 }
 
-describe('createExtractor', () => {
+describe('extractor', () => {
   it('puts the prompt in the system message and the transcript only in the user message', async () => {
     const model = replyingJson({ records: [] });
     await extractorWith(model).extract(input);

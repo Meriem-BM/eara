@@ -46,7 +46,8 @@ export const createEaraMailbox = (deps: EaraMailboxDeps) => ({
     if (email.automated || email.note === '') return 'remembered';
     if (!progress.asked) {
       const { subject, note: text } = email;
-      if (!(await deps.asks.asks({ assistantName: eara.name, subject, text }))) return 'remembered';
+      if (!(await deps.emailCheck.needsReply({ assistantName: eara.name, subject, text })))
+        return 'remembered';
       await save({ remembered: true, asked: true }, scope.workspaceId);
     }
     await answerEmail(deps, opened);

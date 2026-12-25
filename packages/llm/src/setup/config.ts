@@ -1,7 +1,7 @@
 import { type EnvSource, readEnv } from '@eara/config';
 import { z } from 'zod';
 
-/** "provider:model", like "openai:<model id>". A new provider goes here and in registry.ts. */
+/** "provider:model", like "openai:<model id>". A new provider goes here and in providers.ts. */
 export const ModelRef = z.templateLiteral([z.enum(['openai']), ':', z.string().min(1)]);
 export type ModelRef = z.infer<typeof ModelRef>;
 

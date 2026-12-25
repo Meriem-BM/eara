@@ -174,7 +174,7 @@ const handlers = createHandlers({
   directory,
   members: createPgMemberDirectory(db),
   connections: createPgConnectionDirectory(db),
-  emailAsk: models.emailAsk,
+  emailCheck: models.emailCheck,
   invites: createPgMeetingInvites(db),
   inviters,
   clock,

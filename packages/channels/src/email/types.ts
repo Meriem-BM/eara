@@ -3,7 +3,7 @@ import type {
   AssistantDirectory,
   Connection,
   ConnectionDirectory,
-  EmailAskChecker,
+  EmailReplyChecker,
   EmailSender,
   InboundMessage,
   MeetingInviteDirectory,
@@ -91,7 +91,8 @@ export interface EaraMailboxDeps {
   people(scope: Scope, emails: readonly string[]): Promise<(string | null)[]>;
   /** The assistant's name and company, in the asker's scope. */
   identity(scope: Scope): Promise<{ name: string; company: string }>;
-  asks: EmailAskChecker;
+  /** Does the newest text ask the assistant something? */
+  emailCheck: EmailReplyChecker;
   /** Meeting invitations to the assistant: it joins the meetings they describe. */
   invites: MeetingInviteStore;
   /** Who invited the assistant to a meeting: an outside organizer's changes go in their name. */

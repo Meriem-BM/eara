@@ -1,10 +1,10 @@
-import { createInstructionCheck } from '@llm/agent/instruction-check.ts';
+import { injectionCheck } from '@llm/agent/injection-check.ts';
 import { earaPrompts } from '@llm/setup/prompts.ts';
 import { captureLogs, replyingJson, replyingModel } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
 const checker = (model: ReturnType<typeof replyingModel>, prompts = captureLogs().prompts) =>
-  createInstructionCheck({
+  injectionCheck.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'INSTRUCTIONS PROMPT',
@@ -12,7 +12,7 @@ const checker = (model: ReturnType<typeof replyingModel>, prompts = captureLogs(
     prompts,
   });
 
-describe('instruction check', () => {
+describe('injection check', () => {
   it('gives a verdict per text, in order, under a traceable version', async () => {
     const check = checker(
       replyingJson({
@@ -41,10 +41,7 @@ describe('instruction check', () => {
   it('tells what a call cost, also when its reply is refused', async () => {
     const prices = { 'openai:mock-model': { inputPerMillion: 1, outputPerMillion: 1 } };
     const costs: number[] = [];
-    const check = checker(
-      replyingJson({ items: [] }),
-      earaPrompts(() => {}, prices),
-    );
+    const check = checker(replyingJson({ items: [] }), earaPrompts({ log: () => {}, prices }));
     await expect(
       check.check(['one'], { onCost: (costUsd) => costs.push(costUsd) }),
     ).rejects.toThrow();

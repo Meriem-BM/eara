@@ -29,7 +29,7 @@ export const INGEST_SOURCES = [
   'packages/storage/src/memory/writing',
   'packages/prompts/src',
   'packages/llm/src/setup/task.ts',
-  'packages/llm/src/setup/registry.ts',
+  'packages/llm/src/setup/providers.ts',
   'packages/llm/src/memory',
   'packages/llm/prompts/extract',
   'packages/llm/prompts/resolve',
