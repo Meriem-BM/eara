@@ -120,11 +120,10 @@ The schema lives in `db/migrations/` (Kysely migrations: three until launch, edi
 
 | Layer | Tables | Status |
 |---|---|---|
-| Accounts and identity | `users`, `workspaces` (`personal` / `team`, `data_region`), `people`, `identities` | Built |
+| Accounts and identity | `users`, `workspaces` (`personal` / `team`), `people`, `identities` | Built |
 | Access | `audience_sets`, `audience_set_members` | Built |
 | Raw sources | `connections`, `inbound_messages` (waiting to become memory), `threads`, `episodes` | Built |
 | Knowledge | `entities`, `entity_aliases`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
-| Views | `current_records`, `open_contradictions` (security invoker, so RLS applies) | Built |
 | Trust | `feedback` (confirm, correct, wrong, delete, leak) | Later |
 | Agent | `agent_runs`, `agent_steps`, `agent_operations` (each change it proposed, and what came of it) | Built |
 | Assistant and worker | `assistants`, `jobs` | Built |

@@ -41,8 +41,6 @@ const USER_DATA_TABLES = [
   'record_sources',
   'record_entities',
   'record_edges',
-  'current_records',
-  'open_contradictions',
 ] as const;
 
 /** The agent's log and the hired assistant: app_user's alone, no business of the memory worker. */
@@ -138,9 +136,6 @@ describe('person scope', () => {
         .select('person_id')
         .execute();
       expect(memberships.map((r) => r.person_id)).toEqual([ids.lina]);
-
-      const current = await trx.selectFrom('current_records').select('id').execute();
-      expect(current.map((r) => r.id)).toEqual([ids.sharedRecord]);
     });
   });
 

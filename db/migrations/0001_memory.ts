@@ -70,7 +70,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       kind        text NOT NULL DEFAULT 'team'
                   CHECK (kind IN ('personal','team')),
       owner_id    uuid NOT NULL REFERENCES users(id),
-      data_region text NOT NULL DEFAULT 'eu',
       created_at  timestamptz NOT NULL DEFAULT now(),
       -- The code in the owner's invite link.
       invite_code       text UNIQUE,
@@ -110,7 +109,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       kind         identity_kind NOT NULL,
       value        text NOT NULL,                   -- normalised (lowercased email, E.164 phone)
       confidence   real NOT NULL DEFAULT 1.0,       -- <1 = auto-matched, needs confirmation
-      confirmed_by uuid REFERENCES people(id),
       created_at   timestamptz NOT NULL DEFAULT now(),
       UNIQUE (workspace_id, kind, value),
       FOREIGN KEY (workspace_id, person_id) REFERENCES people(workspace_id, id) ON DELETE CASCADE
@@ -256,7 +254,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       workspace_id uuid NOT NULL,
       entity_id    uuid NOT NULL,
       alias        text NOT NULL,
-      used_by      uuid REFERENCES audience_sets(id),
       confidence   real NOT NULL DEFAULT 1.0,
       PRIMARY KEY (entity_id, alias),
       FOREIGN KEY (workspace_id, entity_id) REFERENCES entities(workspace_id, id) ON DELETE CASCADE
@@ -470,24 +467,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
                   AND EXISTS (SELECT 1 FROM records r WHERE r.id = record_edges.to_id));
 
     -- ---------------------------------------------------------------------
-    -- VIEWS (security_invoker: evaluated with the caller's RLS, not the owner's)
-    -- ---------------------------------------------------------------------
-
-    -- Latest non-retracted version of every chain the caller can see.
-    CREATE VIEW current_records WITH (security_invoker = true) AS
-    SELECT DISTINCT ON (chain_id) *
-    FROM records
-    WHERE retracted_at IS NULL
-    ORDER BY chain_id, version DESC;
-
-    CREATE VIEW open_contradictions WITH (security_invoker = true) AS
-    SELECT e.from_id, e.to_id, a.content AS newer, b.content AS older, e.recorded_at
-    FROM record_edges e
-    JOIN records a ON a.id = e.from_id
-    JOIN records b ON b.id = e.to_id
-    WHERE e.kind = 'contradicts' AND NOT e.resolved;
-
-    -- ---------------------------------------------------------------------
     -- GRANTS
     -- ---------------------------------------------------------------------
     -- app_user only reads memory. All memory writes
@@ -496,15 +475,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     GRANT USAGE ON SCHEMA public TO app_user, memory_worker;
 
     -- Everything but the invite, which only the owner sees, through app_invite().
-    GRANT SELECT (id, name, kind, owner_id, data_region, created_at, keep_days) ON workspaces
+    GRANT SELECT (id, name, kind, owner_id, created_at, keep_days) ON workspaces
       TO app_user, memory_worker;
     GRANT SELECT ON
       people, identities, audience_sets, audience_set_members, connections,
       threads, episodes, entities, entity_aliases, records, record_sources,
-      record_entities, record_edges, current_records, open_contradictions
+      record_entities, record_edges
     TO app_user;
 
-    GRANT SELECT ON current_records, open_contradictions TO memory_worker;
     GRANT SELECT, INSERT, UPDATE, DELETE ON
       people, identities, audience_sets, audience_set_members, connections, threads,
       episodes, entities, entity_aliases, records, record_sources, record_entities,
@@ -664,8 +642,6 @@ export async function down(db: Kysely<unknown>): Promise<void> {
       app_ready_inbound(timestamptz, int), app_retire_connections(channel_kind, text),
       app_member_for_handle(uuid, identity_kind, text), app_connection_for(channel_kind, text),
       app_member_for(uuid, text);
-
-    DROP VIEW open_contradictions, current_records;
 
     DROP TABLE
       inbound_messages, record_edges, record_entities, record_sources, records,
