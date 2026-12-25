@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { Memberships } from '@eara/core';
-import { chooseMembership } from '@web/common/utils/membership.ts';
+import { chooseMembership, isShownFor } from '@web/common/utils/membership.ts';
 import { api } from '@web/lib/api.ts';
 
 export type Membership = Memberships[number];
@@ -24,6 +24,12 @@ export async function requireMembership(): Promise<Membership> {
   const membership = await currentMembership();
   if (membership === null) redirect('/onboarding');
   return membership;
+}
+
+/** The company a form was shown for, or null when another one was opened since. */
+export async function companyOf(form: FormData): Promise<Membership | null> {
+  const membership = await requireMembership();
+  return isShownFor(form, membership.workspaceId) ? membership : null;
 }
 
 /** Opens this company from now on. Only a choice: the API checks they belong to it. */

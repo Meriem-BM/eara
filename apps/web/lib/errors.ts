@@ -8,7 +8,7 @@ export class ApiError extends Error {
   }
 }
 
-export const hasStatus = (error: unknown, status: number): boolean =>
+const hasStatus = (error: unknown, status: number): boolean =>
   error instanceof ApiError && error.status === status;
 
 /** The API answers 404 for what doesn't exist yet, or isn't set up on this server. */
@@ -17,6 +17,17 @@ export async function orNull<T>(call: Promise<T>): Promise<T | null> {
     return await call;
   } catch (error) {
     if (hasStatus(error, 404)) return null;
+    throw error;
+  }
+}
+
+/** Why the API said no, or null when it went through. A failure on its side is thrown. */
+export async function refusalOf(call: Promise<unknown>): Promise<ApiError | null> {
+  try {
+    await call;
+    return null;
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500) return error;
     throw error;
   }
 }

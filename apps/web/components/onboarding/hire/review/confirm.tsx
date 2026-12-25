@@ -1,10 +1,9 @@
-import { useActionState } from 'react';
+import { hire } from '@web/app/onboarding/actions.ts';
 import { ASSISTANT_NAME } from '@web/common/constants/assistant.ts';
-import { IDLE } from '@web/common/constants/form.ts';
-import { Arrow } from '@web/components/icon-components/arrow.tsx';
+import { Arrow } from '@web/components/icon-components/icons.tsx';
 import { Button } from '@web/components/ui/button.tsx';
 import { FormError } from '@web/components/ui/form-error.tsx';
-import { hire } from '../actions.ts';
+import { useFormAction } from '@web/hooks/useFormAction.ts';
 import { Said } from '../message.tsx';
 import type { Answers, Field } from '../questions.ts';
 import { Summary } from './summary.tsx';
@@ -17,13 +16,13 @@ interface ConfirmProps {
 
 /** The last message: everything they said, to check before hiring. */
 export function Confirm({ answers, change, startOver }: ConfirmProps) {
-  const [state, action, pending] = useActionState(hire, IDLE);
+  const { state, pending, form } = useFormAction(hire);
   // Shown only after answering in the browser, which knows where the founder is.
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return (
     <>
       <Said>That’s everything. Check it over, and hire me when it looks right.</Said>
-      <form action={action} className="ml-11">
+      <form {...form} className="ml-11">
         <Summary answers={answers} timezone={timeZone} change={change} />
         {Object.entries({ ...answers, assistantName: ASSISTANT_NAME, timezone: timeZone }).map(
           ([field, value]) => (

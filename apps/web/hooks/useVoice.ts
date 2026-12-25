@@ -16,7 +16,7 @@ export function useVoice({ question, on, answer, onError }: VoiceOptions) {
   const [heard, setHeard] = useState('');
   const [paused, setPaused] = useState(false);
 
-  // A spoken turn outlives a render: it must answer through the latest one.
+  // A spoken turn outlives a render, so it must answer through the latest one.
   const latest = useRef({ answer, onError });
   latest.current = { answer, onError };
 

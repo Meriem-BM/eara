@@ -2,13 +2,14 @@
 
 import { redirect } from 'next/navigation';
 import { InterviewAnswer, InterviewStatus } from '@eara/core';
-import { type FormState, failed, textOf } from '@web/common/utils/form.ts';
-import { requireMembership } from '@web/data/membership.ts';
+import { type FormState, failed, SWITCHED, textOf } from '@web/common/utils/form.ts';
+import { companyOf } from '@web/data/membership.ts';
 import { api } from '@web/lib/api.ts';
 import { ApiError, messageFor } from '@web/lib/errors.ts';
 
 export async function saveAnswer(_: FormState, form: FormData): Promise<FormState> {
-  const { workspaceId } = await requireMembership();
+  const company = await companyOf(form);
+  if (company === null) return failed(SWITCHED);
   const answer = InterviewAnswer.safeParse({
     step: Number(form.get('step')),
     text: textOf(form, 'text'),
@@ -18,7 +19,7 @@ export async function saveAnswer(_: FormState, form: FormData): Promise<FormStat
   try {
     await api(InterviewStatus, '/interview/answer', {
       method: 'POST',
-      workspaceId,
+      workspaceId: company.workspaceId,
       body: answer.data,
     });
   } catch (error) {

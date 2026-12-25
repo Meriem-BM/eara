@@ -1,4 +1,4 @@
-import type { Memberships } from '@eara/core';
+import type { Memberships, Role } from '@eara/core';
 import { CompanySwitcher } from './company-switcher.tsx';
 import { Menu, type MenuCounts } from './menu.tsx';
 import { You } from './you.tsx';
@@ -7,7 +7,7 @@ interface SidebarProps {
   companies: Memberships;
   currentId: string;
   counts: MenuCounts;
-  you: { name: string; role: 'owner' | 'admin' | 'member' };
+  you: { name: string; role: Role };
 }
 
 /** On the left of wide screens, along the top of narrow ones (the menu only). */

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ChatConnections } from '@web/common/utils/chat-connections.ts';
+import type { ChatConnections } from '@web/common/utils/channels.ts';
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 
 interface AnywhereProps {

@@ -1,5 +1,5 @@
 import { LANGUAGES } from '@web/common/constants/languages.ts';
-import { HOURS } from '@web/common/constants/time.ts';
+import { HOURS } from '@web/common/utils/time.ts';
 import { answerLabel, type Choice, type Field, questions } from '../questions.ts';
 
 const STYLE =

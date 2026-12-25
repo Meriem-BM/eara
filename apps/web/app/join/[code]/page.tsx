@@ -12,7 +12,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   return (
     <Screen
       title="Join your team on Eara"
-      lead="Your team's AI employee remembers what you decide together, and answers your questions on Telegram."
+      lead="Your team's AI employee remembers what you decide together, and answers your questions where you already work."
     >
       <JoinForm code={code} yourName={await signedInName()} />
     </Screen>

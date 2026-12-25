@@ -1,15 +1,14 @@
 'use client';
 
-import { useActionState } from 'react';
 import type { AssistantView } from '@eara/core';
 import { saveSettings } from '@web/app/home/settings/actions.ts';
 import { ASSISTANT_NAME } from '@web/common/constants/assistant.ts';
-import { IDLE } from '@web/common/constants/form.ts';
 import { LANGUAGES } from '@web/common/constants/languages.ts';
-import { HOURS } from '@web/common/constants/time.ts';
-import { hourLabel } from '@web/common/utils/time.ts';
+import { HOURS, hourLabel } from '@web/common/utils/time.ts';
 import { Button } from '@web/components/ui/button.tsx';
+import { CompanyField } from '@web/components/ui/company-field.tsx';
 import { Group, Row } from '@web/components/ui/row.tsx';
+import { useFormAction } from '@web/hooks/useFormAction.ts';
 import { Select, TextInput } from './controls.tsx';
 
 const languages = LANGUAGES.map(({ code, label }) => ({ value: code, label }));
@@ -19,17 +18,19 @@ const briefings = [
 ];
 
 interface SettingsFormProps {
+  workspaceId: string;
   assistant: AssistantView;
   timezones: string[];
 }
 
-/** The owner edits; everyone else reads. */
-export function SettingsForm({ assistant, timezones }: SettingsFormProps) {
-  const [state, action, pending] = useActionState(saveSettings, IDLE);
+/** The owner edits. Everyone else reads. */
+export function SettingsForm({ workspaceId, assistant, timezones }: SettingsFormProps) {
+  const { state, pending, form } = useFormAction(saveSettings);
   const { role, briefingHour, timezone, canEdit } = assistant;
   const disabled = !canEdit;
   return (
-    <form action={action}>
+    <form {...form}>
+      <CompanyField id={workspaceId} />
       <Group title="Assistant">
         <input type="hidden" name="name" value={ASSISTANT_NAME} />
         <Row title="Role">

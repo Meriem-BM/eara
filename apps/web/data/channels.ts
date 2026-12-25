@@ -1,6 +1,13 @@
 import { cache } from 'react';
-import { ChannelSetup, DiscordLink, MyChannels, SlackStatus, TelegramLink } from '@eara/core';
-import { chatConnections } from '@web/common/utils/chat-connections.ts';
+import {
+  CalendarStatus,
+  ChannelSetup,
+  DiscordLink,
+  MyChannels,
+  SlackStatus,
+  TelegramLink,
+} from '@eara/core';
+import { chatConnections } from '@web/common/utils/channels.ts';
 import { api } from '@web/lib/api.ts';
 import { orNull } from '@web/lib/errors.ts';
 
@@ -8,7 +15,7 @@ export const getMyChannels = cache(
   (workspaceId: string): Promise<MyChannels> => api(MyChannels, '/me/channels', { workspaceId }),
 );
 
-/** Which channels this server offers; the owner also sees the settings each still needs. */
+/** Which channels this server offers. The owner also sees the settings each still needs. */
 export const getChannelSetup = (workspaceId: string): Promise<ChannelSetup> =>
   api(ChannelSetup, '/channels/setup', { workspaceId });
 
@@ -19,6 +26,10 @@ export const getChatConnections = cache(async (workspaceId: string) => {
   ]);
   return { member, slack, connections: chatConnections(member, slack) };
 });
+
+/** The member's own calendar. Null when this server has no Google set up. */
+export const getCalendar = (workspaceId: string): Promise<CalendarStatus | null> =>
+  orNull(api(CalendarStatus, '/calendar', { workspaceId }));
 
 /** A new 15-minute link to the bot, or null when this server has no bot. */
 export const newTelegramLink = (workspaceId: string): Promise<TelegramLink | null> =>

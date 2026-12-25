@@ -1,9 +1,10 @@
+import Image from 'next/image';
+import type { ReactNode } from 'react';
 import type { AssistantView, RecordCounts } from '@eara/core';
 import { hourLabel } from '@web/common/utils/time.ts';
 import { LinkButton } from '@web/components/ui/button.tsx';
-import { Group } from '@web/components/ui/row.tsx';
+import { Group, Row } from '@web/components/ui/row.tsx';
 import { Hint } from '@web/components/ui/status.tsx';
-import { Job } from './job.tsx';
 
 interface JobsProps {
   assistant: AssistantView;
@@ -65,5 +66,30 @@ function OpenPromises({ open, late }: { open: number; late: number }) {
       {open} open
       {late > 0 && <span className="font-semibold text-rose-ink"> · {late} late</span>}
     </span>
+  );
+}
+
+interface JobProps {
+  /** Its character, from public/jobs. */
+  icon: 'memory' | 'meetings' | 'follow-ups' | 'briefing';
+  title: string;
+  detail: string;
+  children?: ReactNode;
+}
+
+function Job({ icon, title, detail, children }: JobProps) {
+  const character = (
+    <Image
+      src={`/jobs/${icon}.png`}
+      alt=""
+      width={28}
+      height={28}
+      className="transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:-rotate-6 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+    />
+  );
+  return (
+    <Row icon={character} title={title} detail={detail}>
+      {children}
+    </Row>
   );
 }

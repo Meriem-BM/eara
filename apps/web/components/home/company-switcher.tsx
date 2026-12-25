@@ -4,14 +4,14 @@ import { ChevronsUpDown } from 'lucide-react';
 import { useRef } from 'react';
 import type { Memberships } from '@eara/core';
 import { switchCompany } from '@web/app/actions/company.ts';
-import { Avatar } from '@web/components/icon-components/avatar.tsx';
+import { Avatar } from '@web/components/icon-components/logo.tsx';
 
 interface CompanySwitcherProps {
   companies: Memberships;
   currentId: string;
 }
 
-/** The company you're in, at the top; a pick switches when you're in more than one. */
+/** The company you're in, at the top. A pick switches when you're in more than one. */
 export function CompanySwitcher({ companies, currentId }: CompanySwitcherProps) {
   const form = useRef<HTMLFormElement>(null);
   const current = companies.find((company) => company.workspaceId === currentId);

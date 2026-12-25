@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyboardIcon } from '@web/components/icon-components/hire-icons.tsx';
+import { KeyboardIcon } from '@web/components/icon-components/icons.tsx';
 import type { Phase } from './speech.ts';
 import './voice.css';
 

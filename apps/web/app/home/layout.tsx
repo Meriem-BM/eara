@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { needsHire } from '@web/common/utils/onboarding.ts';
+import { needsHire } from '@web/common/utils/membership.ts';
 import { Sidebar } from '@web/components/home/sidebar.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import { getMemberships, requireMembership } from '@web/data/membership.ts';

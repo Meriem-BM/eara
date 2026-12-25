@@ -2,6 +2,7 @@ import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { env } from './env.ts';
 import { ApiError } from './errors.ts';
+import { request } from './request.ts';
 
 // Called from the server only, with the signed-in person's token. The browser never
 // talks to the API.
@@ -31,11 +32,10 @@ async function send(path: string, { method = 'GET', body, workspaceId }: Call): 
   if (body !== undefined) headers.set('content-type', 'application/json');
   if (workspaceId !== undefined) headers.set('x-workspace-id', workspaceId);
 
-  const response = await fetch(new URL(path, env.EARA_API_URL), {
+  const response = await request(new URL(path, env.EARA_API_URL), {
     method,
     headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    cache: 'no-store',
   });
   if (!response.ok) throw await refusal(response);
   return response;

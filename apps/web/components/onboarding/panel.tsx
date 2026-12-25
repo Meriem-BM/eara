@@ -1,10 +1,10 @@
 import Link from 'next/link';
+import { MailIcon, MeetingIcon } from '@web/components/icon-components/icons.tsx';
 import { Logo } from '@web/components/icon-components/logo.tsx';
-import { MailIcon, MeetingIcon } from '@web/components/icon-components/onboarding-icons.tsx';
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 
 const CHANNELS = [
-  { label: 'WhatsApp', icon: <ServiceLogo name="whatsapp" size={16} /> },
+  { label: 'Slack', icon: <ServiceLogo name="slack" size={16} /> },
   { label: 'Telegram', icon: <ServiceLogo name="telegram" size={16} /> },
   { label: 'Meetings', icon: <MeetingIcon /> },
   { label: 'Email', icon: <MailIcon /> },

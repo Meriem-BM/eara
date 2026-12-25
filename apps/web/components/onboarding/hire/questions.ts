@@ -1,5 +1,4 @@
-import { LANGUAGES } from '@web/common/constants/languages.ts';
-import { languageLabel } from '@web/common/utils/languages.ts';
+import { LANGUAGES, languageLabel } from '@web/common/constants/languages.ts';
 import { hourLabel } from '@web/common/utils/time.ts';
 
 export interface Answers {

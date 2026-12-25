@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Avatar } from '@web/components/icon-components/avatar.tsx';
-import { SpeakerIcon } from '@web/components/icon-components/hire-icons.tsx';
+import { SpeakerIcon } from '@web/components/icon-components/icons.tsx';
+import { Avatar } from '@web/components/icon-components/logo.tsx';
 import type { Choice } from './questions.ts';
 
 /** The assistant: plain text beside its face, like a colleague, not a bubble. */

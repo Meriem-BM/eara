@@ -1,4 +1,4 @@
-import { Arrow } from '@web/components/icon-components/arrow.tsx';
+import { Arrow } from '@web/components/icon-components/icons.tsx';
 import { Screen } from '@web/components/onboarding/screen.tsx';
 import { LinkButton } from '@web/components/ui/button.tsx';
 

@@ -41,7 +41,7 @@ export const PLUGIN_GROUPS: readonly CatalogGroup[] = [
   },
 ];
 
-/** Skills are written for each company; these are the first ones to offer. */
+/** Skills are written for each company. These are the first ones to offer. */
 export const SKILL_GROUPS = (assistantName: string): readonly CatalogGroup[] => [
   {
     title: 'Suggested',
