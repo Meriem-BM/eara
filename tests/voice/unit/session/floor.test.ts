@@ -1,8 +1,7 @@
-import { createFloor } from '@voice/session/floor/floor.ts';
-import type { FloorEvent } from '@voice/session/floor/types.ts';
+import { createFloor, type FloorEvent } from '@voice/session/floor.ts';
 import { describe, expect, it } from 'vitest';
 
-const limits = { yieldAfterMs: 8000, interruptAfterMs: 500, speakUpGapMs: 1500 };
+const limits = { yieldAfterMs: 8000, interruptAfterMs: 500 };
 const T0 = Date.parse('2026-12-12T10:00:00Z');
 
 /** Feeds events at their times (ms after T0) and returns every action, in order. */
@@ -88,20 +87,5 @@ describe('the floor', () => {
     expect(run([[0, { kind: 'addressedByCheck', speakerId: 'omar' }]])).toEqual([
       { kind: 'open', addresser: 'omar' },
     ]);
-  });
-
-  it('speaks up only into a pause, and otherwise posts in the chat', () => {
-    expect(
-      run([
-        [0, { kind: 'speakUpReady' }],
-        [1600, tick],
-      ]),
-    ).toEqual([{ kind: 'open', addresser: null }]);
-    expect(
-      run([
-        [0, { kind: 'speakUpReady' }],
-        [800, speech('omar', true)],
-      ]),
-    ).toEqual([{ kind: 'postInChat' }]);
   });
 });

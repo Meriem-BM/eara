@@ -50,7 +50,7 @@ function soundsLikeName(word: string, { participantNames }: AddressOptions): boo
   return ![...(participantNames ?? [])].some((person) => wordsOf(person).includes(word));
 }
 
-/** "Era, when…" is someone calling it; "Era of cheap models…" is not. */
+/** "Era, when…" is someone calling it. "Era of cheap models…" is not. */
 function pausesAfter(text: string, wordIndex: number): boolean {
   const token = text.trim().split(/\s+/)[wordIndex] ?? '';
   return /[,.!?:;]$/.test(token);

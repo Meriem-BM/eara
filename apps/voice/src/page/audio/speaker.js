@@ -1,4 +1,4 @@
-import { loudnessOf } from './loudness.js';
+import { loudnessOf } from './detector.js';
 
 const FULL_VOLUME = 1;
 const LOW_VOLUME = 0.2;

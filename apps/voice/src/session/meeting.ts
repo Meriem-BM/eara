@@ -2,6 +2,7 @@ import { botIdOf, type MeetingSession, parseRecallEvent } from '@eara/channels';
 import type {
   AddressChecker,
   LiveTranscriber,
+  QueryPlanner,
   Speaker,
   SpeechStream,
   VoiceAnswerer,
@@ -20,6 +21,7 @@ export interface MeetingDeps {
   session: MeetingSession;
   botName: string;
   reader: MemoryReader;
+  planner: QueryPlanner;
   addressChecker: AddressChecker;
   voiceAnswerer: VoiceAnswerer;
   transcriber: LiveTranscriber;
@@ -36,8 +38,10 @@ export function openMeeting(deps: MeetingDeps) {
   const room = createRoom({
     session: deps.session,
     reader: deps.reader,
+    planner: deps.planner,
     botName,
     onNamesChanged: (names) => transcription.setKeyterms(names),
+    log,
   });
 
   const answer = createAnswerFlow({
@@ -67,16 +71,14 @@ export function openMeeting(deps: MeetingDeps) {
     botId ??= botIdOf(json);
     const event = parseRecallEvent(json);
     switch (event?.kind) {
-      case 'joined': {
-        const ready = room.joined(event.participant);
-        answer.startOver(ready);
-        inBackground(ready);
+      case 'joined':
+        startOver(room.joined(event.participant));
         break;
-      }
       case 'left':
         inBackground(room.left(event.participant.id));
         break;
       case 'speech':
+        if (event.speaking && room.heardStranger(event.participantId)) startOver();
         if (room.isParticipant(event.participantId)) {
           conversation.speech(event.participantId, event.speaking);
         }
@@ -92,6 +94,12 @@ export function openMeeting(deps: MeetingDeps) {
   function onPage(message: PageMessage) {
     if (message.kind === 'playback') conversation.playback(message.event === 'started');
     else conversation.talkedOver(message.voicedMs);
+  }
+
+  /** The answer in progress was for the people here before. */
+  function startOver(roomReady: Promise<void> = Promise.resolve()) {
+    answer.startOver(roomReady);
+    inBackground(roomReady);
   }
 
   /**
@@ -115,12 +123,20 @@ export function openMeeting(deps: MeetingDeps) {
         audio: (pcm: Uint8Array) => transcription.send(pcm),
         message: onPage,
         closed: () => {
-          page = null;
+          // A new page may have come before the old one was gone.
+          if (page === link) page = null;
         },
       };
     },
 
     recall: onRecall,
+
+    /** Recall's events stopped coming, so someone may join without us knowing. */
+    recallLost: () => {
+      log('recall connection lost');
+      room.lostConnection();
+      startOver();
+    },
 
     close: () => {
       conversation.close();

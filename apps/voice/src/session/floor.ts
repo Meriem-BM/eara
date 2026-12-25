@@ -1,22 +1,36 @@
-import { type AddressOptions, isAddressed, isDismissal } from '../hearing/name.ts';
-import type { FloorAction, FloorEvent, FloorLimits } from './types.ts';
+import { type AddressOptions, isAddressed, isDismissal } from './hearing/name.ts';
 
 // When Eara may talk. Speech models are built for one-on-one and can't tell from mixed
 // audio who is talking, so this decides from the platform's speaker events and the page's
 // own voice detection. Pure: the meeting feeds events and carries out the actions.
 
-type State =
-  | { kind: 'listening' }
-  | { kind: 'hasFloor'; addresser: string | null; lastActivity: number }
-  | { kind: 'waitingForGap'; quietSince: number | null };
+export interface FloorLimits {
+  yieldAfterMs: number;
+  interruptAfterMs: number;
+}
+
+export type FloorEvent =
+  | { kind: 'line'; speakerId: string; text: string; final: boolean }
+  /** From the platform: who started or stopped talking. Its "stopped" comes late. */
+  | { kind: 'speech'; speakerId: string; speaking: boolean }
+  | { kind: 'talkedOver'; speakerId: string; voicedMs: number }
+  | { kind: 'addressedByCheck'; speakerId: string }
+  | { kind: 'agentSpeaking'; speaking: boolean }
+  | { kind: 'tick' };
+
+export type FloorAction =
+  | { kind: 'open'; addresser: string }
+  | { kind: 'close' }
+  | { kind: 'stopSpeaking' };
+
+type State = { kind: 'listening' } | { kind: 'hasFloor'; addresser: string; lastActivity: number };
 
 export function createFloor(limits: FloorLimits, address: AddressOptions = {}) {
   let state: State = { kind: 'listening' };
   let agentSpeaking = false;
   const speaking = new Set<string>();
-  let lastQuiet = 0;
 
-  const open = (addresser: string | null, now: number): FloorAction[] => {
+  const open = (addresser: string, now: number): FloorAction[] => {
     state = { kind: 'hasFloor', addresser, lastActivity: now };
     return [{ kind: 'open', addresser }];
   };
@@ -28,7 +42,7 @@ export function createFloor(limits: FloorLimits, address: AddressOptions = {}) {
 
   function onTalkedOver(event: Extract<FloorEvent, { kind: 'talkedOver' }>): FloorAction[] {
     if (state.kind !== 'hasFloor' || event.voicedMs < limits.interruptAfterMs) return [];
-    // The asker cutting in keeps the exchange; someone else talking to the room ends it.
+    // The asker cutting in keeps the exchange. Someone else talking to the room ends it.
     return event.speakerId === state.addresser ? stopSpeaking() : [...stopSpeaking(), ...close()];
   }
 
@@ -49,36 +63,15 @@ export function createFloor(limits: FloorLimits, address: AddressOptions = {}) {
   }
 
   function onSpeech(event: Extract<FloorEvent, { kind: 'speech' }>, now: number): FloorAction[] {
-    if (event.speaking) {
-      speaking.add(event.speakerId);
-      if (state.kind === 'waitingForGap' && state.quietSince !== null) {
-        // The pause was taken: say it quietly instead.
-        state = { kind: 'listening' };
-        return [{ kind: 'postInChat' }];
-      }
-    } else {
-      speaking.delete(event.speakerId);
-      if (speaking.size === 0) {
-        lastQuiet = now;
-        if (state.kind === 'waitingForGap') state.quietSince = now;
-      }
-    }
+    if (event.speaking) speaking.add(event.speakerId);
+    else speaking.delete(event.speakerId);
     if (state.kind === 'hasFloor' && event.speakerId === state.addresser) state.lastActivity = now;
     return [];
   }
 
   function onTick(now: number): FloorAction[] {
-    if (state.kind === 'waitingForGap') {
-      return state.quietSince !== null && now - state.quietSince >= limits.speakUpGapMs
-        ? open(null, now)
-        : [];
-    }
-    if (state.kind !== 'hasFloor') return [];
-    const askerTalking = state.addresser !== null && speaking.has(state.addresser);
-    if (!agentSpeaking && !askerTalking && now - state.lastActivity >= limits.yieldAfterMs) {
-      return close();
-    }
-    return [];
+    if (state.kind !== 'hasFloor' || agentSpeaking || speaking.has(state.addresser)) return [];
+    return now - state.lastActivity >= limits.yieldAfterMs ? close() : [];
   }
 
   return {
@@ -87,9 +80,7 @@ export function createFloor(limits: FloorLimits, address: AddressOptions = {}) {
     isFree: (): boolean => state.kind !== 'hasFloor' && !agentSpeaking,
 
     mayAnswer: (speakerId: string): boolean =>
-      state.kind === 'hasFloor' &&
-      !agentSpeaking &&
-      (state.addresser === null || state.addresser === speakerId),
+      state.kind === 'hasFloor' && !agentSpeaking && state.addresser === speakerId,
 
     handle: (event: FloorEvent, at: Date): FloorAction[] => {
       const now = at.getTime();
@@ -106,10 +97,6 @@ export function createFloor(limits: FloorLimits, address: AddressOptions = {}) {
         case 'agentSpeaking':
           agentSpeaking = event.speaking;
           if (state.kind === 'hasFloor') state.lastActivity = now;
-          return [];
-        case 'speakUpReady':
-          if (state.kind !== 'listening') return [];
-          state = { kind: 'waitingForGap', quietSince: speaking.size === 0 ? lastQuiet : null };
           return [];
         case 'tick':
           return onTick(now);

@@ -2,10 +2,9 @@ import type { AddressChecker, Turn } from '@eara/core';
 import { FLOOR } from '../common/constants/limits.ts';
 import type { MeetingLog } from '../common/log.ts';
 import type { AnswerFlow } from './answer/flow.ts';
-import { createFloor } from './floor/floor.ts';
-import type { FloorAction, FloorEvent } from './floor/types.ts';
+import { createFloor, type FloorAction, type FloorEvent } from './floor.ts';
 import { createAddressCheck } from './hearing/address-check.ts';
-import { isFiller } from './hearing/filler.ts';
+import { isFiller } from './hearing/small-talk.ts';
 
 export interface ConversationDeps {
   answer: Pick<AnswerFlow, 'turn' | 'cancel'>;
@@ -39,8 +38,6 @@ export function createConversation({ answer, log, ...deps }: ConversationDeps) {
         answer.cancel();
         log('stopped speaking');
         break;
-      case 'postInChat':
-        break; // speaking up unasked is not built yet
     }
   }
 

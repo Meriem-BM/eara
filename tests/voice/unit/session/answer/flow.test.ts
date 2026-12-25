@@ -135,4 +135,17 @@ describe('answering in a meeting', () => {
     expect(answered).toEqual(['']);
     expect(said).toEqual(['Omar owns it.']);
   });
+
+  it('drops late audio after every stop, however close together they are', async () => {
+    const { flow, heard } = setUp(0);
+    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.cancel();
+    await vi.advanceTimersByTimeAsync(300);
+    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.cancel();
+    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    await vi.advanceTimersByTimeAsync(200);
+    flow.speech(new Uint8Array([1]));
+    expect(heard).toEqual([]);
+  });
 });

@@ -1,6 +1,6 @@
 import type { CitationSource } from '@eara/core';
 import { sameWords } from '../../common/text.ts';
-import { isSmallTalk } from './smalltalk.ts';
+import { isSmallTalk } from '../hearing/small-talk.ts';
 
 export interface Found {
   text: string;

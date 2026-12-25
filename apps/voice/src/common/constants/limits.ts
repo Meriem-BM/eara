@@ -4,7 +4,6 @@ export const FLOOR = {
   yieldAfterMs: 8_000,
   /** Voiced time over Eara that makes a real interruption, not an "mm". */
   interruptAfterMs: 500,
-  speakUpGapMs: 1_500,
 };
 
 export const ADDRESS_CHECK = {
@@ -23,7 +22,7 @@ export const ANSWER = {
    * before each sounded like Eara checking things nobody asked it to check.
    */
   oneSecAfterMs: 1_500,
-  /** Audio already on its way when Eara stops; the next answer can't speak sooner. */
+  /** Audio already on its way when Eara stops: the next answer can't speak sooner. */
   dropAfterStopMs: 400,
 };
 

@@ -11,6 +11,8 @@ export type MeetingEvent =
   | 'address check failed'
   | 'model call failed'
   | 'room lookup failed'
+  | 'memory off'
+  | 'recall connection lost'
   | 'chat post failed';
 
 export type MeetingLog = (event: MeetingEvent, fields?: LogFields) => void;

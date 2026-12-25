@@ -3,9 +3,9 @@ import { ANSWER } from '../../common/constants/limits.ts';
 import { ONE_SEC, SORRY } from '../../common/constants/phrases.ts';
 import { sameWords, wordCount } from '../../common/text.ts';
 import { withoutName } from '../hearing/name.ts';
+import { isSmallTalk } from '../hearing/small-talk.ts';
 import { createPlayback, type PlaybackDeps } from './playback.ts';
 import { createSearch, type Found, type Search } from './search.ts';
-import { isSmallTalk } from './smalltalk.ts';
 
 // One answer at a time, as fast as a person would. It is prepared on the early end of
 // turn, and heard only once the turn is surely over.
