@@ -1,5 +1,5 @@
 import type { MemoryRecord, ResolveInput } from '@eara/core';
-import { createResolver } from '@llm/memory/resolver.ts';
+import { resolver as resolverTask } from '@llm/memory/resolver.ts';
 import { captureLogs, replyingJson } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -37,7 +37,7 @@ const input: ResolveInput = {
 
 const resolverReplying = (reply: unknown) => {
   const model = replyingJson(reply);
-  const resolver = createResolver({
+  const resolver = resolverTask.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'RESOLVE PROMPT',
@@ -54,7 +54,7 @@ const other: MemoryRecord = {
 };
 const twoExisting: ResolveInput = { ...input, existing: [existing, other] };
 
-describe('createResolver', () => {
+describe('resolver', () => {
   it('maps the numbered record it links to back to its id', async () => {
     const { resolver } = resolverReplying({
       reason: 'moved',

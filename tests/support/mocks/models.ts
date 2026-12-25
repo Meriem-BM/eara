@@ -1,14 +1,14 @@
 import {
   type ChatModel,
+  type Confirmation,
+  type ConfirmationInput,
+  type ConfirmationReader,
   EMBEDDING_DIMS,
   type Embedder,
   type ExtractionInput,
   type ExtractionOutput,
   type Extractor,
   type QueryPlan,
-  type ReplyReader,
-  type ReplyReadInput,
-  type ReplyReading,
   type ResolveInput,
   type ResolveOutput,
   type Resolver,
@@ -132,12 +132,12 @@ export function scriptedChat(...steps: ScriptedStep[]): { model: ChatModel; inpu
 }
 
 /** A reply reader that reads every reply one way (or fails), and keeps what it was given. */
-export function fakeReplyReader(reading: ReplyReading | Error): {
-  reader: ReplyReader;
-  heard: ReplyReadInput[];
+export function fakeConfirmationReader(reading: Confirmation | Error): {
+  reader: ConfirmationReader;
+  heard: ConfirmationInput[];
 } {
-  const heard: ReplyReadInput[] = [];
-  const reader: ReplyReader = {
+  const heard: ConfirmationInput[] = [];
+  const reader: ConfirmationReader = {
     version: 'reply@fake',
     read: async (input) => {
       heard.push(input);

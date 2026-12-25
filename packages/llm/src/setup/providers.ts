@@ -3,7 +3,7 @@ import { createProviderRegistry, type EmbeddingModel, type LanguageModel } from 
 import type { LlmEnv, ModelRef } from './config.ts';
 
 /** Written out because the build can't name the SDK's own model types. */
-export interface ModelRegistry {
+export interface Providers {
   languageModel(ref: ModelRef): LanguageModel;
   embeddingModel(ref: ModelRef): EmbeddingModel;
   /** The same models, on an API that starts to answer sooner. */
@@ -11,7 +11,7 @@ export interface ModelRegistry {
 }
 
 /** Every provider Eara can use, by the prefix of a ModelRef. */
-export function createModelRegistry(env: Pick<LlmEnv, 'OPENAI_API_KEY'>): ModelRegistry {
+export function connectProviders(env: Pick<LlmEnv, 'OPENAI_API_KEY'>): Providers {
   const openai = createOpenAI({ apiKey: env.OPENAI_API_KEY });
   const registry = createProviderRegistry({ openai });
 

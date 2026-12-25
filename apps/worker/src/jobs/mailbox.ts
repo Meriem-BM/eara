@@ -17,7 +17,7 @@ export function createMailbox(
     assistants: deps.directory,
     members: deps.members,
     connections: deps.connections,
-    asks: deps.emailAsk,
+    emailCheck: deps.emailCheck,
     invites: deps.invites,
     inviters: deps.inviters,
     link: write.linkChannel,

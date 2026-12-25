@@ -1,7 +1,7 @@
 import type { ResolveInput, ResolveOutput, Resolver } from '@eara/core';
 import { asData } from '@eara/guard';
 import { z } from 'zod';
-import { promptOf, type TaskOptions } from '../setup/task.ts';
+import { defineTask, promptOf } from '../setup/task.ts';
 
 // Records are numbered from 1. A number costs one token and is hard to copy wrong, where an id
 // costs about twenty. `reason` comes first, so the model thinks before it decides.
@@ -14,8 +14,8 @@ const ResolveWire = z.object({
 });
 
 /** Says how a new record relates to the ones memory already has. */
-export function createResolver(options: TaskOptions): Resolver {
-  const prompt = promptOf('resolve', options, ResolveWire);
+export const resolver = defineTask({ name: 'resolve' }, (task): Resolver => {
+  const prompt = promptOf(task, ResolveWire);
 
   return {
     version: prompt.version,
@@ -27,7 +27,7 @@ export function createResolver(options: TaskOptions): Resolver {
       );
     },
   };
-}
+});
 
 /**
  * Turns the numbers back into ids. A link to a record that isn't there counts as `new`, because

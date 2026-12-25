@@ -1,9 +1,9 @@
-import { createEmailAskChecker } from '@llm/agent/email-ask.ts';
+import { emailReplyChecker } from '@llm/agent/email-needs-reply.ts';
 import { captureLogs, replyingJson, replyingModel } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
 const checker = (model: ReturnType<typeof replyingModel>) =>
-  createEmailAskChecker({
+  emailReplyChecker.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'EMAIL ASK PROMPT',
@@ -16,15 +16,15 @@ const input = {
   text: 'Nova, when did we move the launch to?',
 };
 
-describe('email ask checker', () => {
+describe('email reply checker', () => {
   it('reports what the model decided, under a traceable version', async () => {
     const asks = checker(replyingJson({ reason: 'a question to Nova', asks: true }));
-    expect(await asks.asks(input)).toBe(true);
+    expect(await asks.needsReply(input)).toBe(true);
     expect(asks.version).toMatch(/^email-ask@v1-[0-9a-f]+\/openai:mock-model$/);
   });
 
   it('rejects output that is not the expected shape', async () => {
-    await expect(checker(replyingModel('yes')).asks(input)).rejects.toMatchObject({
+    await expect(checker(replyingModel('yes')).needsReply(input)).rejects.toMatchObject({
       code: 'model_output_invalid',
     });
   });

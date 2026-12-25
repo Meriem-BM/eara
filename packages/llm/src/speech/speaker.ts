@@ -1,5 +1,5 @@
 import type { Speaker, SpeechStream } from '@eara/core';
-import { deepgramUrl } from './deepgram.ts';
+import { deepgramAuth, deepgramUrl } from './deepgram.ts';
 import { type Connect, connectWebSocket, createReconnectWait, type Socket } from './socket.ts';
 
 export interface SpeakerOptions {
@@ -32,25 +32,21 @@ function openSpeech(
   let reconnecting: NodeJS.Timeout | undefined;
 
   const start = () => {
-    socket = connect(
-      url,
-      { Authorization: `Token ${apiKey}` },
-      {
-        onOpen: () => {
-          isOpen = true;
-          wait.reset();
-          for (const message of waiting) socket.send(message);
-          waiting = [];
-        },
-        onMessage: (data) => {
-          if (typeof data !== 'string') onAudio(data);
-        },
-        onClose: () => {
-          isOpen = false;
-          if (!isEnded) reconnecting = setTimeout(start, wait.next());
-        },
+    socket = connect(url, deepgramAuth(apiKey), {
+      onOpen: () => {
+        isOpen = true;
+        wait.reset();
+        for (const message of waiting) socket.send(message);
+        waiting = [];
       },
-    );
+      onMessage: (data) => {
+        if (typeof data !== 'string') onAudio(data);
+      },
+      onClose: () => {
+        isOpen = false;
+        if (!isEnded) reconnecting = setTimeout(start, wait.next());
+      },
+    });
   };
 
   const send = (message: object) => {

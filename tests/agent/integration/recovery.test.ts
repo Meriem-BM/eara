@@ -1,12 +1,18 @@
 import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
-import type { AgentRequest, ChatModel, ReplyReader, StepInput, ToolResult } from '@eara/core';
+import type {
+  AgentRequest,
+  ChatModel,
+  ConfirmationReader,
+  StepInput,
+  ToolResult,
+} from '@eara/core';
 import { EaraError } from '@eara/core';
 import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
 import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
-import { fakeReplyReader, type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
+import { fakeConfirmationReader, type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -58,7 +64,7 @@ function agentOver(
   model: ChatModel,
   tools: Parameters<typeof createAgent>[0]['tools'],
   retryDelayMs = 0,
-  replies?: ReplyReader,
+  replies?: ConfirmationReader,
 ) {
   return createAgent({
     ...(replies ? { replies } : {}),
@@ -273,7 +279,7 @@ describe('recovering from a failure', () => {
           return chat.model.step(input);
         },
       };
-      const replies = fakeReplyReader('try_again');
+      const replies = fakeConfirmationReader('try_again');
       const agent = agentOver(h, model, [issues.tool], 0, replies.reader);
       const inChat = { channelRef: 'telegram:chat-reessaie' };
       const stopped = await agent.run(ask(inChat));

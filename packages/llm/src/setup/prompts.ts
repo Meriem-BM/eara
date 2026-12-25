@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { EaraError } from '@eara/core';
 import {
+  type CallLog,
   type CallLogger,
-  type CallName,
   createPrompts,
   loadPrompt as load,
-  type PriceTable,
   type Prompts,
+  type PromptsOptions,
   versionLabel,
 } from '@eara/prompts';
 import { MODEL_PRICES } from './prices.ts';
@@ -26,18 +26,25 @@ export const labelOf = (name: string, task: { prompt: string; modelRef: string }
   versionLabel(name, PROMPT_VERSION, task.prompt, task.modelRef);
 
 /** The prompts kit with Eara's prices and errors. */
-export const earaPrompts = (
-  log: CallLogger,
-  prices: PriceTable = MODEL_PRICES,
-  onFailure: (call: CallName) => void = () => {},
-): Prompts =>
+export const earaPrompts = (options: Omit<PromptsOptions, 'toError'>): Prompts =>
   createPrompts({
-    log,
-    onFailure,
-    prices,
+    prices: MODEL_PRICES,
+    ...options,
     toError: (error) =>
       new EaraError(
         error.code === 'output_invalid' ? 'model_output_invalid' : 'unavailable',
         error.message,
       ),
   });
+
+/** Logs each model call, and tells everyone else who counts them. */
+export const logModelCalls =
+  (...watchers: Array<{ recordModelCall(call: CallLog): void } | null>): CallLogger =>
+  (call) => {
+    logModelCallToConsole(call);
+    for (const watcher of watchers) watcher?.recordModelCall(call);
+  };
+
+export const logModelCallToConsole: CallLogger = (call) => {
+  console.log(JSON.stringify({ level: 'info', msg: 'model call', ...call }));
+};

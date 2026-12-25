@@ -1,4 +1,4 @@
-import { createPlanner } from '@llm/meeting/planner.ts';
+import { queryPlanner } from '@llm/meeting/planner.ts';
 import { captureLogs, replyingJson } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -17,7 +17,7 @@ const reply = {
 const plannerReplying = (value: unknown) => {
   const model = replyingJson(value);
   const logs = captureLogs();
-  const planner = createPlanner({
+  const planner = queryPlanner.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'PLAN PROMPT',
@@ -27,7 +27,7 @@ const plannerReplying = (value: unknown) => {
   return { model, planner, logs };
 };
 
-describe('createPlanner', () => {
+describe('queryPlanner', () => {
   it('returns the plan, dropping blank names and dates that are not ISO date-times', async () => {
     const { planner } = plannerReplying(reply);
     expect(await planner.plan('When did we move the Fernway launch?', now)).toEqual({

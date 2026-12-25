@@ -230,13 +230,13 @@ export type { JobQueue, JobStore, NewJob, OpenJob } from './ports/worker/jobs.ts
 
 // ---- ports: models ------------------------------------------------------
 
-export type { EmailAskChecker, EmailAskInput } from './ports/models/agent/email-ask.ts';
-export type { InstructionCheck } from './ports/models/agent/instruction-check.ts';
 export type {
-  ReplyReader,
-  ReplyReadInput,
-  ReplyReading,
-} from './ports/models/agent/reply-reader.ts';
+  Confirmation,
+  ConfirmationInput,
+  ConfirmationReader,
+} from './ports/models/agent/confirmation-reader.ts';
+export type { EmailReplyChecker, EmailReplyInput } from './ports/models/agent/email-needs-reply.ts';
+export type { InjectionCheck } from './ports/models/agent/injection-check.ts';
 export type { AddressChecker, AddressCheckInput } from './ports/models/meeting/address.ts';
 export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/meeting/answerer.ts';
 export type {

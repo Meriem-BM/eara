@@ -1,4 +1,4 @@
-import type { ReplyReader, ToolCall } from '@eara/core';
+import type { ConfirmationReader, ToolCall } from '@eara/core';
 import type { Tool, ToolContext } from '../../tools/definition.ts';
 import { readDecision } from '../intent/read.ts';
 import type { MachineState } from '../machine.ts';
@@ -24,7 +24,7 @@ interface ResumedRun {
  * cancels the change and goes to the model, which may propose something else.
  */
 export async function resumeWithAnswer(
-  deps: DecisionDeps & { replies?: ReplyReader },
+  deps: DecisionDeps & { replies?: ConfirmationReader },
   { state, ctx, tools, resultChars }: ResumedRun,
   message: string,
 ): Promise<void> {

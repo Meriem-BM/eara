@@ -1,4 +1,4 @@
-import type { InstructionCheck } from '@eara/core';
+import type { InjectionCheck } from '@eara/core';
 import type { ToolOutcome } from '../../tools/definition.ts';
 import { checkInput } from './input.ts';
 
@@ -9,7 +9,7 @@ const MIN_TIME_MS = 3_000;
 
 export interface InstructionScreen {
   /** Null when the check isn't set up. Then only the patterns are used. */
-  check: InstructionCheck | null;
+  check: InjectionCheck | null;
   signal: AbortSignal;
   /** Time left before we must start writing the answer. */
   timeLeftMs: () => number;

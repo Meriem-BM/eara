@@ -1,7 +1,7 @@
 import type { ContradictionChecker, ContradictionCheckInput } from '@eara/core';
 import { asData } from '@eara/guard';
 import { z } from 'zod';
-import { promptOf, type TaskOptions } from '../setup/task.ts';
+import { defineTask, promptOf } from '../setup/task.ts';
 
 // Records are numbered from 1, which is hard to copy wrong.
 const CheckWire = z.object({
@@ -16,8 +16,8 @@ const CheckWire = z.object({
 });
 
 /** Finds where people in a meeting state something that has changed. */
-export function createContradictionChecker(options: TaskOptions): ContradictionChecker {
-  const prompt = promptOf('check', options, CheckWire);
+export const contradictionChecker = defineTask({ name: 'check' }, (task): ContradictionChecker => {
+  const prompt = promptOf(task, CheckWire);
 
   return {
     version: prompt.version,
@@ -34,7 +34,7 @@ export function createContradictionChecker(options: TaskOptions): ContradictionC
       return { conflicts };
     },
   };
-}
+});
 
 function checkMessage({ lines, records }: ContradictionCheckInput): string {
   return [

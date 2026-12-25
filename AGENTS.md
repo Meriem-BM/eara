@@ -136,9 +136,10 @@ eara/
 │   │                        run/: a file per subject), utils/ (dates), wording/ (what it says in
 │   │                        fixed words, a file per language), agent.ts (a question or message → the agent), limits.ts
 │   ├── llm/                 Every model Eara uses, on the Vercel AI SDK. models.ts builds them all. memory/ (extract,
-│   │                        resolve, embed), agent/ (its model, short replies, orders in a text, does an email ask?),
+│   │                        resolve, embed), agent/ (its model, a yes or no, orders in a text, does an email need a reply?),
 │   │                        meeting/ (the spoken answer, what to search, was that for Eara?, outdated facts), speech/
-│   │                        (Deepgram: transcriber, speaker), setup/ (settings, prices, prompts, provider, call log)
+│   │                        (Deepgram: transcriber, speaker). A task's file holds its settings, message and answer shape;
+│   │                        setup/ has what they share (config, providers, prices, prompts, task)
 │   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
 │   ├── channels/            Where people talk to Eara. Each source in, core types out; memory is passed in as
 │   │                        functions, and types sit beside their code. slack/, discord/, telegram/, email/ (Eara's
@@ -277,7 +278,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 - Every model call returns structured output parsed by Zod. Free text is never parsed with regex.
 - Source text (transcripts, emails, anything a person wrote) goes in the user message, never in the system prompt, framed with `asData` from `@eara/guard`: as JSON inside a tag the prompt describes, with `<` and `>` escaped so nothing in it can close the tag. A value named inline (`Asker: …`) goes through `asJson`. Treat it as data.
 - Model output is never trusted for facts that code can check: quotes must be exact substrings, cited ids must be in the retrieved set, speaker names must map to people.
-- Every model call goes through `@eara/prompts` (a task's prompt through `promptOf` in `llm/src/setup/task.ts`): it gives calls timeouts and bounded retries (max 2, with backoff), and logs model, tokens, latency and cost per call, never the content.
+- Every model call goes through `@eara/prompts` (a task is a `defineTask`, its prompt a `promptOf`, both in `llm/src/setup/task.ts`): it gives calls timeouts and bounded retries (max 2, with backoff), and logs model, tokens, latency and cost per call, never the content.
 - Model names come from config, not hard-coded.
 
 ### Security and privacy

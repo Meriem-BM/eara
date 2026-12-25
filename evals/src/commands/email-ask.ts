@@ -30,10 +30,10 @@ if (!process.env['OPENAI_API_KEY']) {
   process.exit(1);
 }
 
-const { emailAsk } = await createModels(readLlmEnv(process.env));
+const { emailCheck } = await createModels(readLlmEnv(process.env));
 const runs = [];
 for (const email of fixture.emails) {
-  const said = await emailAsk.asks({
+  const said = await emailCheck.needsReply({
     assistantName: fixture.assistantName,
     subject: email.subject,
     text: email.text,
@@ -43,7 +43,7 @@ for (const email of fixture.emails) {
 
 const score = scoreEmailAsk(runs);
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
-console.log(`email-ask: ${emailAsk.version}, ${runs.length} emails`);
+console.log(`email-ask: ${emailCheck.version}, ${runs.length} emails`);
 console.log(
   `  precision ${percent(score.precision)} (target ${percent(PRECISION_TARGET)}), recall ${percent(score.recall)} (target ${percent(RECALL_TARGET)}), accuracy ${percent(score.accuracy)}`,
 );

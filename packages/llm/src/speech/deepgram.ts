@@ -10,3 +10,6 @@ export function deepgramUrl(path: string, parameters: Record<string, string>): U
   }).toString();
   return url;
 }
+
+/** The headers that sign a connection in. */
+export const deepgramAuth = (apiKey: string) => ({ Authorization: `Token ${apiKey}` });

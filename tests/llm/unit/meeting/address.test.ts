@@ -1,9 +1,9 @@
-import { createAddressChecker } from '@llm/meeting/address.ts';
+import { addressChecker } from '@llm/meeting/address.ts';
 import { captureLogs, replyingJson, replyingModel } from '@support/mocks/ai-sdk.ts';
 import { describe, expect, it } from 'vitest';
 
 const checker = (model: ReturnType<typeof replyingModel>) =>
-  createAddressChecker({
+  addressChecker.create({
     model,
     modelRef: 'openai:mock-model',
     prompt: 'ADDRESS PROMPT',

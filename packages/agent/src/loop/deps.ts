@@ -5,9 +5,9 @@ import type {
   CalendarReader,
   ChatModel,
   Clock,
+  ConfirmationReader,
   Ids,
-  InstructionCheck,
-  ReplyReader,
+  InjectionCheck,
   Telemetry,
 } from '@eara/core';
 import type { MemoryEditor, MemoryReader } from '@eara/memory';
@@ -38,9 +38,9 @@ export interface AgentDeps {
   /** Receives finished runs, for monitoring. */
   telemetry?: Telemetry;
   /** Reads short replies the known phrases don't cover. Without it, only those phrases count. */
-  replies?: ReplyReader;
+  replies?: ConfirmationReader;
   /** Finds hidden orders in any language. Without it, only the patterns are used. */
-  instructions?: InstructionCheck;
+  instructions?: InjectionCheck;
   /** The first wait before trying a read again. Tests set it to 0. */
   retryDelayMs?: number;
 }
