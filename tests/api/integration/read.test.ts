@@ -1,4 +1,3 @@
-import type { AnswerInput, AnswerOutput } from '@eara/core';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
@@ -12,6 +11,7 @@ import {
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
+import { citing } from '@support/mocks/models.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -32,18 +32,6 @@ const saraOnly = meeting(
   [['Sara Lindqvist', 'We moved the launch to January 20.']],
   '2026-11-19T09:00:00Z',
 );
-
-/** Cites the first item containing `quote`; keeps every input so tests can see what the model saw. */
-const shown: AnswerInput[] = [];
-const citing =
-  (answer: string, quote: string) =>
-  (input: AnswerInput): AnswerOutput => {
-    shown.push(input);
-    const item = input.items.find((candidate) => candidate.text.includes(quote));
-    return item === undefined
-      ? { answer: '', abstained: true, citations: [] }
-      : { answer, abstained: false, citations: [{ id: item.id, quote }] };
-  };
 
 const AnswerBody = z.object({
   answer: z.string(),
@@ -84,43 +72,28 @@ async function recordsAs(api: Api, personId: string, query = '') {
 }
 
 /** Decided with Lina in the room, then moved in a meeting only Sara attended. */
-async function launchMovedWithoutLina(api: Api) {
+async function launchMovedWithoutLina() {
   models.extracted = [
     said({ quote: 'We launch on December 1.', speaker: 'Sara Lindqvist' }),
     said({ quote: 'We moved the launch to January 20.', speaker: 'Sara Lindqvist' }),
   ];
-  const { threadId: sharedThread } = await ingest(api, people.sara, shared);
+  const { threadId: sharedThread } = await ingest(people.sara, shared);
   models.resolve = (input) => {
     const target = input.existing[0];
     return target === undefined
       ? { result: 'new', reason: '' }
       : { result: 'supersedes', targetId: target.id, reason: 'moved' };
   };
-  const { threadId: privateThread } = await ingest(api, people.sara, saraOnly);
+  const { threadId: privateThread } = await ingest(people.sara, saraOnly);
   return { sharedThread, privateThread };
 }
 
-beforeEach(async () => {
-  await seedWorkspace();
-  shown.length = 0;
-  models.plan = () => ({
-    searchText: 'launch',
-    entities: ['Launch'],
-    people: [],
-    conversations: [],
-    kinds: [],
-    timeRef: {},
-    wantsHistory: true,
-    wantsWording: false,
-  });
-});
+beforeEach(seedWorkspace);
 afterAll(closeDatabases);
 
-describe('POST /ask with the agent on', () => {
-  it('answers through the agent and returns its run id', async () => {
-    const api = app({
-      agent: [[{ name: 'answer', input: { answer: '', abstained: true, citations: [] } }]],
-    });
+describe('POST /ask', () => {
+  it('returns the id of the run that answered', async () => {
+    const api = app();
 
     const response = await api.request('/ask', {
       method: 'POST',
@@ -138,13 +111,11 @@ describe('POST /ask with the agent on', () => {
       .execute();
     expect(runs).toEqual([{ id: body.runId, origin: 'api', outcome: 'insufficient_evidence' }]);
   });
-});
 
-describe('POST /ask', () => {
   it('answers Sara from her private meeting, with a receipt', async () => {
     const api = app();
-    const { privateThread } = await launchMovedWithoutLina(api);
-    models.answer = citing('January 20.', 'We moved the launch to January 20.');
+    const { privateThread } = await launchMovedWithoutLina();
+    models.agent = citing('January 20.', 'We moved the launch to January 20.');
 
     const answer = await askAs(api, people.sara, 'When do we launch?');
 
@@ -169,37 +140,27 @@ describe('POST /ask', () => {
 
   it("gives Lina the date she was told, and the model never sees the meeting she wasn't in", async () => {
     const api = app();
-    await launchMovedWithoutLina(api);
-    models.answer = citing('December 1.', 'We launch on December 1.');
+    await launchMovedWithoutLina();
+    const seen: string[] = [];
+    const cites = citing('December 1.', 'We launch on December 1.');
+    models.agent = (input) => {
+      seen.push(JSON.stringify(input.messages));
+      return cites(input);
+    };
 
     const answer = await askAs(api, people.lina, 'When do we launch?');
 
     expect(answer.answer).toBe('December 1.');
     expect(answer.citations).toMatchObject([{ type: 'record', quote: 'We launch on December 1.' }]);
-    const seen = JSON.stringify(shown);
-    expect(seen).not.toMatch(/January|moved|replaced|Earlier version/i);
-
-    const logged = await admin
-      .selectFrom('answers')
-      .select(['asker_id', 'surface', 'abstained', 'record_ids', 'episode_ids'])
-      .where('workspace_id', '=', W)
-      .execute();
-    expect(logged).toEqual([
-      {
-        asker_id: people.lina,
-        surface: 'api',
-        abstained: false,
-        record_ids: [answer.citations[0]?.id],
-        episode_ids: expect.any(Array),
-      },
-    ]);
+    expect(seen.join('\n')).toContain('We launch on December 1.');
+    expect(seen.join('\n')).not.toMatch(/January|moved|replaced|Earlier version/i);
   });
 });
 
 describe('GET /records', () => {
   it('counts what each person can see, and refuses a day it cannot read', async () => {
     const api = app();
-    await launchMovedWithoutLina(api);
+    await launchMovedWithoutLina();
     const counts = async (personId: string, query: string) =>
       api.request(`/records/counts${query}`, { headers: await headers(personId) });
 
@@ -211,7 +172,7 @@ describe('GET /records', () => {
 
   it('shows each person the versions they can see, and no trace of the others', async () => {
     const api = app();
-    await launchMovedWithoutLina(api);
+    await launchMovedWithoutLina();
 
     const lina = await recordsAs(api, people.lina, '?includeHistory=true');
     expect(lina.map((r) => [r.content, r.current])).toEqual([['We launch on December 1.', true]]);
@@ -231,7 +192,7 @@ describe('GET /records', () => {
 
   it("gives the chain's history to Sara, and not_found to Lina for the private version", async () => {
     const api = app();
-    await launchMovedWithoutLina(api);
+    await launchMovedWithoutLina();
     const [newest] = await recordsAs(api, people.sara);
 
     const forSara = await api.request(`/records/${newest?.id}/history`, {

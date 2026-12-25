@@ -1,4 +1,4 @@
-import { signState } from '@eara/channels';
+import { signState } from '@eara/connect';
 import { GoogleStart } from '@eara/core';
 import {
   type Api,
@@ -63,6 +63,18 @@ describe('calendar', () => {
       google: { email: 'sara@gmail.test', status: 'active' },
     });
     expect(await (await call('GET', '/calendar', people.lina)).json()).toEqual({ google: null });
+  });
+
+  it('a calendar Eara may only read says so, until it is connected again', async () => {
+    const connect = async () => {
+      const state = await startAs(people.sara);
+      await call('POST', '/calendar/google/connect', people.sara, { code: 'c1', state });
+      return (await call('GET', '/calendar', people.sara)).json();
+    };
+    calendar.canWrite = false;
+    expect(await connect()).toMatchObject({ google: { status: 'read_only' } });
+    calendar.canWrite = true;
+    expect(await connect()).toMatchObject({ google: { status: 'active' } });
   });
 
   it('a state signed for someone else is refused', async () => {

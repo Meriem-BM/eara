@@ -3,7 +3,7 @@ import { logInfo } from '@eara/config';
 import { JoinBody, NewWorkspace, type WorkspaceCreated } from '@eara/core';
 import { Hono } from 'hono';
 import type { UserEnv } from '../../common/types/context.ts';
-import { parseJsonBody } from '../../validation/body.ts';
+import { parseJsonBody } from '../../validation/request.ts';
 
 export function registrationRoutes(
   registration: ReturnType<typeof createRegistration>,

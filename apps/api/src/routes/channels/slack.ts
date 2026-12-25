@@ -1,40 +1,24 @@
-import { readState, type SlackSignIn, signState } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import {
-  type AssistantStore,
-  type Clock,
-  EaraError,
-  type JobQueue,
-  type Scope,
-  type SlackInstallStore,
-  type SlackStatus,
-} from '@eara/core';
+import { signState } from '@eara/connect';
+import { EaraError, type Scope, type SlackStatus, type SlackWelcomeJob } from '@eara/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import type { SlackDeps } from '../../common/types/app.ts';
 import type { ScopeEnv } from '../../common/types/context.ts';
-import { parseJsonBody } from '../../validation/body.ts';
-
-export interface SlackDeps {
-  installs: SlackInstallStore;
-  signIn: SlackSignIn;
-  /** Checks that a request to the events webhook came from Slack. */
-  signingSecret: string;
-  /** Signs the install's state, so Slack's redirect finishes only for who started it. */
-  stateKey: Buffer;
-  assistants: AssistantStore;
-  /** Where the webhook queues messages, for the worker. */
-  jobs: JobQueue;
-  clock: Clock;
-}
+import { requireOwnState } from '../../common/utils/connect-state.ts';
+import { parseJsonBody } from '../../validation/request.ts';
 
 const SlackConnect = z.object({ code: z.string().min(1), state: z.string().min(1) }).strict();
 
-/** Which Slack the company has; the owner adds Eara to it, or removes it. */
+/** Which Slack the company has. The owner adds Eara to it, or removes it. */
 export function slackRoutes(deps: SlackDeps): Hono<ScopeEnv> {
   return new Hono<ScopeEnv>()
     .get('/slack', async (c) => {
       const install = await deps.installs.get(c.get('scope'));
-      const status: SlackStatus = { teamName: install?.teamName ?? null };
+      const status: SlackStatus = {
+        teamId: install?.teamId ?? null,
+        teamName: install?.teamName ?? null,
+      };
       return c.json(status);
     })
     .post('/slack/start', async (c) => {
@@ -46,17 +30,16 @@ export function slackRoutes(deps: SlackDeps): Hono<ScopeEnv> {
     .post('/slack/connect', async (c) => {
       const body = await parseJsonBody(c, SlackConnect);
       const scope = c.get('scope');
-      const subject = readState(body.state, deps.stateKey, deps.clock.now());
-      if (subject?.workspaceId !== scope.workspaceId || subject.personId !== scope.personId) {
-        throw new EaraError(
-          'forbidden',
-          'This install was started by someone else, or too long ago',
-        );
-      }
-      const install = await deps.signIn.exchange(body.code);
+      requireOwnState(body.state, scope, deps.stateKey, deps.clock.now());
+
+      const { install, addedBy } = await deps.signIn.exchange(body.code);
       await deps.installs.save(scope, install);
       logInfo('slack added', { workspaceId: scope.workspaceId });
-      return c.json({ teamName: install.teamName });
+      if (addedBy !== null) await greet(deps, scope, { teamId: install.teamId, user: addedBy });
+
+      const { teamId, teamName } = install;
+      const added: SlackStatus = { teamId, teamName };
+      return c.json(added);
     })
     .delete('/slack', async (c) => {
       const scope = c.get('scope');
@@ -69,6 +52,15 @@ export function slackRoutes(deps: SlackDeps): Hono<ScopeEnv> {
       logInfo('slack removed', { workspaceId: scope.workspaceId });
       return c.body(null, 204);
     });
+}
+
+/** Once per person and Slack, however often they add it. */
+async function greet(deps: SlackDeps, scope: Scope, payload: SlackWelcomeJob): Promise<void> {
+  const dedupeKey = `${scope.workspaceId}:${payload.teamId}:${payload.user}`;
+  await deps.jobs.enqueue(
+    { kind: 'slack_welcome', dedupeKey, workspaceId: scope.workspaceId, payload },
+    deps.clock.now(),
+  );
 }
 
 async function requireOwner(deps: SlackDeps, scope: Scope): Promise<void> {

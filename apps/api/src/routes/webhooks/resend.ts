@@ -2,16 +2,12 @@ import { receivedEmailId } from '@eara/channels';
 import { logInfo } from '@eara/config';
 import type { Clock, JobQueue } from '@eara/core';
 import { Hono } from 'hono';
+import type { AssistantMailDeps } from '../../common/types/app.ts';
 import { readSignedWebhook } from '../../validation/webhook.ts';
-
-export interface AssistantMailDeps {
-  /** Resend's signing secret for this webhook ("whsec_…"). */
-  webhookSecret: string;
-}
 
 /**
  * Mail to an assistant's own address, announced by Resend with only its id. The
- * email is queued for the worker, which reads, remembers and answers it; the same
+ * email is queued for the worker, which reads, remembers and answers it. The same
  * email delivered again is queued once.
  */
 export function assistantMailWebhook(

@@ -1,7 +1,7 @@
 import { createRecallClient } from '@eara/channels';
 import type { ApiEnv } from '../config/env.ts';
 
-/** Recall's meeting bots and the voice page they open; null until both are set up. */
+/** Recall's meeting bots and the voice page they open. Null until both are set up. */
 export function connectRecall(env: ApiEnv) {
   const {
     RECALL_API_KEY: apiKey,

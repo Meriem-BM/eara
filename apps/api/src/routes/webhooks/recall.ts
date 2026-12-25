@@ -1,14 +1,14 @@
 import { transcriptReady } from '@eara/channels';
 import { logInfo } from '@eara/config';
 import { Hono } from 'hono';
+import type { MeetingDeps } from '../../common/types/app.ts';
 import { readSignedWebhook } from '../../validation/webhook.ts';
-import type { MeetingDeps } from '../meetings/join.ts';
 
 /**
  * Recall's webhook: once a meeting's final transcript is ready, it is queued for the
  * worker, which ingests it whole in the joiner's scope. Recall wants an answer within
- * 15 seconds and ingesting calls models; queued once per bot, a redelivery changes
- * nothing.
+ * 15 seconds, and ingesting calls models. It's queued once per bot, so a redelivery
+ * changes nothing.
  */
 export function meetingWebhook(deps: MeetingDeps): Hono {
   return new Hono().post('/meetings/recall/webhook', async (c) => {

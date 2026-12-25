@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import type { AnswerInput, AnswerOutput } from '@eara/core';
+import { EaraError } from '@eara/core';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
@@ -15,6 +15,7 @@ import {
   slack,
   W,
 } from '@support/harnesses/api.ts';
+import { citing } from '@support/mocks/models.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // The company's Slack end to end: the owner adds it, Slack's webhook → the worker →
@@ -102,24 +103,18 @@ const buffered = () =>
 async function saraKnowsTheBudget() {
   models.extracted = [said({ quote: 'The budget is 40k.', speaker: 'Sara Lindqvist' })];
   await ingest(
-    api,
     people.sara,
     meeting('solo', [{ name: 'Sara Lindqvist' }], [['Sara Lindqvist', 'The budget is 40k.']]),
   );
   models.extracted = [];
-  models.answer = (input: AnswerInput): AnswerOutput => {
-    const item = input.items.find((candidate) => candidate.text.includes('40k'));
-    return item === undefined
-      ? { answer: '', abstained: true, citations: [] }
-      : { answer: '40k.', abstained: false, citations: [{ id: item.id, quote: '40k.' }] };
-  };
+  models.agent = citing('40k.', 'The budget is 40k.');
 }
 
 describe('adding Slack', () => {
   it('only the owner adds it, and removing it takes the access back', async () => {
     expect((await addSlack(people.lina)).status).toBe(403);
     const added = await addSlack();
-    expect(await added.json()).toEqual({ teamName: 'Fernway' });
+    expect(await added.json()).toEqual({ teamId: 'T1', teamName: 'Fernway' });
 
     const removed = await api.request('/slack', {
       method: 'DELETE',
@@ -130,9 +125,30 @@ describe('adding Slack', () => {
   });
 });
 
+/** Which linked chats would pass to the owner when the member who linked them leaves. */
+const shared = async () => {
+  const rows = await admin
+    .selectFrom('connections')
+    .select(['external_ref', 'shared'])
+    .where('workspace_id', '=', W)
+    .execute();
+  return Object.fromEntries(rows.map((row) => [row.external_ref, row.shared]));
+};
+
+it('greets whoever added it in a direct message, once', async () => {
+  await addSlack();
+  await addSlack();
+  await channels.settle();
+  expect(slack.posts).toEqual([
+    { channel: 'D-U_SARA', text: expect.stringMatching(/^Hi! I'm Eara, .*Fernway/) },
+  ]);
+});
+
 describe('messages in Slack', () => {
   beforeEach(async () => {
     await addSlack();
+    await channels.settle();
+    slack.posts.length = 0;
   });
 
   it('refuses a request Slack did not sign, and answers its URL check', async () => {
@@ -172,6 +188,25 @@ describe('messages in Slack', () => {
     await say('U_GUEST', 'What is the budget?', DM);
     expect(await buffered()).toEqual([]);
     expect(slack.posts.map((posted) => posted.channel)).toEqual(['D1']);
+  });
+
+  it("a private chat is its member's alone; only a channel others write in is the team's", async () => {
+    await say('U_SARA', 'The budget is 40k.', DM);
+    await say('U_SARA', 'Launch is on Friday.', GENERAL);
+    expect(await shared()).toEqual({ 'T1:D1': false, 'T1:C1': true });
+  });
+
+  it('remembers who a message names, not the code Slack writes for them', async () => {
+    await say('U_SARA', '<@U_LINA> owns R&amp;D, right <@U0EARA>?', DM);
+
+    const [kept] = await admin
+      .selectFrom('inbound_messages')
+      .select('payload')
+      .where('workspace_id', '=', W)
+      .execute();
+    expect(kept?.payload).toMatchObject({
+      message: { text: '@Lina Haddad owns R&D, right @Eara?' },
+    });
   });
 
   it('keeps channel messages, and answers only a mention', async () => {
@@ -246,6 +281,29 @@ describe('messages in Slack', () => {
     expect(slack.posts.map(({ channel, text }) => [channel, text])).toEqual([
       ['C1', "I've sent you my answer in a direct message."],
       ['D-U_SARA', expect.any(String)],
+    ]);
+  });
+});
+
+describe('when every try to answer fails', () => {
+  const SORRY = "I couldn't answer that just now. Please ask me again.";
+
+  it('says so where it was asked, and nowhere else', async () => {
+    await addSlack();
+    await channels.settle();
+    slack.members = { C1: ['U_SARA', 'U_LINA'] };
+    slack.posts.length = 0;
+    models.agent = () => {
+      throw new EaraError('model_output_invalid', 'junk');
+    };
+    await say('U_SARA', 'When is the offsite?', DM);
+    await say('U_SARA', '<@U0EARA> when is the offsite?', GENERAL);
+    const ts = `1796115600.00${eventId}`;
+    await say('U_SARA', 'Just talking to the team.', GENERAL);
+    await channels.settle({ untilGivenUp: true });
+    expect(slack.posts).toEqual([
+      { channel: 'D1', text: SORRY },
+      { channel: 'C1', text: SORRY, threadTs: ts },
     ]);
   });
 });

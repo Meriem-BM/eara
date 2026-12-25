@@ -1,17 +1,19 @@
-import { createAgent } from '@eara/agent';
-import { createCalendarBooking, createCalendarReader } from '@eara/channels';
-import { logInfo } from '@eara/config';
-import { createModels, logModelCalls, readLlmEnv } from '@eara/llm';
+import { createAgent, createMayAsk, QUESTIONS_PER_MINUTE } from '@eara/agent';
+import { logError, logInfo } from '@eara/config';
+import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
+import { createModels, logModelCalls, readLlmEnv, requireAgentPrices } from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
-  createAgentLog,
-  createAgentOperations,
   createDatabase,
+  createPgAgentLog,
+  createPgAgentOperations,
   createPgAssistantStore,
   createPgConnectionDirectory,
   createPgInviteStore,
   createPgJobQueue,
   createPgMemberDirectory,
+  createPgModelUsage,
+  createPgQuestionCounter,
   createPgScopedStore,
   createPgTeamStore,
   createPgWorkspaceDirectory,
@@ -24,70 +26,99 @@ import { createApp } from './app.ts';
 import { cachedKeys, fetchJwks } from './auth/jwks.ts';
 import { createTokenVerifier } from './auth/token.ts';
 import { readApiEnv } from './config/env.ts';
-import { connectCalendar } from './integrations/calendar.ts';
-import { connectChannels } from './integrations/channels.ts';
-import { connectRecall } from './integrations/recall.ts';
-import { missingSettings } from './integrations/setup.ts';
-import { connectSlack } from './integrations/slack.ts';
+import { connectCalendar } from './services/calendar.ts';
+import { connectChannels } from './services/channels.ts';
+import { connectRecall } from './services/recall.ts';
+import { missingSettings } from './services/setup.ts';
+import { connectSlack } from './services/slack.ts';
+import { finishRequests } from './shutdown.ts';
 
 // Composition root: everything the app runs on is built and wired together here. An
 // outside service whose settings are missing is null, and its routes don't exist.
 // Env and prompts are checked before anything listens: bad config stops startup.
-const env = readApiEnv(process.env);
-const watch = connectLangfuseFromEnv(env);
-const models = await createModels(readLlmEnv(process.env), logModelCalls(watch?.telemetry ?? null));
-const db = createDatabase(env.DATABASE_URL);
-const workerDb = createDatabase(env.DATABASE_WORKER_URL);
 
-const scopedStore = createPgScopedStore(db);
+/** Longer than a chat answer may take. docker-compose.yml allows a little more. */
+const FINISH_REQUESTS_MS = 25_000;
+
+// ---- settings ------------------------------------------------------------
+
+const env = readApiEnv(process.env);
+const llmEnv = readLlmEnv(process.env);
+requireAgentPrices(llmEnv);
+const emailAddress = env.EMAIL_ADDRESS ?? null;
+
 const clock = { now: () => new Date() };
 const ids = { uuid: () => crypto.randomUUID() };
 
-// Webhooks queue their slow work (replies, finished meetings) for the worker.
-const jobs = createPgJobQueue(db, ids);
+// ---- database ------------------------------------------------------------
 
+const onConnectionLost = (code: string) => logError('database connection lost', { code });
+const db = createDatabase(env.DATABASE_URL, { onConnectionLost });
+const workerDb = createDatabase(env.DATABASE_WORKER_URL, { onConnectionLost });
+
+const scopedStore = createPgScopedStore(db);
 const assistants = createPgAssistantStore(db);
 const connections = createPgConnectionDirectory(db);
+const team = createPgTeamStore(db);
+/** Webhooks queue their slow work (replies, finished meetings) for the worker. */
+const jobs = createPgJobQueue(db, ids);
+
+// ---- models --------------------------------------------------------------
+
+const watch = connectLangfuseFromEnv(env);
+const usage = createPgModelUsage(db, clock, () => logError('model usage not saved'));
+const models = await createModels(
+  llmEnv,
+  logModelCalls(watch?.telemetry ?? null, usage),
+  usage.recordModelFailure,
+);
+
+// ---- outside services ----------------------------------------------------
 
 const channels = connectChannels(env);
 const recall = connectRecall(env);
 const calendar = connectCalendar(env, db);
 const slack = connectSlack(env, db);
 
-const read = createMemoryReader({
+/** The asker's calendar for the agent: read, and booked on. */
+function calendarFor(google: NonNullable<typeof calendar>) {
+  const deps = { ...google, assistants, clock, team, assistantAddress: emailAddress };
+  return { calendar: createCalendarReader(deps), booking: createCalendarBooking(deps) };
+}
+
+// ---- memory and the agent ------------------------------------------------
+
+const read = createMemoryReader({ scopedStore, embedder: models.embedder, clock });
+const write = createMemoryWriter({
   scopedStore,
+  systemStore: createPgSystemStore(workerDb),
   embedder: models.embedder,
-  planner: models.planner,
-  answerer: models.answerer,
+  extractor: models.extractor,
+  resolver: models.resolver,
   clock,
   ids,
 });
-/** The asker's calendar for the agent: read, and booked on. */
-function calendarFor(google: NonNullable<typeof calendar>) {
-  const deps = {
-    ...google,
-    assistants,
-    clock,
-    team: createPgTeamStore(db),
-    assistantAddress: env.EMAIL_ADDRESS ?? null,
-  };
-  return { calendar: createCalendarReader(deps), booking: createCalendarBooking(deps) };
-}
-const agent =
-  env.ASK_ENGINE === 'agent'
-    ? createAgent({
-        model: models.agent,
-        replies: models.replies,
-        instructions: models.instructions,
-        reader: read,
-        log: createAgentLog(db),
-        operations: createAgentOperations(db),
-        clock,
-        ids,
-        ...(watch === null ? {} : { telemetry: watch.telemetry }),
-        ...(calendar === null ? {} : calendarFor(calendar)),
-      })
-    : null;
+
+const agent = createAgent({
+  model: models.agent,
+  replies: models.replies,
+  instructions: models.instructions,
+  reader: read,
+  log: createPgAgentLog(db),
+  operations: createPgAgentOperations(db),
+  mayAsk: createMayAsk(createPgQuestionCounter(db), clock, {
+    perMinute: QUESTIONS_PER_MINUTE,
+    perPerson: env.DAILY_QUESTIONS_PER_PERSON,
+    perCompany: env.DAILY_QUESTIONS_PER_COMPANY,
+    overall: env.DAILY_QUESTIONS_TOTAL,
+  }),
+  clock,
+  ids,
+  ...(watch === null ? {} : { telemetry: watch.telemetry }),
+  ...(calendar === null ? {} : calendarFor(calendar)),
+});
+
+// ---- the app -------------------------------------------------------------
 
 const app = createApp({
   pingDatabase: () => pingDatabase(db),
@@ -99,15 +130,7 @@ const app = createApp({
     }),
     members: createPgMemberDirectory(db),
   },
-  write: createMemoryWriter({
-    scopedStore,
-    systemStore: createPgSystemStore(workerDb),
-    embedder: models.embedder,
-    extractor: models.extractor,
-    resolver: models.resolver,
-    clock,
-    ids,
-  }),
+  write,
   read,
   agent,
   assistants,
@@ -116,12 +139,12 @@ const app = createApp({
   onboarding: {
     directory: createPgWorkspaceDirectory(db),
     invites: createPgInviteStore(db),
-    team: createPgTeamStore(db),
+    team,
     connections,
     jobs,
     clock,
     ids,
-    emailAddress: env.EMAIL_ADDRESS ?? null,
+    emailAddress,
   },
   calendar: calendar && { ...calendar, clock },
   slack: slack && { ...slack, assistants, jobs, clock },
@@ -134,16 +157,15 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     extractor: models.extractor.version,
     resolver: models.resolver.version,
     embedder: models.embedder.version,
-    planner: models.planner.version,
-    answerer: models.answerer.version,
-    askEngine: env.ASK_ENGINE,
     agent: models.agent.version,
   });
 });
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    server.close();
-    void Promise.all([db.destroy(), workerDb.destroy(), watch?.shutdown()]);
-  });
+/** Requests first: they need the database, and their traces are sent after them. */
+async function stop(): Promise<void> {
+  const finished = await finishRequests(server, FINISH_REQUESTS_MS);
+  if (!finished) logError('requests cut off at shutdown');
+  await Promise.all([db.destroy(), workerDb.destroy(), watch?.shutdown()]);
 }
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);

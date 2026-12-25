@@ -3,7 +3,7 @@ import { logInfo } from '@eara/config';
 import { InterviewAnswer } from '@eara/core';
 import { Hono } from 'hono';
 import type { ScopeEnv } from '../../common/types/context.ts';
-import { parseJsonBody } from '../../validation/body.ts';
+import { parseJsonBody } from '../../validation/request.ts';
 
 export function interviewRoutes(interview: ReturnType<typeof createWebInterview>): Hono<ScopeEnv> {
   return new Hono<ScopeEnv>()

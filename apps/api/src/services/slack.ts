@@ -1,9 +1,9 @@
-import { hkdfSync } from 'node:crypto';
 import { createSlackSignIn } from '@eara/channels';
 import { createPgSlackInstalls, type Database } from '@eara/storage';
+import { stateKeyFrom } from '../common/utils/connect-state.ts';
 import type { ApiEnv } from '../config/env.ts';
 
-/** The company's Slack; null until the Slack app's settings and the sealing key are set. */
+/** The company's Slack. Null until the Slack app's settings and the sealing key are set. */
 export function connectSlack(env: ApiEnv, db: Database) {
   const {
     SLACK_CLIENT_ID: clientId,
@@ -18,7 +18,6 @@ export function connectSlack(env: ApiEnv, db: Database) {
     installs: createPgSlackInstalls(db, key),
     signIn: createSlackSignIn({ clientId, clientSecret, redirectUrl, fetch }),
     signingSecret,
-    // Its own key, derived: an install's state is never a sealed token, or the reverse.
-    stateKey: Buffer.from(hkdfSync('sha256', key, '', 'eara slack install state', 32)),
+    stateKey: stateKeyFrom(key, 'eara slack install state'),
   };
 }

@@ -9,41 +9,44 @@ import { channelLinks } from './channels/links.ts';
 import { channelSetupRoutes } from './channels/setup.ts';
 import { slackRoutes } from './channels/slack.ts';
 import { healthRoutes } from './health.ts';
-import { calendarRoutes } from './meetings/calendar.ts';
+import { calendarRoutes } from './integrations/google-calendar.ts';
 import { meetingRoutes } from './meetings/join.ts';
 import { askRoutes } from './memory/ask.ts';
 import { recordRoutes } from './memory/records.ts';
 import { threadRoutes } from './memory/threads.ts';
-import { channelWebhooks } from './webhooks/channels.ts';
 import { meetingWebhook } from './webhooks/recall.ts';
+import { assistantMailWebhook } from './webhooks/resend.ts';
 import { slackWebhook } from './webhooks/slack.ts';
+import { telegramWebhook } from './webhooks/telegram.ts';
 import { assistantRoutes } from './workspace/assistant.ts';
 import { interviewRoutes } from './workspace/interview.ts';
 import { inviteRoutes } from './workspace/invite.ts';
 import { registrationRoutes } from './workspace/registration.ts';
 import { teamRoutes } from './workspace/team.ts';
 
-/** Webhooks are public: a body this large is turned away before it is read. */
-const WEBHOOK_MAX_BYTES = 1024 * 1024;
+/** A body this large is turned away before it is read. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
-const webhookLimit = bodyLimit({
-  maxSize: WEBHOOK_MAX_BYTES,
+export const limitBody = bodyLimit({
+  maxSize: MAX_BODY_BYTES,
   onError: () => {
     throw new EaraError('invalid_input', 'The request body is too large');
   },
 });
 
+/** No sign-in: the health check, and webhooks, which each check who sent them. */
 export function mountPublicRoutes(app: Hono, deps: AppDeps) {
   const { channels, write, assistants, meetings, slack } = deps;
-  app.use('/channels/*', webhookLimit);
-  app.use('/meetings/recall/*', webhookLimit);
   app.route('/', healthRoutes(deps));
-  if (channels) app.route('/', channelWebhooks(channels, write, assistants));
+  if (channels?.telegram) {
+    app.route('/', telegramWebhook(channels.telegram, channels, write, assistants));
+  }
+  if (channels?.resend) app.route('/', assistantMailWebhook(channels.resend, channels));
   if (meetings) app.route('/', meetingWebhook(meetings));
   if (slack) app.route('/', slackWebhook(slack));
 }
 
-// Registration happens before the person has a workspace.
+/** Signed in, but not in a workspace yet: signing up and joining. */
 export function mountSignedInRoutes(app: Hono, { onboarding, assistants, write, auth }: AppDeps) {
   const signedIn = requireUser(auth.verifyToken);
   const user = new Hono().use('/workspaces', signedIn).use('/join/*', signedIn);
@@ -52,6 +55,7 @@ export function mountSignedInRoutes(app: Hono, { onboarding, assistants, write, 
   app.route('/', user);
 }
 
+/** For a member of the workspace the request names. */
 export function mountScopedRoutes(app: Hono, deps: AppDeps) {
   const { write, read, assistants, onboarding, channels, meetings, calendar, slack, auth, agent } =
     deps;
@@ -63,7 +67,7 @@ export function mountScopedRoutes(app: Hono, deps: AppDeps) {
   });
   const scoped = new Hono().use(requireScope(auth));
   scoped.route('/', threadRoutes(write));
-  scoped.route('/', askRoutes({ read, agent, assistants }));
+  scoped.route('/', askRoutes({ agent, assistants }));
   scoped.route('/', recordRoutes(read));
   scoped.route('/', assistantRoutes(assistants, onboarding.emailAddress));
   scoped.route('/', inviteRoutes(onboarding.invites, onboarding.clock));

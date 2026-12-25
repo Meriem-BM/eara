@@ -1,7 +1,7 @@
+import type { TelegramConfig } from '../common/types/app.ts';
 import type { ApiEnv } from '../config/env.ts';
-import type { ChannelDeps } from '../routes/channels/links.ts';
 
-/** Telegram, Discord and the assistant's mail, each null until set; null when none can be linked. */
+/** Telegram, Discord and the assistant's mail, each null until set. Null when none can be linked. */
 export function connectChannels(env: ApiEnv) {
   if (!env.CHANNEL_LINK_SECRET) return null;
   return {
@@ -12,7 +12,7 @@ export function connectChannels(env: ApiEnv) {
   };
 }
 
-function telegram(env: ApiEnv): ChannelDeps['telegram'] {
+function telegram(env: ApiEnv): TelegramConfig | null {
   const { TELEGRAM_BOT_USERNAME: botUsername, TELEGRAM_WEBHOOK_SECRET: webhookSecret } = env;
   return botUsername && webhookSecret ? { botUsername, webhookSecret } : null;
 }

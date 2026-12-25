@@ -3,7 +3,7 @@ import { logInfo } from '@eara/config';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { ScopeEnv } from '../../common/types/context.ts';
-import { parseJsonBody } from '../../validation/body.ts';
+import { parseJsonBody } from '../../validation/request.ts';
 
 const AskBody = z.object({
   question: z.string().trim().min(1).max(2_000),

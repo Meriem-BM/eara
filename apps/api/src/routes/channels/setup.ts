@@ -7,7 +7,7 @@ import {
 import { Hono } from 'hono';
 import type { ScopeEnv } from '../../common/types/context.ts';
 
-/** GET /channels/setup: which channels this server offers; only the owner sees what's missing. */
+/** GET /channels/setup: which channels this server offers. Only the owner sees what's missing. */
 export function channelSetupRoutes(
   missing: Record<ChannelName, string[]>,
   assistants: AssistantStore,

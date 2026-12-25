@@ -1,4 +1,4 @@
-import { EaraError, type TranscriptInput } from '@eara/core';
+import { EaraError } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { stubApp, unreached } from '@support/mocks/app.ts';
 import { signedIn, signToken, strangerKey, testAuth } from '@support/mocks/auth.ts';
@@ -28,13 +28,6 @@ const testApp = () =>
   });
 
 const asSara = await signedIn(workspaceId, SARA_EMAIL);
-const transcript: TranscriptInput = {
-  externalId: 'm1',
-  title: 'Weekly',
-  startedAt: '2026-11-12T13:00:00Z',
-  attendees: [{ name: 'Sara Lindqvist' }],
-  turns: [{ speaker: 'Sara Lindqvist', startMs: 0, endMs: 1000, text: 'Secret plan.' }],
-};
 
 describe('sign-in', () => {
   const deleteAs = (headers: Record<string, string>) =>
@@ -87,27 +80,38 @@ describe('sign-in', () => {
 
 describe('bad input', () => {
   it('names invalid fields without echoing their content', async () => {
-    const response = await testApp().request('/ingest/transcript', {
+    const response = await testApp().request('/ask', {
       method: 'POST',
       headers: asSara,
-      body: JSON.stringify({ ...transcript, startedAt: 'Secret plan.', turns: [] }),
+      body: JSON.stringify({ question: '', asOf: 'Secret plan.' }),
     });
     const text = await response.text();
     expect(response.status).toBe(400);
     expect(JSON.parse(text)).toEqual({
-      error: { code: 'invalid_input', message: 'invalid fields: startedAt, turns' },
+      error: { code: 'invalid_input', message: 'invalid fields: question, asOf' },
     });
     expect(text).not.toContain('Secret plan.');
   });
 
   it('rejects a body that is not JSON', async () => {
-    const response = await testApp().request('/ingest/transcript', {
+    const response = await testApp().request('/ask', {
       method: 'POST',
       headers: asSara,
       body: '{',
     });
     expect(response.status).toBe(400);
   });
+  it('turns away a body that is too large before reading it', async () => {
+    const response = await testApp().request('/ask', {
+      method: 'POST',
+      headers: { ...asSara, 'content-length': String(2 * 1024 * 1024) },
+      body: 'x'.repeat(2 * 1024 * 1024),
+    });
+    expect(await response.json()).toMatchObject({
+      error: { code: 'invalid_input', message: 'The request body is too large' },
+    });
+  });
+
   it('answers 404 for a malformed or unknown id', async () => {
     const app = testApp();
     const malformed = await app.request('/threads/not-a-uuid', {
