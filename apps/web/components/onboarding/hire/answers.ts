@@ -1,11 +1,13 @@
 import { LANGUAGES } from '@web/common/constants/languages.ts';
 import type { Question } from './questions.ts';
 
-/** What was typed or said, as the value to keep; null when it doesn't answer the question. */
-export function readAnswer(question: Question, text: string): string | null {
+export type Given = 'typed' | 'spoken';
+
+/** What was typed or said, as the value to keep. Null when it doesn't answer the question. */
+export function readAnswer(question: Question, text: string, given: Given): string | null {
   if (question.kind === 'language') return readLanguage(text);
   if (question.kind === 'hour') return readHour(text);
-  return readText(text, question.limit);
+  return readText(given === 'spoken' ? withoutFullStop(text) : text, question.limit);
 }
 
 export function problemWith(question: Question): string {
@@ -16,13 +18,13 @@ export function problemWith(question: Question): string {
   return `Keep it under ${question.limit} characters.`;
 }
 
-/** Without the full stop that dictation adds. */
+/** Dictation adds one. A typed one is meant, as in "Acme Inc." */
+const withoutFullStop = (text: string) => text.trim().replace(/[.,!?。]+$/u, '');
+
 function readText(text: string, limit: number): string | null {
-  const value = text
-    .trim()
-    .replace(/[.,!?。]+$/u, '')
-    .trim();
-  return value.length > 0 && value.length <= limit ? value : null;
+  const value = text.trim();
+  const saysSomething = /[\p{L}\p{N}]/u.test(value);
+  return saysSomething && value.length <= limit ? value : null;
 }
 
 /** "French", "français" or "fr" → "fr" */
@@ -50,7 +52,7 @@ const NUMBERS = [
   'twelve',
 ];
 
-/** "8", "08:00", "8 pm", "eight in the morning", "noon"; "none" for no briefing. */
+/** "8", "08:00", "8 pm", "eight in the morning", "noon", or "none" for no briefing. */
 export function readHour(text: string): string | null {
   const said = text.trim().toLowerCase();
   if (/^(none|no|nope|skip|no briefing|never)\b/.test(said)) return 'none';

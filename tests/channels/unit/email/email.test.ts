@@ -1,6 +1,6 @@
 import { parseInboundEmail } from '@channels/email/parse/parse.ts';
 import { stripQuotedHistory } from '@channels/email/parse/quotes.ts';
-import { emailToInbound } from '@channels/email/to-inbound.ts';
+import { emailToInbound } from '@channels/email/remember.ts';
 import { describe, expect, it } from 'vitest';
 
 const OURS = {
@@ -79,6 +79,87 @@ describe('parseInboundEmail', () => {
     ]);
   });
 
+  it.each([
+    [
+      'a French Gmail forward',
+      'Re: Lancement',
+      [
+        '---------- Message transféré ---------',
+        'De : Léa Martin <lea@acme.test>',
+        'Date: lun. 30 nov. 2026 à 16:15',
+        'Subject: Lancement',
+        'To: Sara Lindqvist <sara@fernway.test>',
+      ],
+    ],
+    [
+      'a French Outlook forward',
+      'TR: Lancement',
+      [
+        'De : Léa Martin <lea@acme.test>',
+        'Envoyé : lundi 30 novembre 2026 16:15',
+        'À : Sara Lindqvist <sara@fernway.test>',
+        'Objet : Lancement',
+      ],
+    ],
+    [
+      'a German Apple Mail forward',
+      'WG: Start',
+      [
+        'Anfang der weitergeleiteten Nachricht:',
+        '',
+        'Von: Léa Martin <lea@acme.test>',
+        'Betreff: Start',
+        'Datum: 30. November 2026 um 16:15:00 MEZ',
+        'An: Sara Lindqvist <sara@fernway.test>',
+      ],
+    ],
+  ])('keeps the original sender and date of %s', async (_, subject, block) => {
+    const body = ['Pour info.', '', ...block, '', 'On lance lundi.'].join('\r\n');
+    const raw = plain([], body)
+      .toString()
+      .replace('Subject: Re: Budget review', `Subject: ${subject}`);
+    const parsed = await parseInboundEmail(Buffer.from(raw), OURS);
+    expect(parsed.messages).toEqual([
+      expect.objectContaining({ text: 'Pour info.' }),
+      {
+        sender: { name: 'Léa Martin', email: 'lea@acme.test' },
+        verified: false,
+        at: new Date('2026-11-30T16:15:00Z'),
+        text: 'On lance lundi.',
+      },
+    ]);
+  });
+
+  it('reads an Outlook reply as a reply, its quoted message dropped, not as a forward', async () => {
+    const body = [
+      'Sounds good.',
+      '',
+      '________________________________',
+      'From: Lina Haddad <lina@fernway.test>',
+      'Sent: Monday, November 30, 2026 4:15 PM',
+      'To: Sara Lindqvist <sara@fernway.test>',
+      'Subject: Launch',
+      '',
+      'Can we launch Monday?',
+    ].join('\r\n');
+    const raw = plain([], body)
+      .toString()
+      .replace('Subject: Re: Budget review', 'Subject: RE: Launch');
+    const parsed = await parseInboundEmail(Buffer.from(raw), OURS);
+    expect(parsed.messages).toEqual([expect.objectContaining({ text: 'Sounds good.' })]);
+  });
+
+  it.each([
+    ['TR: Lancement', 'Lancement'],
+    ['RV: Re: Presupuesto', 'Presupuesto'],
+    ['SV: Budget', 'Budget'],
+    ['Antw: Plan', 'Plan'],
+    ['回复：计划', '计划'],
+  ])('reads the subject without its reply or forward prefix: %s', async (subject, cleaned) => {
+    const raw = plain().toString().replace('Subject: Re: Budget review', `Subject: ${subject}`);
+    expect((await parseInboundEmail(Buffer.from(raw), OURS)).subject).toBe(cleaned);
+  });
+
   it('keeps the references and marks automated mail', async () => {
     const reply = await parseInboundEmail(
       plain(['References: <m1@fernway.test> <m1b@fernway.test>', 'Auto-Submitted: auto-replied']),
@@ -123,6 +204,21 @@ describe('stripQuotedHistory', () => {
     ].join('\n');
     expect(stripQuotedHistory(text)).toBe('Tuesday works.');
     expect(stripQuotedHistory('Sure.\n> quoted\nStill mine.')).toBe('Sure.\nStill mine.');
+  });
+
+  it.each([
+    "Here's the plan:\n---\n1. Launch Monday\n2. Price at 49",
+    'Merci.\n\nCordialement,\nLéa\n\nPS : le budget est de 40k.',
+    'Ok.\n____\nNotes: launch moved to Tuesday.',
+  ])('keeps what the person wrote after a separator or a sign-off: %s', (text) => {
+    expect(stripQuotedHistory(text)).toBe(text);
+  });
+
+  it.each([
+    'Le lun. 30 nov. 2026 à 16:15, Léa Martin <lea@acme.test> a écrit :',
+    'Am Mo., 30. Nov. 2026 um 16:15 Uhr schrieb Léa Martin <lea@acme.test>:',
+  ])('drops the quoted history under a header in another language: %s', (header) => {
+    expect(stripQuotedHistory(`Oui, lundi.\n\n${header}\n> On lance lundi ?`)).toBe('Oui, lundi.');
   });
 });
 

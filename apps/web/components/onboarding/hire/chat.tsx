@@ -5,6 +5,7 @@ import { Frame } from '@web/components/onboarding/frame.tsx';
 import { useAnswers } from '@web/hooks/useAnswers.ts';
 import { useScrollToEnd } from '@web/hooks/useScrollToEnd.ts';
 import { useVoice } from '@web/hooks/useVoice.ts';
+import type { Given } from './answers.ts';
 import { Composer } from './composer.tsx';
 import { Choices, Mine, ReadingAloud, Said } from './message.tsx';
 import { answerLabel, questions } from './questions.ts';
@@ -19,12 +20,17 @@ export function HireChat({ yourName }: { yourName: string }) {
   const [mode, setMode] = useState<Mode>('type');
   const [draft, setDraft] = useState('');
 
-  function answer(text: string): boolean {
-    const understood = chat.answer(text);
+  function answer(text: string, given: Given = 'typed'): boolean {
+    const understood = chat.answer(text, given);
     if (understood) setDraft('');
     return understood;
   }
-  const voice = useVoice({ question, on: mode === 'speak', answer, onError: setError });
+  const voice = useVoice({
+    question,
+    on: mode === 'speak',
+    answer: (text) => answer(text, 'spoken'),
+    onError: setError,
+  });
   const end = useScrollToEnd(`${step} ${mode} ${error} ${voice.heard}`);
 
   function choose(value: string) {

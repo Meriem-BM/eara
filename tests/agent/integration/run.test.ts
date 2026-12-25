@@ -658,7 +658,10 @@ describe('the agent loop', () => {
       name: 'close_issue',
       description: 'Closes one.',
       input: z.object({}),
+      change: z.object({}),
       surfaces: ['chat'],
+      approval: 'none',
+      prepare: async (_ctx, change) => ({ description: 'Close the issue.', change }),
       run: async () => ({ receipts: [], data: { closed: true } }),
     });
     const plan = {
@@ -697,7 +700,10 @@ describe('the agent loop', () => {
       name: 'make_booking',
       description: 'Books a meeting.',
       input: z.object({ with: z.string() }),
+      change: z.object({ with: z.string() }),
       surfaces: ['chat'],
+      approval: 'none',
+      prepare: async (_ctx, change) => ({ description: 'Book the meeting.', change }),
       run: async (_ctx, input) => {
         booked.push(input);
         return { receipts: [], data: { booked: true } };
@@ -740,7 +746,10 @@ describe('the agent loop', () => {
       name: 'close_issue',
       description: 'Closes an issue.',
       input: z.object({ number: z.number() }),
+      change: z.object({ number: z.number() }),
       surfaces: ['chat'],
+      approval: 'none',
+      prepare: async (_ctx, change) => ({ description: 'Close issue #12.', change }),
       run: async () => ({
         receipts: [{ type: 'live', id: 'issue#12', text: 'Closed issue #12: Launch countdown' }],
       }),

@@ -3,8 +3,8 @@ import { ModelRef } from '@eara/llm';
 import { z } from 'zod';
 
 const JudgeEnv = z.object({
-  MODEL_ANSWER: ModelRef,
-  /** Grades answers. Defaults to MODEL_ANSWER. */
+  MODEL_AGENT: ModelRef,
+  /** Grades answers. Defaults to MODEL_AGENT. */
   MODEL_JUDGE: ModelRef.optional(),
   /**
    * Matches hand labels to records. Defaults to the judge. It runs once per ingest and

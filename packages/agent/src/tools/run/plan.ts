@@ -31,9 +31,8 @@ export const PlanInput = z.object({
 export type PlanInput = z.infer<typeof PlanInput>;
 
 /**
- * Says how the run means to go, and what was asked: its parts, which the answer must then
- * account for. Optional, but tools that change something won't run before it; what was
- * planned is measured against what ran.
+ * Lists what was asked and the steps to take. The answer must then cover each part. A plan
+ * is optional, except before a change. We also compare it with what really ran.
  */
 export const planTool = defineReadTool({
   name: 'plan',

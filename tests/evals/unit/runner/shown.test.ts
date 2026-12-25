@@ -29,18 +29,19 @@ const unused = () => {
   throw new Error('not used here');
 };
 const reader: MemoryReader = {
-  ask: unused,
   find: unused,
   listRecords: async () => [commitment],
   recordCounts: unused,
   recordHistory: unused,
   meetingContext: unused,
   matchParticipants: unused,
+  findPeopleByEmail: unused,
   member: unused,
   search: async () => [receipt],
   cite: unused,
   projectState: unused,
   briefingFacts: unused,
+  personalExport: unused,
 };
 
 describe('recordShown', () => {

@@ -40,6 +40,16 @@ const links = () =>
     .where('workspace_id', '=', W)
     .execute();
 
+/** Which linked chats would pass to the owner when the member who linked them leaves. */
+const shared = async () => {
+  const rows = await admin
+    .selectFrom('connections')
+    .select(['external_ref', 'shared'])
+    .where('workspace_id', '=', W)
+    .execute();
+  return Object.fromEntries(rows.map((row) => [row.external_ref, row.shared]));
+};
+
 // ---- telegram ---------------------------------------------------------------
 
 const SARA_TG = { id: 1001, is_bot: false, first_name: 'Sara', last_name: 'Lindqvist' };
@@ -103,7 +113,7 @@ describe('telegram', () => {
     ]);
     expect(channels.sent.at(-1)).toMatchObject({
       chatId: '1001',
-      text: expect.stringMatching(/linked/i),
+      text: expect.stringMatching(/^Hi! I'm Eara, .*Fernway/),
     });
   });
 
@@ -141,18 +151,29 @@ describe('telegram', () => {
     await send({ chat: DM, from: SARA_TG, text: '/ask when is the offsite?' });
     expect(channels.sent.at(-1)?.text).toBe("I don't have anything on that yet.");
     const asked = await admin
-      .selectFrom('answers')
-      .select(['asker_id', 'surface', 'question'])
+      .selectFrom('agent_runs')
+      .select(['person_id', 'origin', 'question'])
       .where('workspace_id', '=', W)
       .execute();
     expect(asked).toEqual([
-      { asker_id: people.sara, surface: 'telegram', question: 'when is the offsite?' },
+      { person_id: people.sara, origin: 'telegram', question: 'when is the offsite?' },
+    ]);
+  });
+
+  it("tells the asker they reached the day's limit, once, instead of trying again", async () => {
+    api = app({ limits: { perPerson: 0 } });
+    await linkSaraDm();
+    channels.sent.length = 0;
+    await send({ chat: DM, from: SARA_TG, text: '/ask when is the offsite?' });
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent.map(({ text }) => text)).toEqual([
+      "You've asked me all you can today. Ask me again after midnight UTC.",
     ]);
   });
 
   it('tells the asker when every try to answer failed, rather than nothing', async () => {
     await linkSaraDm();
-    models.plan = () => {
+    models.agent = () => {
       throw new EaraError('model_output_invalid', 'junk');
     };
     await send({ chat: DM, from: SARA_TG, text: '/ask when is the offsite?' });
@@ -173,11 +194,22 @@ describe('telegram', () => {
       text: expect.stringMatching(/private chat/i),
     });
     expect(
-      await admin.selectFrom('answers').select('id').where('workspace_id', '=', W).execute(),
+      await admin
+        .selectFrom('agent_runs')
+        .select('id')
+        .where('workspace_id', '=', W)
+        .where('question', 'like', '%when am I leaving%')
+        .execute(),
     ).toEqual([]);
   });
 
-  describe('with the agent on', () => {
+  it("a private chat is its member's alone; only a channel others write in is the team's", async () => {
+    await linkSaraDm();
+    await send({ chat: GROUP, from: SARA_TG, text: `/link ${codeFor(people.sara)}` });
+    expect(await shared()).toEqual({ '1001': false, '-5001': true });
+  });
+
+  describe('the agent in a private chat', () => {
     const runs = () =>
       admin
         .selectFrom('agent_runs')
@@ -243,6 +275,24 @@ describe('telegram', () => {
       ]);
     });
 
+    it('sends the reply it already has when sending failed, without asking the model again', async () => {
+      // One model turn is all there is: asking again would fail.
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
+      await linkSaraDm();
+      channels.failSends = 1;
+
+      await send({ chat: DM, from: SARA_TG, text: '/ask hello?' });
+      await channels.settle({ untilGivenUp: true });
+
+      expect(channels.sent.at(-1)?.text).toContain('Hi Sara! What can I do?');
+      const runs = await admin
+        .selectFrom('agent_runs')
+        .select('id')
+        .where('workspace_id', '=', W)
+        .execute();
+      expect(runs).toHaveLength(1);
+    });
+
     it('sends a reply once, even when saving which message it went out as fails', async () => {
       api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
       await linkSaraDm();
@@ -266,7 +316,7 @@ describe('telegram', () => {
     const runs = () =>
       admin.selectFrom('agent_runs').select('id').where('workspace_id', '=', W).execute();
 
-    it('stores each answer as company knowledge and asks the next question, without the agent', async () => {
+    it('stores each answer as company knowledge and asks the next question, starting no run', async () => {
       api = app({ agent: [[{ name: 'no_reply', input: {} }]] });
       await linkSaraDm();
 

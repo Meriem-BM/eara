@@ -55,6 +55,8 @@ const run: AgentRunTrace = {
     shortenedResults: 2,
     secretsRemoved: 1,
     inputsFlagged: 2,
+    inputsUnchecked: 1,
+    stoppedBy: 'cost',
     outputChanged: true,
   },
   startedAt: at(0),
@@ -205,6 +207,7 @@ describe('the Langfuse adapter', () => {
     expect(scores).toEqual(
       expect.arrayContaining([
         { traceId, name: 'finish', value: 'answer', dataType: 'CATEGORICAL' },
+        { traceId, name: 'stopped_by', value: 'cost', dataType: 'CATEGORICAL' },
         { traceId, name: 'planned', value: 1, dataType: 'BOOLEAN' },
         { traceId, name: 'finished_as_planned', value: 1, dataType: 'BOOLEAN' },
         { traceId, name: 'plan_adherence', value: 0.5, dataType: 'NUMERIC' },

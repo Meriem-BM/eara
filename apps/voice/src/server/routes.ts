@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { PageLink, PageMessage } from '../common/messages.ts';
 import { pageFile } from './page.ts';
 
-// The bot opens GET /page as its camera; the page opens /page as a WebSocket; Recall
+// The bot opens GET /page as its camera, the page opens /page as a WebSocket, and Recall
 // streams its events to /recall. All three carry the signed meeting session: the only
 // way in, and the only source of whose meeting it is.
 
@@ -16,6 +16,7 @@ export interface MeetingHandle {
     closed(): void;
   };
   recall(json: unknown): void;
+  recallLost(): void;
   close(): void;
 }
 
@@ -35,10 +36,11 @@ export async function startVoiceServer(options: VoiceServerOptions) {
   const meetings = new Map<string, { handle: MeetingHandle; sockets: number }>();
 
   const sessionOf = (request: IncomingMessage) => {
-    const url = new URL(request.url ?? '/', 'http://voice');
-    const token = url.searchParams.get('session') ?? '';
+    // Anyone can send any address, and one that doesn't parse is just not found.
+    const url = URL.parse(request.url ?? '/', 'http://voice');
+    const token = url?.searchParams.get('session') ?? '';
     const session = verifyMeetingSession(token, options.sessionSecret, options.now());
-    return { path: url.pathname, token, session };
+    return { path: url?.pathname ?? '', token, session };
   };
 
   const server = createServer((request, response) => {
@@ -48,7 +50,7 @@ export async function startVoiceServer(options: VoiceServerOptions) {
       response.writeHead(404).end();
       return;
     }
-    // The page's scripts and styles hold nothing private; the page itself needs a meeting.
+    // The page's scripts and styles hold nothing private. The page itself needs a meeting.
     if (path === '/page' && session === null) {
       response.writeHead(401).end();
       return;
@@ -58,12 +60,16 @@ export async function startVoiceServer(options: VoiceServerOptions) {
 
   const sockets = new WebSocketServer({ noServer: true });
   server.on('upgrade', (request, socket, head) => {
+    // Without a listener, a connection cut here would stop the whole process.
+    socket.on('error', ignore);
     const { path, token, session } = sessionOf(request);
     if (session === null || (path !== '/page' && path !== '/recall')) {
       socket.end(`HTTP/1.1 ${session === null ? '401 Unauthorized' : '404 Not Found'}\r\n\r\n`);
       return;
     }
     sockets.handleUpgrade(request, socket, head, (ws) => {
+      // A damaged message closes this connection, and 'close' does the rest.
+      ws.on('error', ignore);
       const meeting = meetingFor(token, session);
       if (path === '/page') attachPage(ws, meeting.handle);
       else attachRecall(ws, meeting.handle);
@@ -114,6 +120,7 @@ export async function startVoiceServer(options: VoiceServerOptions) {
 
   function attachRecall(ws: WebSocket, meeting: MeetingHandle) {
     ws.on('message', (data) => meeting.recall(parseJson(toBytes(data))));
+    ws.on('close', () => meeting.recallLost());
   }
 
   await new Promise<void>((resolve) => server.listen(options.port, resolve));
@@ -126,9 +133,12 @@ export async function startVoiceServer(options: VoiceServerOptions) {
         meetings.clear();
         for (const client of sockets.clients) client.terminate();
         server.close(() => resolve());
+        server.closeAllConnections();
       }),
   };
 }
+
+const ignore = () => {};
 
 const toBytes = (data: WebSocket.RawData): Uint8Array =>
   Buffer.isBuffer(data)

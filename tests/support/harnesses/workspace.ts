@@ -1,5 +1,5 @@
 import type { EntityKind, IdentityKind, Person } from '@eara/core';
-import { createAgentLog, createAgentOperations, createPgScopedStore } from '@eara/storage';
+import { createPgAgentLog, createPgAgentOperations, createPgScopedStore } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
 import {
   ENTITY_COLUMNS,
@@ -7,12 +7,8 @@ import {
   PERSON_COLUMNS,
   RECORD_COLUMNS,
   THREAD_COLUMNS,
-  toEntity,
-  toEpisode,
-  toPerson,
-  toRecord,
-  toThread,
-} from '@storage/common/rows.ts';
+} from '@storage/common/constants/columns.ts';
+import { toEntity, toEpisode, toPerson, toRecord, toThread } from '@storage/common/utils/rows.ts';
 import { afterAll } from 'vitest';
 import { openDatabases } from '../db.ts';
 
@@ -28,10 +24,10 @@ export const stores = {
 };
 
 /** The agent's run log, on the same app_user connection. */
-export const agentLog = createAgentLog(app);
+export const agentLog = createPgAgentLog(app);
 
 /** What the agent changes outside Eara, on the same connection. */
-export const agentOperations = createAgentOperations(app);
+export const agentOperations = createPgAgentOperations(app);
 
 afterAll(close);
 
@@ -66,6 +62,11 @@ export async function resetWorkspace(workspaceId: string, members: readonly Seed
       })),
     )
     .execute();
+}
+
+/** Everyone starts as a member; the owner may also change what the whole company shares. */
+export async function makeOwner(personId: string) {
+  await owner.updateTable('people').set({ role: 'owner' }).where('id', '=', personId).execute();
 }
 
 export async function addIdentity(
@@ -182,7 +183,7 @@ export async function readWorkspace(workspaceId: string) {
         .execute(),
     ]);
   const recordIds = records.map((record) => record.id);
-  const [sources, edges, answers] = await Promise.all([
+  const [sources, edges] = await Promise.all([
     recordIds.length === 0
       ? []
       : owner
@@ -201,21 +202,6 @@ export async function readWorkspace(workspaceId: string) {
           .orderBy('from_id')
           .orderBy('to_id')
           .execute(),
-    owner
-      .selectFrom('answers')
-      .select([
-        'asker_id',
-        'surface',
-        'question',
-        'answer',
-        'abstained',
-        'record_ids',
-        'episode_ids',
-        'model',
-      ])
-      .where('workspace_id', '=', workspaceId)
-      .orderBy('created_at')
-      .execute(),
   ]);
 
   const memberIds = new Map<string, string[]>();
@@ -252,17 +238,5 @@ export async function readWorkspace(workspaceId: string) {
       createdBy: e.created_by,
       resolved: e.resolved,
     })),
-    answers: answers.map((a) => ({
-      askerId: a.asker_id,
-      surface: a.surface,
-      question: a.question,
-      answer: a.answer,
-      abstained: a.abstained,
-      recordIds: a.record_ids,
-      episodeIds: a.episode_ids,
-      model: a.model,
-    })),
   };
 }
-
-export type WorkspaceRows = Awaited<ReturnType<typeof readWorkspace>>;

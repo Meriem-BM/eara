@@ -75,6 +75,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       -- The code in the owner's invite link.
       invite_code       text UNIQUE,
       invite_expires_at timestamptz,
+      -- Conversations and answers are erased after this many days; null keeps them.
+      keep_days         int CHECK (keep_days IN (90, 365)),
       CONSTRAINT invite_complete CHECK ((invite_code IS NULL) = (invite_expires_at IS NULL))
     );
     CREATE UNIQUE INDEX one_personal_workspace ON workspaces (owner_id) WHERE kind = 'personal';
@@ -89,6 +91,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       is_member    boolean GENERATED ALWAYS AS (user_id IS NOT NULL) STORED,
       merged_into  uuid REFERENCES people(id),
       created_at   timestamptz NOT NULL DEFAULT now(),
+      -- When the owner removed them, until what only they could see is erased; from when
+      -- their export was sent, once it was.
+      removed_at   timestamptz CHECK (removed_at IS NULL OR user_id IS NULL),
+      -- Where their export still has to be sent: nothing of theirs is erased before.
+      export_to    text CHECK (export_to IS NULL OR removed_at IS NOT NULL),
       UNIQUE (workspace_id, user_id),
       UNIQUE (workspace_id, id)
     );
@@ -179,6 +186,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       owner_id     uuid REFERENCES people(id),
       external_ref text NOT NULL,
       status       text NOT NULL DEFAULT 'active',
+      -- A group or channel others write in, not its owner's alone.
+      shared       boolean NOT NULL DEFAULT false,
       created_at   timestamptz NOT NULL DEFAULT now()
     );
 
@@ -338,27 +347,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE INDEX ON record_edges (to_id, kind);
 
     -- ---------------------------------------------------------------------
-    -- 5. TRUST & EVALS
-    -- ---------------------------------------------------------------------
-
-    CREATE TABLE answers (
-      id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-      asker_id     uuid REFERENCES people(id),
-      surface      text NOT NULL,                   -- api | cli | eval (later: voice, telegram, web)
-      thread_id    uuid REFERENCES threads(id),
-      question     text NOT NULL,
-      answer       text NOT NULL,
-      abstained    boolean NOT NULL DEFAULT false,
-      record_ids   uuid[] NOT NULL DEFAULT '{}',
-      episode_ids  uuid[] NOT NULL DEFAULT '{}',
-      model        text NOT NULL,
-      latency_ms   int,
-      created_at   timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE INDEX ON answers (workspace_id, asker_id, created_at DESC);
-
-    -- ---------------------------------------------------------------------
     -- ROW-LEVEL SECURITY
     -- ---------------------------------------------------------------------
     -- withScope:       SET LOCAL app.workspace_id, app.person_id  (role app_user)
@@ -381,7 +369,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     ALTER TABLE record_sources       ENABLE ROW LEVEL SECURITY;
     ALTER TABLE record_entities      ENABLE ROW LEVEL SECURITY;
     ALTER TABLE record_edges         ENABLE ROW LEVEL SECURITY;
-    ALTER TABLE answers              ENABLE ROW LEVEL SECURITY;
     -- users has RLS too and no policy for either role: neither role can read it.
     ALTER TABLE users                ENABLE ROW LEVEL SECURITY;
 
@@ -442,12 +429,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       USING (workspace_id = app_workspace_id()
              AND EXISTS (SELECT 1 FROM entities e WHERE e.id = entity_aliases.entity_id));
 
-    CREATE POLICY answers_own ON answers FOR SELECT TO app_user
-      USING (workspace_id = app_workspace_id() AND asker_id = app_person_id());
-
-    CREATE POLICY answers_log ON answers FOR INSERT TO app_user
-      WITH CHECK (workspace_id = app_workspace_id() AND asker_id = app_person_id());
-
     -- ---- memory_worker: one whole workspace, read and write ------------
 
     CREATE POLICY workspaces_worker ON workspaces FOR SELECT TO memory_worker
@@ -473,8 +454,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
     CREATE POLICY records_worker ON records TO memory_worker
       USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
-    CREATE POLICY answers_worker ON answers FOR SELECT TO memory_worker
-      USING (workspace_id = app_workspace_id());
 
     -- Link tables have no workspace_id: they belong to the workspace of the rows they join.
     CREATE POLICY record_sources_worker ON record_sources TO memory_worker
@@ -511,22 +490,21 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- ---------------------------------------------------------------------
     -- GRANTS
     -- ---------------------------------------------------------------------
-    -- app_user reads; its only write is logging its own answers. All memory writes
+    -- app_user only reads memory. All memory writes
     -- (ingest, delete) go through memory_worker in one system-scope transaction.
 
     GRANT USAGE ON SCHEMA public TO app_user, memory_worker;
 
     -- Everything but the invite, which only the owner sees, through app_invite().
-    GRANT SELECT (id, name, kind, owner_id, data_region, created_at) ON workspaces
+    GRANT SELECT (id, name, kind, owner_id, data_region, created_at, keep_days) ON workspaces
       TO app_user, memory_worker;
     GRANT SELECT ON
       people, identities, audience_sets, audience_set_members, connections,
       threads, episodes, entities, entity_aliases, records, record_sources,
-      record_entities, record_edges, answers, current_records, open_contradictions
+      record_entities, record_edges, current_records, open_contradictions
     TO app_user;
-    GRANT INSERT ON answers TO app_user;
 
-    GRANT SELECT ON answers, current_records, open_contradictions TO memory_worker;
+    GRANT SELECT ON current_records, open_contradictions TO memory_worker;
     GRANT SELECT, INSERT, UPDATE, DELETE ON
       people, identities, audience_sets, audience_set_members, connections, threads,
       episodes, entities, entity_aliases, records, record_sources, record_entities,
@@ -581,6 +559,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       status              text NOT NULL DEFAULT 'pending'
                           CHECK (status IN ('pending','processed','failed')),
       processed_at        timestamptz,
+      reserved_until      timestamptz,                   -- a worker is on it until then
       -- Channels retry deliveries: the same message is stored once.
       UNIQUE (workspace_id, channel, message_external_id)
     );
@@ -662,6 +641,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       HAVING max(m.received_at) < p_quiet_before
           OR count(*) >= p_max_batch
           OR bool_or(m.channel = 'email')
+          OR bool_or((m.payload->>'endsThread')::boolean)
       ORDER BY min(m.received_at)
     $$;
 
@@ -688,7 +668,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
     DROP VIEW open_contradictions, current_records;
 
     DROP TABLE
-      inbound_messages, answers, record_edges, record_entities, record_sources, records,
+      inbound_messages, record_edges, record_entities, record_sources, records,
       entity_aliases, entities, episodes, threads, connections,
       audience_set_members, audience_sets, identities, people, workspaces, users;
 

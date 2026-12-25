@@ -1,7 +1,7 @@
 import type { AddressObject, ParsedMail } from 'mailparser';
-import type { EmailPerson } from '../../common/types/email.ts';
+import type { EmailPerson } from './types.ts';
 
-/** The Authentication-Results values, top first, each on one line. */
+/** The people on a To or CC line, by lowercased address. */
 export function peopleOf(field: AddressObject | AddressObject[] | undefined): EmailPerson[] {
   const objects = field === undefined ? [] : [field].flat();
   return objects
@@ -19,9 +19,20 @@ export function threadIdsOf({ references = [] }: ParsedMail): string[] {
   return ids.filter((id) => id !== '');
 }
 
+/**
+ * "Re:" and "Fwd:" as mail clients write them in other languages: Antw (Dutch), AW and WG
+ * (German), TR (French), RV and RE (Spanish), RES and ENC (Portuguese), SV and VS (Nordic),
+ * ODP (Polish), YNT and İLT (Turkish), ΑΠ and ΠΡΘ (Greek), Отв and Пересл (Russian),
+ * رد (Arabic), השב and הועבר (Hebrew), 回复 and 转发 (Chinese), 返信 and 転送 (Japanese),
+ * 회신 and 전달 (Korean). The full-width colon is a colon too. No two unbounded runs of
+ * spaces sit side by side: a subject is anyone's to write, and must not stall the parser.
+ */
+const PREFIX =
+  /^\s*((re|fwd?|aw|wg|antw|doorst|tr|rv|res|enc|sv|vs|vb|odp|pd|ynt|i̇lt|ilt|απ|σχετ|πρθ|отв|пересл|fw|رد|השב|הועבר|回复|回覆|答复|转发|轉寄|返信|転送|회신|답장|전달)\s*(?:\[\d+\]\s*)?[:：]\s*)+/iu;
+
 /** "Re: Fwd: Budget review" → "Budget review". */
 export function subjectOf({ subject = '' }: ParsedMail): string | null {
-  const cleaned = subject.replace(/^\s*((re|fwd?|aw|wg)\s*:\s*)+/i, '').trim();
+  const cleaned = subject.replace(PREFIX, '').trim();
   return cleaned === '' ? null : cleaned;
 }
 

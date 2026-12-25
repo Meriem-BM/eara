@@ -40,8 +40,13 @@ services:
 
   api:
     <<: *app
-    command:
-      ["pnpm", "--filter", "@eara/api", "exec", "tsx", "--conditions=development", "src/main.ts"]
+    # Back up after a crash, but not forever: a wrong setting should be seen.
+    restart: on-failure:5
+    # Requests in progress get 25 seconds to finish.
+    stop_grace_period: 30s
+    # Not through pnpm: it exits as soon as it is told to stop, and Docker with it.
+    working_dir: /eara/apps/api
+    command: ["node", "--conditions=development", "--import", "tsx", "src/main.ts"]
     ports:
       - "127.0.0.1:${API_PORT:-8787}:8787"
     depends_on:
@@ -50,14 +55,18 @@ services:
 
   worker:
     <<: *app
-    command:
-      ["pnpm", "--filter", "@eara/worker", "exec", "tsx", "--conditions=development", "src/main.ts"]
+    restart: on-failure:5
+    # Work in progress gets 20 seconds to finish, then 5 for the last traces.
+    stop_grace_period: 30s
+    working_dir: /eara/apps/worker
+    command: ["node", "--conditions=development", "--import", "tsx", "src/main.ts"]
     depends_on:
       migrate:
         condition: service_completed_successfully
 
   web:
     <<: *app
+    restart: on-failure:5
     environment:
       # The web app calls the API from its server, inside Compose.
       EARA_API_URL: http://api:8787

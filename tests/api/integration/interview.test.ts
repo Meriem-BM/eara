@@ -1,4 +1,5 @@
 import { INTERVIEW } from '@eara/channels';
+import { InboundMessage } from '@eara/core';
 import {
   type Api,
   admin,
@@ -64,6 +65,7 @@ describe('/interview', () => {
       example: expect.stringContaining('We make scheduling software'),
       active: false,
       canAnswer: true,
+      firstQuestion: null,
     });
     const res = await answer(people.sara, { step: 0, text: 'We sell payroll to bakeries.' });
     expect(res.status).toBe(200);
@@ -85,6 +87,26 @@ describe('/interview', () => {
         },
       },
     ]);
+  });
+
+  it('is read as soon as the last question is answered, and suggests what to ask first', async () => {
+    for (const step of INTERVIEW.questions.keys()) {
+      await answer(people.sara, { step, text: `Answer ${step}.` });
+    }
+    const rows = await admin
+      .selectFrom('inbound_messages')
+      .select('payload')
+      .where('workspace_id', '=', W)
+      .orderBy('id')
+      .execute();
+    expect(rows.map(({ payload }) => InboundMessage.parse(payload).endsThread === true)).toEqual([
+      ...INTERVIEW.questions.slice(1).map(() => false),
+      true,
+    ]);
+    expect(await status(people.lina)).toMatchObject({
+      question: null,
+      firstQuestion: "What are this quarter's priorities?",
+    });
   });
 
   it('a web answer leaves the Telegram interview off, so private messages stay private', async () => {

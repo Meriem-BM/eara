@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { problemWith, readAnswer } from '@web/components/onboarding/hire/answers.ts';
+import { type Given, problemWith, readAnswer } from '@web/components/onboarding/hire/answers.ts';
 import {
   type Answers,
   type Field,
@@ -27,9 +27,9 @@ export function useAnswers() {
     setError,
 
     /** False when the text doesn't answer the question. */
-    answer: (text: string): boolean => {
+    answer: (text: string, given: Given): boolean => {
       if (question === undefined) return false;
-      const value = readAnswer(question, text);
+      const value = readAnswer(question, text, given);
       if (value === null) {
         setError(problemWith(question));
         return false;

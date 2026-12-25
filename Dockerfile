@@ -7,24 +7,12 @@ ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH HUSKY=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
 WORKDIR /eara
 
-# Dependencies first, so a code change doesn't reinstall them.
+# Download from the lockfile alone, so a code change doesn't download again. Packages are
+# linked once the sources are in: a list of their package.json files here would go stale,
+# and pnpm skips a package it can't see without failing.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY apps/api/package.json apps/api/
-COPY apps/voice/package.json apps/voice/
-COPY apps/web/package.json apps/web/
-COPY apps/worker/package.json apps/worker/
-COPY packages/agent/package.json packages/agent/
-COPY packages/channels/package.json packages/channels/
-COPY packages/config/package.json packages/config/
-COPY packages/core/package.json packages/core/
-COPY packages/llm/package.json packages/llm/
-COPY packages/memory/package.json packages/memory/
-COPY packages/storage/package.json packages/storage/
-COPY packages/telemetry/package.json packages/telemetry/
-COPY db/package.json db/
-COPY evals/package.json evals/
-COPY tests/package.json tests/
-RUN pnpm install --frozen-lockfile
+RUN pnpm fetch
 
 COPY . .
+RUN pnpm install --offline --frozen-lockfile
 ENTRYPOINT ["/eara/docker/entrypoint.sh"]

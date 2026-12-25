@@ -5,3 +5,6 @@ export const LANGUAGES = [
   { code: 'es', label: 'Español', spoken: ['spanish', 'espanol', 'español'] },
   { code: 'de', label: 'Deutsch', spoken: ['german', 'deutsch'] },
 ] as const;
+
+export const languageLabel = (code: string): string =>
+  LANGUAGES.find((language) => language.code === code)?.label ?? code;

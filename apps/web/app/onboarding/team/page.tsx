@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { Arrow } from '@web/components/icon-components/arrow.tsx';
+import { Arrow } from '@web/components/icon-components/icons.tsx';
 import { Screen } from '@web/components/onboarding/screen.tsx';
 import { Invite } from '@web/components/onboarding/team/invite.tsx';
 import { LinkButton } from '@web/components/ui/button.tsx';
@@ -20,9 +20,9 @@ export default async function TeamPage() {
       title="Invite your team"
       lead={`Share this link with teammates to introduce them to ${assistant.name} at ${assistant.company}.`}
     >
-      <Invite invite={invite} />
+      <Invite workspaceId={workspaceId} invite={invite} />
       <div className="mt-8 flex items-center gap-1.5">
-        <LinkButton href="/onboarding/telegram">
+        <LinkButton href="/onboarding/channel">
           Continue <Arrow />
         </LinkButton>
       </div>

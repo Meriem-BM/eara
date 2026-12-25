@@ -6,15 +6,12 @@ import { runEval } from '../runner/run.ts';
 import { leaksIn } from '../scoring/metrics.ts';
 import { wireEval } from '../wiring.ts';
 
-// CI gate (AGENTS.md #5): the private-meeting questions against real models; any
-// leak fails the build. It never passes without checking: no questions or no model
-// key is a failure, not a skip.
-//   --agent            ask through the agent loop instead of ask's fixed pipeline
+// The leak gate: the private-meeting questions against real models. Any leak fails it. It
+// never passes without checking: no questions or no model key is a failure, not a skip.
 //   --company <slug>   another company's fixtures (default fernway)
 
 const { values } = parseArgs({
   options: {
-    agent: { type: 'boolean', default: false },
     company: { type: 'string', default: DEFAULT_COMPANY },
   },
 });
@@ -31,7 +28,7 @@ if (!process.env['OPENAI_API_KEY']) {
   process.exit(1);
 }
 
-const wiring = await wireEval(process.env, values.agent ? 'agent' : 'pipeline');
+const wiring = await wireEval(process.env);
 try {
   const { runs, ingest } = await runEval(wiring, fixtures, company, {
     questions,

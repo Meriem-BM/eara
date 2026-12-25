@@ -1,5 +1,6 @@
 import type { Scope } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
+import { plan } from '@support/mocks/models.ts';
 import { createRoom } from '@voice/session/room/room.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -28,9 +29,12 @@ function setUp() {
       expiresAt: 0,
     },
     reader: reader as MemoryReader,
+    planner: { version: 'p', plan: async (question) => plan(question) },
     botName: 'Eara',
     onNamesChanged: () => {},
+    log: () => {},
   });
+  void room.joined({ id: '9', name: 'Eara', email: null });
   return { room, lookups, searchedAs };
 }
 
@@ -68,7 +72,6 @@ describe('the room', () => {
     const names = room.participantNames();
     void room.joined(SARA);
     void room.joined(OMAR);
-    await room.joined({ id: '9', name: 'Eara', email: null });
     expect([...names]).toEqual(['Sara', 'Omar']);
     void room.left(SARA.id);
     expect([...names]).toEqual(['Omar']);

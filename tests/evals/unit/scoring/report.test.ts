@@ -1,4 +1,4 @@
-import { describePlan, usageByTask } from '@evals/scoring/report.ts';
+import { usageByTask } from '@evals/scoring/report.ts';
 import { describe, expect, it } from 'vitest';
 
 const call = (task: string, costUsd: number) => ({
@@ -31,28 +31,5 @@ describe('usageByTask', () => {
         },
       },
     );
-  });
-});
-
-describe('describePlan', () => {
-  it('shows the search words and only the parts of the plan that are set', () => {
-    expect(
-      describePlan({
-        searchText: 'commitment kickoff',
-        entities: [],
-        people: ['Omar', 'me'],
-        conversations: ['kickoff'],
-        kinds: ['commitment'],
-        timeRef: { asOf: '2026-11-15T00:00:00Z' },
-        wantsHistory: false,
-        wantsWording: true,
-      }),
-    ).toBe(
-      'search "commitment kickoff" · people Omar, me · conversations kickoff · kinds commitment · as of 2026-11-15T00:00:00Z · wording',
-    );
-  });
-
-  it('says when the planner was not called', () => {
-    expect(describePlan(null)).toBe('none');
   });
 });

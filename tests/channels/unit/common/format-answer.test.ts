@@ -53,6 +53,16 @@ describe('answers as each channel shows them', () => {
     );
   });
 
+  it('says when the conversation behind a memory has been deleted', () => {
+    const gone = answer({
+      citations: [{ ...cited('', '2026-01-14', 'January 20'), source: null }],
+    });
+    expect(formatAnswer(gone, 'telegram')).toBe(
+      'We launch on January 20.\n\nFrom a conversation since deleted',
+    );
+    expect(formatAnswer(gone, 'email')).toContain('1. The source has been deleted');
+  });
+
   it('a reply with no sources is just its words; an abstention keeps its own', () => {
     expect(formatAnswer(answer({ answer: 'Hi Sara!', citations: [] }), 'slack')).toBe('Hi Sara!');
     const undecided = answer({

@@ -1,5 +1,6 @@
 import { readDbEnv } from '../common/env.ts';
 import { withOwner } from '../common/owner.ts';
+import { migrateDbos } from './dbos.ts';
 import { grantDevLogins } from './logins.ts';
 import { migrateDatabase } from './migrator.ts';
 
@@ -17,6 +18,7 @@ await withOwner(env.DATABASE_ADMIN_URL, async (db) => {
     if (result.status === 'Error') console.error(`migration "${result.migrationName}" failed`);
   }
   if (error) throw error;
+  if (direction === 'latest') await migrateDbos(env.DATABASE_ADMIN_URL);
 
   if (direction === 'latest' && env.NODE_ENV !== 'production') await grantDevLogins(db, env);
 });

@@ -1,4 +1,4 @@
-import { AssistantView, InterviewStatus } from '@eara/core';
+import { AssistantView, InterviewStatus, RecordCounts } from '@eara/core';
 import { api } from '@web/lib/api.ts';
 
 export const getAssistant = (workspaceId: string): Promise<AssistantView> =>
@@ -6,3 +6,10 @@ export const getAssistant = (workspaceId: string): Promise<AssistantView> =>
 
 export const getInterview = (workspaceId: string): Promise<InterviewStatus> =>
   api(InterviewStatus, '/interview', { workspaceId });
+
+/** Promises are late by the day in this time zone. */
+export function getMemoryCounts(workspaceId: string, timeZone: string): Promise<RecordCounts> {
+  // en-CA writes a date as YYYY-MM-DD.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+  return api(RecordCounts, `/records/counts?today=${today}`, { workspaceId });
+}

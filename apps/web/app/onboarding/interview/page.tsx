@@ -17,6 +17,7 @@ export default async function InterviewPage() {
   return (
     <AnswerForm
       key={interview.step}
+      workspaceId={workspaceId}
       assistantName={name}
       company={company}
       step={interview.step}

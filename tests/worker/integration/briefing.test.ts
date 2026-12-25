@@ -8,10 +8,10 @@ import { createPgJobStore } from '@eara/storage/system';
 import { openDatabases } from '@support/db.ts';
 import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
-import { sequentialIds } from '@support/mocks/runtime.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { queueBriefings } from '@worker/briefing/queue.ts';
 import { briefingHandler } from '@worker/jobs/handlers/briefing.ts';
-import { runJobs } from '@worker/jobs/runner.ts';
+import { tryJob } from '@worker/jobs/run.ts';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 // The daily briefing: the agent, run in the founder's own scope, sent to their Telegram.
@@ -58,10 +58,11 @@ describe('the daily briefing', () => {
       }
       sent.push({ chatId, text });
     };
+    const jobId = testUuid(failure === 'send' ? 0x7901 : 0x7902);
     // 08:30 in Paris, long before any real job: the test sees only its own.
     let now = new Date('2026-01-14T07:30:00Z');
     const clock = { now: () => now };
-    const jobs = createPgJobQueue(app, sequentialIds(0x7900_0));
+    const jobs = createPgJobQueue(app, { uuid: () => jobId });
     const runner = {
       store: createPgJobStore(worker),
       handlers: {
@@ -79,11 +80,11 @@ describe('the daily briefing', () => {
     };
 
     expect(await queueBriefings({ directory, jobs, clock })).toBe(1);
-    expect(await runJobs(runner)).toEqual({ done: 0, retried: 1, failed: 0 });
+    expect(await tryJob(runner, jobId)).toBe('Error');
     // Queued again on the next pass: the same day is the same job.
     expect(await queueBriefings({ directory, jobs, clock })).toBe(0);
     now = new Date('2026-01-14T07:31:00Z');
-    expect(await runJobs(runner)).toEqual({ done: 1, retried: 0, failed: 0 });
+    expect(await tryJob(runner, jobId)).toBeNull();
     expect(await queueBriefings({ directory, jobs, clock })).toBe(0);
 
     expect(sent).toEqual([
@@ -117,7 +118,7 @@ describe('the daily briefing', () => {
     for (const personId of [people.sara, people.lina]) {
       const payload = { scope: scopeOf(personId), chatId: '1', localDate: '2026-12-08' };
       await handler.run(
-        { id: personId, kind: 'briefing', payload, state: null, attempts: 1 },
+        { id: personId, kind: 'briefing', payload, state: null },
         { save: async () => {} },
       );
     }

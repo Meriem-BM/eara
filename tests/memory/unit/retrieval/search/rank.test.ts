@@ -1,5 +1,6 @@
 import type { MemoryRecord } from '@eara/core';
 import {
+  fuseRankings,
   RELEVANCE_MIN_SIMILARITY,
   rankRecords,
   TOP_RECORDS,
@@ -97,5 +98,20 @@ describe('rankRecords', () => {
       noWindow,
     );
     expect([...relevantIds].sort()).toEqual([close.id, worded.id].sort());
+  });
+});
+
+describe('fuseRankings', () => {
+  const fused = (...lists: string[][]) =>
+    fuseRankings(lists.map((list) => list.map((name) => ({ id: name })))).map((item) => item.id);
+
+  it('puts an item found by several lists above one that is first in a single list', () => {
+    expect(fused(['a', 'b', 'c'], ['c', 'b'], ['b'])).toEqual(['b', 'c', 'a']);
+    expect(fused(['a', 'b'], ['b'])).toEqual(['b', 'a']);
+  });
+
+  it('keeps the first one seen on a tie, and handles empty lists', () => {
+    expect(fused(['a'], ['b'])).toEqual(['a', 'b']);
+    expect(fused([], [])).toEqual([]);
   });
 });

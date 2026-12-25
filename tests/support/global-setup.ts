@@ -1,5 +1,6 @@
 import { readDbEnv } from '@db/common/env.ts';
 import { withOwner } from '@db/common/owner.ts';
+import { migrateDbos } from '@db/migrate/dbos.ts';
 import { grantDevLogins } from '@db/migrate/logins.ts';
 import { migrateDatabase } from '@db/migrate/migrator.ts';
 import pg from 'pg';
@@ -28,6 +29,7 @@ export async function setup(): Promise<void> {
   await withOwner(env.DATABASE_ADMIN_URL, async (db) => {
     const { error } = await migrateDatabase(db, 'latest');
     if (error) throw error;
+    await migrateDbos(env.DATABASE_ADMIN_URL);
     await grantDevLogins(db, env);
   });
 }

@@ -1,31 +1,17 @@
-import type { AgentSurface } from '@eara/core';
+import {
+  type AgentSurface,
+  type Clock,
+  LimitReached,
+  type QuestionCounter,
+  type QuestionCounts,
+  type QuestionLimit,
+  type Scope,
+} from '@eara/core';
+import type { Limits } from '@eara/runtime';
 
-/**
- * How far one run may go on each surface. A chat waits a few seconds; an email can
- * wait longer, so it may look further. The last of it is kept for finishing, so a run
- * always ends with an answer or "I don't know", never cut off.
- */
-export interface Limits {
-  maxSteps: number;
-  timeMs: number;
-  maxCallsPerStep: number;
-  /** Across the whole run, however many steps they came in. */
-  maxToolCalls: number;
-  /** Input and output tokens together, across every step. */
-  maxTokens: number;
-  maxCostUsd: number;
-  /** What the model reads at a step, estimated: older tool results are shortened to fit. */
-  contextTokens: number;
-  /** The most of one tool result the model is shown, in characters. */
-  resultChars: number;
-  /** The end of `timeMs` kept for the finishing step. */
-  reserveMs: number;
-  /** Steps in a row without progress before the run is told to change approach. */
-  stallSteps: number;
-  /** Reads tried again after a passing outage, across the whole run. */
-  maxRetries: number;
-}
+// How much one run may do, and how many questions people may ask.
 
+/** People wait only a few seconds in a chat. An email can take longer, so it may look further. */
 export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
   chat: {
     maxSteps: 6,
@@ -54,3 +40,36 @@ export const LIMITS: Readonly<Record<AgentSurface, Limits>> = {
     maxRetries: 6,
   },
 };
+
+/** Nobody types faster than this, so more is probably a script. */
+export const QUESTIONS_PER_MINUTE = 10;
+
+/** How many questions people may ask per minute and per day. */
+export interface QuestionLimits {
+  perMinute: number;
+  perPerson: number;
+  perCompany: number;
+  overall: number;
+}
+
+/** Throws `LimitReached` when the asker has to wait. */
+export type MayAsk = (scope: Scope) => Promise<void>;
+
+/**
+ * Every answer costs money, so there is a limit. Questions sent at the same moment can go
+ * slightly over it, which is fine.
+ */
+export const createMayAsk =
+  (counter: QuestionCounter, clock: Clock, limits: QuestionLimits): MayAsk =>
+  async (scope) => {
+    const reached = limitReached(await counter.count(scope, clock.now()), limits);
+    if (reached !== null) throw new LimitReached(reached);
+  };
+
+export function limitReached(counts: QuestionCounts, limits: QuestionLimits): QuestionLimit | null {
+  if (counts.everyoneToday >= limits.overall) return 'everyone';
+  if (counts.companyToday >= limits.perCompany) return 'company';
+  if (counts.today >= limits.perPerson) return 'person';
+  if (counts.lastMinute >= limits.perMinute) return 'minute';
+  return null;
+}

@@ -1,62 +1,58 @@
-import type { EmailPerson, ForwardedPart } from '../../common/types/email.ts';
+import EmailForwardParser, { type EmailForwardMailbox } from 'email-forward-parser';
+import { readDate } from './dates.ts';
 import { stripQuotedHistory } from './quotes.ts';
+import type { EmailPerson, ForwardedPart } from './types.ts';
 
-// A forwarded email carries the original inside its body, under a marker the mail
-// client writes. The original's sender and time come from that block.
+// A forwarded email carries the original inside its body, under a block the mail client
+// writes, in the sender's language (Gmail, Outlook, Apple Mail, Thunderbird, …). The
+// subject helps: Outlook marks a forward only there ("TR:", "WG:", "Fwd:"). Given a subject,
+// the parser also requires it to be a forward's. A block forwarded inside a "Re:" thread is
+// read from the body alone, but only under a forward's own marker: Outlook quotes a reply
+// in the same header block, and that is history, not a forward.
 
-const MARKERS = [/^-{5,}\s*Forwarded message\s*-{5,}\s*$/im, /^Begin forwarded message:\s*$/im];
+const forwards = new EmailForwardParser();
 
 /** The note the forwarder wrote, and the forwarded message, if there is one. */
-export function splitForwarded(text: string): { note: string; forwarded: ForwardedPart | null } {
+export function splitForwarded(
+  text: string,
+  subject: string | null,
+): { note: string; forwarded: ForwardedPart | null } {
   const body = text.replace(/\r\n/g, '\n');
-  const marker = MARKERS.map((pattern) => pattern.exec(body)).find((match) => match !== null);
-  const forwarded = marker ? readBlock(body.slice(marker.index + marker[0].length)) : null;
-  return marker && forwarded !== null
-    ? { note: stripQuotedHistory(body.slice(0, marker.index)), forwarded }
-    : { note: stripQuotedHistory(body), forwarded: null };
-}
-
-/** The original: its headers, a blank line, its text. Null when it doesn't say who wrote it. */
-function readBlock(text: string): ForwardedPart | null {
-  const block = text.replace(/^\n+/, '');
-  const blank = block.indexOf('\n\n');
-  const headers = blank === -1 ? block : block.slice(0, blank);
-  const header = (name: string) =>
-    new RegExp(`^${name}:\\s*(.+)$`, 'im').exec(headers)?.[1]?.trim() ?? null;
-  const sender = parseAddress(header('From') ?? '');
-  if (sender === null) return null;
+  const bySubject = forwards.read(body, subject);
+  const read = bySubject.forwarded ? bySubject : forwards.read(body);
+  // A header block with no forward's marker or subject: a reply's quoted message.
+  if (read !== bySubject && !hasForwardMarker(body)) {
+    return {
+      note: stripQuotedHistory(read.forwarded ? (read.message ?? '') : body),
+      forwarded: null,
+    };
+  }
+  const sender = read.forwarded ? personOf(read.email.from) : null;
+  if (sender === null) return { note: stripQuotedHistory(body), forwarded: null };
   return {
-    sender,
-    at: parseDate(header('Date') ?? header('Sent') ?? ''),
-    text: stripQuotedHistory(blank === -1 ? '' : block.slice(blank + 2)),
+    note: stripQuotedHistory(read.message ?? ''),
+    forwarded: {
+      sender,
+      at: readDate(read.email.date ?? ''),
+      text: stripQuotedHistory(read.email.body ?? ''),
+    },
   };
 }
 
-/** "Name <addr>" or a bare address. */
-function parseAddress(value: string): EmailPerson | null {
-  const angled = /^\s*"?([^"<]*?)"?\s*<([^>\s]+@[^>\s]+)>\s*$/.exec(value);
-  const address = angled?.[2] ?? /^\s*([^\s<>]+@[^\s<>]+)\s*$/.exec(value)?.[1];
-  if (address === undefined) return null;
-  const email = address.toLowerCase();
-  return { name: angled?.[1]?.trim() || email, email };
-}
-
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-
 /**
- * Gmail writes "Mon, Nov 30, 2026 at 4:15 PM" with no time zone: read as UTC, so the
- * result never depends on the server's zone. Dates with a zone are read as given.
+ * The line a mail client writes above a forward, in any language: dashes around words
+ * (Gmail, Thunderbird: "---------- Message transféré ---------"), or a line ending in a
+ * colon right above the headers (Apple Mail: "Anfang der weitergeleiteten Nachricht:").
  */
-function parseDate(value: string): Date | null {
-  const gmail = /(\w{3})\w* (\d{1,2}), (\d{4}) at (\d{1,2}):(\d{2})\s*([AP]M)/i.exec(value);
-  if (gmail !== null) {
-    const [, month, day, year, hour, minute, half] = gmail;
-    const monthIndex = MONTHS.indexOf(month?.toLowerCase() ?? '');
-    if (monthIndex === -1) return null;
-    const hours = (Number(hour) % 12) + (half?.toUpperCase() === 'PM' ? 12 : 0);
-    return new Date(Date.UTC(Number(year), monthIndex, Number(day), hours, Number(minute)));
-  }
-  if (!/[+-]\d{4}\b|\bGMT\b|\bUTC\b|Z$/.test(value)) return null;
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? null : new Date(parsed);
+const FORWARD_MARKERS = [
+  /^[ \t]*-{3,}[^\n-][^\n]*-{3,}[ \t]*$/m,
+  /^[^\n:]{6,80}:[ \t]*\n(?:[ \t]*\n)?[^\n:]{1,30}:/m,
+];
+const hasForwardMarker = (body: string) => FORWARD_MARKERS.some((marker) => marker.test(body));
+
+/** Null when the block doesn't say who wrote it. */
+function personOf({ address, name }: EmailForwardMailbox): EmailPerson | null {
+  if (address === null || address === undefined || !address.includes('@')) return null;
+  const email = address.trim().toLowerCase();
+  return { name: name?.trim() || email, email };
 }

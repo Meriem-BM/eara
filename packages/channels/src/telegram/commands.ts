@@ -1,9 +1,11 @@
 import { isEaraError, type TelegramReplyJob } from '@eara/core';
-import type { TelegramBotDeps, TelegramCommand } from '../common/types/telegram.ts';
-import { verifyLinkCode } from '../common/utils/link-code.ts';
-import { ownerScope } from './connection.ts';
+import { verifyLinkCode } from '../common/link-code.ts';
+import { INTERVIEW } from '../onboarding/questions.ts';
+import { welcome } from '../onboarding/welcome.ts';
+import type { TelegramCommand } from './events.ts';
 import { pauseInterview, runInterview } from './interview.ts';
-import { REPLIES, reply } from './replies.ts';
+import { ownerScope, REPLIES, reply } from './replies.ts';
+import type { TelegramBotDeps } from './types.ts';
 
 export async function answerCommand(
   deps: TelegramBotDeps,
@@ -37,14 +39,16 @@ async function linkChat(
     await deps.link(scope, {
       channel: 'telegram',
       externalRef: chat.id,
+      shared: !chat.private,
       identity: { kind: 'telegram', value: handle.value },
     });
   } catch (error) {
-    // Only the expected refusal gets an answer; anything else is a real failure.
+    // Only the expected refusal gets an answer. Anything else is a real failure.
     if (isEaraError(error) && error.code === 'conflict') return reply(chat, REPLIES.takenAccount);
     throw error;
   }
-  return reply(chat, chat.private ? REPLIES.linkedPrivate : REPLIES.linkedGroup);
+  if (!chat.private) return reply(chat, REPLIES.linkedGroup);
+  return reply(chat, welcome(await deps.interview.load(scope), INTERVIEW.onTelegram));
 }
 
 /**

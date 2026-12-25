@@ -1,30 +1,51 @@
 import { createRecallClient } from '@eara/channels';
-import { logInfo } from '@eara/config';
-import { createModels, createSpeechModels, readLlmEnv, readSpeechEnv } from '@eara/llm';
+import { logError, logInfo } from '@eara/config';
+import {
+  createModels,
+  createSpeechModels,
+  logModelCalls,
+  readLlmEnv,
+  readSpeechEnv,
+} from '@eara/llm';
 import { createMemoryReader } from '@eara/memory';
-import { createDatabase, createPgScopedStore } from '@eara/storage';
+import { createDatabase, createPgModelUsage, createPgScopedStore } from '@eara/storage';
 import { NAME } from './common/constants/words.ts';
 import { readVoiceEnv } from './config/env.ts';
 import { startVoiceServer } from './server/routes.ts';
 import { openMeeting } from './session/meeting.ts';
 
-// Composition root of the voice worker: one process, one session per meeting.
-const env = readVoiceEnv(process.env);
-const models = await createModels(readLlmEnv(process.env));
-const { transcriber, speaker } = createSpeechModels(readSpeechEnv(process.env));
+// Composition root: everything the voice app runs on is built and wired together here. One
+// process, with one session per meeting. Settings are checked before anything listens.
+
+/** The longest stopping may take, under the ten seconds Docker allows. */
+const STOP_MS = 5_000;
 
 const clock = { now: () => new Date() };
-const ids = { uuid: () => crypto.randomUUID() };
-const db = createDatabase(env.DATABASE_URL);
+
+// ---- settings ------------------------------------------------------------
+
+const env = readVoiceEnv(process.env);
+const llmEnv = readLlmEnv(process.env);
+const speechEnv = readSpeechEnv(process.env);
+
+// ---- database ------------------------------------------------------------
+
+const db = createDatabase(env.DATABASE_URL, {
+  onConnectionLost: (code) => logError('database connection lost', { code }),
+});
+
+// ---- models --------------------------------------------------------------
+
+const usage = createPgModelUsage(db, clock, () => logError('model usage not saved'));
+const models = await createModels(llmEnv, logModelCalls(usage), usage.recordModelFailure);
+const { transcriber, speaker } = createSpeechModels(speechEnv);
+
+// ---- meetings ------------------------------------------------------------
 
 const reader = createMemoryReader({
   scopedStore: createPgScopedStore(db),
   embedder: models.embedder,
-  // The default planner takes 1.4–3 s: too long to stay silent in a meeting.
-  planner: models.voicePlanner,
-  answerer: models.answerer,
   clock,
-  ids,
 });
 
 const recall = createRecallClient({
@@ -36,6 +57,7 @@ const recall = createRecallClient({
 const meeting = {
   botName: NAME,
   reader,
+  planner: models.voicePlanner,
   addressChecker: models.addressChecker,
   voiceAnswerer: models.voiceAnswerer,
   transcriber,
@@ -43,6 +65,8 @@ const meeting = {
   sendChat: recall.sendChat,
   log: logInfo,
 };
+
+// ---- the server ----------------------------------------------------------
 
 const server = await startVoiceServer({
   port: env.VOICE_PORT,
@@ -52,9 +76,11 @@ const server = await startVoiceServer({
 });
 logInfo('voice worker listening', { port: server.port });
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    // Meetings first: they read from the database until they close.
-    void server.close().then(() => db.destroy());
-  });
+/** Meetings first: they read from the database until they close. */
+async function stop(): Promise<void> {
+  setTimeout(() => process.exit(0), STOP_MS).unref();
+  await server.close();
+  await db.destroy();
 }
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);

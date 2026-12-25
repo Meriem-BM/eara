@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { AssistantProfile } from '../domain/assistant/profile.ts';
+import { AssistantProfile } from '../domain/assistant.ts';
+import { Role } from '../domain/conversation/people.ts';
 
 // What the web app's onboarding sends and gets back: the interview, sign-up, the
 // invite link and joining.
@@ -15,6 +16,8 @@ export const InterviewStatus = z.object({
   active: z.boolean(),
   /** Only the owner answers. */
   canAnswer: z.boolean(),
+  /** What to ask Eara first. Null until the interview is over. */
+  firstQuestion: z.string().nullable(),
 });
 export type InterviewStatus = z.infer<typeof InterviewStatus>;
 
@@ -50,12 +53,12 @@ export const Memberships = z.array(
   z.object({
     workspaceId: z.uuid(),
     name: z.string(),
-    role: z.enum(['owner', 'admin', 'member']),
+    role: Role,
   }),
 );
 export type Memberships = z.infer<typeof Memberships>;
 
-/** The invite link's code; the web app builds the link from its own address. */
+/** The invite link's code. The web app builds the link from its own address. */
 export const InviteView = z.object({ code: z.string().min(1), expiresAt: z.iso.datetime() });
 export type InviteView = z.infer<typeof InviteView>;
 
@@ -70,7 +73,7 @@ export const AssistantView = AssistantProfile.pick({
   timezone: true,
   briefingHour: true,
 }).extend({
-  /** Eara's one address, which every company writes to; null when email isn't set up. */
+  /** Eara's one address, which every company writes to. Null when email isn't set up. */
   emailAddress: z.email().nullable(),
   company: z.string(),
   canEdit: z.boolean(),

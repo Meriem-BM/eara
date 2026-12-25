@@ -1,5 +1,6 @@
-import { checkReply, NOT_DECIDED, NOTHING_YET } from '@agent/loop/answer/citations.ts';
+import { checkCitations } from '@agent/loop/answer/citations.ts';
 import { createLedger } from '@agent/loop/answer/ledger.ts';
+import { en } from '@agent/wording/en.ts';
 import type { Citation, Receipt } from '@eara/core';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
@@ -38,12 +39,12 @@ const cite = async (cited: { receipt: Receipt; quote: string }[]): Promise<Citat
       : [],
   );
 
-describe('checkReply', () => {
+describe('checkCitations', () => {
   it('keeps a citation to something this run returned, and drops one it never returned', async () => {
     const ledger = createLedger();
     const [{ ref } = { ref: '' }] = ledger.add([decision]);
 
-    const reply = await checkReply(
+    const reply = await checkCitations(
       ledger,
       {
         answer: 'February 3.',
@@ -54,6 +55,7 @@ describe('checkReply', () => {
         ],
       },
       cite,
+      { shared: false, wording: en.reply },
     );
 
     expect(reply.abstained).toBe(false);
@@ -65,14 +67,15 @@ describe('checkReply', () => {
     const ledger = createLedger();
     const [{ ref } = { ref: '' }] = ledger.add([decision]);
 
-    const reply = await checkReply(
+    const reply = await checkCitations(
       ledger,
       { answer: 'Next week.', abstained: false, citations: [{ ref, quote: 'next week' }] },
       cite,
+      { shared: false, wording: en.reply },
     );
 
     expect(reply).toMatchObject({
-      answer: NOTHING_YET,
+      answer: en.reply.nothingYet,
       abstained: true,
       citations: [],
       rejected: 1,
@@ -83,10 +86,15 @@ describe('checkReply', () => {
     const ledger = createLedger();
     ledger.add([question]);
 
-    const reply = await checkReply(ledger, { answer: '', abstained: true, citations: [] }, cite);
+    const reply = await checkCitations(
+      ledger,
+      { answer: '', abstained: true, citations: [] },
+      cite,
+      { shared: false, wording: en.reply },
+    );
 
     expect(reply).toMatchObject({
-      answer: NOT_DECIDED,
+      answer: en.reply.notDecided,
       abstained: true,
       citations: [],
       rejected: 0,
@@ -97,12 +105,18 @@ describe('checkReply', () => {
     const ledger = createLedger();
     ledger.add([question]);
 
-    const reply = await checkReply(ledger, { answer: '', abstained: true, citations: [] }, cite, {
-      shared: true,
-    });
+    const reply = await checkCitations(
+      ledger,
+      { answer: '', abstained: true, citations: [] },
+      cite,
+      {
+        shared: true,
+        wording: en.reply,
+      },
+    );
 
     expect(reply).toMatchObject({
-      answer: NOTHING_YET,
+      answer: en.reply.nothingYet,
       abstained: true,
       citations: [],
       rejected: 0,
@@ -116,15 +130,17 @@ describe('checkReply', () => {
     ]);
     const answer = 'Open: #15, the Paylane payment review checklist.';
 
-    const quoted = await checkReply(
+    const quoted = await checkCitations(
       ledger,
       { answer, abstained: false, citations: [{ ref, quote: 'Paylane payment review' }] },
       cite,
+      { shared: false, wording: en.reply },
     );
-    const invented = await checkReply(
+    const invented = await checkCitations(
       ledger,
       { answer, abstained: false, citations: [{ ref, quote: 'Stripe review' }] },
       cite,
+      { shared: false, wording: en.reply },
     );
 
     // Not a source to show, but checked and kept: nothing was rejected.
@@ -143,7 +159,7 @@ describe('checkReply', () => {
     it('groups citations by claim: one surviving citation supports its claim', async () => {
       const ledger = createLedger();
       const [first, second] = ledger.add([decision, owner]);
-      const reply = await checkReply(
+      const reply = await checkCitations(
         ledger,
         {
           answer: 'February 3, and Omar owns it.',
@@ -159,6 +175,7 @@ describe('checkReply', () => {
           ],
         },
         cite,
+        { shared: false, wording: en.reply },
       );
       expect(reply.claims).toEqual([
         { claim: 'The launch is February 3.', supported: true },
@@ -170,7 +187,7 @@ describe('checkReply', () => {
       const ledger = createLedger();
       const [first] = ledger.add([decision]);
       const ref = first?.ref ?? '';
-      const reply = await checkReply(
+      const reply = await checkCitations(
         ledger,
         {
           answer: 'February 3.',
@@ -181,6 +198,7 @@ describe('checkReply', () => {
           ],
         },
         cite,
+        { shared: false, wording: en.reply },
       );
       expect(reply.claims).toEqual([
         { claim: `${ref}: we launch on February 3`, supported: true },
@@ -191,7 +209,12 @@ describe('checkReply', () => {
     it('an abstention has no claims', async () => {
       const ledger = createLedger();
       ledger.add([decision]);
-      const reply = await checkReply(ledger, { answer: '', abstained: true, citations: [] }, cite);
+      const reply = await checkCitations(
+        ledger,
+        { answer: '', abstained: true, citations: [] },
+        cite,
+        { shared: false, wording: en.reply },
+      );
       expect(reply.claims).toEqual([]);
     });
   });

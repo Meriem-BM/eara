@@ -1,8 +1,9 @@
 import { createLedger } from '@agent/loop/answer/ledger.ts';
-import { createTrace, recordTransition } from '@agent/loop/record/trace.ts';
-import { NOTHING_SPENT } from '@agent/loop/state/budget.ts';
-import { CHECKPOINT_VERSION, fromCheckpoint, toCheckpoint } from '@agent/loop/state/checkpoint.ts';
-import type { RunState } from '@agent/loop/state/run-state.ts';
+import { fromCheckpoint, toCheckpoint } from '@agent/loop/state/checkpoint.ts';
+import { CHECKPOINT_VERSION } from '@agent/loop/state/schema.ts';
+import type { RunState } from '@agent/loop/state/types.ts';
+import { createTrace, recordTransition } from '@agent/loop/tracing/trace.ts';
+import { NOTHING_SPENT } from '@eara/runtime';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -67,7 +68,7 @@ function stateWithCalendar(): RunState {
       input: { answer: 'Feb 3.', abstained: false, citations: [] },
       callId: 'c3',
     },
-    checks: { removed: ['password'], hidden: 1, flagged: 1 },
+    checks: { removed: ['password'], hidden: 1, flagged: 1, unchecked: 1 },
     calendarReads: [],
   };
 }
@@ -147,7 +148,7 @@ describe('the checkpoint', () => {
     expect(fromCheckpoint(RUN_ID, { ...saved, version: CHECKPOINT_VERSION + 1 })).toBeNull();
     expect(fromCheckpoint(RUN_ID, { ...saved, messages: 'nope' })).toBeNull();
     expect(fromCheckpoint(RUN_ID, null)).toBeNull();
-    // What stage 1 saved: no goal, no progress.
+    // The first version saved no goal and no progress.
     const { goal: _, progress: __, repairs: ___, ...older } = saved;
     expect(fromCheckpoint(RUN_ID, { ...older, version: 1 })).toBeNull();
   });

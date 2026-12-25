@@ -1,15 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import type { Scope } from '@eara/core';
-import { createPgCalendarAccounts } from '@storage/calendar/accounts.ts';
-import { createPgMeetingBots } from '@storage/calendar/bots.ts';
+import { createPgCalendarAccounts } from '@storage/channels/calendar.ts';
 import {
+  createPgMeetingBots,
   createPgMeetingInviteDirectory,
   createPgMeetingInvites,
-} from '@storage/calendar/invites.ts';
-import { openToken, sealToken } from '@storage/common/token-box.ts';
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { createPgWorkspaceDirectory } from '@storage/directories/workspaces.ts';
-import { createPgInviteStore } from '@storage/workspaces/invites.ts';
+} from '@storage/channels/meetings.ts';
+import { openToken, sealToken } from '@storage/common/utils/token-box.ts';
+import { createPgInviteStore } from '@storage/company/invites.ts';
+import { createPgWorkspaceDirectory } from '@storage/company/signup.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -83,6 +83,7 @@ describe('calendar stores (Postgres)', () => {
       workspaceId: ada.workspaceId,
       inviteId: live.id,
       inviterId: ada.personId,
+      active: true,
       ics: 'live',
     });
     expect(listed.map((invite) => invite.inviteId)).not.toContain(gone.id);

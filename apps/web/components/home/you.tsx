@@ -2,14 +2,14 @@
 
 import { SignOutButton } from '@clerk/nextjs';
 import { LogOut } from 'lucide-react';
+import type { Role } from '@eara/core';
+import { initials, ROLES } from '@web/common/utils/people.ts';
 import { MenuItem, MoreMenu } from '@web/components/ui/more-menu.tsx';
 
 interface YouProps {
   name: string;
-  role: 'owner' | 'admin' | 'member';
+  role: Role;
 }
-
-const ROLES = { owner: 'Owner', admin: 'Admin', member: 'Member' } as const;
 
 /** Who is signed in, at the bottom of the sidebar, with a menu to sign out. */
 export function You({ name, role }: YouProps) {
@@ -33,12 +33,3 @@ export function You({ name, role }: YouProps) {
     </div>
   );
 }
-
-/** "Sara Lindqvist" → "SL". */
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter((part) => part !== '')
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');

@@ -53,7 +53,7 @@ const cases =
   only.length === 0 ? everyCase : everyCase.filter((one) => only.some((name) => picks(one, name)));
 if (cases.length === 0) throw new Error(`--only: no case matches ${only.join(', ')}`);
 
-const wiring = await wireEval(process.env, 'agent');
+const wiring = await wireEval(process.env);
 try {
   const workspace = await prepareWorkspace(
     wiring,
@@ -84,7 +84,7 @@ try {
     console.log(`${task.padEnd(14)} ${usage.calls} calls, $${usage.costUsd.toFixed(4)}`);
   }
   const file = saveOutcomes(company.slug, outcomes, table, {
-    agent: wiring.versions.answerer,
+    agent: wiring.versions.agent,
     ...wiring.agenticJudge.versions,
   });
   console.log(`results: ${file}`);

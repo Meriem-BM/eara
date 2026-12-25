@@ -12,13 +12,15 @@
     "@eara/agent": "workspace:*",
     "@eara/channels": "workspace:*",
     "@eara/config": "workspace:*",
+    "@eara/connect": "workspace:*",
     "@eara/core": "workspace:*",
+    "@eara/integrations": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
     "@eara/telemetry": "workspace:*",
     "@hono/node-server": "2.1.11",
-    "hono": "4.13.24",
+    "hono": "4.13.27",
     "zod": "4.6.7"
   }
 }

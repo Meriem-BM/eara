@@ -35,11 +35,13 @@ const TelegramMessage = z
       .loose(),
     from: TelegramUser.optional(),
     text: z.string().optional(),
+    /** What is written under a photo or a file, which has no text of its own. */
+    caption: z.string().optional(),
     forward_origin: ForwardOrigin.optional(),
   })
   .loose();
 
-/** Someone changed their reactions to a message; sent only when the webhook asks for it. */
+/** Someone changed their reactions to a message. Sent only when the webhook asks for it. */
 const MessageReaction = z
   .object({
     chat: z.object({ id: z.number().int(), type: z.string() }).loose(),

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Meeting transcript as it arrives at the API edge. Times are ISO strings here. */
+/** A finished meeting's transcript, as Recall's is turned into. Times are ISO strings here. */
 export const TranscriptInput = z.object({
   externalId: z.string().min(1),
   title: z.string().min(1),

@@ -1,5 +1,5 @@
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { createPgMemberDirectory } from '@storage/directories/members.ts';
+import { createPgMemberDirectory } from '@storage/company/signup.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import { ids, removeFixtures, seedFixtures } from '@support/fixtures/rls.ts';
 import { testUuid } from '@support/mocks/runtime.ts';

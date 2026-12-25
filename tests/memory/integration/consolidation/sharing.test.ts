@@ -1,3 +1,4 @@
+import { createMemoryEditor } from '@eara/memory';
 import { shareCompanyKnowledge } from '@memory/consolidation/sharing.ts';
 import { ingestConversation } from '@memory/ingestion/ingest.ts';
 import { withAdmin } from '@support/db.ts';
@@ -30,7 +31,11 @@ beforeEach(async () => {
     ...chat('interview-1', [sara], [[sara, 'We sell payroll software to small firms.', 0]]),
     sharedWithCompany: true,
   });
-  // Joins after the interview, as app_join_workspace does.
+  await joinLate();
+});
+
+/** Joins after the interview, as app_join_workspace does. */
+async function joinLate() {
   await withAdmin(async (client) => {
     await client.query('DELETE FROM users WHERE id = $1', [late]);
     await client.query(`INSERT INTO users (id, email) VALUES ($1, 'memory-late@example.test')`, [
@@ -42,7 +47,7 @@ beforeEach(async () => {
       [late, workspaceId],
     );
   });
-});
+}
 
 const audienceOf = async (content: string) => {
   const rows = await h.read();
@@ -63,7 +68,7 @@ describe('company knowledge for someone who joins later', () => {
     }
   });
 
-  it('a record that also cites a private meeting stays private', async () => {
+  it('what the founder repeated in private stays theirs; what the company was told is shared', async () => {
     h.extracts(said({ quote: 'We sell payroll software to bakeries.', speaker: 'Sara Lindqvist' }));
     h.resolves((input) => {
       const target = input.existing[0];
@@ -76,10 +81,43 @@ describe('company knowledge for someone who joins later', () => {
       scopeOf(people.sara),
       chat('private-1', [sara], [[sara, 'We sell payroll software to bakeries.', 5]]),
     );
-    expect(await audienceOf('payroll')).toEqual([people.sara]);
-
     await shareCompanyKnowledge(h.deps, workspaceId, late);
-    expect(await audienceOf('payroll')).toEqual([people.sara]);
+
+    expect(await audienceOf('small firms')).toContain(late);
+    expect(await audienceOf('bakeries')).toEqual([people.sara]);
+  });
+
+  it('a correction of something the founder also said in private stays theirs', async () => {
+    const fact = 'We sell payroll software to bakeries.';
+    const onlySara = chat('interview-2', [sara], [[sara, fact, 5]]);
+    await withAdmin((client) =>
+      client.query('DELETE FROM people WHERE id = ANY($1)', [[people.lina, people.omar, late]]),
+    );
+    h.extracts(said({ quote: fact, speaker: 'Sara Lindqvist' }));
+    await ingestConversation(h.deps, scopeOf(people.sara), {
+      ...onlySara,
+      sharedWithCompany: true,
+    });
+    h.resolves(({ existing }) => {
+      const same = existing.find((record) => record.content.includes('bakeries'));
+      return { result: 'duplicate', targetId: same?.id ?? '', reason: 'test' };
+    });
+    await ingestConversation(
+      h.deps,
+      scopeOf(people.sara),
+      chat('private-2', [sara], [[sara, fact, 9]]),
+    );
+    const record = (await h.read()).records.find((each) => each.content.includes('bakeries'));
+    await createMemoryEditor(h.deps).correct(scopeOf(people.sara), {
+      recordIds: [record?.id ?? ''],
+      content: 'We sell payroll software to cafes.',
+      channel: 'telegram',
+    });
+
+    await joinLate();
+    await shareCompanyKnowledge(h.deps, workspaceId, late);
+
+    expect(await audienceOf('cafes')).toEqual([people.sara]);
   });
 
   it('sharing twice changes nothing', async () => {

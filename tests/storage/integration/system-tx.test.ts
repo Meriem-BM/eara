@@ -1,6 +1,6 @@
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { runInSystemScope } from '@storage/connection/scope.ts';
-import { nearestCurrentRecords } from '@storage/system/tx/records.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
+import { runInSystemScope } from '@storage/database/scope.ts';
+import { nearestCurrentRecords } from '@storage/memory/writing/records.ts';
 import { createPgSystemStore } from '@storage/system.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import {
@@ -136,8 +136,8 @@ describe('threads and episodes', () => {
     });
     await store().withSystemScope(sys.workspace, async (tx) => {
       expect((await tx.findThreadByExternalId('meeting', 'weekly-2026-11-12'))?.id).toBe(threadId);
-      expect(await tx.softDeleteThreadEpisodes(threadId, at)).toBe(2);
-      expect(await tx.softDeleteThreadEpisodes(threadId, at)).toBe(0);
+      expect(await tx.eraseEpisodes({ threadId }, at)).toHaveLength(2);
+      expect(await tx.eraseEpisodes({ threadId }, at)).toEqual([]);
     });
   });
 
@@ -238,7 +238,10 @@ describe('records', () => {
       // an index that yields rows in distance order can serve the query.
       await sql`SET LOCAL enable_seqscan = off`.execute(trx);
       await sql`SET LOCAL enable_sort = off`.execute(trx);
-      return nearestCurrentRecords(trx, sys.workspace, vector(1), 8).explain();
+      return nearestCurrentRecords(trx, sys.workspace, {
+        embedding: vector(1),
+        limit: 8,
+      }).explain();
     });
     const text = plan.map((row) => String(row['QUERY PLAN'])).join('\n');
     expect(text).toMatch(/Index Scan using records_vec_current/);
@@ -421,7 +424,7 @@ describe('deleting', () => {
     });
 
     await store().withSystemScope(sys.workspace, async (tx) => {
-      const touched = await tx.listRecordsSourcedFromThread(deletedThread);
+      const touched = await tx.listRecordsWithSources({ threadId: deletedThread });
       expect(
         touched.map((t) => [t.record.id, t.sources.map((s) => [s.threadId, s.audienceSetId])]),
       ).toEqual([

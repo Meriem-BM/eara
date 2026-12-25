@@ -58,12 +58,4 @@
     color: var(--color-ink);
     background: rgba(255, 255, 255, 0.06);
   }
-  .btn-telegram {
-    background: var(--color-telegram);
-    color: #fff;
-    box-shadow: var(--shadow-btn);
-  }
-  .btn-telegram:hover {
-    background: #1e9ad8;
-  }
 }

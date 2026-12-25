@@ -1,6 +1,5 @@
-import { getAssistant, getInterview } from './assistant.ts';
+import { getAssistant, getInterview, getMemoryCounts } from './assistant.ts';
 import { getMyChannels } from './channels.ts';
-import { getMemoryCounts } from './memory.ts';
 import { getMembers } from './team.ts';
 
 export async function getOverview(workspaceId: string) {

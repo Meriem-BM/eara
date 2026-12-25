@@ -1,126 +1,127 @@
-import { type Booking, type CalendarBooking, EaraError } from '@eara/core';
+import type { BookedEvent, Booking, BookResult, CalendarBooking } from '@eara/core';
 import { z } from 'zod';
-import { defineActionTool, type ToolContext } from '../definition.ts';
-import { dayAndTime, instantIn } from '../utils/time.ts';
+import { dayAndTime, instantIn } from '../../utils/dates.ts';
+import type { Wording } from '../../wording/wording.ts';
+import { AskerError, defineActionTool, type ToolContext } from '../definition.ts';
 
-// Books a meeting on the asker's own calendar, inviting members only, by their sign-in
-// addresses. The asker says yes to the exact words `describe` gives; Google gets the
-// operation's key as the event's id, so a retry finds the event instead of making another.
+// Books a meeting on the asker's own calendar. Only team members can be invited. The asker
+// sees the exact details and says yes first. Google uses our id for the event, so a retry
+// never books it twice.
 
-const input = z.object({
-  title: z.string().min(1).max(120).describe('What the meeting is called.'),
-  date: z.iso.date().describe('The day (YYYY-MM-DD), in the workspace time zone.'),
-  start: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/)
-    .describe('When it starts (HH:MM, 24-hour), in the workspace time zone.'),
-  minutes: z.number().int().min(15).max(240).default(30).describe('How long; 30 by default.'),
-  attendees: z
-    .array(z.string().min(1))
-    .max(20)
-    .default([])
-    .describe('Team members to invite, by name. Only members can be invited.'),
+/** The exact booking they say yes to: these people, at this moment. */
+const BookingChange = z.object({
+  title: z.string(),
+  start: z.iso.datetime(),
+  end: z.iso.datetime(),
+  timezone: z.string(),
+  attendees: z.array(z.object({ name: z.string(), email: z.string() })),
 });
-
-type Input = z.infer<typeof input>;
-
-/** The booking the input asks for, or why it can't be made. */
-type Planned = { ok: true; booking: Booking; timezone: string } | { ok: false; reason: string };
-
-const ACCESS_REFUSALS = {
-  not_connected: 'Connect your Google Calendar first, from the Channels page.',
-  revoked: 'Connect your Google Calendar first, from the Channels page.',
-  read_only: 'Reconnect your calendar so I can add events to it.',
-};
-
-async function plan(ctx: ToolContext, asked: Input): Promise<Planned> {
-  const calendar = ctx.booking;
-  if (calendar === null) return { ok: false, reason: "Calendars aren't set up." };
-  const access = await calendar.access(ctx.scope);
-  if (access !== 'ok') return { ok: false, reason: ACCESS_REFUSALS[access] };
-  const matched = await calendar.attendees(ctx.scope, asked.attendees);
-  const [unknown] = matched.unknown;
-  if (unknown !== undefined) {
-    return {
-      ok: false,
-      reason: `Who is ${unknown}? I can only invite members of the team, by name.`,
-    };
-  }
-  const [ambiguous] = matched.ambiguous;
-  if (ambiguous !== undefined) {
-    return {
-      ok: false,
-      reason: `Which ${ambiguous}? More than one member has that name: give their full name.`,
-    };
-  }
-  const timezone = await calendar.timezone(ctx.scope);
-  const start = instantIn(asked.date, asked.start, timezone);
-  if (start === null) return { ok: false, reason: 'That date or time is not valid.' };
-  if (start.getTime() <= ctx.now.getTime()) return { ok: false, reason: 'That time has passed.' };
-  const end = new Date(start.getTime() + asked.minutes * 60_000);
-  return {
-    ok: true,
-    timezone,
-    booking: { title: asked.title, start, end, attendees: matched.found },
-  };
-}
-
-/** "Pricing review" on Wed 13 Jan, 15:00–15:30 (Europe/Paris), with Ana Silva */
-function meetingWords(booking: Booking, timezone: string): string {
-  const from = dayAndTime(booking.start, timezone);
-  const to = dayAndTime(booking.end, timezone);
-  const people =
-    booking.attendees.length === 0
-      ? 'no one else'
-      : booking.attendees.map((attendee) => attendee.name).join(', ');
-  return `"${booking.title}" on ${from.day}, ${from.time}–${to.time} (${timezone}), with ${people}`;
-}
-
-async function planned(ctx: ToolContext, asked: Input) {
-  const result = await plan(ctx, asked);
-  if (!result.ok) throw new EaraError('forbidden', result.reason);
-  return result;
-}
+type BookingChange = z.infer<typeof BookingChange>;
 
 export const bookMeetingTool = defineActionTool({
   name: 'book_meeting',
   description:
     "Books a meeting on the asker's own Google Calendar and invites team members to it. The asker is shown exactly what will be booked and says yes first. Check their day with list_meetings before you pick a time.",
-  input,
+  input: z.object({
+    title: z.string().min(1).max(120).describe('What the meeting is called.'),
+    date: z.iso.date().describe('The day (YYYY-MM-DD), in the workspace time zone.'),
+    start: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .describe('When it starts (HH:MM, 24-hour), in the workspace time zone.'),
+    minutes: z.number().int().min(15).max(240).default(30).describe('How long; 30 by default.'),
+    attendees: z
+      .array(z.string().min(1))
+      .max(20)
+      .default([])
+      .describe('Team members to invite, by name. Only members can be invited.'),
+  }),
+  change: BookingChange,
   surfaces: ['chat'],
   approval: 'ask',
-  authorize: async (ctx, asked) => {
-    const result = await plan(ctx, asked);
-    return result.ok ? null : result.reason;
+
+  prepare: async (ctx, asked) => {
+    const { booking: words } = ctx.wording;
+    const calendar = ctx.booking;
+    if (calendar === null) return { refusal: words.notSetUp };
+    const access = await calendar.access(ctx.scope);
+    if (access !== 'ok') return { refusal: noAccess(words, access) };
+
+    const { found, unknown, ambiguous } = await calendar.attendees(ctx.scope, asked.attendees);
+    if (unknown[0] !== undefined) return { refusal: words.unknownPerson(unknown[0]) };
+    if (ambiguous[0] !== undefined) return { refusal: words.whichPerson(ambiguous[0]) };
+
+    const timezone = await calendar.timezone(ctx.scope);
+    const start = instantIn(asked.date, asked.start, timezone);
+    if (start === null) return { refusal: words.invalidTime };
+    if (start <= ctx.now) return { refusal: words.timePassed };
+
+    const change = {
+      title: asked.title,
+      start: start.toISOString(),
+      end: new Date(start.getTime() + asked.minutes * 60_000).toISOString(),
+      timezone,
+      attendees: found,
+    };
+    return { description: words.propose(meetingWords(ctx.wording, change)), change };
   },
-  describe: async (ctx, asked) => {
-    const { booking, timezone } = await planned(ctx, asked);
-    return `Book ${meetingWords(booking, timezone)}, on your Google Calendar; they get an invitation.`;
-  },
-  run: async (ctx, asked, key) => {
-    const { booking, timezone } = await planned(ctx, asked);
-    const calendar: CalendarBooking | null = ctx.booking;
-    if (calendar === null) throw new EaraError('forbidden', "Calendars aren't set up.");
+
+  run: async (ctx, change, key) => {
+    const { booking: words } = ctx.wording;
+    const calendar = ctx.booking;
+    if (calendar === null) throw new AskerError('forbidden', words.notSetUp);
+    const booking: Booking = {
+      title: change.title,
+      start: new Date(change.start),
+      end: new Date(change.end),
+      attendees: change.attendees,
+    };
+    // The yes may come hours later.
+    if (booking.start <= ctx.now) throw new AskerError('forbidden', words.timePassed);
+    const gone = await whoLeft(calendar, ctx, booking);
+    if (gone !== undefined) throw new AskerError('forbidden', words.unknownPerson(gone.name));
+
     const result = await calendar.book(ctx.scope, booking, key);
     if (result.status !== 'booked') {
-      throw new EaraError('forbidden', ACCESS_REFUSALS[result.status]);
+      throw new AskerError('forbidden', noAccess(words, result.status));
     }
-    const { event } = result;
-    // What came back is checked, not trusted: the event made under this key, at this time.
-    const asAsked =
-      event.id === key.replaceAll('-', '') &&
-      new Date(event.start).getTime() === booking.start.getTime() &&
-      new Date(event.end).getTime() === booking.end.getTime();
-    if (!asAsked) {
-      throw new EaraError(
-        'conflict',
-        'Something was added, but not as asked: check your calendar.',
-      );
-    }
-    return {
-      receipts: [
-        { type: 'calendar', id: event.id, text: `Booked ${meetingWords(booking, timezone)}.` },
-      ],
-    };
+    if (!isAsAsked(result.event, booking, key)) throw new AskerError('conflict', words.notAsAsked);
+
+    const text = words.booked(meetingWords(ctx.wording, change));
+    return { receipts: [{ type: 'calendar', id: result.event.id, text }] };
   },
 });
+
+/** Why we can't use their calendar. */
+const noAccess = (
+  words: Wording['booking'],
+  status: Exclude<BookResult['status'], 'booked'>,
+): string => (status === 'read_only' ? words.reconnect : words.connect);
+
+/** Only members can be invited, so check that nobody left the team since it was shown. */
+async function whoLeft(calendar: CalendarBooking, ctx: ToolContext, { attendees }: Booking) {
+  const emails = attendees.map(({ email }) => email);
+  const { found } = await calendar.attendees(ctx.scope, emails);
+  return attendees.find(({ email }) => !found.some((member) => member.email === email));
+}
+
+/** Checks that Google created the event we asked for, at the right time. */
+const isAsAsked = (event: BookedEvent, { start, end }: Booking, key: string): boolean =>
+  event.id === key.replaceAll('-', '') &&
+  new Date(event.start).getTime() === start.getTime() &&
+  new Date(event.end).getTime() === end.getTime();
+
+/** For example: "Pricing review" on Wed 13 Jan, 15:00–15:30 (Europe/Paris), with Ana Silva */
+function meetingWords({ booking, locale }: Wording, change: BookingChange): string {
+  const { title, start, end, timezone, attendees } = change;
+  const from = dayAndTime(new Date(start), timezone, locale);
+  const to = dayAndTime(new Date(end), timezone, locale);
+  return booking.meeting({
+    title,
+    day: from.day,
+    from: from.time,
+    to: to.time,
+    timezone,
+    people: attendees.map(({ name }) => name),
+  });
+}

@@ -3,9 +3,9 @@
 **/dist
 **/.turbo
 .git
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 .superpowers
 evals/results
 coverage

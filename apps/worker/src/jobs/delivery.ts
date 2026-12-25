@@ -1,4 +1,4 @@
-import { type AgentLog, type Answer, type ClaimedJob, Scope } from '@eara/core';
+import { type AgentLog, type Answer, type OpenJob, Scope } from '@eara/core';
 import { z } from 'zod';
 import type { JobProgress } from '../common/types/jobs.ts';
 
@@ -19,11 +19,14 @@ const Delivered = z.object({
   delivered: z.object({ scope: Scope, runId: z.uuid(), ref: z.string().min(1) }),
 });
 
+/** Whether an earlier try already sent the answer: then there is nothing to be sorry for. */
+export const alreadySent = (job: OpenJob): boolean => Delivered.safeParse(job.state).success;
+
 /**
  * The answer is marked sent before its run learns the message, so a failure in between
  * retries only that, never the sending.
  */
-export function trackDelivery(log: AgentLog, job: ClaimedJob, progress: JobProgress): Delivery {
+export function trackDelivery(log: AgentLog, job: OpenJob, progress: JobProgress): Delivery {
   let state = State.safeParse(job.state).data ?? {};
   const tracked: JobProgress = {
     save: async (next, workspaceId) => {

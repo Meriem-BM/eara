@@ -96,7 +96,7 @@ describe('asking what they mean', () => {
     const reply = await agentOver(h, then.model).run(ask({ question: 'The Paylane one' }));
     expect(reply).toMatchObject({ runId: asked.runId, outcome: 'answered', answer: 'January 20.' });
     expect(userTexts(then.inputs[0]).at(-1)).toBe(
-      '<reply_from_asker>"The Paylane one"</reply_from_asker>',
+      '<reply_from_asker>\n"The Paylane one"\n</reply_from_asker>',
     );
     expect(await runRow(asked.runId)).toMatchObject({ status: 'completed', state: null });
   });
@@ -175,7 +175,7 @@ describe('asking what they mean', () => {
     expect(reply.runId).not.toBe(asked.runId);
     const texts = userTexts(then.inputs[0]);
     expect(texts[0]).toContain('When is the launch?');
-    expect(texts.at(-1)).toBe('<reply_from_asker>"Tomorrow"</reply_from_asker>');
+    expect(texts.at(-1)).toBe('<reply_from_asker>\n"Tomorrow"\n</reply_from_asker>');
   });
 
   it('with nothing saved, the new run may not ask again', async () => {

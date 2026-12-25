@@ -1,4 +1,3 @@
-import type { AnswerSurface } from '../../contracts/ask.ts';
 import type { Episode } from '../../domain/conversation/threads.ts';
 import type { EdgeKind } from '../../domain/memory/edges.ts';
 import type { CommitmentState, MemoryRecord, RecordKind } from '../../domain/memory/records.ts';
@@ -18,39 +17,45 @@ import type { CommitmentState, MemoryRecord, RecordKind } from '../../domain/mem
  */
 export type AsOf = Date | null;
 
-export interface VectorQuery {
+/** Leaves out everything else. An empty or null part leaves nothing out. */
+export interface SearchFilter {
+  /** Excerpts have no kind, so this only filters records. */
+  kinds: readonly RecordKind[];
+  /** Said from this moment on. */
+  from: Date | null;
+  /** Said up to this moment. */
+  to: Date | null;
+}
+
+interface SearchQuery {
+  asOf: AsOf;
+  limit: number;
+  only?: SearchFilter;
+}
+
+export interface VectorQuery extends SearchQuery {
   embedding: Float32Array;
-  asOf: AsOf;
-  limit: number;
 }
 
-export interface TextQuery {
-  /** Search words; any of them may match. */
+export interface TextQuery extends SearchQuery {
+  /** Search words. Any of them may match. */
   text: string;
-  asOf: AsOf;
-  limit: number;
 }
 
-export interface EntityNameQuery {
+export interface EntityNameQuery extends SearchQuery {
   /** Canonical names or aliases, matched case-insensitively. */
   names: readonly string[];
-  asOf: AsOf;
-  limit: number;
 }
 
-export interface PeopleQuery {
+export interface PeopleQuery extends SearchQuery {
   /** Names as people say them: a full name, or a first name matching the start of one. */
   names: readonly string[];
   personIds: readonly string[];
-  asOf: AsOf;
-  limit: number;
 }
 
-export interface ThreadTitleQuery {
+export interface ThreadTitleQuery extends SearchQuery {
   /** Words or phrases a thread title contains ("kickoff", "sales sync"), any case. */
   titles: readonly string[];
-  asOf: AsOf;
-  limit: number;
 }
 
 export interface ScoredRecord {
@@ -80,12 +85,11 @@ export interface RecordListQuery {
   /** Due on or before this day. Records without a due date are left out. */
   dueBy?: Date;
   commitmentState?: CommitmentState;
-  /** As things stood then; now when left out. */
+  /** As things stood then, or now when left out. */
   asOf?: Date;
   limit: number;
 }
 
-/** A visible source of a visible record, with its episode. */
 /** Someone in a call, as the meeting platform names them. */
 export interface MeetingParticipant {
   name: string;
@@ -102,11 +106,7 @@ export interface MeetingRecordsQuery {
   limit: number;
 }
 
-export interface RecordWithEmbedding {
-  record: MemoryRecord;
-  embedding: Float32Array;
-}
-
+/** A visible source of a visible record, with its episode. */
 export interface SourceWithEpisode {
   recordId: string;
   quote: string | null;
@@ -119,17 +119,4 @@ export interface EdgeQuery {
   recordIds: readonly string[];
   kinds: readonly EdgeKind[];
   asOf: AsOf;
-}
-
-export interface AnswerLog {
-  id: string;
-  surface: AnswerSurface;
-  question: string;
-  answer: string;
-  abstained: boolean;
-  recordIds: readonly string[];
-  episodeIds: readonly string[];
-  model: string;
-  latencyMs: number;
-  createdAt: Date;
 }

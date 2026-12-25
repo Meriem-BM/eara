@@ -26,7 +26,7 @@ export interface AgentOperation {
   status: OperationStatus;
   /** What the provider returned, once applied. */
   receipt: unknown;
-  /** When the asker said yes or no; null before. */
+  /** When the asker said yes or no. Null before. */
   decidedAt: Date | null;
   expiresAt: Date;
 }
@@ -45,9 +45,9 @@ export interface OperationProposal {
 export interface AgentOperations {
   propose(scope: Scope, proposal: OperationProposal): Promise<void>;
   get(scope: Scope, id: string): Promise<AgentOperation | null>;
-  /** The run's latest operation, whatever it came to; null when it proposed none. */
+  /** The run's latest operation, whatever it came to. Null when it proposed none. */
   latestOf(scope: Scope, runId: string): Promise<AgentOperation | null>;
-  /** The asker's latest operation proposed in this conversation since then; null for none. */
+  /** The asker's latest operation proposed in this conversation since then. Null for none. */
   latestIn(scope: Scope, channelRef: string, since: Date): Promise<AgentOperation | null>;
   /** Proposed → approved or declined, only while proposed and not expired. Whether it moved. */
   decide(scope: Scope, id: string, decision: 'approved' | 'declined', now: Date): Promise<boolean>;

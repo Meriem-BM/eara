@@ -12,7 +12,7 @@ interface MoreMenuProps {
   children: ReactNode;
 }
 
-/** A ⋯ button that opens a small menu; a click outside or Escape closes it. */
+/** A ⋯ button that opens a small menu. A click outside or Escape closes it. */
 export function MoreMenu({ label, up = false, children }: MoreMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   useCloseOutside(menu);
@@ -35,7 +35,7 @@ export function MoreMenu({ label, up = false, children }: MoreMenuProps) {
   );
 }
 
-/** A row in a MoreMenu; `danger` for actions that take something away. */
+/** A row in a MoreMenu. `danger` is for actions that take something away. */
 export function MenuItem({
   icon,
   danger = false,

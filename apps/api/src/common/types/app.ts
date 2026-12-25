@@ -1,33 +1,32 @@
 import type { Agent } from '@eara/agent';
+import type { RecallClient, SlackSignIn, VoiceConfig } from '@eara/channels';
 import type {
   AssistantStore,
+  CalendarAccountStore,
   ChannelName,
   Clock,
   ConnectionDirectory,
   Ids,
   InviteStore,
   JobQueue,
+  SlackInstallStore,
   TeamStore,
   WorkspaceDirectory,
 } from '@eara/core';
+import type { GoogleClient } from '@eara/integrations';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 import type { ScopeDeps } from '../../middlewares/scope.ts';
-import type { ChannelDeps } from '../../routes/channels/links.ts';
-import type { SlackDeps } from '../../routes/channels/slack.ts';
-import type { HealthDeps } from '../../routes/health.ts';
-import type { CalendarDeps } from '../../routes/meetings/calendar.ts';
-import type { MeetingDeps } from '../../routes/meetings/join.ts';
 
 /** What the app runs on. An outside service that isn't set up is null, and has no routes. */
 export interface AppDeps extends HealthDeps {
   auth: ScopeDeps;
   write: MemoryWriter;
   read: MemoryReader;
-  /** Answers questions when set; null keeps ask's fixed pipeline. */
-  agent: Agent | null;
+  /** Answers questions. */
+  agent: Agent;
   /** The hired assistant: who the agent speaks as, and GET/PUT /assistant. */
   assistants: AssistantStore;
-  /** Telegram and the assistant's mail, when configured; they need both sides of memory. */
+  /** Telegram and the assistant's mail, when configured. */
   channels: ChannelDeps | null;
   /** Recall meetings and the voice worker, when configured. */
   meetings: MeetingDeps | null;
@@ -50,6 +49,68 @@ export interface OnboardingDeps {
   jobs: JobQueue;
   clock: Clock;
   ids: Ids;
-  /** Eara's one address; null when email isn't set up. */
+  /** Eara's one address. Null when email isn't set up. */
   emailAddress: string | null;
+}
+
+export interface HealthDeps {
+  pingDatabase: () => Promise<void>;
+}
+
+export interface ChannelDeps {
+  connections: ConnectionDirectory;
+  /** Signs the codes that link a chat to a member. */
+  linkSecret: string;
+  clock: Clock;
+  /** Where replies are queued, for the worker to send. */
+  jobs: JobQueue;
+  telegram: TelegramConfig | null;
+  discord: DiscordConfig | null;
+  /** The assistant's own address, received and sent through Resend. */
+  resend: AssistantMailDeps | null;
+}
+
+export interface TelegramConfig {
+  botUsername: string;
+  webhookSecret: string;
+}
+
+export interface DiscordConfig {
+  applicationId: string;
+}
+
+export interface AssistantMailDeps {
+  /** Resend's signing secret for this webhook ("whsec_…"). */
+  webhookSecret: string;
+}
+
+export interface SlackDeps {
+  installs: SlackInstallStore;
+  signIn: SlackSignIn;
+  /** Checks that a request to the events webhook came from Slack. */
+  signingSecret: string;
+  /** Signs the install's state, so Slack's redirect finishes only for who started it. */
+  stateKey: Buffer;
+  assistants: AssistantStore;
+  /** Where the webhook queues messages, for the worker. */
+  jobs: JobQueue;
+  clock: Clock;
+}
+
+export interface CalendarDeps {
+  accounts: CalendarAccountStore;
+  google: GoogleClient;
+  /** Signs the sign-in's state, so Google's redirect finishes only for who started it. */
+  stateKey: Buffer;
+  clock: Clock;
+}
+
+export interface MeetingDeps extends VoiceConfig {
+  recall: RecallClient;
+  webhookSecret: string;
+  clock: Clock;
+  /** Where finished meetings are queued, for the worker to ingest. */
+  jobs: JobQueue;
+  /** The bot joins under the assistant's name. */
+  assistants: AssistantStore;
 }

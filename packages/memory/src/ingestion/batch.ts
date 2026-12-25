@@ -1,11 +1,7 @@
 import type { ChannelKind, ConversationInput, TranscriptInput } from '@eara/core';
-import { redactSensitive } from '../common/sensitive.ts';
-import {
-  collectParticipants,
-  distinctPeople,
-  nameKey,
-  type Participant,
-} from './people/participants.ts';
+import { nameKey } from '@eara/core';
+import { cleanInput } from '@eara/guard';
+import { collectParticipants, distinctPeople, type Participant } from './people/participants.ts';
 import type { Turn } from './prepare/chunks.ts';
 
 /** What one ingest adds to a thread, whatever the channel. */
@@ -14,26 +10,25 @@ export interface Batch {
   externalId: string;
   title: string | null;
   seriesKey: string | null;
-  /** When the batch starts; every turn is timed in ms from here. */
+  /** When the batch starts. Turns are timed in ms from here. */
   base: Date;
   turns: Turn[];
-  /** Everyone to resolve to a person: the audience and every sender. */
+  /** Everyone in it: who can see it, and who wrote. */
   participants: Participant[];
-  /** Name keys of who can see it; a meeting is seen by everyone who took part. */
+  /** Name keys of who can see it. For a meeting, everyone who took part. */
   audience: 'everyone' | string[];
-  /** Everyone who could see the thread before sees this batch too. */
+  /** True when everyone who could see the thread before can see this too. */
   keepEarlierAudience: boolean;
   /**
-   * When it was received, if an earlier try failed. What was written since, and who
-   * joined since, must not touch it.
+   * When it was received, if an earlier try failed. People who joined since can't see it, and
+   * newer memories aren't replaced by it.
    */
   lateFrom: Date | null;
-  /** Every member of the workspace sees it too: company knowledge. */
+  /** True for company knowledge, which every member can see. */
   sharedWithCompany: boolean;
   /**
-   * A meeting arrives whole: seeing it again changes nothing. A chat or an email
-   * thread arrives in parts, each added to the thread, and the member it came in
-   * through always sees it.
+   * A meeting arrives whole, so the same one again changes nothing. A chat or email thread
+   * arrives in parts, and the member it came in through can always see it.
    */
   arrives: 'whole' | 'in-parts';
 }
@@ -56,9 +51,8 @@ export function transcriptBatch(transcript: TranscriptInput): Batch {
 }
 
 /**
- * Messages in time order, timed from the earliest (a forwarded message can be older
- * than the one it came with). Senders are resolved but only the listed audience
- * can see the result.
+ * Puts messages in time order, because a forwarded one can be older than the one it came with.
+ * Only the listed audience can see them, so a sender who isn't listed can't.
  */
 export function conversationBatch(input: ConversationInput, lateFrom: Date | null = null): Batch {
   const people = distinctPeople([...input.audience, ...input.messages.map((m) => m.sender)]);
@@ -89,13 +83,13 @@ export function conversationBatch(input: ConversationInput, lateFrom: Date | nul
 }
 
 /**
- * The batch with every secret taken out of its words and title, before anything reads
- * it: no episode, record, quote or embedding ever holds one. How many were removed.
+ * Takes secrets and hidden characters out of the words and the title, before anything reads or
+ * saves them. Also says how many were removed.
  */
 export function withoutSecrets(batch: Batch): { batch: Batch; redacted: number } {
   let redacted = 0;
   const clean = (text: string) => {
-    const result = redactSensitive(text);
+    const result = cleanInput(text);
     redacted += result.kinds.length;
     return result.text;
   };

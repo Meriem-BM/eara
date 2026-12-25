@@ -1,0 +1,86 @@
+# Connecting the channels
+
+Where each channel's settings come from. Every channel is off until all of its settings are in
+`.env`; the Channels page tells the owner which ones are missing. Restart the API and the worker
+after adding any. All are free to start.
+
+## First
+
+**A shared secret.** Telegram, Discord and email need `CHANNEL_LINK_SECRET`: any 32+ random
+characters (`openssl rand -base64 32`).
+
+**A public address.** Telegram, Slack, Resend and Recall call the API, so it needs an https
+address. Discord and Google Calendar don't. Locally, use a free Cloudflare quick tunnel (no
+account): `cloudflared tunnel --url http://localhost:8787`. Below, `<api>` is the address it
+prints. It changes each run, so update the webhooks when it does.
+
+## Discord
+
+At discord.com/developers/applications, *New Application*. Its *Application ID* is
+`DISCORD_APPLICATION_ID`. Under *Bot*, *Reset Token* gives `DISCORD_BOT_TOKEN`; turn on *Message
+Content Intent*. The worker holds the bot's connection, which is why no public address is needed.
+Members add the bot to a server and link from Channels.
+
+## Telegram
+
+Talk to @BotFather, `/newbot`. It gives `TELEGRAM_BOT_TOKEN`; the bot's name is
+`TELEGRAM_BOT_USERNAME`. Pick any 16+ characters for `TELEGRAM_WEBHOOK_SECRET`, then point the bot at
+the API once (reactions are sent only when asked for):
+
+```bash
+curl https://api.telegram.org/bot<token>/setWebhook \
+  -d url=<api>/channels/telegram/webhook \
+  -d secret_token=<secret> \
+  -d 'allowed_updates=["message","message_reaction"]'
+```
+
+To be told on Telegram when something is wrong with Eara, start a chat with the bot, then set
+`ALERT_TELEGRAM_CHAT_ID` to that chat's id. Once you have linked Telegram to Eara, this lists the ids
+of linked chats; one without a minus sign is a private chat:
+
+```sql
+SELECT external_ref FROM connections WHERE channel = 'telegram' AND status = 'active';
+```
+
+## Slack
+
+At api.slack.com/apps, *Create New App* → *From scratch*.
+
+- *OAuth & Permissions*: add the redirect `http://localhost:3000/slack/callback`
+  (`SLACK_REDIRECT_URL`) and these bot scopes: `channels:history`, `channels:read`,
+  `groups:history`, `groups:read`, `im:history`, `im:write`, `mpim:history`, `mpim:read`,
+  `chat:write`, `users:read`, `users:read.email`, `reactions:read`.
+- *Event Subscriptions*: on, request URL `<api>/channels/slack/events`, bot events
+  `message.channels`, `message.groups`, `message.im`, `message.mpim`, `reaction_added`.
+- *App Home*: allow users to send messages from the Messages tab.
+- *Basic Information* gives `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`.
+  `SLACK_TOKEN_KEY` is `openssl rand -base64 32`. Then the owner clicks *Add to Slack* on
+  Channels.
+
+## Email
+
+At resend.com, add and verify the domain of `EMAIL_ADDRESS` for sending and receiving. *API Keys*
+gives `RESEND_API_KEY`. Under *Webhooks*, add `<api>/channels/resend/webhook` for `email.received`;
+its signing secret is `RESEND_WEBHOOK_SECRET`.
+
+## Google Calendar
+
+In Google Cloud Console, enable the Google Calendar API and make an OAuth client of type *Web
+application* with the redirect `http://localhost:3000/calendar/google/callback`
+(`GOOGLE_REDIRECT_URL`). It gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `CALENDAR_TOKEN_KEY` is
+`openssl rand -base64 32`. Members connect theirs from Channels.
+
+## Google Meet, Zoom and Teams
+
+At recall.ai, *API Keys* gives `RECALL_API_KEY`, and `RECALL_REGION` is the region in the dashboard's
+address (e.g. `us-west-2`). Add a webhook `<api>/meetings/recall/webhook`; its secret is
+`RECALL_WEBHOOK_SECRET`.
+
+The bot opens a page that `pnpm voice` serves on :8790, so that needs a public address of its own,
+`<voice>`. Without these three, meetings stay off:
+
+- `VOICE_PAGE_URL`: `https://<voice>/page`
+- `VOICE_REALTIME_URL`: `wss://<voice>/recall`
+- `VOICE_SESSION_SECRET`: `openssl rand -base64 32`
+
+`pnpm voice` also needs `DEEPGRAM_API_KEY`, from deepgram.com, to hear and speak.

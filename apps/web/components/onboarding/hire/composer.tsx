@@ -1,4 +1,4 @@
-import { MicIcon, SendIcon } from '@web/components/icon-components/hire-icons.tsx';
+import { MicIcon, SendIcon } from '@web/components/icon-components/icons.tsx';
 import type { Question } from './questions.ts';
 
 const PLACEHOLDERS: Record<Question['kind'], string> = {
@@ -26,7 +26,7 @@ export function Composer({ question, draft, setDraft, send, speak }: ComposerPro
       }}
     >
       <input
-        // biome-ignore lint/a11y/noAutofocus: the page is this one question; answering is the only thing to do.
+        // biome-ignore lint/a11y/noAutofocus: the page is this one question, and answering is the only thing to do.
         autoFocus
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

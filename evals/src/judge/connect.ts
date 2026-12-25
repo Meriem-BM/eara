@@ -1,23 +1,22 @@
 import { join } from 'node:path';
-import { createPromptedModel, type LlmEnv, loadPrompt, type ModelCallLogger } from '@eara/llm';
+import { createPromptedModel, type LlmEnv, loadPrompt } from '@eara/llm';
+import type { CallLogger } from '@eara/prompts';
 import type { JudgeEnv } from '../config/env.ts';
 import { type AgenticJudge, createAgenticJudge } from './agentic.ts';
 import { createJudge, type Judge } from './judge.ts';
 
 const PROMPTS_DIR = join(import.meta.dirname, '../../prompts');
-const PROMPT_VERSION = 1;
 
 /** One judge prompt on its model: the answer judge's, unless a task names its own. */
-function judgeModels(env: JudgeEnv, llmEnv: LlmEnv, log: ModelCallLogger) {
-  const answerJudge = env.MODEL_JUDGE ?? env.MODEL_ANSWER;
+function judgeModels(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) {
+  const answerJudge = env.MODEL_JUDGE ?? env.MODEL_AGENT;
   return async (task: string, modelRef = answerJudge) =>
     createPromptedModel(
       llmEnv,
       {
         task,
         modelRef,
-        prompt: await loadPrompt(task, PROMPT_VERSION, PROMPTS_DIR),
-        promptVersion: PROMPT_VERSION,
+        prompt: await loadPrompt(task, PROMPTS_DIR),
         temperature: env.JUDGE_TEMPERATURE,
       },
       log,
@@ -25,17 +24,13 @@ function judgeModels(env: JudgeEnv, llmEnv: LlmEnv, log: ModelCallLogger) {
 }
 
 /** The judge on its real models. */
-export async function connectJudge(
-  env: JudgeEnv,
-  llmEnv: LlmEnv,
-  log: ModelCallLogger,
-): Promise<Judge> {
+export async function connectJudge(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger): Promise<Judge> {
   const model = judgeModels(env, llmEnv, log);
   return createJudge({
     grader: await model('judge-answer'),
     matcher: await model(
       'judge-recall',
-      env.MODEL_JUDGE_RECALL ?? env.MODEL_JUDGE ?? env.MODEL_ANSWER,
+      env.MODEL_JUDGE_RECALL ?? env.MODEL_JUDGE ?? env.MODEL_AGENT,
     ),
   });
 }
@@ -44,7 +39,7 @@ export async function connectJudge(
 export async function connectAgenticJudge(
   env: JudgeEnv,
   llmEnv: LlmEnv,
-  log: ModelCallLogger,
+  log: CallLogger,
 ): Promise<AgenticJudge> {
   const model = judgeModels(env, llmEnv, log);
   const [plan, task, channel] = await Promise.all([

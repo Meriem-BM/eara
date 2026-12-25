@@ -1,16 +1,24 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { joinMeeting } from '@web/app/home/channels/actions.ts';
-import { IDLE } from '@web/common/constants/form.ts';
 import { Button } from '@web/components/ui/button.tsx';
+import { CompanyField } from '@web/components/ui/company-field.tsx';
+import { useFormAction } from '@web/hooks/useFormAction.ts';
 
 const INPUT = 'input h-8.5! rounded-full! px-3.5! text-[13.5px]!';
 
 /** Sends the assistant into a meeting now, from its link. */
-export function JoinMeeting() {
+export function JoinMeeting({ workspaceId }: { workspaceId: string }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(joinMeeting, IDLE);
+  const { state, pending, form } = useFormAction(joinMeeting);
+  const fields = useRef<HTMLFormElement>(null);
+
+  // Ready for the next meeting once this one is on its way.
+  useEffect(() => {
+    if (state.done) fields.current?.reset();
+  }, [state]);
+
   if (!open) {
     return (
       <Button type="button" size="small" variant="line" onClick={() => setOpen(true)}>
@@ -19,7 +27,8 @@ export function JoinMeeting() {
     );
   }
   return (
-    <form action={action} className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+    <form ref={fields} {...form} className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <CompanyField id={workspaceId} />
       <input
         name="meetingUrl"
         type="url"

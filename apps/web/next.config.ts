@@ -10,7 +10,7 @@ const config: NextConfig = {
   devIndicators: false,
   // In development @eara/core resolves to its TypeScript source.
   transpilePackages: ['@eara/core'],
-  // Both write an AGENTS.md here; the one at the repo root is the only one.
+  // Both write an AGENTS.md here. The one at the repo root is the only one.
   agentRules: false,
   experimental: { agentUpgrade: false },
 };

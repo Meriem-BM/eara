@@ -1,4 +1,4 @@
-import { privateReply, replyAll } from '@channels/email/mailbox/compose.ts';
+import { privateReply, replyAll } from '@channels/email/compose.ts';
 import { parseInboundEmail } from '@channels/email/parse/parse.ts';
 import { describe, expect, it } from 'vitest';
 

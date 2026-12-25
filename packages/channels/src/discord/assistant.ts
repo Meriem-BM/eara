@@ -1,41 +1,77 @@
 import {
   type Answer,
   type ChatContext,
-  type ChatLine,
+  type Clock,
   type Connection,
+  type ConnectionDirectory,
   type DiscordMessageJob,
+  type InboundMessage,
   isEaraError,
   type Scope,
 } from '@eara/core';
-import type { DiscordAssistantDeps, DiscordOutcome } from '../common/types/discord.ts';
-import { formatAnswer } from '../common/utils/format-answer.ts';
-import { verifyLinkCode } from '../common/utils/link-code.ts';
-import { replyRef } from '../common/utils/reaction.ts';
+import { COULD_NOT_ANSWER, formatAnswer } from '../common/format-answer.ts';
+import { verifyLinkCode } from '../common/link-code.ts';
+import { SENT_PRIVATELY } from '../common/place-answer.ts';
+import { replyRef } from '../common/reaction.ts';
+import { RECENT, recentOrNone } from '../common/recent.ts';
+import { INTERVIEW } from '../onboarding/questions.ts';
+import type { InterviewStore } from '../onboarding/store.ts';
+import { welcome } from '../onboarding/welcome.ts';
+import type { DiscordClient } from './client.ts';
 
 // Eara in Discord, as in Telegram: a member links their direct messages, or a server
 // channel, with the code from Eara's Channels page. What is said there is kept. A
-// direct message may be answered; in a channel, a mention is answered in a direct
+// direct message may be answered. In a channel, a mention is answered in a direct
 // message, since everyone in the channel would read it.
 
 const REPLIES = {
-  linkedDm: 'Linked. What you send me here is remembered for you only. Ask me anything.',
   linkedChannel:
     "Linked this channel. I'll remember what's said here; mention me to ask, and I'll answer you in a direct message.",
   badCode: "That code has expired or isn't valid. Get a new one on Eara's Channels page.",
   takenAccount: "This code can't be used with this Discord account.",
   notLinked:
     "I don't know you yet. Get your code on Eara's Channels page, then send me: link <code>",
-  sentPrivately: "I've sent you my answer in a direct message.",
   askerNotLinked: 'Link your Discord account first: send me your code from Eara’s Channels page.',
 } as const;
 
 const LINK = /^!?link\s+(\S+)$/i;
 
-/** How many earlier messages in the chat the agent reads, to know what's going on. */
-const RECENT = 12;
+/** What the assistant needs in Discord, passed in so this package never depends on memory. */
+export interface DiscordAssistantDeps {
+  discord: DiscordClient;
+  linkSecret: string;
+  clock: Clock;
+  connections: ConnectionDirectory;
+  link(
+    scope: Scope,
+    request: {
+      channel: 'discord';
+      externalRef: string;
+      shared: boolean;
+      identity: { kind: 'discord'; value: string };
+    },
+  ): Promise<unknown>;
+  /** Who the assistant is and what it knows so far, for its greeting. */
+  interview: Pick<InterviewStore, 'load'>;
+  buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
+  /** Always answers (or says it doesn't know). */
+  answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
+  /** The reply went out as `ref` (null when the channel didn't say): its run can learn it. */
+  sent(scope: Scope, answer: Answer, ref: string | null): Promise<void>;
+  /** A direct message: null when it was only a note. */
+  reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
+}
+
+export type DiscordOutcome =
+  | 'linked'
+  | 'bad_code'
+  | 'not_linked'
+  | 'ignored'
+  | 'remembered'
+  | 'answered';
 
 export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
-  /** Links, or keeps the message and answers it when asked; `save` marks it kept. */
+  /** Links, or keeps the message and answers it when asked. `save` marks it kept. */
   handle: async (
     message: DiscordMessageJob,
     progress: { remembered: boolean },
@@ -54,33 +90,54 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
       await remember(deps, connection, message);
       await save({ remembered: true }, connection.workspaceId);
     }
-    const ref = `discord:${message.channelId}`;
-    if (direct) {
-      const scope = { workspaceId: connection.workspaceId, personId: connection.ownerId };
-      const answer = await deps.reply(scope, message.text, await contextOf(deps, message, ref));
-      if (answer === null) return 'remembered';
-      await sendAnswer(deps, scope, message.channelId, answer);
-      return 'answered';
-    }
-    if (!message.mentionsEara) return 'remembered';
-    const askerId = await deps.connections.findMemberByHandle(
-      connection.workspaceId,
-      'discord',
-      message.author.id,
-    );
-    if (askerId === null) {
-      await deps.discord.send(message.channelId, REPLIES.askerNotLinked);
-      return 'remembered';
-    }
-    const scope = { workspaceId: connection.workspaceId, personId: askerId };
-    const context = await contextOf(deps, message, ref);
-    // Answered by direct message: no question back, since the answer would come there.
-    const answer = await deps.answer(scope, message.text, { ...context, repliesElsewhere: true });
-    await deps.discord.send(message.channelId, REPLIES.sentPrivately);
-    await sendAnswer(deps, scope, await deps.discord.openDm(message.author.id), answer);
-    return 'answered';
+    if (direct) return answerDirect(deps, connection, message);
+    return message.mentionsEara ? answerMention(deps, connection, message) : 'remembered';
+  },
+
+  /** After the last try failed: tells whoever asked, where they did. */
+  apologize: async ({ channelId, guildId, mentionsEara }: DiscordMessageJob): Promise<void> => {
+    if (guildId !== null && !mentionsEara) return;
+    const connection = await deps.connections.findConnection('discord', channelId);
+    if (connection !== null) await deps.discord.send(channelId, COULD_NOT_ANSWER);
   },
 });
+
+/** A direct message is answered there, unless it was only a note. */
+async function answerDirect(
+  deps: DiscordAssistantDeps,
+  connection: Connection,
+  message: DiscordMessageJob,
+): Promise<DiscordOutcome> {
+  const scope = { workspaceId: connection.workspaceId, personId: connection.ownerId };
+  const answer = await deps.reply(scope, message.text, await contextOf(deps, message));
+  if (answer === null) return 'remembered';
+  await sendAnswer(deps, scope, message.channelId, answer);
+  return 'answered';
+}
+
+/** A mention in a server channel: answered by direct message, to a linked member only. */
+async function answerMention(
+  deps: DiscordAssistantDeps,
+  connection: Connection,
+  message: DiscordMessageJob,
+): Promise<DiscordOutcome> {
+  const askerId = await deps.connections.findMemberByHandle(
+    connection.workspaceId,
+    'discord',
+    message.author.id,
+  );
+  if (askerId === null) {
+    await deps.discord.send(message.channelId, REPLIES.askerNotLinked);
+    return 'remembered';
+  }
+  const scope = { workspaceId: connection.workspaceId, personId: askerId };
+  const context = await contextOf(deps, message);
+  // No question back, since the answer would come there.
+  const answer = await deps.answer(scope, message.text, { ...context, repliesElsewhere: true });
+  await deps.discord.send(message.channelId, SENT_PRIVATELY);
+  await sendAnswer(deps, scope, await deps.discord.openDm(message.author.id), answer);
+  return 'answered';
+}
 
 async function link(
   deps: DiscordAssistantDeps,
@@ -96,19 +153,24 @@ async function link(
     await deps.link(scope, {
       channel: 'discord',
       externalRef: channelId,
+      shared: guildId !== null,
       identity: { kind: 'discord', value: author.id },
     });
   } catch (error) {
-    // Only the expected refusal gets an answer; anything else is a real failure.
+    // Only the expected refusal gets an answer. Anything else is a real failure.
     if (!isEaraError(error) || error.code !== 'conflict') throw error;
     await deps.discord.send(channelId, REPLIES.takenAccount);
     return 'bad_code';
   }
-  await deps.discord.send(channelId, guildId === null ? REPLIES.linkedDm : REPLIES.linkedChannel);
+  const hello =
+    guildId === null
+      ? welcome(await deps.interview.load(scope), INTERVIEW.onTheWeb)
+      : REPLIES.linkedChannel;
+  await deps.discord.send(channelId, hello);
   return 'linked';
 }
 
-/** A direct message is the member's alone; a channel's audience grows with who writes. */
+/** A direct message is the member's alone, while a channel's audience grows with who writes. */
 async function remember(
   deps: DiscordAssistantDeps,
   connection: Connection,
@@ -136,17 +198,16 @@ async function remember(
 async function contextOf(
   deps: DiscordAssistantDeps,
   message: DiscordMessageJob,
-  ref: string,
 ): Promise<ChatContext> {
-  const query = { before: message.messageId, limit: RECENT };
-  // Context, not the question: a chat Discord won't list for the bot is answered without it.
-  const recentMessages: ChatLine[] = await deps.discord
-    .history(message.channelId, query)
-    .catch((error: unknown) => {
-      if (isEaraError(error) && error.code === 'channel_unavailable') return [];
-      throw error;
-    });
-  return { channelRef: ref, place: { kind: 'direct', name: null }, recentMessages };
+  const recentMessages = await recentOrNone(
+    deps.discord.history(message.channelId, { before: message.messageId, limit: RECENT }),
+  );
+  return {
+    channelRef: `discord:${message.channelId}`,
+    place: { kind: 'direct', name: null },
+    recentMessages,
+    message: { channel: 'discord', externalId: message.messageId },
+  };
 }
 
 async function sendAnswer(

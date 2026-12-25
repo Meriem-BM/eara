@@ -1,9 +1,9 @@
 import type { InboundMessage } from '@eara/core';
-import { linkChannel } from '@memory/ingestion/inbox/channels.ts';
+import { linkChannel } from '@memory/ingestion/inbox/link.ts';
 import { bufferMessage, drainThread } from '@memory/ingestion/inbox/messages.ts';
 import { withOwner } from '@support/db.ts';
 import { said } from '@support/fixtures/conversations.ts';
-import { addContacts, removeLogin } from '@support/harnesses/workspace.ts';
+import { addContacts, addIdentity, removeLogin } from '@support/harnesses/workspace.ts';
 import {
   people,
   scopeOf,
@@ -114,12 +114,11 @@ describe('buffering and draining', () => {
           systemStore.withSystemScope(id, (tx) =>
             fn({
               ...tx,
-              markInbound: async (ids, outcome, at) => {
-                if (outcome === 'processed' && !crashed) {
-                  crashed = true;
-                  throw new Error('connection lost');
-                }
-                return tx.markInbound(ids, outcome, at);
+              insertEpisodes: async (episodes) => {
+                const inserted = await tx.insertEpisodes(episodes);
+                if (crashed) return inserted;
+                crashed = true;
+                throw new Error('connection lost');
               },
             }),
           ),
@@ -127,6 +126,7 @@ describe('buffering and draining', () => {
     };
     await expect(drainThread(crashing, thread())).rejects.toThrow('connection lost');
     expect((await h.read()).episodes).toHaveLength(0);
+    expect(await statuses()).toEqual(['pending/1']);
 
     h.clock.advanceMs(MINUTE);
     expect(await drainThread(h.deps, thread())).toEqual({ processed: 1 });
@@ -150,6 +150,54 @@ describe('buffering and draining', () => {
     expect(await drainThread(slow, thread())).toEqual({ processed: 1 });
     expect(other).toEqual({ processed: 0 });
     expect(h.extractorCalls).toHaveLength(1);
+  });
+
+  it('messages of a worker that stopped are taken over, and saved once even if it comes back', async () => {
+    await bufferMessage(h.deps, connection(), note(1, 'Deck goes to Ana on Friday.'));
+    const { extractor } = h.deps;
+    let comeBack = () => {};
+    const stopped = new Promise<void>((resolve) => {
+      comeBack = resolve;
+    });
+    let started = () => {};
+    const reading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const first = drainThread(
+      {
+        ...h.deps,
+        extractor: {
+          version: extractor.version,
+          extract: async (input) => {
+            started();
+            await stopped;
+            return extractor.extract(input);
+          },
+        },
+      },
+      thread(),
+    );
+    await reading;
+    h.clock.advanceMs(15 * MINUTE);
+    const second = await drainThread(h.deps, thread());
+    comeBack();
+
+    await expect(first).rejects.toThrow('processed meanwhile');
+    expect(second).toEqual({ processed: 1 });
+    expect((await h.read()).episodes).toHaveLength(1);
+    expect(await statuses()).toEqual(['processed/1']);
+  });
+
+  it("messages past the day's limit wait until the next day", async () => {
+    const limited = { ...h.deps, messagesPerDay: 1 };
+    await bufferMessage(h.deps, connection(), note(1, 'First.'));
+    expect(await drainThread(limited, thread())).toEqual({ processed: 1 });
+    await bufferMessage(h.deps, connection(), note(2, 'Second.'));
+    expect(await drainThread(limited, thread())).toEqual({ processed: 0 });
+    expect(await statuses()).toEqual(['processed/1', 'pending/0']);
+
+    h.clock.advanceMs(24 * 60 * MINUTE);
+    expect(await drainThread(limited, thread())).toEqual({ processed: 1 });
   });
 
   it('turns a buffered email into its own episode', async () => {
@@ -229,6 +277,57 @@ describe('buffering and draining', () => {
     const late = await h.membersOf(about('joined')?.audienceSetId ?? '');
     expect(early).toEqual([people.sara]);
     expect(late).toHaveLength(2);
+  });
+
+  const known = (name: string, value: string) => ({
+    name,
+    handles: [{ kind: 'telegram' as const, value }],
+  });
+  const viewersOf = async (text: string) => {
+    const episode = (await h.read()).episodes.find(({ content }) => content.includes(text));
+    return h.membersOf(episode?.audienceSetId ?? '');
+  };
+
+  it('messages read together are each shown only to the people they were sent to', async () => {
+    await addIdentity(workspaceId, people.lina, '1002', 'telegram');
+    await addIdentity(workspaceId, people.omar, '1003', 'telegram');
+    const lina = known('Lina Haddad', '1002');
+    const omar = known('Omar Said', '1003');
+    await bufferMessage(h.deps, connection(), {
+      ...note(1, 'Omar is not getting the raise.', 'email'),
+      audience: [sara, lina],
+    });
+    await bufferMessage(h.deps, connection(), {
+      ...note(2, 'Can you send the deck?', 'email'),
+      audience: [sara, omar],
+    });
+
+    expect(await drainThread(h.deps, thread('<root@example.test>'))).toEqual({ processed: 2 });
+
+    expect(await viewersOf('raise')).toEqual([people.sara, people.lina].toSorted());
+    expect(await viewersOf('deck')).toEqual([people.sara, people.omar].toSorted());
+    // What Omar can't see isn't read as context for a memory he can see.
+    expect(h.extractorCalls[1]?.previousEpisode).toEqual([]);
+  });
+
+  it('everyone who wrote in a group can see what was read together', async () => {
+    await addIdentity(workspaceId, people.lina, '1002', 'telegram');
+    await addIdentity(workspaceId, people.omar, '1003', 'telegram');
+    for (const [n, who] of [known('Lina Haddad', '1002'), known('Omar Said', '1003')].entries()) {
+      const written = note(n, `Message ${n}`);
+      await bufferMessage(h.deps, connection(), {
+        ...written,
+        audience: [who],
+        keepEarlierAudience: true,
+        message: { ...written.message, sender: who },
+      });
+    }
+
+    await drainThread(h.deps, thread());
+
+    expect(await viewersOf('Message 0')).toEqual(
+      [people.sara, people.lina, people.omar].toSorted(),
+    );
   });
 
   it('records what was said in the batch', async () => {

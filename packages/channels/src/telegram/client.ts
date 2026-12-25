@@ -1,11 +1,22 @@
+import { type HttpOptions, jsonOf, request } from '@eara/connect';
 import { EaraError } from '@eara/core';
 import { z } from 'zod';
-import type { TelegramClient, TelegramClientOptions } from '../common/types/telegram.ts';
-import { jsonOf, request } from '../common/utils/http.ts';
-import { splitText } from '../common/utils/split-text.ts';
+import { splitText } from '../common/split-text.ts';
 
 // Replies go out through the Bot API. The token is part of the URL, so no error
 // raised here carries the URL, the response or the text.
+
+export interface TelegramClient {
+  /**
+   * Sends it (in parts when long). Gives the last part's message id, so a reaction to it
+   * can be traced, or null when Telegram's reply didn't say.
+   */
+  sendMessage(chatId: string, text: string): Promise<string | null>;
+}
+
+export interface TelegramClientOptions extends HttpOptions {
+  token: string;
+}
 
 const TIMEOUT_MS = 10_000;
 /** Telegram refuses a longer message. */

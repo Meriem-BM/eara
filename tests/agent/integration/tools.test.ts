@@ -1,7 +1,8 @@
 import { createLedger, type Ledger } from '@agent/loop/answer/ledger.ts';
+import { en } from '@agent/wording/en.ts';
 import { type ReadTool, TOOLS, type ToolContext, type ToolOutput } from '@eara/agent';
-import { createCalendarReader, type GoogleClient } from '@eara/channels';
 import { EaraError } from '@eara/core';
+import { createCalendarReader, type GoogleClient } from '@eara/integrations';
 import { createMemoryReader } from '@eara/memory';
 import { createPgAssistantStore, createPgCalendarAccounts } from '@eara/storage';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
@@ -35,6 +36,10 @@ async function contextFor(h: ReadHarness, personId: string) {
     resolve: (ref) => ledger.get(ref),
     calendar: null,
     booking: null,
+    data: null,
+    askedIn: null,
+    wording: en,
+    changes: null,
     signal: new AbortController().signal,
   };
   /** Calls a tool and files what it returned, as the loop does; fails on an error outcome. */

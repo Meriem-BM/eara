@@ -1,5 +1,4 @@
 import ICAL from 'ical.js';
-import type { MergedInvitation } from '../common/types/calendar.ts';
 import {
   eventsOf,
   isCancelled,
@@ -16,6 +15,14 @@ import {
 // One meeting (one UID) arrives over time as several emails, as Google, Outlook and Zoom
 // send them: the meeting, then edits to the whole series or to one occurrence, then
 // cancellations. They are merged into one calendar text, which is what gets stored.
+
+/** A stored invitation with an update applied. */
+export interface MergedInvitation {
+  ics: string;
+  changed: boolean;
+  /** False once the whole meeting is cancelled. */
+  active: boolean;
+}
 
 /** A meeting's events by key: the series, and each edited occurrence. */
 type Events = Map<string, ICAL.Component>;

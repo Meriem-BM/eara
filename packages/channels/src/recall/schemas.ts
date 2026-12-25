@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// What Recall sends (API v1, December 2026). Only the fields used are read; anything
+// What Recall sends (API v1, December 2026). Only the fields used are read, and anything
 // else in a payload is ignored.
 
 export const Participant = z.looseObject({

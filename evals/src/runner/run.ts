@@ -1,6 +1,6 @@
 import type { TranscriptInput } from '@eara/core';
 import type { SeededPerson } from '@eara/db/seed';
-import type { ModelCallLog } from '@eara/llm';
+import type { CallLog } from '@eara/prompts';
 import { clearAgentRuns } from '../database/agent-runs.ts';
 import { indexMeetings, type MeetingIndex } from '../database/meetings.ts';
 import type { Company } from '../fixtures/company.ts';
@@ -41,7 +41,7 @@ export interface RunOutput {
   evidenceSkipped: boolean;
   /** The ingest snapshot key, and whether this run reused it. */
   ingest: { key: string; reused: boolean };
-  modelCalls: { ingest: ModelCallLog[]; ask: ModelCallLog[]; judge: ModelCallLog[] };
+  modelCalls: { ingest: CallLog[]; ask: CallLog[]; judge: CallLog[] };
 }
 
 /** What every question needs, prepared once: the workspace, and which records hold each label. */
@@ -52,8 +52,8 @@ export interface EvalSession {
   evidenceMap: EvidenceMap | null;
   ingest: EvalWorkspace['ingest'];
   /** Model calls made preparing it: the ingest, and the label judging. */
-  ingestCalls: ModelCallLog[];
-  labelJudgeCalls: ModelCallLog[];
+  ingestCalls: CallLog[];
+  labelJudgeCalls: CallLog[];
 }
 
 export async function prepareEval(
@@ -89,13 +89,12 @@ export async function askQuestion(
   session: EvalSession,
   question: EvalQuestion,
   grade: boolean,
-): Promise<{ run: QuestionRun; askCalls: ModelCallLog[]; judgeCalls: ModelCallLog[] }> {
+): Promise<{ run: QuestionRun; askCalls: CallLog[]; judgeCalls: CallLog[] }> {
   const asker = session.byName.get(question.askedBy);
   if (asker === undefined) throw new Error(`question ${question.id}: unknown asker`);
   wiring.clock.set(session.workspace.askDay);
   await clearAgentRuns(wiring.adminUrl, session.workspace.id);
   wiring.takeShownItems();
-  wiring.takePlan();
   wiring.takeAgentRun();
   const started = performance.now();
   const answer = await wiring.ask(scopeIn(session.workspace.id, asker), {
@@ -104,7 +103,6 @@ export async function askQuestion(
   });
   const latencyMs = Math.round(performance.now() - started);
   const shown = wiring.takeShownItems();
-  const searchPlan = wiring.takePlan();
   const agentRun = wiring.takeAgentRun();
   const askCalls = wiring.takeModelCalls();
 
@@ -137,12 +135,11 @@ export async function askQuestion(
       firstLine: item.text.split('\n')[0] ?? '',
     })),
     citedMeetings: answer.citations.map(
-      (citation) => index.threadMeeting.get(citation.source.threadId) ?? 'unknown',
+      ({ source }) => (source && index.threadMeeting.get(source.threadId)) ?? 'unknown',
     ),
     latencyMs,
     evidence: evidenceMap === null ? null : evidenceOf(question, evidenceMap, index),
     judged,
-    plan: searchPlan,
     agent: agentRun,
   };
   return { run, askCalls, judgeCalls };
@@ -157,8 +154,8 @@ export async function runEval(
 ): Promise<RunOutput> {
   const session = await prepareEval(wiring, fixtures, company, options);
   const runs: QuestionRun[] = [];
-  const askCalls: ModelCallLog[] = [];
-  const judgeCalls: ModelCallLog[] = [...session.labelJudgeCalls];
+  const askCalls: CallLog[] = [];
+  const judgeCalls: CallLog[] = [...session.labelJudgeCalls];
   for (const question of options.questions) {
     const asked = await askQuestion(wiring, fixtures, session, question, options.grade);
     runs.push(asked.run);
@@ -174,7 +171,7 @@ export const outputOf = (
   fixtures: Fixtures,
   session: EvalSession,
   runs: QuestionRun[],
-  calls: { ask: ModelCallLog[]; judge: ModelCallLog[] },
+  calls: { ask: CallLog[]; judge: CallLog[] },
 ): RunOutput => ({
   runs,
   recall: session.evidenceMap === null ? null : recallOf(fixtures, session.evidenceMap),

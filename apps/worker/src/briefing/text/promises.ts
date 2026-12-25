@@ -1,6 +1,6 @@
 import type { RecordView } from '@eara/core';
-import { dayName } from '../../common/utils/day.ts';
-import { said } from '../../common/utils/text.ts';
+import { dayName } from '../../common/utils/time.ts';
+import { said } from './lines.ts';
 
 /** Promises by due day: those already late, and those coming up. */
 export function promiseLines(

@@ -1,6 +1,6 @@
 import { NOT_STARTED } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import type { ClaimedJob } from '@eara/core';
+import type { OpenJob } from '@eara/core';
 import { z } from 'zod';
 import type { JobHandler, Mailbox } from '../../common/types/jobs.ts';
 
@@ -22,4 +22,4 @@ export function assistantEmailHandler(mailbox: Mailbox): JobHandler<'assistant_e
 const Progress = z.object({ remembered: z.boolean(), asked: z.boolean() });
 
 /** How far an earlier run got. */
-const progressOf = (job: ClaimedJob) => Progress.safeParse(job.state).data ?? NOT_STARTED;
+const progressOf = (job: OpenJob) => Progress.safeParse(job.state).data ?? NOT_STARTED;

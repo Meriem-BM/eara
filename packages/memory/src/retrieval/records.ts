@@ -10,10 +10,10 @@ import {
   type Scope,
   type ScopedTx,
 } from '@eara/core';
-import { describeSource } from '../common/sources.ts';
+import { describeSource, threadsOf } from '../common/sources.ts';
 import type { ReadDeps } from '../deps.ts';
 
-/** GET /records returns at most this many, newest first. */
+/** The most records a list returns, the newest first. */
 const RECORD_LIST_LIMIT = 200;
 
 export interface RecordListFilter {
@@ -22,10 +22,10 @@ export interface RecordListFilter {
   includeHistory: boolean;
   /** Held by one of these people (a commitment's owner). */
   heldBy?: PeopleRef;
-  /** Due on or before this day; records with no due date are left out. */
+  /** Due on or before this day. Records with no due date are left out. */
   dueBy?: Date;
   commitmentState?: CommitmentState;
-  /** As things stood then; now when left out. */
+  /** How things stood then. Now, when it is left out. */
   asOf?: Date;
 }
 
@@ -43,21 +43,24 @@ export function listRecords(
   });
 }
 
-/** How much the asker can see, and what's still promised; `today` is their calendar day. */
+/** Counts what the asker can see, and the promises still open. `today` is their own day. */
 export function recordCounts(deps: Deps, scope: Scope, today: Date): Promise<RecordCounts> {
   return deps.scopedStore.withScope(scope, (tx) => tx.countRecords(today));
 }
 
-/** The visible versions of a record's chain, oldest first. Invisible = not_found, like threads. */
+/** Every version of a record the asker can see, oldest first. */
 export function recordHistory(deps: Deps, scope: Scope, recordId: string): Promise<RecordHistory> {
   return deps.scopedStore.withScope(scope, async (tx) => {
     const [record] = await tx.getRecords([recordId], null);
     if (record === undefined) throw new EaraError('not_found', 'record not found');
     const versions = await tx.listChainVersions([record.chainId], null);
     const sources = await tx.listRecordSources(versions.map((version) => version.id));
-    const threadIds = [...new Set(sources.map((source) => source.episode.threadId))];
-    const threads = new Map((await tx.listVisibleThreads(threadIds)).map((t) => [t.id, t]));
+    const threads = await threadsOf(
+      tx,
+      sources.map(({ episode }) => episode),
+    );
     const current = await currentIds(tx, versions);
+
     return {
       chainId: record.chainId,
       versions: versions.map((version) => ({
@@ -82,7 +85,7 @@ async function currentIds(tx: ScopedTx, records: readonly MemoryRecord[]): Promi
   );
 }
 
-/** Leaves out valid_to, the version number and the audience: see RecordView. */
+/** Leaves out its end date, version and audience, which could tell of changes they can't see. */
 export function toView(record: MemoryRecord, current: boolean): RecordView {
   return {
     id: record.id,

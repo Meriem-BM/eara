@@ -14,7 +14,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@eara/connect": "workspace:*",
     "@eara/core": "workspace:*",
+    "email-forward-parser": "1.8.5",
+    "email-reply-parser": "3.0.1",
     "ical.js": "2.2.1",
     "mailparser": "3.15.4",
     "zod": "4.6.7"

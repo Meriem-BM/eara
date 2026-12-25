@@ -1,9 +1,7 @@
-import type { AssistantIdentity } from '@eara/core';
 import { z } from 'zod';
 import { defineTerminalTool } from '../definition.ts';
 
-// The tools that end a run. The loop handles them itself: it checks an answer's
-// citations, and decides at each step which of these it offers.
+// The tools that end a run. The loop decides when each one is offered, and checks citations.
 
 export const AnswerInput = z.object({
   citations: z
@@ -52,9 +50,8 @@ export const answerTool = defineTerminalTool({
   surfaces: ['chat', 'email'],
 });
 
-// Words of its own, for what isn't about the team's work. Nothing here can be checked
-// against memory, so the loop stops offering it once a run has read any: from then on,
-// only a cited `answer` may finish, and no fact about the company goes out unchecked.
+// For anything that isn't about the team's work. We can't check these words against memory, so
+// this tool isn't offered once the run has read any. Then only a cited `answer` can finish.
 
 export const ReplyInput = z.object({
   text: z
@@ -72,8 +69,8 @@ export const replyTool = defineTerminalTool({
   surfaces: ['chat', 'email'],
 });
 
-// Who the assistant is isn't in anyone's memory, so it can't be cited. The model only
-// picks this tool; the words are fixed, so it is no way around the receipts check.
+// Memory doesn't say who the assistant is, so this can't be cited. The model only picks the
+// tool, and the words are fixed.
 
 export const introduceTool = defineTerminalTool({
   name: 'introduce',
@@ -83,11 +80,8 @@ export const introduceTool = defineTerminalTool({
   surfaces: ['chat'],
 });
 
-export const introduction = ({ name, role, company }: AssistantIdentity): string =>
-  `I'm ${name}, an AI working as ${role} for ${company}. I remember what was decided and promised in the conversations you can see, and I show where each answer comes from. Ask me about a decision, a promise or a date.`;
-
-// One question back, when the request could mean different things. The run waits for
-// the asker's answer; the loop offers it once a run, so it can't ask in a loop.
+// Asks one question when the request is unclear, then waits for the answer. It is offered once
+// per run, so it can't keep asking.
 
 export const ClarifyInput = z.object({
   question: z

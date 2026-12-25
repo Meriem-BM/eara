@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const now = new Date('2026-12-08T10:00:00Z');
 
 describe('searchWindow', () => {
-  it("prefers the caller's asOf over the planner's", () => {
+  it("prefers the caller's asOf over the plan's", () => {
     const planned = plan('x', { timeRef: { asOf: '2026-10-01T00:00:00Z' } });
     expect(searchWindow(planned, new Date('2026-11-01T00:00:00Z'), now).asOf).toEqual(
       new Date('2026-11-01T00:00:00Z'),

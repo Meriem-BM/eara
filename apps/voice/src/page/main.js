@@ -8,7 +8,7 @@ import { animateOrb } from './orb/orb.js';
 // the platform reports that someone stopped speaking about 1.5 s late.
 
 const SAMPLE_RATE = 16_000;
-/** Talking over Eara for this long is an interruption; anything shorter is an "mm". */
+/** Talking over Eara for this long is an interruption. Anything shorter is an "mm". */
 const INTERRUPTION_MS = 500;
 
 const view = document.body.dataset;

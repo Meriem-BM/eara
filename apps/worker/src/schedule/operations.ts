@@ -1,5 +1,5 @@
 import { type CalendarBooking, isEaraError, type Scope } from '@eara/core';
-import type { FindByKey, ReconcileDeps } from '../common/types/operations.ts';
+import type { FindByKey, ReconcileDeps } from '../common/types/schedule.ts';
 
 // A change whose call was cut off (the provider didn't answer) stays executing: nobody
 // knows whether it happened. The provider is asked, by the operation's key, and the
@@ -14,6 +14,22 @@ export function calendarFinder(booking: Pick<CalendarBooking, 'findByKey'>): Fin
     return { receipt: { receipts: [{ type: 'calendar', id: event.id, text }] } };
   };
 }
+
+const untold: FindByKey = async () => null;
+
+/**
+ * A change to Eara's own data cut off halfway: it was saved whole or not at all, and
+ * nothing says which. It is closed rather than looked for again and again. If asked again,
+ * Eara looks at how things are by then.
+ */
+export const ownFinders: Readonly<Record<string, FindByKey>> = {
+  correct_memory: untold,
+  forget_memory: untold,
+  forget_conversation: untold,
+  set_how_long_to_keep: untold,
+  send_my_data: untold,
+  remove_member: untold,
+};
 
 /** An operation executing this long has had its call time out. */
 const STUCK_AFTER_MS = 5 * 60_000;

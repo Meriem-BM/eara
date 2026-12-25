@@ -11,7 +11,11 @@ export default async function SettingsPage() {
       title="Settings"
       lead={`Who ${assistant.name} is, and how it works for ${assistant.company}.`}
     >
-      <SettingsForm assistant={assistant} timezones={timezonesWith(assistant.timezone)} />
+      <SettingsForm
+        workspaceId={workspaceId}
+        assistant={assistant}
+        timezones={timezonesWith(assistant.timezone)}
+      />
     </Page>
   );
 }

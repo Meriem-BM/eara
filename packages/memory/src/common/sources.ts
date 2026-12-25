@@ -1,8 +1,18 @@
-import type { CitationSource, Episode, SourceWithEpisode, Thread } from '@eara/core';
+import type { CitationSource, Episode, ScopedTx, SourceWithEpisode, Thread } from '@eara/core';
+
+/** The conversations these episodes are from, by id. */
+export async function threadsOf(
+  tx: ScopedTx,
+  episodes: readonly Episode[],
+): Promise<Map<string, Thread>> {
+  const ids = new Set(episodes.map((episode) => episode.threadId));
+  const threads = await tx.listVisibleThreads([...ids]);
+  return new Map(threads.map((thread) => [thread.id, thread]));
+}
 
 /**
- * Where in a meeting a piece of text was said: the turn containing `charIndex`
- * gives the second and the speaker; without one, the episode's start and no speaker.
+ * Where the words at `charIndex` were said, by whom and at which second. Without an index, it is
+ * the start of the episode, with no speaker.
  */
 export function describeSource(
   episode: Episode,
@@ -22,7 +32,7 @@ export function describeSource(
   };
 }
 
-/** The source a record citation points at: the one whose quote holds the cited words, else the first. */
+/** The source with these words, or the first one. */
 export function citedSource(
   sources: readonly SourceWithEpisode[],
   quote: string,
@@ -30,7 +40,13 @@ export function citedSource(
   return sources.find((source) => source.quote?.includes(quote)) ?? sources[0];
 }
 
-/** Where `quote` sits in the episode, so an episode citation points at its turn. */
+/** Where a turn's words are, without its speaker's name. */
+export const speechOf = (turn: { speaker: string; charStart: number; charEnd: number }) => ({
+  start: turn.charStart + turn.speaker.length + 2,
+  end: turn.charEnd,
+});
+
+/** Where a quote is in an episode, or null. */
 export const quoteOffset = (episode: Episode, quote: string): number | null => {
   const index = episode.content.indexOf(quote);
   return index === -1 ? null : index;

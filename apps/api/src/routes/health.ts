@@ -1,10 +1,8 @@
 import { logError } from '@eara/config';
 import { Hono } from 'hono';
+import type { HealthDeps } from '../common/types/app.ts';
 
-export interface HealthDeps {
-  pingDatabase: () => Promise<void>;
-}
-
+/** GET /health: whether the API is up and reaches its database. */
 export function healthRoutes(deps: HealthDeps): Hono {
   return new Hono().get('/health', async (c) => {
     try {

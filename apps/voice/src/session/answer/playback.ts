@@ -14,6 +14,7 @@ export function createPlayback({ voice, page }: PlaybackDeps) {
   let state: 'off' | 'held' | 'heard' = 'off';
   let held: Uint8Array[] = [];
   let dropping = false;
+  let dropTimer: NodeJS.Timeout | undefined;
 
   return {
     start: (heard: boolean) => {
@@ -47,7 +48,8 @@ export function createPlayback({ voice, page }: PlaybackDeps) {
       voice.clear();
       page.stop();
       dropping = true;
-      setTimeout(() => {
+      clearTimeout(dropTimer);
+      dropTimer = setTimeout(() => {
         dropping = false;
       }, ANSWER.dropAfterStopMs);
     },

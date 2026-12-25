@@ -1,4 +1,4 @@
-const STEPS = ['Assistant', 'Interview', 'Team', 'Telegram'];
+const STEPS = ['Assistant', 'Interview', 'Team', 'Channel'];
 
 export function Progress({ step }: { step: number }) {
   return (

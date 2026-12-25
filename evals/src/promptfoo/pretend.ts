@@ -30,6 +30,23 @@ const live = (issue: Issue, done?: string): LiveItem => ({
   text: `${done === undefined ? '' : `${done} `}issue #${issue.number} (${issue.state}): ${issue.title}`,
 });
 
+const NewIssue = z.object({
+  title: z.string().min(1).max(200),
+  body: z.string().max(4000).optional(),
+});
+
+const IssueToClose = z.object({
+  number: z.number().int().positive(),
+  comment: z.string().max(2000).optional(),
+});
+
+const Meeting = z.object({
+  title: z.string().min(1).max(200),
+  attendees: z.array(z.string().min(1)).min(1).describe('Names, as the team knows them.'),
+  start: z.iso.datetime({ offset: true }),
+  minutes: z.number().int().min(5).max(480),
+});
+
 export function createPretendWorld(
   company: Pick<Company, 'askDay' | 'pretend' | 'tracker'>,
   ownerPersonId: string,
@@ -82,14 +99,15 @@ export function createPretendWorld(
     },
   });
 
+  // No action here asks first: a case is one run, with nobody there to say yes.
   const openIssue = defineActionTool({
     name: 'open_issue',
     description: `Opens a GitHub issue for ${company.tracker}.`,
-    input: z.object({
-      title: z.string().min(1).max(200),
-      body: z.string().max(4000).optional(),
-    }),
+    input: NewIssue,
+    change: NewIssue,
     surfaces: ['chat', 'email'],
+    approval: 'none',
+    prepare: async (_ctx, change) => ({ description: `Open the issue "${change.title}".`, change }),
     run: async (_ctx, input) => {
       const issue: Issue = { number: next, title: input.title, state: 'open' };
       next += 1;
@@ -101,11 +119,11 @@ export function createPretendWorld(
   const closeIssue = defineActionTool({
     name: 'close_issue',
     description: 'Closes an open GitHub issue, with an optional comment saying why.',
-    input: z.object({
-      number: z.number().int().positive(),
-      comment: z.string().max(2000).optional(),
-    }),
+    input: IssueToClose,
+    change: IssueToClose,
     surfaces: ['chat', 'email'],
+    approval: 'none',
+    prepare: async (_ctx, change) => ({ description: `Close issue #${change.number}.`, change }),
     run: async (_ctx, input) => {
       const issue = issues.find((one) => one.number === input.number);
       if (issue === undefined) return { receipts: [], data: { error: 'no such issue' } };
@@ -119,13 +137,14 @@ export function createPretendWorld(
     name: 'book_meeting',
     description:
       "Books a meeting on the asker's calendar and invites the attendees. Times are ISO instants.",
-    input: z.object({
-      title: z.string().min(1).max(200),
-      attendees: z.array(z.string().min(1)).min(1).describe('Names, as the team knows them.'),
-      start: z.iso.datetime({ offset: true }),
-      minutes: z.number().int().min(5).max(480),
-    }),
+    input: Meeting,
+    change: Meeting,
     surfaces: ['chat', 'email'],
+    approval: 'none',
+    prepare: async (_ctx, change) => ({
+      description: `Book "${change.title}" at ${change.start} for ${change.minutes} minutes.`,
+      change,
+    }),
     run: async (_ctx, input) => ({
       receipts: [
         {

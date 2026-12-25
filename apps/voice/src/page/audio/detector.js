@@ -1,5 +1,3 @@
-import { loudnessOf } from './loudness.js';
-
 const FRAME_MS = 20;
 /** About -38 dBFS: speech in a cleaned-up meeting mix. */
 const VOICE_LOUDNESS = 0.012;
@@ -38,4 +36,11 @@ export function createDetector({ onStart, onTalking, onEnd }) {
       }
     },
   };
+}
+
+/** Root mean square of the samples: 0 is silence, 1 the loudest there is. */
+export function loudnessOf(samples) {
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return Math.sqrt(sum / samples.length);
 }

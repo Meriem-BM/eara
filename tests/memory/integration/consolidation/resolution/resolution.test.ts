@@ -1,4 +1,4 @@
-import { deleteThread } from '@memory/consolidation/deletion.ts';
+import { deleteThread } from '@memory/consolidation/forgetting/conversation.ts';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import {
   launchDecision,
@@ -8,6 +8,7 @@ import {
   said,
 } from '@support/fixtures/conversations.ts';
 import { LINA, OMAR, SARA } from '@support/fixtures/people.ts';
+import { makeOwner } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, type WriteHarness, writeHarness } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -49,6 +50,36 @@ describe('ingestTranscript: resolution', () => {
       meetingAWeekLater('m2', fulfilledIn, [['Lina Haddad', 'I sent the invoice.']]),
     );
   };
+
+  it('others can write while the resolver compares, and what they changed counts', async () => {
+    const h = await writeHarness();
+    await makeOwner(people.sara);
+    const moved = said({ quote: 'We moved the launch to January 20.', speaker: 'Sara Lindqvist' });
+    h.extracts(launchDecision, moved);
+    const { threadId } = await ingestTranscript(h.deps, scopeOf(people.sara), launchMeeting);
+    let asked = 0;
+    const comparing: typeof h.deps = {
+      ...h.deps,
+      resolver: {
+        version: h.deps.resolver.version,
+        classify: async ({ existing }) => {
+          asked += 1;
+          await deleteThread(h.deps, scopeOf(people.sara), threadId);
+          return { result: 'supersedes', targetId: existing[0]?.id ?? '', reason: 'moved' };
+        },
+      },
+    };
+
+    const result = await ingestTranscript(
+      comparing,
+      scopeOf(people.sara),
+      meetingAWeekLater('m2', [SARA], [['Sara Lindqvist', 'We moved the launch to January 20.']]),
+    );
+
+    // The decision it replaced is gone by the time it is saved: it stands on its own.
+    expect(asked).toBe(1);
+    expect(result.records).toMatchObject({ created: 1, superseded: 0 });
+  });
 
   it('supersedes: the new version continues the chain and closes the old one', async () => {
     const h = await writeHarness();
@@ -138,10 +169,11 @@ describe('ingestTranscript: resolution', () => {
     );
   });
 
-  it('duplicate heard in a smaller meeting: one record, two sources, audience narrowed to who heard both', async () => {
+  it('said again in a smaller conversation: the team still sees what it heard, and the repeat stays private', async () => {
     const h = await writeHarness();
     h.extracts(launchDecision);
     await ingestTranscript(h.deps, scopeOf(people.sara), launchMeeting);
+    const heardByTeam = (await h.read()).records[0];
     h.resolves((input) => ({
       result: 'duplicate',
       targetId: input.existing[0]?.id ?? '',
@@ -154,12 +186,36 @@ describe('ingestTranscript: resolution', () => {
       meetingAWeekLater('one-on-one', [SARA], [['Sara Lindqvist', 'We launch on December 1.']]),
     );
 
-    expect(result.records).toMatchObject({ created: 0, duplicates: 1 });
-    expect((await h.read()).records).toHaveLength(1);
-    expect((await h.read()).sources).toHaveLength(2);
-    expect(await h.membersOf((await h.read()).records[0]?.audienceSetId ?? '')).toEqual([
-      people.sara,
-    ]);
+    expect(result.records).toMatchObject({ created: 1, duplicates: 0 });
+    const { records, sources } = await h.read();
+    expect(records).toHaveLength(2);
+    expect(sources).toHaveLength(2);
+    expect(records[0]).toEqual(heardByTeam);
+    expect(await h.membersOf(records[1]?.audienceSetId ?? '')).toEqual([people.sara]);
+  });
+
+  it('repeated by the same people: one record, however often, whoever else heard it', async () => {
+    const h = await writeHarness();
+    h.extracts(launchDecision);
+    await ingestTranscript(h.deps, scopeOf(people.sara), launchMeeting);
+    h.resolves((input) => ({
+      result: 'duplicate',
+      targetId: input.existing[0]?.id ?? '',
+      reason: 'same',
+    }));
+    const alone = (title: string) =>
+      ingestTranscript(
+        h.deps,
+        scopeOf(people.sara),
+        meetingAWeekLater(title, [SARA], [['Sara Lindqvist', 'We launch on December 1.']]),
+      );
+    await alone('note-1');
+
+    const again = await alone('note-2');
+
+    expect(again.records).toMatchObject({ created: 0, duplicates: 1 });
+    expect((await h.read()).records).toHaveLength(2);
+    expect((await h.read()).sources).toHaveLength(3);
   });
 
   it('duplicate between meetings with nobody in common: kept as two records', async () => {

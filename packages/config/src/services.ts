@@ -10,6 +10,15 @@ const sealingKey = z
   .string()
   .refine((value) => Buffer.from(value, 'base64').length === 32, 'must be 32 bytes, base64');
 
+const daily = (fallback: number) => z.coerce.number().int().nonnegative().default(fallback);
+
+/** How many questions may be asked a day: every answer is paid for. */
+export const QuestionLimits = z.object({
+  DAILY_QUESTIONS_PER_PERSON: daily(100),
+  DAILY_QUESTIONS_PER_COMPANY: daily(300),
+  DAILY_QUESTIONS_TOTAL: daily(1_000),
+});
+
 /** Sends messages as the bot. */
 export const TelegramBot = z.object({ TELEGRAM_BOT_TOKEN: text });
 

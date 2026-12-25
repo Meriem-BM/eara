@@ -15,7 +15,9 @@
   },
   "dependencies": {
     "@eara/core": "workspace:*",
+    "@eara/guard": "workspace:*",
     "@eara/memory": "workspace:*",
+    "@eara/runtime": "workspace:*",
     "zod": "4.6.7"
   }
 }

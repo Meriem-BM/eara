@@ -9,6 +9,8 @@ it('runs each task in its own loop: an inbox that hangs holds up nothing else', 
   const invitesToBook = vi.fn(async () => []);
   const prune = vi.fn(async () => 0);
   const expireBefore = vi.fn(async () => 0);
+  const stuck = vi.fn(async () => []);
+  const limited = vi.fn(async () => []);
   // Only what an idle pass touches.
   const deps = {
     inbox: {
@@ -18,9 +20,16 @@ it('runs each task in its own loop: an inbox that hangs holds up nothing else', 
     },
     briefings: null,
     booking: { invites: { invitesToBook }, clock },
-    jobs: { prune },
+    oldJobs: [{ prune }],
+    crashedJobs: { endCrashed: async () => {} },
     savedRuns: { expireBefore },
-    operations: null,
+    expiry: {
+      directory: { limited, removedBefore: async () => [] },
+      exports: { queueAgain: async () => {} },
+      clock,
+    },
+    alerts: async () => {},
+    operations: { reconcile: { stuck }, clock },
     clock,
   } as unknown as ScheduleDeps;
 
@@ -29,7 +38,11 @@ it('runs each task in its own loop: an inbox that hangs holds up nothing else', 
     'inbox',
     'meeting bots',
     'old jobs',
+    'crashed jobs',
     'saved runs',
+    'expiry',
+    'alerts',
+    'operations',
   ]);
   const [inbox, ...others] = loops;
   if (inbox === undefined) throw new Error('no inbox loop');
@@ -39,7 +52,9 @@ it('runs each task in its own loop: an inbox that hangs holds up nothing else', 
   await vi.waitFor(() => {
     expect(invitesToBook).toHaveBeenCalledOnce();
     expect(prune).toHaveBeenCalledOnce();
+    expect(limited).toHaveBeenCalledOnce();
     expect(expireBefore).toHaveBeenCalledOnce();
+    expect(stuck).toHaveBeenCalledOnce();
   });
   await Promise.all(running.map((loop) => loop.stop()));
 });

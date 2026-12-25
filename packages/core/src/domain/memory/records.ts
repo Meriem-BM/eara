@@ -48,11 +48,7 @@ export const MemoryRecord = z.object({
 });
 export type MemoryRecord = z.infer<typeof MemoryRecord>;
 
-export const RecordSource = z.object({
-  recordId: z.uuid(),
-  episodeId: z.uuid(),
-  quote: z.string().nullable(),
-  charStart: z.number().int().nonnegative().nullable(),
-  charEnd: z.number().int().nonnegative().nullable(),
-});
-export type RecordSource = z.infer<typeof RecordSource>;
+export interface RecordWithEmbedding {
+  record: MemoryRecord;
+  embedding: Float32Array;
+}

@@ -2,9 +2,8 @@ import type { RecordView, RetrievedItem } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 
 /**
- * Memory as the agent's tools read it, keeping each record and excerpt they were
- * shown: the agent's counterpart of what the answerer saw, so retrieval is scored
- * the same way for both. Each item once, in the order first seen.
+ * Memory as the agent's tools read it, keeping each record and excerpt they were shown,
+ * so retrieval can be scored. Each item once, in the order first seen.
  */
 export function recordShown(reader: MemoryReader): {
   reader: MemoryReader;

@@ -2,9 +2,8 @@ import type { RecordCounts } from '../../contracts/records.ts';
 import type { Person, Scope } from '../../domain/conversation/people.ts';
 import type { Episode, Thread } from '../../domain/conversation/threads.ts';
 import type { RecordEdge } from '../../domain/memory/edges.ts';
-import type { MemoryRecord } from '../../domain/memory/records.ts';
+import type { MemoryRecord, RecordWithEmbedding } from '../../domain/memory/records.ts';
 import type {
-  AnswerLog,
   AsOf,
   EdgeQuery,
   EntityNameQuery,
@@ -12,7 +11,6 @@ import type {
   MeetingRecordsQuery,
   PeopleQuery,
   RecordListQuery,
-  RecordWithEmbedding,
   ScoredEpisode,
   ScoredRecord,
   SourceWithEpisode,
@@ -23,9 +21,9 @@ import type {
 
 /**
  * A transaction whose reads are filtered by Postgres RLS to what `scope.personId`
- * may see. One method per real need; there is deliberately no generic query
+ * may see. One method per real need. There is deliberately no generic query
  * escape hatch. Record searches return only records current for the asker (or at
- * `asOf`): see domain/read.ts for what that means.
+ * `asOf`) (scoped-queries.ts says what that means).
  */
 export interface ScopedTx {
   readonly scope: Scope;
@@ -59,7 +57,7 @@ export interface ScopedTx {
   /** Records from threads whose title contains one of these, newest (valid_from) first. */
   findRecordsByThreadTitles(query: ThreadTitleQuery): Promise<MemoryRecord[]>;
 
-  /** Visible, non-retracted records by id; any version, but none recorded after `asOf`. */
+  /** Visible, non-retracted records by id. Any version, but none recorded after `asOf`. */
   getRecords(recordIds: readonly string[], asOf: AsOf): Promise<MemoryRecord[]>;
 
   /** Those of these records that are current for the asker (at `asOf`), in no order. */
@@ -83,10 +81,10 @@ export interface ScopedTx {
   /** For GET /records: current records (or all visible versions), newest (valid_from) first. */
   listRecords(query: RecordListQuery): Promise<MemoryRecord[]>;
 
-  /** Every current record the asker can see, counted; a promise is late when due before `today`. */
+  /** Every current record the asker can see, counted. A promise is late when due before `today`. */
   countRecords(today: Date): Promise<RecordCounts>;
 
-  /** Nearest visible, non-deleted episodes first; with `asOf`, none that happened after it. */
+  /** Nearest visible, non-deleted episodes first. With `asOf`, none that happened after it. */
   searchEpisodesByVector(query: VectorQuery): Promise<ScoredEpisode[]>;
 
   searchEpisodesByText(query: TextQuery): Promise<Episode[]>;
@@ -94,17 +92,27 @@ export interface ScopedTx {
   /** Visible, non-deleted episodes by id, in no order. */
   getEpisodes(episodeIds: readonly string[]): Promise<Episode[]>;
 
+  /**
+   * What the asker sees alone (contacts, who can't sign in, don't count): every version of
+   * those records and every one of those episodes, oldest first.
+   */
+  listOnlyMine(): Promise<{ records: MemoryRecord[]; episodes: Episode[] }>;
+
+  /** Episodes the asker spoke in that other members see too, oldest first. */
+  listSharedEpisodesISpokeIn(): Promise<Episode[]>;
+
   /** Current records a meeting is likely to touch, newest (valid_from) first, with embeddings. */
   loadMeetingRecords(query: MeetingRecordsQuery): Promise<RecordWithEmbedding[]>;
 
   /**
-   * The person each meeting participant is, in order: email first, then a name only
-   * one person has (display name or a name heard in a meeting); otherwise null.
+   * The person each meeting participant is, in order: by email, else by a name only one person
+   * has (their own, or one heard in a meeting). Null when we can't tell, as for a guest with
+   * someone's name and an email we don't know.
    */
   matchParticipants(participants: readonly MeetingParticipant[]): Promise<(string | null)[]>;
 
-  /** The asker's own answer log; the only write an asker's scope may do. */
-  insertAnswer(log: AnswerLog): Promise<void>;
+  /** The person behind each email address, in order. Null for an address we don't know. */
+  findPeopleByEmail(emails: readonly string[]): Promise<(string | null)[]>;
 }
 
 /** The asker-facing store. Every user-data read happens inside `withScope`. */

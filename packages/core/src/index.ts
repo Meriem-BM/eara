@@ -8,11 +8,44 @@
 // '@eara/core/system-store' (only the memory write path may). Fakes for tests live in
 // tests/support/mocks, outside every package.
 
+// ---- domain --------------------------------------------------------------
+
+export {
+  type Assistant,
+  type AssistantIdentity,
+  AssistantProfile,
+  AssistantUpdate,
+  DEFAULT_ASSISTANT,
+  type InterviewState,
+  identityOf,
+} from './domain/assistant.ts';
+export { membersCalled } from './domain/conversation/names.ts';
+export { IdentityKind, Person, Role, Scope } from './domain/conversation/people.ts';
+export {
+  ChannelKind,
+  Episode,
+  EpisodeMeta,
+  EpisodeTurn,
+  Thread,
+} from './domain/conversation/threads.ts';
+export { EdgeKind, RecordEdge } from './domain/memory/edges.ts';
+export { type Entity, EntityKind } from './domain/memory/entities.ts';
+export {
+  CommitmentState,
+  MemoryRecord,
+  RecordAttrs,
+  RecordKind,
+  type RecordWithEmbedding,
+} from './domain/memory/records.ts';
+export { SensitiveKind } from './domain/memory/sensitive.ts';
+export { foldCase, nameKey } from './domain/text.ts';
+
 // ---- contracts -----------------------------------------------------------
+
 export {
   AgentOrigin,
   AgentOutcome,
-  AgentReply,
+  type AgentReply,
   type AgentRequest,
   type AgentSurface,
   type ChatContext,
@@ -21,10 +54,11 @@ export {
 } from './contracts/agent.ts';
 export {
   Answer,
-  type AnswerSurface,
-  AskInput,
   Citation,
   CitationSource,
+  type Findings,
+  Receipt,
+  type RetrievedItem,
 } from './contracts/ask.ts';
 export {
   CalendarStatus,
@@ -33,22 +67,26 @@ export {
   GoogleStart,
 } from './contracts/calendar.ts';
 export {
+  ChatRef,
   ConversationChannel,
   ConversationInput,
   ConversationMessage,
   ConversationParticipant,
   Handle,
   InboundMessage,
+  type MessageRef,
 } from './contracts/conversation.ts';
-export type { Findings } from './contracts/find.ts';
+export type { ExportedWords, PersonalExport } from './contracts/export.ts';
 export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
 export {
   type DiscordMessageJob,
   JOBS,
   JobKind,
   type JobPayload,
+  laneOf,
   type ReplyReactionJob,
   type SlackMessageJob,
+  type SlackWelcomeJob,
   type TelegramReplyJob,
 } from './contracts/jobs.ts';
 export type { MeetingContext, MeetingContextInput, MeetingRecord } from './contracts/meeting.ts';
@@ -64,14 +102,13 @@ export {
   TelegramLink,
   WorkspaceCreated,
 } from './contracts/onboarding.ts';
-export { Receipt } from './contracts/receipt.ts';
 export {
   type BriefingFacts,
-  ProjectState,
+  type ProjectState,
   RecordCounts,
-  RecordHistory,
+  type RecordHistory,
   RecordView,
-  SourceView,
+  type SourceView,
 } from './contracts/records.ts';
 export {
   CHANNEL_NAMES,
@@ -82,63 +119,10 @@ export {
   MyChannels,
   SlackStatus,
 } from './contracts/team.ts';
-// ---- domain --------------------------------------------------------------
-export {
-  type Assistant,
-  type AssistantIdentity,
-  AssistantProfile,
-  AssistantUpdate,
-  DEFAULT_ASSISTANT,
-  type InterviewState,
-  identityOf,
-} from './domain/assistant/profile.ts';
-export { IdentityKind, Person, Scope } from './domain/conversation/people.ts';
-export {
-  ChannelKind,
-  Episode,
-  EpisodeMeta,
-  EpisodeTurn,
-  Thread,
-} from './domain/conversation/threads.ts';
-export { EdgeKind, RecordEdge } from './domain/memory/edges.ts';
-export { Entity, EntityKind } from './domain/memory/entities.ts';
-export {
-  CommitmentState,
-  MemoryRecord,
-  RecordAttrs,
-  RecordKind,
-  RecordSource,
-} from './domain/memory/records.ts';
-export { SensitiveKind } from './domain/memory/sensitive.ts';
-// ---- errors --------------------------------------------------------------
-export { EaraError, ERROR_CODES, type ErrorCode, isEaraError } from './errors.ts';
-export type {
-  AttendeeMatch,
-  BookedEvent,
-  Booking,
-  BookResult,
-  CalendarBooking,
-  CalendarDay,
-  CalendarMeeting,
-  CalendarReader,
-} from './ports/calendar.ts';
-export type { AddressChecker, AddressCheckInput } from './ports/models/address-checker.ts';
+
 // ---- ports: models -------------------------------------------------------
-export {
-  type Answerer,
-  AnswerInput,
-  AnswerOutput,
-  RetrievedItem,
-} from './ports/models/answerer.ts';
-export type {
-  ChatMessage,
-  ChatModel,
-  StepInput,
-  StepOutput,
-  ToolCall,
-  ToolResult,
-  ToolSpec,
-} from './ports/models/chat-model.ts';
+
+export type { AddressChecker, AddressCheckInput } from './ports/models/address-checker.ts';
 export type {
   Contradiction,
   ContradictionChecker,
@@ -154,6 +138,7 @@ export {
   ExtractionOutput,
   type Extractor,
 } from './ports/models/extractor.ts';
+export type { InstructionCheck } from './ports/models/instruction-check.ts';
 export type {
   LiveTranscriber,
   LiveTranscription,
@@ -161,19 +146,23 @@ export type {
   TurnEvent,
 } from './ports/models/live-transcriber.ts';
 export { QueryPlan, type QueryPlanner } from './ports/models/planner.ts';
+export type { ReplyReader, ReplyReadInput, ReplyReading } from './ports/models/reply-reader.ts';
 export { ResolveInput, ResolveOutput, type Resolver } from './ports/models/resolver.ts';
 export type { Speaker, SpeechStream } from './ports/models/speaker.ts';
 export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/voice-answerer.ts';
-// ---- ports: runtime and stores -------------------------------------------
-export type { Clock, Ids } from './ports/runtime.ts';
-export type { EmailSender, OutgoingEmail } from './ports/senders/email-sender.ts';
+
+// ---- ports: stores -------------------------------------------------------
+
 export {
   type AgentCheckpoint,
   type AgentLog,
   type AgentRunEnd,
+  type AgentRunExpiry,
   type AgentRunStart,
   AgentRunStatus,
   type AgentStepLog,
+  type QuestionCounter,
+  type QuestionCounts,
   type RecentTurn,
   type RecentTurnsQuery,
   type SavedRun,
@@ -186,7 +175,6 @@ export {
   OperationStatus,
   type StuckOperation,
 } from './ports/stores/agent-operations.ts';
-export type { AgentRunExpiry } from './ports/stores/agent-run-expiry.ts';
 export type {
   AssistantDirectory,
   AssistantStore,
@@ -204,15 +192,33 @@ export type {
   SavedInvitation,
 } from './ports/stores/calendar.ts';
 export type {
+  Invite,
+  InviteStore,
+  Joined,
+  MemberDirectory,
+  Membership,
+  NewCompany,
+  TeamStore,
+  WorkspaceDirectory,
+} from './ports/stores/company.ts';
+export type {
   Connection,
   ConnectionDirectory,
   InboundQueue,
   ReadyThread,
+  SlackDirectory,
+  SlackInstall,
+  SlackInstallStore,
 } from './ports/stores/connections.ts';
-export type { ClaimedJob, JobClaim, JobQueue, JobStore, NewJob } from './ports/stores/jobs.ts';
-export type { MemberDirectory } from './ports/stores/members.ts';
+export type { FailedJobs, Health, HealthStore, ModelUsage } from './ports/stores/health.ts';
+export type { JobQueue, JobStore, NewJob, OpenJob } from './ports/stores/jobs.ts';
 export type {
-  AnswerLog,
+  ExpiryDirectory,
+  KeepDays,
+  OwedExports,
+  PrivacyControls,
+} from './ports/stores/privacy.ts';
+export type {
   AsOf,
   EdgeQuery,
   EntityNameQuery,
@@ -221,9 +227,9 @@ export type {
   PeopleQuery,
   PeopleRef,
   RecordListQuery,
-  RecordWithEmbedding,
   ScoredEpisode,
   ScoredRecord,
+  SearchFilter,
   SourceWithEpisode,
   TextQuery,
   ThreadTitleQuery,
@@ -231,13 +237,11 @@ export type {
 } from './ports/stores/scoped-queries.ts';
 export type { ScopedStore, ScopedTx } from './ports/stores/scoped-store.ts';
 export type {
-  SlackDirectory,
-  SlackInstall,
-  SlackInstallStore,
-} from './ports/stores/slack.ts';
-export type {
+  BufferedMessage,
   CandidateQuery,
   EntityMatch,
+  EpisodeRewrite,
+  ForgottenInRuns,
   InboundOutcome,
   InboundRow,
   NewConnection,
@@ -253,18 +257,35 @@ export type {
   NewRecordSource,
   NewThread,
   PersonMatch,
+  RecordsBy,
   RecordWithSources,
   SourceLocation,
 } from './ports/stores/system-commands.ts';
-export type { TeamStore } from './ports/stores/team.ts';
+
+// ---- ports: calendar, email, telemetry, runtime --------------------------
+
 export type {
-  Invite,
-  InviteStore,
-  Joined,
-  Membership,
-  NewCompany,
-  WorkspaceDirectory,
-} from './ports/stores/workspaces.ts';
+  ChatMessage,
+  ChatModel,
+  Clock,
+  Ids,
+  StepInput,
+  StepOutput,
+  ToolCall,
+  ToolResult,
+  ToolSpec,
+} from '@eara/runtime';
+export type {
+  AttendeeMatch,
+  BookedEvent,
+  Booking,
+  BookResult,
+  CalendarBooking,
+  CalendarDay,
+  CalendarMeeting,
+  CalendarReader,
+} from './ports/calendar.ts';
+export type { EmailSender, OutgoingEmail } from './ports/email-sender.ts';
 export type {
   AgentPlan,
   AgentRunTrace,
@@ -278,3 +299,14 @@ export type {
   TracedStep,
   TracedToolStep,
 } from './ports/telemetry.ts';
+
+// ---- errors --------------------------------------------------------------
+
+export {
+  EaraError,
+  ERROR_CODES,
+  type ErrorCode,
+  isEaraError,
+  LimitReached,
+  type QuestionLimit,
+} from './errors.ts';

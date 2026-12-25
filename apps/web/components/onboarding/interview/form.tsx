@@ -1,13 +1,14 @@
 'use client';
 
-import { useActionState } from 'react';
 import { saveAnswer } from '@web/app/onboarding/interview/actions.ts';
-import { IDLE } from '@web/common/constants/form.ts';
 import { Screen } from '@web/components/onboarding/screen.tsx';
 import { Button, LinkButton } from '@web/components/ui/button.tsx';
+import { CompanyField } from '@web/components/ui/company-field.tsx';
 import { FormError } from '@web/components/ui/form-error.tsx';
+import { useFormAction } from '@web/hooks/useFormAction.ts';
 
 interface AnswerFormProps {
+  workspaceId: string;
   assistantName: string;
   company: string;
   step: number;
@@ -17,8 +18,8 @@ interface AnswerFormProps {
 }
 
 export function AnswerForm(props: AnswerFormProps) {
-  const { assistantName, company, step, total, question, example } = props;
-  const [state, action, pending] = useActionState(saveAnswer, IDLE);
+  const { workspaceId, assistantName, company, step, total, question, example } = props;
+  const { state, pending, form } = useFormAction(saveAnswer);
   return (
     <Screen
       step={2}
@@ -27,7 +28,8 @@ export function AnswerForm(props: AnswerFormProps) {
       lead={example && <Example text={example} />}
       long
     >
-      <form action={action} className="grid gap-4">
+      <form {...form} className="grid gap-4">
+        <CompanyField id={workspaceId} />
         <input type="hidden" name="step" value={step} />
         <label className="block">
           <span className="sr-only">Your answer</span>

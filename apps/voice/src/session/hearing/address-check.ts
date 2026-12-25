@@ -2,7 +2,7 @@ import type { AddressChecker } from '@eara/core';
 import { ADDRESS_CHECK } from '../../common/constants/limits.ts';
 import { errorKind, type MeetingLog } from '../../common/log.ts';
 import { wordCount } from '../../common/text.ts';
-import { isFiller } from './filler.ts';
+import { isFiller } from './small-talk.ts';
 
 // The name matcher misses a badly misheard name ("Dira, can you…"), so a model reads
 // the line with what was said before it.

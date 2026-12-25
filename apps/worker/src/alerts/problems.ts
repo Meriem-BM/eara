@@ -1,0 +1,73 @@
+import type { FailedJobs, Health } from '@eara/core';
+import { HOUR_MS, MINUTE_MS } from '../common/utils/time.ts';
+
+// What counts as trouble, and how it is said. Counts, kinds and codes only: an alert
+// leaves Eara, so it never says whose job or message it is.
+
+const JOB_WAITS_MS = 15 * MINUTE_MS;
+const MESSAGE_WAITS_MS = 24 * HOUR_MS;
+const MANY_FAILURES = 5;
+
+export type ProblemKind = 'jobs' | 'messages' | 'models' | 'cost';
+
+export interface Problem {
+  kind: ProblemKind;
+  text: string;
+}
+
+/** What is said when a problem ends. Null where only the day ended. */
+export const OVER: Record<ProblemKind, string | null> = {
+  jobs: 'Over: jobs are no longer piling up.',
+  messages: 'Over: messages are becoming memory again.',
+  models: 'Over: the model is answering again.',
+  cost: null,
+};
+
+export function problemsIn(
+  health: Health,
+  {
+    now,
+    recentFailures,
+    dailyCostUsd,
+  }: { now: Date; recentFailures: number; dailyCostUsd: number },
+): Problem[] {
+  const problems: Problem[] = [];
+  const jobWaited = waited(health.oldestJob, now);
+  if (jobWaited > JOB_WAITS_MS) {
+    const minutes = Math.floor(jobWaited / MINUTE_MS);
+    problems.push({
+      kind: 'jobs',
+      text: `Jobs are piling up: the oldest has waited ${minutes} minutes.`,
+    });
+  }
+  const messageWaited = waited(health.oldestMessage, now);
+  if (messageWaited > MESSAGE_WAITS_MS) {
+    const hours = Math.floor(messageWaited / HOUR_MS);
+    problems.push({
+      kind: 'messages',
+      text: `Messages aren't becoming memory: the oldest has waited ${hours} hours.`,
+    });
+  }
+  if (recentFailures >= MANY_FAILURES) {
+    problems.push({
+      kind: 'models',
+      text: `The model keeps failing: ${recentFailures} failed calls in the last 15 minutes.`,
+    });
+  }
+  if (health.costToday >= dailyCostUsd) {
+    const cost = `Models have cost $${health.costToday.toFixed(2)} today; the alert is set at $${dailyCostUsd}.`;
+    const missing = ` Not counted: ${health.unpricedToday} calls to a model without a known price.`;
+    problems.push({ kind: 'cost', text: health.unpricedToday === 0 ? cost : cost + missing });
+  }
+  return problems;
+}
+
+export function failedJobsText(failed: readonly FailedJobs[]): string | null {
+  const total = failed.reduce((sum, { count }) => sum + count, 0);
+  if (total === 0) return null;
+  const each = failed.map(({ kind, error, count }) => `${kind} (${error}) ×${count}`).join(', ');
+  return `${total} ${total === 1 ? 'job' : 'jobs'} failed for good: ${each}.`;
+}
+
+const waited = (since: Date | null, now: Date): number =>
+  since === null ? 0 : now.getTime() - since.getTime();

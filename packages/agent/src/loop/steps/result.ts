@@ -1,22 +1,26 @@
 import type { ToolCall, ToolResult } from '@eara/core';
-import type { CitableItem } from '../../tools/citable.ts';
+import { boundItems } from '@eara/runtime';
+import { type CitableItem, isFromMemory } from '../../tools/citable.ts';
 import type { ToolOutcome } from '../../tools/definition.ts';
 import type { Ledger } from '../answer/ledger.ts';
-import { checkIncoming } from '../checks/incoming.ts';
-import { boundItems } from '../context/bound.ts';
-import { briefText, errorText, toolOutputText } from '../messages.ts';
-import { recordToolStep, type Trace } from '../record/trace.ts';
-import { classify, messageFor } from '../recover/failure.ts';
-import type { RunChecks } from '../state/run-state.ts';
+import { checkInput } from '../guardrails/input.ts';
+import type { RunChecks } from '../state/types.ts';
+import { recordToolStep, type Trace } from '../tracing/trace.ts';
+import { classify, messageFor } from './failure.ts';
+import { briefText, errorText, toolOutputText } from './messages.ts';
 
-/** What a call's result is filed in: refs, the trace, and what the checks found. */
+// Turns what a tool returned into what the model reads.
+
+/** The parts of the run that a call's result updates. */
 export interface ResultRun {
   trace: Trace;
   ledger: Ledger;
-  /** Calls whose results came from a calendar: never saved in a checkpoint. */
+  /** Calls that read a calendar. Their results are never saved. */
   unkeptCalls: Set<string>;
   checks: RunChecks;
   calendarReads: string[];
+  /** What the instruction check said about each item. */
+  screened?: ReadonlyMap<string, boolean>;
 }
 
 export interface CallTiming {
@@ -27,9 +31,8 @@ export interface CallTiming {
 }
 
 /**
- * A call's outcome as the model reads it: what it found gets refs in the ledger, a
- * failure says what to do for its kind, and the step is traced (nothing from a calendar
- * kept).
+ * Prepares a call's result for the model. Found items get a ref, and errors say what to do
+ * next. The step is also recorded, without any calendar content.
  */
 export function resultFor(
   run: ResultRun,
@@ -39,51 +42,67 @@ export function resultFor(
   timing: CallTiming,
   resultChars: number,
 ): ToolResult {
-  // Secrets out first: the ledger, the quotes it checks and the model see the same text.
-  const checked = outcome.ok ? outcome.output.receipts.map((item) => checkedItem(run, item)) : [];
-  const receipts = checked.map(({ item }) => item);
-  const bounded = outcome.ok ? boundItems(receipts, resultChars) : null;
-  // The ledger keeps the full texts of what was shown, so its quotes still check.
-  const refs = bounded !== null ? run.ledger.add(receipts.slice(0, bounded.shown.length)) : [];
-  const shown = refs.flatMap(({ ref }, index) => {
-    const receipt = bounded?.shown[index];
-    const flagged = checked[index]?.flagged ?? false;
-    return receipt === undefined ? [] : [{ ref, receipt, flagged }];
-  });
-  const output = outcome.ok
-    ? toolOutputText(outcome.output, shown, bounded?.omitted ?? 0)
-    : errorText({
-        code: outcome.error.code,
-        message: messageFor(classify(outcome.error.code, effect), outcome.error.message),
-      });
-
-  // Nothing from a calendar is kept, not even which meetings were read.
-  const fromCalendar = refs.some(({ receipt }) => receipt.type === 'calendar');
-  if (fromCalendar) run.unkeptCalls.add(call.id);
-  // A booking's own confirmation is the asker's to repeat; what a calendar showed isn't.
-  if (effect === 'read') {
-    run.calendarReads.push(
-      ...refs.flatMap(({ receipt }) => (receipt.type === 'calendar' ? [receipt.text] : [])),
-    );
+  if (!outcome.ok) {
+    const { code, message } = outcome.error;
+    const output = errorText({ code, message: messageFor(classify(code, effect), message) });
+    recordToolStep(run.trace, call, {
+      output,
+      found: 0,
+      receiptIds: [],
+      errorCode: code,
+      ...timing,
+    });
+    return { callId: call.id, name: call.name, output, isError: true };
   }
+
+  const { shown, full, omitted } = addToLedger(run, outcome.output.receipts, resultChars);
+  const output = toolOutputText(outcome.output, shown, omitted);
+
+  // Keep nothing from a calendar, not even which meetings were read.
+  const meetings = full.filter(({ type }) => type === 'calendar');
+  const fromCalendar = meetings.length > 0;
+  if (fromCalendar) run.unkeptCalls.add(call.id);
+  // The asker may share their own booking, but a group reply must not repeat other meetings.
+  if (effect === 'read') run.calendarReads.push(...meetings.map(({ text }) => text));
+
   recordToolStep(run.trace, call, {
     output: fromCalendar ? null : output,
-    found: refs.length,
-    // Only memory has ids to keep; a calendar or another tool's item lives in this run.
-    receiptIds: refs.flatMap(({ receipt }) =>
-      receipt.type === 'calendar' || receipt.type === 'live' ? [] : [receipt.id],
-    ),
-    errorCode: outcome.ok ? null : outcome.error.code,
+    found: full.length,
+    receiptIds: full.filter(isFromMemory).map(({ id }) => id),
+    errorCode: null,
     ...timing,
   });
 
-  const result = { callId: call.id, name: call.name, output, isError: !outcome.ok };
-  return outcome.ok ? { ...result, brief: briefText(shown, outcome.output.data) } : result;
+  const brief = briefText(shown, outcome.output.data);
+  return { callId: call.id, name: call.name, output, isError: false, brief };
 }
 
-/** One item a tool returned, its secrets out, counted on the run with any flag. */
-function checkedItem(run: Pick<ResultRun, 'checks'>, item: CitableItem) {
-  const { text, kinds, flagged } = checkIncoming(item.text);
+/**
+ * Gives a ref to each item that fits. The model may see a shortened text, but the ledger keeps
+ * it in full, so quotes can still be checked.
+ */
+function addToLedger(run: ResultRun, items: readonly CitableItem[], resultChars: number) {
+  // Remove secrets first, so the ledger and the model see the same text.
+  const checked = items.map((item) => checkedItem(run, item));
+  const bounded = boundItems(
+    checked.map(({ item }) => item),
+    resultChars,
+  );
+  const fitting = checked.slice(0, bounded.shown.length);
+  const refs = run.ledger.add(fitting.map(({ item }) => item));
+
+  const shown = bounded.shown.flatMap((receipt, index) => {
+    const ref = refs[index]?.ref;
+    const flagged = checked[index]?.flagged ?? false;
+    return ref === undefined ? [] : [{ ref, receipt, flagged }];
+  });
+  return { shown, full: fitting.map(({ item }) => item), omitted: bounded.omitted };
+}
+
+/** Removes secrets from one item and counts what was found. */
+function checkedItem(run: ResultRun, item: CitableItem): { item: CitableItem; flagged: boolean } {
+  const { text, kinds, flagged: looksFlagged } = checkInput(item.text);
+  const flagged = looksFlagged || run.screened?.get(text) === true;
   run.checks.hidden += kinds.length;
   if (flagged) run.checks.flagged += 1;
   return { item: { ...item, text }, flagged };

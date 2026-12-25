@@ -39,6 +39,8 @@ export interface NewConnection {
   channel: ChannelKind;
   externalRef: string;
   ownerId: string;
+  /** A group or channel others write in. */
+  shared: boolean;
   createdAt: Date;
 }
 
@@ -57,7 +59,7 @@ export interface InboundRow {
   id: string;
   payload: InboundMessage;
   receivedAt: Date;
-  /** Tries so far, and when the last one was; null before the first. */
+  /** Tries so far, and when the last one was. Null before the first. */
   attempts: number;
   triedAt: Date | null;
 }
@@ -168,11 +170,49 @@ export interface NewEdge {
   recordedAt: Date;
 }
 
-/** Where one source of a record lives: what deletion needs to decide retract vs keep. */
+/** One source of a record: where it is, and the words in it. */
 export interface SourceLocation {
   episodeId: string;
   threadId: string;
   audienceSetId: string;
+  quote: string | null;
+  charStart: number | null;
+  charEnd: number | null;
+}
+
+/**
+ * Which records: these ones, those with a source in a thread or in these episodes, or
+ * those exactly these audiences see.
+ */
+export type RecordsBy =
+  | { recordIds: readonly string[] }
+  | { audienceSetIds: readonly string[] }
+  | { episodeIds: readonly string[] }
+  | { threadId: string };
+
+/** An episode with words taken out: its text, and what is worked out from it. */
+export interface EpisodeRewrite {
+  id: string;
+  content: string;
+  contentHash: string;
+  embedding: Float32Array;
+}
+
+/** A message in the buffer, waiting or already read. */
+export interface BufferedMessage {
+  id: string;
+  /** Not read into memory yet. */
+  waiting: boolean;
+  payload: InboundMessage;
+}
+
+/** What to take out of the agent's runs: those that read these items, or hold these words. */
+export interface ForgottenInRuns {
+  /** Whoever's run read or cited one of these. */
+  itemIds: readonly string[];
+  /** Who asked to forget: their own runs that hold the words go too. */
+  personId: string;
+  words: readonly string[];
 }
 
 export interface RecordWithSources {

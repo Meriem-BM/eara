@@ -1,5 +1,5 @@
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { runInScope, runInSystemScope, type Tx } from '@storage/connection/scope.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
+import { runInScope, runInSystemScope, type Tx } from '@storage/database/scope.ts';
 import { testEnv } from '@support/db.ts';
 import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
@@ -41,7 +41,6 @@ const USER_DATA_TABLES = [
   'record_sources',
   'record_entities',
   'record_edges',
-  'answers',
   'current_records',
   'open_contradictions',
 ] as const;
@@ -145,11 +144,6 @@ describe('person scope', () => {
     });
   });
 
-  it("Lina can't read Sara's answers", async () => {
-    expect(await runInScope(app, scopes.lina, (trx) => countRows(trx, 'answers'))).toBe(0);
-    expect(await runInScope(app, scopes.sara, (trx) => countRows(trx, 'answers'))).toBe(1);
-  });
-
   it('Sara sees the cross-audience edge, since she can see both ends', async () => {
     expect(await runInScope(app, scopes.sara, (trx) => countRows(trx, 'record_edges'))).toBe(1);
   });
@@ -217,29 +211,6 @@ describe('app_user writes', () => {
         trx.deleteFrom('records').where('id', '=', ids.sharedRecord).execute(),
       ),
     ).rejects.toThrow(/permission denied/);
-  });
-
-  it('can log its own answer but not one attributed to someone else', async () => {
-    const answer = (askerId: string) => ({
-      workspace_id: ids.workspace,
-      asker_id: askerId,
-      surface: 'api',
-      question: 'q',
-      answer: 'a',
-      model: 'answer@test',
-    });
-    // Rolled back by throwing, so the fixture count above stays stable.
-    await expect(
-      runInScope(app, scopes.lina, async (trx) => {
-        await trx.insertInto('answers').values(answer(ids.lina)).execute();
-        throw new Error('rollback');
-      }),
-    ).rejects.toThrow('rollback');
-    await expect(
-      runInScope(app, scopes.lina, (trx) =>
-        trx.insertInto('answers').values(answer(ids.sara)).execute(),
-      ),
-    ).rejects.toThrow(/row-level security/);
   });
 });
 

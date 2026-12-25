@@ -1,14 +1,15 @@
 import type { ChannelKind, ConversationLine, Episode } from '@eara/core';
+import { speechOf } from '../../common/sources.ts';
 
-/** Where one turn sits inside an episode's content. Person ids are attached later, once people are resolved. */
+/** Where one turn is inside an episode's text. */
 export interface ChunkTurn {
   speaker: string;
   startMs: number;
   endMs: number;
-  /** Span of the turn's `Speaker: text` line inside the chunk content. */
+  /** Where its `Speaker: text` line starts and ends. */
   charStart: number;
   charEnd: number;
-  /** The channel's id for the message this turn is (chats, email); meetings have none. */
+  /** The message's id in its channel. Meetings have none. */
   messageId?: string;
 }
 
@@ -24,23 +25,22 @@ export interface ChunkLimits {
   maxTokens: number;
 }
 
-/** About 90 seconds, at most ~1,200 tokens. */
-const DEFAULT_CHUNK_LIMITS: ChunkLimits = { maxDurationMs: 90_000, maxTokens: 1_200 };
+const MEETING_LIMITS: ChunkLimits = { maxDurationMs: 90_000, maxTokens: 1_200 };
 
 /**
- * Meetings: about 90 seconds. Chats: about 1,500 characters, however long the
- * exchange took. Email: one message per episode, so each keeps its own sender.
+ * A meeting is cut about every 90 seconds, and a chat about every 1,500 characters. Each email
+ * is an episode of its own, so it keeps its sender.
  */
 export function chunkLimitsFor(channel: ChannelKind): ChunkLimits {
-  if (channel === 'meeting') return DEFAULT_CHUNK_LIMITS;
+  if (channel === 'meeting') return MEETING_LIMITS;
   if (channel === 'email') return { maxDurationMs: 0, maxTokens: Number.POSITIVE_INFINITY };
   return { maxDurationMs: Number.POSITIVE_INFINITY, maxTokens: 375 };
 }
 
-/** Rough token count (≈4 characters per token for English). Chunk sizes are approximate by design. */
+/** A rough count, at about 4 characters per token. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
 
-/** One turn or message, timed in ms from the start of its batch. */
+/** One turn or message, timed in ms from the start of the batch. */
 export interface Turn {
   speaker: string;
   startMs: number;
@@ -50,11 +50,10 @@ export interface Turn {
 }
 
 /**
- * Groups consecutive turns into episodes, splitting only at turn boundaries.
- * A turn that alone exceeds a limit becomes its own episode: turns are never cut.
- * Turns with no text are skipped.
+ * Groups turns into episodes. A turn is never cut, so a very long one is an episode of its own.
+ * Empty turns are left out.
  */
-export function chunkTurns(turns: readonly Turn[], limits = DEFAULT_CHUNK_LIMITS): EpisodeChunk[] {
+export function chunkTurns(turns: readonly Turn[], limits = MEETING_LIMITS): EpisodeChunk[] {
   const chunks: EpisodeChunk[] = [];
   let current: Turn[] = [];
 
@@ -107,33 +106,33 @@ function buildChunk(turns: readonly Turn[]): EpisodeChunk {
   };
 }
 
-/** The turn whose line contains `charIndex`, e.g. to find when a quote was said. */
+/** The turn at this place in the text. */
 export function turnAt(chunk: EpisodeChunk, charIndex: number): ChunkTurn | undefined {
   return chunk.turns.find((turn) => charIndex >= turn.charStart && charIndex < turn.charEnd);
 }
 
-/**
- * A chunk as the channel-neutral lines extraction reads: each turn with its time
- * and speaker, and its text sliced from the chunk content so quotes still match it.
- */
+/** A chunk as the lines the model reads. The words are cut from its text, so quotes match it. */
 export function linesOf(chunk: EpisodeChunk, batchStart: Date): ConversationLine[] {
   return chunk.turns.map((turn) => ({
     at: new Date(batchStart.getTime() + turn.startMs),
     speaker: turn.speaker,
-    text: chunk.content.slice(turn.charStart + turn.speaker.length + 2, turn.charEnd),
+    text: wordsOf(chunk.content, turn),
   }));
 }
 
-/**
- * A stored episode as lines, for the context of the batch that follows it. Its turns
- * are timed from their own batch's start, so times are counted from the episode's.
- */
+/** A saved episode as the lines the model reads. */
 export function linesOfEpisode(episode: Episode): ConversationLine[] {
   const turns = episode.meta.turns ?? [];
+  // Turns are timed from the start of their batch, not of their episode.
   const firstMs = turns[0]?.startMs ?? 0;
   return turns.map((turn) => ({
     at: new Date(episode.occurredAt.getTime() + turn.startMs - firstMs),
     speaker: turn.speaker,
-    text: episode.content.slice(turn.charStart + turn.speaker.length + 2, turn.charEnd),
+    text: wordsOf(episode.content, turn),
   }));
+}
+
+function wordsOf(content: string, turn: Parameters<typeof speechOf>[0]): string {
+  const { start, end } = speechOf(turn);
+  return content.slice(start, end);
 }

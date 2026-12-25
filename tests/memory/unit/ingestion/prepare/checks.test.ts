@@ -1,7 +1,7 @@
 import type { ExtractedRecord } from '@eara/core';
-import { nameKey } from '@memory/ingestion/people/participants.ts';
+import { nameKey } from '@eara/core';
 import { checkExtraction, type ExtractionContext } from '@memory/ingestion/prepare/checks.ts';
-import { chunkTurns } from '@memory/ingestion/prepare/chunks.ts';
+import { chunkTurns, turnAt } from '@memory/ingestion/prepare/chunks.ts';
 import { describe, expect, it } from 'vitest';
 
 const [chunk] = chunkTurns([
@@ -52,6 +52,30 @@ describe('checkExtraction', () => {
     expect(record?.heldBy).toBe('person-lina');
     // Meeting start + the start of Lina's turn.
     expect(record?.validFrom.toISOString()).toBe('2026-11-12T13:10:20.000Z');
+  });
+
+  it('credits a quote to whoever said it', () => {
+    const [both] = chunkTurns([
+      { speaker: 'Sara', startMs: 0, endMs: 1_000, text: "I'll be there Friday." },
+      { speaker: 'Lina', startMs: 1_000, endMs: 2_000, text: "I'll be there Friday." },
+      { speaker: 'Sara', startMs: 2_000, endMs: 3_000, text: 'The budget is gone.' },
+    ]);
+    if (both === undefined) throw new Error('expected a chunk');
+    const { accepted } = checkExtraction(
+      [
+        // Two people said this, and Lina's words come second.
+        extracted({ quote: "I'll be there Friday.", speaker: 'Lina' }),
+        // Only Sara said this, whatever the model answered.
+        extracted({ quote: 'The budget is gone.', speaker: 'Lina' }),
+      ],
+      { ...context, chunk: both },
+    );
+    expect(
+      accepted.map(({ assertedBy, charStart }) => [assertedBy, turnAt(both, charStart)?.speaker]),
+    ).toEqual([
+      ['person-lina', 'Lina'],
+      ['person-sara', 'Sara'],
+    ]);
   });
 
   it("treats 'group' as the group's position, in any case", () => {

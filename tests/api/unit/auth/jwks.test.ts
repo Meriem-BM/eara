@@ -4,16 +4,23 @@ import { describe, expect, it } from 'vitest';
 function provider() {
   let clock = 0;
   let generation = 0;
+  let down = false;
   const loads: number[] = [];
   const keys = cachedKeys(
     async () => {
-      generation += 1;
       loads.push(clock);
+      if (down) throw new Error('connect ETIMEDOUT');
+      generation += 1;
       return [{ kty: 'EC', kid: `key-${generation}` }];
     },
     () => clock,
   );
-  return { keys, loads, advance: (ms: number) => (clock += ms) };
+  return {
+    keys,
+    loads,
+    advance: (ms: number) => (clock += ms),
+    goDown: () => (down = true),
+  };
 }
 
 describe('cachedKeys', () => {
@@ -48,5 +55,26 @@ describe('cachedKeys', () => {
     const { keys, loads } = provider();
     await Promise.all([keys('key-1'), keys('key-1'), keys('key-1')]);
     expect(loads).toEqual([0]);
+  });
+
+  it('keeps serving the keys it has while the provider is down, asking every 30s', async () => {
+    const { keys, loads, advance, goDown } = provider();
+    await keys('key-1');
+    goDown();
+    advance(11 * 60_000);
+    expect(await keys('key-1')).toEqual([{ kty: 'EC', kid: 'key-1' }]);
+    expect(await keys('key-1')).toEqual([{ kty: 'EC', kid: 'key-1' }]);
+    expect(loads).toHaveLength(2);
+    advance(31_000);
+    await keys('key-1');
+    expect(loads).toHaveLength(3);
+  });
+
+  it('says sign-in is unavailable when it is down and the key is not one it has', async () => {
+    const { keys, loads, goDown } = provider();
+    goDown();
+    await expect(keys('key-1')).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(keys('key-1')).rejects.toMatchObject({ code: 'unavailable' });
+    expect(loads).toHaveLength(1);
   });
 });

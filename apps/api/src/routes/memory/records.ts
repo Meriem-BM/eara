@@ -3,7 +3,7 @@ import type { MemoryReader } from '@eara/memory';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { ScopeEnv } from '../../common/types/context.ts';
-import { parseQuery } from '../../validation/query.ts';
+import { parseQuery } from '../../validation/request.ts';
 
 const RecordsQuery = z.object({
   kind: RecordKind.optional(),

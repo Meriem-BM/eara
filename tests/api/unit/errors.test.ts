@@ -22,16 +22,23 @@ describe('handleError', () => {
     expect(line).not.toContain('secret-invite-code');
   });
 
-  it('logs an outside service that is unavailable, by its code alone', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const app = new Hono().onError(handleError);
-    app.post('/ask', () => {
-      throw new EaraError('unavailable', 'The model provider is unavailable (HTTP 503)');
-    });
-    const response = await app.request('/ask', { method: 'POST' });
-    expect(response.status).toBe(503);
-    const line = String(logged.mock.calls[0]?.[0]);
-    expect(line).toContain('unavailable');
-    expect(line).toContain('/ask');
-  });
+  it.each([
+    ['unavailable', 503],
+    ['channel_unavailable', 502],
+  ] as const)(
+    'logs an outside service that failed, by its code alone: %s',
+    async (code, status) => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const app = new Hono().onError(handleError);
+      app.post('/ask', () => {
+        throw new EaraError(code, 'Refused (HTTP 503)');
+      });
+      const response = await app.request('/ask', { method: 'POST' });
+      expect(response.status).toBe(status);
+      const line = String(logged.mock.calls[0]?.[0]);
+      expect(line).toContain(code);
+      expect(line).toContain('/ask');
+      expect(line).not.toContain('Refused');
+    },
+  );
 });

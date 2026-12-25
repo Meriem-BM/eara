@@ -1,5 +1,5 @@
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { runInSystemScope } from '@storage/connection/scope.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
+import { runInSystemScope } from '@storage/database/scope.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import { ids, removeFixtures, seedFixtures } from '@support/fixtures/rls.ts';
 import { sql } from 'kysely';

@@ -6,11 +6,16 @@
 // so the rules below are written against repo paths.
 
 const CORE = '^packages/core/';
+const GUARD = '^packages/guard/';
+const RUNTIME = '^packages/runtime/';
+const PROMPTS = '^packages/prompts/';
 const MEMORY = '^packages/memory/';
 const AGENT = '^packages/agent/';
 const STORAGE = '^packages/storage/';
 const LLM = '^packages/llm/';
 const CHANNELS = '^packages/channels/';
+const CONNECT = '^packages/connect/';
+const INTEGRATIONS = '^packages/integrations/';
 const CONFIG = '^packages/config/';
 const TELEMETRY = '^packages/telemetry/';
 const APPS = '^apps/';
@@ -35,7 +40,20 @@ module.exports = {
       severity: 'error',
       from: { path: CORE },
       to: {
-        path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'],
+        path: [
+          CONFIG,
+          GUARD,
+          AGENT,
+          MEMORY,
+          STORAGE,
+          LLM,
+          CHANNELS,
+          INTEGRATIONS,
+          CONNECT,
+          APPS,
+          '^db/',
+          '^evals/',
+        ],
       },
     },
     {
@@ -53,12 +71,80 @@ module.exports = {
       to: { dependencyTypes: ['core'] },
     },
 
+    // ---- guard: a leaf anyone may use, with nothing behind it -------------
+    {
+      name: 'guard-imports-nothing',
+      comment: 'guard is meant to be used on its own: no workspace package, nothing from npm.',
+      severity: 'error',
+      from: { path: GUARD },
+      to: { path: [NPM, '^packages/(?!guard/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'guard-no-io',
+      comment: 'guard is pure: no Node built-ins, so it runs anywhere JavaScript does.',
+      severity: 'error',
+      from: { path: GUARD },
+      to: { dependencyTypes: ['core'] },
+    },
+
+    // ---- runtime: an agent loop's parts, for any agent ----------------------
+    {
+      name: 'runtime-imports-nothing-internal',
+      comment: 'runtime is meant to be used on its own: no other workspace package.',
+      severity: 'error',
+      from: { path: RUNTIME },
+      to: { path: ['^packages/(?!runtime/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'runtime-only-zod',
+      comment: 'Tool inputs are zod schemas; nothing else from npm.',
+      severity: 'error',
+      from: { path: RUNTIME },
+      to: npmExcept('zod'),
+    },
+    {
+      name: 'runtime-no-io',
+      comment: 'runtime is pure: what it needs from outside (a model, a clock) comes in as ports.',
+      severity: 'error',
+      from: { path: RUNTIME },
+      to: { dependencyTypes: ['core'] },
+    },
+
+    // ---- prompts: model calls on the AI SDK, for any app -------------------
+    {
+      name: 'prompts-imports-nothing-internal',
+      comment: 'prompts is meant to be used on its own: no other workspace package.',
+      severity: 'error',
+      from: { path: PROMPTS },
+      to: { path: ['^packages/(?!prompts/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'prompts-only-ai-sdk',
+      comment: 'The AI SDK and zod; no provider SDK, so an app picks its own providers.',
+      severity: 'error',
+      from: { path: PROMPTS },
+      to: npmExcept('ai', '@ai-sdk/provider[^/]*', 'zod'),
+    },
+
     // ---- memory: core only -------------------------------------------------
     {
       name: 'memory-only-core',
       severity: 'error',
       from: { path: MEMORY },
-      to: { path: [CONFIG, AGENT, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: {
+        path: [
+          CONFIG,
+          AGENT,
+          STORAGE,
+          LLM,
+          CHANNELS,
+          INTEGRATIONS,
+          CONNECT,
+          APPS,
+          '^db/',
+          '^evals/',
+        ],
+      },
     },
     {
       name: 'memory-no-vendor',
@@ -75,7 +161,9 @@ module.exports = {
         'The loop reaches models, stores and channels only through ports, wired in a composition root.',
       severity: 'error',
       from: { path: AGENT },
-      to: { path: [CONFIG, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: {
+        path: [CONFIG, STORAGE, LLM, CHANNELS, INTEGRATIONS, CONNECT, APPS, '^db/', '^evals/'],
+      },
     },
     {
       name: 'agent-only-zod',
@@ -90,7 +178,7 @@ module.exports = {
       name: 'storage-no-memory-llm-apps',
       severity: 'error',
       from: { path: STORAGE },
-      to: { path: [CONFIG, AGENT, MEMORY, LLM, CHANNELS, APPS] },
+      to: { path: [CONFIG, AGENT, MEMORY, LLM, CHANNELS, INTEGRATIONS, CONNECT, APPS] },
     },
     {
       name: 'storage-only-kysely-pg',
@@ -104,7 +192,7 @@ module.exports = {
       name: 'llm-no-memory-storage-apps',
       severity: 'error',
       from: { path: LLM },
-      to: { path: [AGENT, MEMORY, STORAGE, CHANNELS, APPS] },
+      to: { path: [AGENT, MEMORY, STORAGE, CHANNELS, INTEGRATIONS, CONNECT, APPS] },
     },
     {
       name: 'llm-no-db-drivers',
@@ -120,13 +208,44 @@ module.exports = {
       comment: 'Channel adapters turn a source into core types; memory, storage and llm stay out.',
       severity: 'error',
       from: { path: CHANNELS },
-      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, APPS, '^db/', '^evals/'] },
+      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, INTEGRATIONS, APPS, '^db/', '^evals/'] },
     },
     {
       name: 'channels-only-parsers',
       severity: 'error',
       from: { path: CHANNELS },
-      to: npmExcept('zod', 'mailparser', 'ical.js'),
+      to: npmExcept('zod', 'mailparser', 'ical.js', 'email-reply-parser', 'email-forward-parser'),
+    },
+
+    // ---- integrations: the tools Eara uses, kept apart from channels ----------
+    {
+      name: 'integrations-only-core-connect',
+      comment:
+        'A channel is where people talk to Eara, an integration is what it uses: neither needs the other.',
+      severity: 'error',
+      from: { path: INTEGRATIONS },
+      to: { path: [CONFIG, GUARD, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'integrations-only-zod',
+      comment: 'Services are called over HTTP. A vendor SDK needs a decision first.',
+      severity: 'error',
+      from: { path: INTEGRATIONS },
+      to: npmExcept('zod'),
+    },
+
+    // ---- connect: what channels and integrations share --------------------------
+    {
+      name: 'connect-only-core',
+      severity: 'error',
+      from: { path: CONNECT },
+      to: { path: ['^packages/(?!connect/|core/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'connect-only-zod',
+      severity: 'error',
+      from: { path: CONNECT },
+      to: npmExcept('zod'),
     },
 
     // ---- telemetry: core in, Langfuse out; wired only where the app is put together ----
@@ -134,7 +253,21 @@ module.exports = {
       name: 'telemetry-only-core',
       severity: 'error',
       from: { path: TELEMETRY },
-      to: { path: [CONFIG, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
+      to: {
+        path: [
+          CONFIG,
+          AGENT,
+          MEMORY,
+          STORAGE,
+          LLM,
+          CHANNELS,
+          INTEGRATIONS,
+          CONNECT,
+          APPS,
+          '^db/',
+          '^evals/',
+        ],
+      },
     },
     {
       name: 'telemetry-only-langfuse-otel',
@@ -271,8 +404,9 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: NPM },
-    // Build output only: excluding node_modules would hide npm deps from the rules.
-    exclude: { path: ['(^|/)dist/', '(^|/)\\.next/', 'next-env\\.d\\.ts$'] },
+    // The repo's own build output only. Excluding node_modules, or a package's dist/ inside it
+    // (where most npm packages keep their entry file), would hide npm deps from the rules.
+    exclude: { path: ['^(apps|packages)/[^/]+/(dist|\\.next)/', 'next-env\\.d\\.ts$'] },
     tsPreCompilationDeps: true,
     combinedDependencies: false,
     // tests/tsconfig.json extends the base config and adds the aliases tests use.

@@ -1,5 +1,5 @@
 import { signLinkCode } from '@eara/channels';
-import type { DiscordMessageJob } from '@eara/core';
+import { type DiscordMessageJob, EaraError } from '@eara/core';
 import {
   type Api,
   admin,
@@ -8,6 +8,7 @@ import {
   closeDatabases,
   discord,
   headers,
+  models,
   people,
   seedWorkspace,
   W,
@@ -54,7 +55,23 @@ const buffered = () =>
     .where('workspace_id', '=', W)
     .execute();
 
+/** Which linked chats would pass to the owner when the member who linked them leaves. */
+const shared = async () => {
+  const rows = await admin
+    .selectFrom('connections')
+    .select(['external_ref', 'shared'])
+    .where('workspace_id', '=', W)
+    .execute();
+  return Object.fromEntries(rows.map((row) => [row.external_ref, row.shared]));
+};
+
 describe('discord', () => {
+  it("a private chat is its member's alone; only a channel others write in is the team's", async () => {
+    await say(`link ${codeFor(people.sara)}`, DM);
+    await say(`link ${codeFor(people.sara)}`, GENERAL);
+    expect(await shared()).toEqual({ 'dm-1': false, general: true });
+  });
+
   it('gives a signed-in member their code and the link that adds the bot', async () => {
     const response = await api.request('/channels/discord/link', {
       method: 'POST',
@@ -68,7 +85,7 @@ describe('discord', () => {
 
   it('links a direct message from a code, then keeps and answers what is sent there', async () => {
     await say(`link ${codeFor(people.sara)}`, DM);
-    expect(discord.sent.at(-1)?.text).toMatch(/^Linked\./);
+    expect(discord.sent.at(-1)?.text).toMatch(/^Hi! I'm Eara, .*Fernway/);
 
     await say('When is the launch?', DM);
     expect(await buffered()).toEqual([{ channel: 'discord', thread_external_id: 'dm-1' }]);
@@ -99,5 +116,23 @@ describe('discord', () => {
     ]);
     expect(discord.sent[1]?.text).toBe("I've sent you my answer in a direct message.");
     expect(await buffered()).toHaveLength(2);
+  });
+
+  it('says so where it was asked when every try to answer failed', async () => {
+    await say(`link ${codeFor(people.sara)}`, DM);
+    await say(`link ${codeFor(people.sara)}`, GENERAL);
+    discord.sent.length = 0;
+    models.agent = () => {
+      throw new EaraError('model_output_invalid', 'junk');
+    };
+    await say('When is the offsite?', DM);
+    await say('When is the offsite?', GENERAL, true);
+    await say('Just talking to the team.', GENERAL);
+    await channels.settle({ untilGivenUp: true });
+    const text = "I couldn't answer that just now. Please ask me again.";
+    expect(discord.sent).toEqual([
+      { channelId: 'dm-1', text },
+      { channelId: 'general', text },
+    ]);
   });
 });

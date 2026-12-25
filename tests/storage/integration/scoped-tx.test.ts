@@ -1,5 +1,5 @@
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { createPgScopedStore } from '@storage/scoped/store.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
+import { createPgScopedStore } from '@storage/memory/reading/store.ts';
 import { testEnv } from '@support/db.ts';
 import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -1,4 +1,4 @@
-import type { ModelCallLog } from '@eara/llm';
+import type { CallLog } from '@eara/prompts';
 import type { Fixtures } from '../fixtures/load.ts';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import { askQuestion, type EvalSession } from '../runner/run.ts';
@@ -22,7 +22,7 @@ export type QuestionOutcome = Outcome<EvalQuestion, QuestionRun, Graded>;
 export interface MemorySuite {
   spec: SuiteSpec<EvalQuestion, QuestionRun, Graded>;
   /** Every model call made asking and judging, for the report. */
-  calls: { ask: ModelCallLog[]; judge: ModelCallLog[] };
+  calls: { ask: CallLog[]; judge: CallLog[] };
 }
 
 export function memorySuite(

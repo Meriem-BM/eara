@@ -1,8 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NO_MEETING_LINK } from '@channels/email/mailbox/invitations.ts';
-import type { AnswerInput, AnswerOutput } from '@eara/core';
+import { NO_MEETING_LINK } from '@channels/email/invitations.ts';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
@@ -17,6 +16,7 @@ import {
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
+import { citing } from '@support/mocks/models.ts';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // Eara's one address end to end: Resend's webhook → the mailbox → memory and Postgres
@@ -86,16 +86,6 @@ async function deliver(
   await channels.settle();
   return response;
 }
-
-/** Cites the first item holding `quote`; abstains when none is visible. */
-const citing =
-  (answer: string, quote: string) =>
-  (input: AnswerInput): AnswerOutput => {
-    const item = input.items.find((candidate) => candidate.text.includes(quote));
-    return item === undefined
-      ? { answer: '', abstained: true, citations: [] }
-      : { answer, abstained: false, citations: [{ id: item.id, quote }] };
-  };
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, '../../channels/unit/calendar/fixtures', `${name}.ics`), 'utf8');
@@ -198,7 +188,6 @@ describe("the assistant's mailbox", () => {
   it('answers the asker alone when a teammate on the thread may not see the answer', async () => {
     models.extracted = [said({ quote: 'The budget is 40k.', speaker: 'Sara Lindqvist' })];
     await ingest(
-      api,
       people.sara,
       meeting(
         'sara-solo',
@@ -208,7 +197,7 @@ describe("the assistant's mailbox", () => {
       ),
     );
     models.extracted = [];
-    models.answer = citing('40k.', 'The budget is 40k.');
+    models.agent = citing('40k.', 'The budget is 40k.');
     mail.asks = true;
 
     await deliver(
@@ -358,6 +347,23 @@ describe('a sender in two companies', () => {
         text: expect.stringContaining('Beta and Fernway'),
       }),
     ]);
+  });
+
+  it('never asks an automatic reply which company it is for', async () => {
+    await joinBeta();
+    const outOfOffice = message(
+      [
+        'From: Sara Lindqvist <api-sara@example.test>',
+        `To: ${NOVA}`,
+        'Subject: Automatic reply',
+        'Date: Tue, 01 Dec 2026 09:00:00 +0000',
+        'Message-ID: <away-1@example.test>',
+        'Auto-Submitted: auto-replied',
+      ],
+      'I am away until Monday.',
+    );
+    await deliver(outOfOffice);
+    expect(mail.outbox).toEqual([]);
   });
 
   it('files a reply with the company whose thread it continues', async () => {

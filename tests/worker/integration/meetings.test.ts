@@ -8,11 +8,12 @@ import {
   createPgMeetingInviteDirectory,
   createPgMeetingInvites,
 } from '@eara/storage';
+import { createPgPrivacyControls } from '@storage/company/privacy.ts';
 import { openDatabases } from '@support/db.ts';
 import { readHarness } from '@support/harnesses/read.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
 import { bookMeetings } from '@worker/meetings/book.ts';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Booking Recall bots for the meetings the assistant was invited to: within the hour
 // before each occurrence, once, and taken back when the meeting moves or is cancelled.
@@ -35,14 +36,18 @@ const directory = {
 let created: NewBot[];
 let deleted: string[];
 let attempts: number;
+let refused: Set<string>;
 /** What Recall does with the next bots asked for: refuse them, or be down. */
 let failures: EaraError[];
 /** What Recall does with the next bots taken back. */
 let deleteFailures: EaraError[];
 /** Recall makes the next bot, but its answer is lost. */
 let answerLost: boolean;
+/** The worker stops at this point of the next booking, before it can save anything more. */
+let stopsAt: 'createBot' | 'setBot' | null;
 const recall: RecallClient = {
   createBot: async (bot) => {
+    if (stopsAt === 'createBot') return cutOff();
     attempts += 1;
     const failure = failures.shift();
     if (failure !== undefined) throw failure;
@@ -68,7 +73,11 @@ const recall: RecallClient = {
 };
 
 async function save(...names: string[]): Promise<void> {
-  const scope = scopeOf(people.sara);
+  return saveAs(people.sara, ...names);
+}
+
+async function saveAs(personId: string, ...names: string[]): Promise<void> {
+  const scope = scopeOf(personId);
   for (const name of names) {
     const stored = await invites.get(scope, 'weekly-1@google.com');
     const merged = mergeInvitation(stored?.ics ?? null, fixture(name));
@@ -80,11 +89,19 @@ async function save(...names: string[]): Promise<void> {
   }
 }
 
+/** A pass cut off by the worker stopping: nothing after that point runs. */
+const cutOff = () => {
+  stopsAt = null;
+  return new Promise<never>(() => {});
+};
+
 const tickAt = (iso: string) => {
   const clock: Clock = { now: () => new Date(iso) };
+  const bots = createPgMeetingBots(app);
   return bookMeetings({
     invites: directory,
-    bots: createPgMeetingBots(app),
+    bots: { ...bots, setBot: (...bot) => (stopsAt === 'setBot' ? cutOff() : bots.setBot(...bot)) },
+    refused,
     assistants: createPgAssistantStore(app),
     recall,
     voice: { pageUrl: 'https://voice.test/page', realtimeUrl: 'wss://voice.test/rt' },
@@ -101,6 +118,8 @@ beforeEach(async () => {
   failures = [];
   deleteFailures = [];
   answerLost = false;
+  stopsAt = null;
+  refused = new Set();
 });
 
 /** The weekly meeting, its link changed (same times, a newer version). */
@@ -191,6 +210,26 @@ describe('booking meeting bots', () => {
     expect(deleted).toEqual(['bot-1']);
   });
 
+  it('a meeting reserved just before the worker stopped still gets its bot', async () => {
+    await save('google-weekly');
+    stopsAt = 'createBot';
+    void tickAt('2026-03-19T08:30:00Z');
+    await vi.waitFor(() => expect(stopsAt).toBeNull());
+    expect(await tickAt('2026-03-19T08:31:00Z')).toEqual({ booked: 1, removed: 0 });
+    expect(await tickAt('2026-03-19T08:32:00Z')).toEqual({ booked: 0, removed: 0 });
+    expect(created).toHaveLength(1);
+  });
+
+  it('a cancelled meeting loses its bot even when its id was never saved', async () => {
+    await save('google-weekly');
+    stopsAt = 'setBot';
+    void tickAt('2026-03-19T08:30:00Z');
+    await vi.waitFor(() => expect(stopsAt).toBeNull());
+    await save('google-weekly-cancel-all');
+    expect(await tickAt('2026-03-19T08:40:00Z')).toEqual({ booked: 0, removed: 1 });
+    expect(deleted).toEqual(['bot-1']);
+  });
+
   it('a link Recall refuses is tried once', async () => {
     await save('google-weekly');
     failures = [new EaraError('invalid_input', 'Recall refused the bot')];
@@ -207,5 +246,43 @@ describe('booking meeting bots', () => {
     expect(await tickAt('2026-03-19T08:31:00Z')).toEqual({ booked: 1, removed: 0 });
     await tickAt('2026-03-19T08:32:00Z');
     expect(created).toHaveLength(1);
+  });
+});
+
+describe('meetings of someone who was removed', () => {
+  const remove = (personId: string, iso: string) =>
+    createPgPrivacyControls(app, { uuid: () => crypto.randomUUID() }).removeMember(
+      scopeOf(people.sara),
+      personId,
+      new Date(iso),
+      null,
+    );
+
+  it('lose the bot booked already, and get no other', async () => {
+    await saveAs(people.omar, 'google-weekly');
+    await tickAt('2026-03-19T08:30:00Z');
+    await remove(people.omar, '2026-03-19T08:35:00Z');
+    expect(await tickAt('2026-03-19T08:40:00Z')).toEqual({ booked: 0, removed: 1 });
+    expect(deleted).toEqual(['bot-1']);
+    expect(await tickAt('2026-03-26T08:30:00Z')).toEqual({ booked: 0, removed: 0 });
+  });
+
+  it('become the meetings of a member who invites the assistant again', async () => {
+    await saveAs(people.omar, 'google-weekly');
+    await remove(people.omar, '2026-03-19T07:00:00Z');
+    expect(await directory.invitersOf('weekly-1@google.com')).toEqual([]);
+
+    // The very same invitation, forwarded by a teammate.
+    const asked = await invites.update(
+      scopeOf(people.sara),
+      'weekly-1@google.com',
+      async (stored) => {
+        const { ics, changed, active } = mergeInvitation(stored, fixture('google-weekly'));
+        return changed ? { uid: 'weekly-1@google.com', ics, active } : null;
+      },
+    );
+    expect(asked).toBe('saved');
+    expect(await tickAt('2026-03-19T08:30:00Z')).toEqual({ booked: 1, removed: 0 });
+    expect(created[0]?.metadata).toMatchObject({ joiner_id: people.sara });
   });
 });

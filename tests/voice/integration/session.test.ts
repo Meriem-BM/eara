@@ -1,4 +1,5 @@
 import { request } from 'node:http';
+import { connect as openSocket } from 'node:net';
 import { signMeetingSession } from '@eara/channels';
 import { startVoiceServer } from '@voice/server/routes.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,6 +29,7 @@ beforeAll(async () => {
       return {
         page: () => ({ audio: () => {}, message: () => {}, closed: () => {} }),
         recall: () => {},
+        recallLost: () => {},
         close: () => {},
       };
     },
@@ -70,5 +72,28 @@ describe('voice server', () => {
     expect(await connect(`session=${forged}`)).toBe(401);
     expect(await connect(`session=${session}`)).toBe(101);
     expect(opened).toEqual(['Fernway weekly']);
+  });
+
+  it('goes on after a malformed address, a cut connection and a damaged message', async () => {
+    const upgrade = (query: string) =>
+      `GET /page?${query} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+      'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==\r\n\r\n';
+    const open = () =>
+      new Promise<ReturnType<typeof openSocket>>((resolve) => {
+        const socket = openSocket(server.port, '127.0.0.1', () => resolve(socket));
+        socket.on('error', () => {});
+      });
+
+    const malformed = await open();
+    malformed.write('GET // HTTP/1.1\r\nHost: x\r\n\r\n');
+    const cut = await open();
+    cut.write(upgrade('session=bad'), () => cut.resetAndDestroy());
+    const damaged = await open();
+    damaged.write(upgrade(`session=${session}`));
+    damaged.once('data', () => damaged.write(Buffer.from([0xff, 0xff, 0xff, 0xff])));
+    await new Promise((resolve) => damaged.once('close', resolve));
+
+    malformed.destroy();
+    expect(await connect(`session=${session}`)).toBe(101);
   });
 });

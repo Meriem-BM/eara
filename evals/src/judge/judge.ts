@@ -1,4 +1,5 @@
 import { EaraError } from '@eara/core';
+import { asData } from '@eara/guard';
 import type { PromptedModel } from '@eara/llm';
 import { z } from 'zod';
 
@@ -131,38 +132,23 @@ export async function askAgain<S extends z.ZodType>(
 
 const gradingMessage = (input: AnswerToGrade) =>
   [
-    '<question>',
-    input.question,
-    '</question>',
+    asData('question', input.question),
     '',
-    '<reference>',
-    input.reference,
-    '</reference>',
+    asData('reference', input.reference),
     '',
-    '<answer>',
-    input.answer,
-    '</answer>',
+    asData('answer', input.answer),
     '',
-    '<citations>',
-    JSON.stringify(input.citations, null, 2),
-    '</citations>',
+    asData('citations', input.citations),
     '',
-    '<shown>',
-    JSON.stringify(input.shown, null, 2),
-    '</shown>',
+    asData('shown', input.shown),
   ].join('\n');
 
 const matchingMessage = (labels: readonly LabelToMatch[], records: readonly RecordToMatch[]) =>
   [
-    '<labels>',
-    JSON.stringify(labels, null, 2),
-    '</labels>',
+    asData('labels', labels),
     '',
-    '<records>',
-    JSON.stringify(
+    asData(
+      'records',
       records.map((record, index) => ({ index, kind: record.kind, content: record.content })),
-      null,
-      2,
     ),
-    '</records>',
   ].join('\n');

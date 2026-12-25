@@ -1,7 +1,7 @@
 import type { AgentCheckpoint, AgentOutcome, AgentRunStart, Scope } from '@eara/core';
-import { createAgentLog, createDatabase, type Database } from '@eara/storage';
-import { createAgentRunExpiry, createPgSystemStore } from '@storage/system.ts';
-import { testEnv } from '@support/db.ts';
+import { createDatabase, createPgAgentLog, type Database } from '@eara/storage';
+import { createPgAgentRunExpiry, createPgSystemStore } from '@storage/system.ts';
+import { testEnv, withAdmin } from '@support/db.ts';
 import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -54,7 +54,7 @@ const end = (outcome: AgentOutcome | null, answer: string | null, minute: number
 
 describe('agent log', () => {
   it("keeps a run and its steps, and gives back the asker's recent answered turns", async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     const answered = testUuid(7001);
     const failed = testUuid(7002);
 
@@ -114,7 +114,7 @@ describe('agent log', () => {
   });
 
   it('finds a run by the message its reply went out as, only for the person who asked', async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     const run = testUuid(7003);
     const ref = 'slack:T1:C1:1733650000.0001';
     await log.startRun(scopes.sara, start(run, 'Who owns the rework?', 4));
@@ -134,10 +134,10 @@ describe('agent log', () => {
     expiresAt: at(minute + 30),
   });
   const runStatus = async (scope: Scope, id: string) =>
-    (await createAgentLog(app).findRun(scope, `key-${id}`))?.status;
+    (await createPgAgentLog(app).findRun(scope, `key-${id}`))?.status;
 
   it('saves a checkpoint and finds the run by its key', async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     const run = testUuid(7010);
     await log.startRun(scopes.sara, start(run, 'Book the review', 10, 'key-a'));
     await log.saveCheckpoint(scopes.sara, run, checkpoint(10));
@@ -156,14 +156,14 @@ describe('agent log', () => {
   });
 
   it('finds the newest run with a key', async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     await log.startRun(scopes.sara, start(testUuid(7011), 'q', 11, 'key-b'));
     await log.startRun(scopes.sara, start(testUuid(7012), 'q', 12, 'key-b'));
     expect((await log.findRun(scopes.sara, 'key-b'))?.id).toBe(testUuid(7012));
   });
 
   it('findRun ignores a run saved for other listeners', async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     const room = { ...scopes.sara, listenerIds: [ids.sara, ids.lina].toSorted() };
     await log.startRun(room, start(testUuid(7013), 'q', 13, 'key-c'));
     expect(await log.findRun(scopes.sara, 'key-c')).toBeNull();
@@ -171,7 +171,7 @@ describe('agent log', () => {
   });
 
   it('a completed run drops its state; a failed or waiting one keeps it', async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     const done = testUuid(7014);
     const failed = testUuid(7015);
     const waiting = testUuid(7019);
@@ -209,7 +209,7 @@ describe('agent log', () => {
   });
 
   it("finds the asker's paused run in that conversation, and no one else's", async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     const [paused, done, linas, old] = [
       testUuid(7030),
       testUuid(7031),
@@ -242,7 +242,7 @@ describe('agent log', () => {
   });
 
   it('runs holding state expire: past their expiry everywhere, or all of a workspace', async () => {
-    const log = createAgentLog(app);
+    const log = createPgAgentLog(app);
     const [stale, fresh, other] = [testUuid(7016), testUuid(7017), testUuid(7018)];
     for (const [scope, run, minute] of [
       [scopes.sara, stale, 0],
@@ -254,21 +254,59 @@ describe('agent log', () => {
     }
 
     // Expiry at minute 30 has passed for the stale runs, not for the fresh one.
-    expect(await createAgentRunExpiry(worker).expireBefore(at(35))).toBeGreaterThanOrEqual(2);
+    expect(await createPgAgentRunExpiry(worker).expireBefore(at(35))).toBeGreaterThanOrEqual(2);
     expect(await runStatus(scopes.sara, stale)).toBe('expired');
     expect(await runStatus(scopes.saraInOtherWorkspace, other)).toBe('expired');
     expect(await runStatus(scopes.sara, fresh)).toBe('running');
 
     await createPgSystemStore(worker).withSystemScope(ids.workspace, (tx) => tx.expireAgentRuns());
-    expect(await createAgentLog(app).findRun(scopes.sara, `key-${fresh}`)).toMatchObject({
+    expect(await createPgAgentLog(app).findRun(scopes.sara, `key-${fresh}`)).toMatchObject({
       status: 'expired',
       checkpoint: null,
     });
     // A run still going when its thread was deleted can't write its state back.
     expect(await log.saveCheckpoint(scopes.sara, fresh, checkpoint(41))).toBe(false);
-    expect(await createAgentLog(app).findRun(scopes.sara, `key-${fresh}`)).toMatchObject({
+    expect(await createPgAgentLog(app).findRun(scopes.sara, `key-${fresh}`)).toMatchObject({
       status: 'expired',
       checkpoint: null,
     });
+  });
+
+  it('keeps no words of a run that ends after what it read was forgotten', async () => {
+    const log = createPgAgentLog(app);
+    const run = testUuid(7040);
+    await log.startRun(scopes.sara, start(run, 'What is the budget?', 60, 'key-f'));
+    await log.saveCheckpoint(scopes.sara, run, {
+      ...checkpoint(60),
+      state: { read: [ids.sharedRecord] },
+    });
+    await createPgSystemStore(worker).withSystemScope(ids.workspace, (tx) =>
+      tx.forgetInRuns({ itemIds: [ids.sharedRecord], personId: ids.sara, words: [] }),
+    );
+
+    await log.addSteps(scopes.sara, run, [
+      {
+        index: 0,
+        kind: 'tool',
+        tool: 'search_memory',
+        input: { query: 'budget' },
+        receiptIds: [ids.sharedRecord],
+        errorCode: null,
+        inputTokens: 0,
+        outputTokens: 0,
+        latencyMs: 200,
+      },
+    ]);
+    await log.finishRun(scopes.sara, run, end('answered', 'It is 90k.', 61));
+
+    expect(await log.findRun(scopes.sara, 'key-f')).toMatchObject({
+      status: 'expired',
+      answer: null,
+    });
+    expect(await log.recentTurns(scopes.sara, { since: at(60), limit: 3 })).toEqual([]);
+    const steps = await withAdmin((client) =>
+      client.query('SELECT 1 FROM agent_steps WHERE run_id = $1', [run]),
+    );
+    expect(steps.rowCount).toBe(0);
   });
 });

@@ -58,6 +58,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     );
     -- Follow-ups read a person's latest turns, on any channel.
     CREATE INDEX ON agent_runs (workspace_id, person_id, created_at DESC);
+    -- Every company's questions today, for the overall limit.
+    CREATE INDEX ON agent_runs (created_at);
     -- A reaction finds the reply it was on.
     CREATE UNIQUE INDEX ON agent_runs (workspace_id, reply_ref) WHERE reply_ref IS NOT NULL;
     -- A retried request finds its run.
@@ -220,13 +222,13 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- ---------------------------------------------------------------------
     -- Work a webhook hands on: answering an email to the assistant, a Telegram reply,
     -- ingesting a finished meeting, a daily briefing. The webhook stores a job and
-    -- answers at once; the worker runs it, retries it with backoff, and picks up a job
-    -- whose run died (its lease ran out). A job is stored once per source event, so a
-    -- webhook delivered twice queues it once.
+    -- answers at once; the worker runs it through DBOS, which retries it and goes on with
+    -- it after a crash. A job is stored once per source event, so a webhook delivered
+    -- twice queues it once.
     --
-    -- A job carries ids, plus the question for a Telegram reply; both are cleared when
-    -- it finishes. Nobody reads the table directly: the API enqueues and the worker
-    -- claims and settles through definer functions, as with the channel buffer.
+    -- A job carries ids, plus the message for a chat reply; both are cleared when it
+    -- finishes. Nobody reads the table directly: the API enqueues and the worker
+    -- opens and settles through definer functions, as with the channel buffer.
     CREATE TABLE jobs (
       id           uuid PRIMARY KEY,
       -- One of the kinds in core's JOBS, which checks every job queued and read back.
@@ -239,113 +241,84 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       -- How far a run got, so a retry resumes there.
       state        jsonb NOT NULL DEFAULT '{}',
       status       text NOT NULL DEFAULT 'pending'
-                   CHECK (status IN ('pending','running','done','failed')),
-      attempts     int NOT NULL DEFAULT 0,
-      run_after    timestamptz NOT NULL,
-      locked_until timestamptz,
+                   CHECK (status IN ('pending','done','failed')),
       -- An error code, never a message.
       last_error   text,
       created_at   timestamptz NOT NULL,
       updated_at   timestamptz NOT NULL,
       UNIQUE (kind, dedupe_key)
     );
-    CREATE INDEX jobs_waiting ON jobs (run_after) WHERE status = 'pending';
-    CREATE INDEX jobs_running ON jobs (locked_until) WHERE status = 'running';
-    CREATE INDEX jobs_settled ON jobs (updated_at) WHERE status IN ('done','failed');
+    CREATE INDEX jobs_untouched ON jobs (updated_at);
 
     ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
     -- No policies and no grants: only the functions below touch it.
 
+    -- Queues a job once per event, with its first run: both, or neither. DBOS runs it (its
+    -- tables, schema dbos, are made after these migrations) and is only given the id.
     CREATE FUNCTION app_enqueue_job(
       p_id uuid, p_kind text, p_dedupe_key text, p_workspace_id uuid, p_payload jsonb,
-      p_now timestamptz
+      p_now timestamptz, p_queue text, p_conversation text
     ) RETURNS boolean
-    LANGUAGE sql VOLATILE SECURITY DEFINER
+    LANGUAGE plpgsql VOLATILE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
-      WITH inserted AS (
-        INSERT INTO jobs (id, kind, dedupe_key, workspace_id, payload, run_after, created_at, updated_at)
-        VALUES (p_id, p_kind, p_dedupe_key, p_workspace_id, p_payload, p_now, p_now, p_now)
-        ON CONFLICT (kind, dedupe_key) DO NOTHING
-        RETURNING 1
-      )
-      SELECT EXISTS (SELECT 1 FROM inserted)
+    BEGIN
+      INSERT INTO jobs (id, kind, dedupe_key, workspace_id, payload, created_at, updated_at)
+      VALUES (p_id, p_kind, p_dedupe_key, p_workspace_id, p_payload, p_now, p_now)
+      ON CONFLICT (kind, dedupe_key) DO NOTHING;
+      IF NOT FOUND THEN
+        RETURN false;
+      END IF;
+      PERFORM dbos.enqueue_workflow(
+        workflow_name => 'run_job', queue_name => p_queue, workflow_id => p_id || ':1',
+        positional_args => ARRAY[json_build_object(
+          'jobId', p_id, 'tries', 1, 'queue', p_queue, 'conversation', p_conversation
+        )],
+        queue_partition_key => p_conversation, application_name => 'eara'
+      );
+      RETURN true;
+    END
     $$;
 
-    -- Jobs due now, and running ones whose lease ran out (their run died), each
-    -- claimed by one worker. A claim counts as an attempt, so a job that kills its
-    -- run can't come back forever.
-    CREATE FUNCTION app_claim_jobs(p_kinds text[], p_now timestamptz, p_limit int, p_lease interval)
-      RETURNS TABLE (id uuid, kind text, payload jsonb, state jsonb, attempts int)
-    LANGUAGE sql VOLATILE SECURITY DEFINER
+    CREATE FUNCTION app_open_job(p_id uuid) RETURNS TABLE (kind text, payload jsonb, state jsonb)
+    LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
-      WITH due AS (
-        SELECT j.id FROM jobs j
-        WHERE j.kind = ANY (p_kinds)
-          AND ((j.status = 'pending' AND j.run_after <= p_now)
-            OR (j.status = 'running' AND j.locked_until < p_now))
-        ORDER BY j.run_after
-        LIMIT p_limit
-        FOR UPDATE SKIP LOCKED
-      )
-      UPDATE jobs j
-      SET status = 'running', attempts = j.attempts + 1, locked_until = p_now + p_lease,
-          updated_at = p_now
-      FROM due
-      WHERE j.id = due.id
-      RETURNING j.id, j.kind, j.payload, j.state, j.attempts
+      SELECT j.kind, j.payload, j.state FROM jobs j WHERE j.id = p_id AND j.status = 'pending'
     $$;
 
-    -- A job whose lease ran out goes to another worker, but the first may only be slow.
-    -- The attempt number says which claim is the current one: only its worker can save
-    -- progress on the job or settle it.
-    -- False when another worker has claimed the job since.
     CREATE FUNCTION app_save_job_state(
-      p_id uuid, p_attempt int, p_workspace_id uuid, p_state jsonb, p_now timestamptz
-    ) RETURNS boolean
-    LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
-    AS $$
-      WITH saved AS (
-        UPDATE jobs
-        SET state = p_state, workspace_id = coalesce(p_workspace_id, workspace_id),
-            updated_at = p_now
-        WHERE id = p_id AND status = 'running' AND attempts = p_attempt
-        RETURNING 1
-      )
-      SELECT EXISTS (SELECT 1 FROM saved)
-    $$;
-
-    -- p_status: 'done' or 'failed' clear what the job carried; 'pending' waits until
-    -- p_run_after.
-    CREATE FUNCTION app_settle_job(
-      p_id uuid, p_attempt int, p_status text, p_run_after timestamptz, p_error text, p_now timestamptz
+      p_id uuid, p_workspace_id uuid, p_state jsonb, p_now timestamptz
     ) RETURNS void
     LANGUAGE sql VOLATILE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
       UPDATE jobs
-      SET status = p_status,
-          run_after = coalesce(p_run_after, run_after),
-          last_error = p_error,
-          locked_until = NULL,
-          payload = CASE WHEN p_status = 'pending' THEN payload ELSE '{}' END,
-          state = CASE WHEN p_status = 'pending' THEN state ELSE '{}' END,
+      SET state = p_state, workspace_id = coalesce(p_workspace_id, workspace_id),
           updated_at = p_now
-      WHERE id = p_id AND status = 'running' AND attempts = p_attempt
-        AND p_status IN ('pending','done','failed')
+      WHERE id = p_id AND status = 'pending'
     $$;
 
-    -- Settled jobs are kept long enough to drop every redelivery of their event
-    -- (Resend retries for about a day and a half), then removed.
+    -- 'done' or 'failed': either way, what the job carried is cleared.
+    CREATE FUNCTION app_settle_job(p_id uuid, p_status text, p_error text, p_now timestamptz)
+    RETURNS void
+    LANGUAGE sql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      UPDATE jobs
+      SET status = p_status, last_error = p_error, payload = '{}', state = '{}',
+          updated_at = p_now
+      WHERE id = p_id AND status = 'pending' AND p_status IN ('done','failed')
+    $$;
+
+    -- Jobs are kept long enough to drop every redelivery of their event (Resend retries
+    -- for about a day and a half), then removed. One still pending by then never ends (it
+    -- took its worker down each time), and must not keep what it carries.
     CREATE FUNCTION app_prune_jobs(p_before timestamptz) RETURNS int
     LANGUAGE sql VOLATILE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
-      WITH removed AS (
-        DELETE FROM jobs WHERE status IN ('done','failed') AND updated_at < p_before RETURNING 1
-      )
+      WITH removed AS (DELETE FROM jobs WHERE updated_at < p_before RETURNING 1)
       SELECT count(*)::int FROM removed
     $$;
 
@@ -373,6 +346,51 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       SELECT count(*)::int FROM expired
     $$;
 
+    -- Something was forgotten: the runs in that workspace that read it, cited it or were
+    -- told it lose their words, so it can't come back as an earlier turn, a resumed run or
+    -- an approval. Words are matched as written; the caller leaves out ones too short to
+    -- mean anything alone.
+    CREATE FUNCTION app_forget_in_runs(
+      p_workspace uuid, p_items uuid[], p_person uuid, p_words text[]
+    )
+    RETURNS int
+    LANGUAGE sql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      WITH touched AS (
+        SELECT r.id FROM agent_runs r
+        WHERE r.workspace_id = p_workspace
+          AND (EXISTS (SELECT 1 FROM agent_steps s
+                       WHERE s.run_id = r.id AND s.receipt_ids && p_items)
+               OR EXISTS (SELECT 1 FROM unnest(p_items) item
+                          WHERE position(item::text in r.state::text) > 0
+                             OR position(item::text in r.citations::text) > 0)
+               OR (r.person_id = p_person
+                   AND EXISTS (SELECT 1 FROM unnest(p_words) said
+                               WHERE position(lower(said) in lower(r.question)) > 0
+                                  OR position(lower(said) in lower(r.answer)) > 0)))
+      ),
+      steps AS (
+        UPDATE agent_steps SET input = NULL
+        WHERE kind = 'tool' AND run_id IN (SELECT id FROM touched)
+      ),
+      operations AS (
+        UPDATE agent_operations
+        SET input = '{}', description = '', receipt = NULL,
+            status = CASE WHEN status IN ('proposed', 'approved') THEN 'expired' ELSE status END
+        WHERE run_id IN (SELECT id FROM touched)
+      ),
+      blanked AS (
+        UPDATE agent_runs
+        SET question = '', answer = NULL, citations = '[]',
+            status = CASE WHEN state IS NULL THEN status ELSE 'expired' END,
+            state = NULL, state_version = NULL
+        WHERE id IN (SELECT id FROM touched)
+        RETURNING 1
+      )
+      SELECT count(*)::int FROM blanked
+    $$;
+
     -- Operations left executing since before p_before: who they were for, so the worker
     -- can ask the provider, in that person's scope, whether they happened.
     CREATE FUNCTION app_stuck_operations(p_before timestamptz)
@@ -386,21 +404,115 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       LIMIT 100
     $$;
 
-    REVOKE ALL ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION app_claim_jobs(text[], timestamptz, int, interval) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION app_save_job_state(uuid, int, uuid, jsonb, timestamptz) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION app_settle_job(uuid, int, text, timestamptz, text, timestamptz) FROM PUBLIC;
+    -- What models were asked for, a row per day, task and model: no company and no person,
+    -- so it has no policies, and is only written and read through functions.
+    CREATE TABLE model_usage (
+      day      date NOT NULL,
+      task     text NOT NULL,
+      model    text NOT NULL,
+      calls    int NOT NULL DEFAULT 0,
+      -- Calls to a model whose price isn't known: not in the cost.
+      unpriced int NOT NULL DEFAULT 0,
+      -- After their retries; not counted in calls.
+      failures int NOT NULL DEFAULT 0,
+      cost_usd numeric NOT NULL DEFAULT 0,
+      PRIMARY KEY (day, task, model)
+    );
+    ALTER TABLE model_usage ENABLE ROW LEVEL SECURITY;
+
+    CREATE FUNCTION app_add_model_usage(
+      p_now timestamptz, p_task text, p_model text, p_failed boolean, p_cost numeric
+    ) RETURNS void
+    LANGUAGE sql VOLATILE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      INSERT INTO model_usage AS u (day, task, model, calls, unpriced, failures, cost_usd)
+      VALUES ((p_now AT TIME ZONE 'UTC')::date, p_task, p_model,
+              (NOT p_failed)::int, (NOT p_failed AND p_cost IS NULL)::int, p_failed::int,
+              coalesce(p_cost, 0))
+      ON CONFLICT (day, task, model) DO UPDATE
+      SET calls = u.calls + excluded.calls, unpriced = u.unpriced + excluded.unpriced,
+          failures = u.failures + excluded.failures, cost_usd = u.cost_usd + excluded.cost_usd
+    $$;
+
+    -- What alerts look at, across every workspace: times and totals, never whose.
+    CREATE FUNCTION app_health(p_now timestamptz)
+    RETURNS TABLE (oldest_job timestamptz, oldest_message timestamptz, model_failures int,
+                   cost_today float8, unpriced_today int)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT
+        (SELECT min(created_at) FROM jobs WHERE status = 'pending'),
+        -- As app_ready_inbound: messages of someone who left wait on purpose.
+        (SELECT min(m.received_at) FROM inbound_messages m
+         JOIN connections c ON c.id = m.connection_id
+         JOIN people p ON p.id = c.owner_id
+         WHERE m.status = 'pending' AND p.user_id IS NOT NULL AND p.merged_into IS NULL),
+        coalesce(sum(failures), 0)::int,
+        coalesce(sum(cost_usd) FILTER (WHERE day = (p_now AT TIME ZONE 'UTC')::date), 0)::float8,
+        coalesce(sum(unpriced) FILTER (WHERE day = (p_now AT TIME ZONE 'UTC')::date), 0)::int
+      FROM model_usage
+    $$;
+
+    CREATE FUNCTION app_failed_jobs(p_since timestamptz, p_until timestamptz)
+    RETURNS TABLE (kind text, error text, count int)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT j.kind, coalesce(j.last_error, 'unknown'), count(*)::int FROM jobs j
+      WHERE j.status = 'failed' AND j.updated_at > p_since AND j.updated_at <= p_until
+      GROUP BY 1, 2
+      ORDER BY 3 DESC, 1, 2
+    $$;
+
+    REVOKE ALL ON FUNCTION app_add_model_usage(timestamptz, text, text, boolean, numeric) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_health(timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_failed_jobs(timestamptz, timestamptz) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_add_model_usage(timestamptz, text, text, boolean, numeric) TO app_user;
+    GRANT EXECUTE ON FUNCTION app_health(timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_failed_jobs(timestamptz, timestamptz) TO memory_worker;
+
+    -- How many questions were asked, by the asker, their company and everyone: totals only,
+    -- since the questions themselves are private to who asked.
+    CREATE FUNCTION app_question_counts(p_now timestamptz)
+    RETURNS TABLE (last_minute int, today int, company_today int, everyone_today int)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      WITH placed AS (
+        SELECT created_at,
+               workspace_id = app_workspace_id() AS ours,
+               workspace_id = app_workspace_id() AND person_id = app_person_id() AS mine
+        FROM agent_runs
+        WHERE created_at >= date_trunc('day', p_now, 'UTC')
+      )
+      SELECT count(*) FILTER (WHERE mine AND created_at > p_now - interval '1 minute')::int,
+             count(*) FILTER (WHERE mine)::int,
+             count(*) FILTER (WHERE ours)::int,
+             count(*)::int
+      FROM placed
+    $$;
+
+    REVOKE ALL ON FUNCTION app_question_counts(timestamptz) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_question_counts(timestamptz) TO app_user;
+    REVOKE ALL ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz, text, text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_open_job(uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_save_job_state(uuid, uuid, jsonb, timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_settle_job(uuid, text, text, timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_prune_jobs(timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_expire_agent_runs(uuid, timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_forget_in_runs(uuid, uuid[], uuid, text[]) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_stuck_operations(timestamptz) FROM PUBLIC;
     -- The API enqueues from webhooks; the worker enqueues briefings.
-    GRANT EXECUTE ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz)
+    GRANT EXECUTE ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz, text, text)
       TO app_user, memory_worker;
-    GRANT EXECUTE ON FUNCTION app_claim_jobs(text[], timestamptz, int, interval) TO memory_worker;
-    GRANT EXECUTE ON FUNCTION app_save_job_state(uuid, int, uuid, jsonb, timestamptz) TO memory_worker;
-    GRANT EXECUTE ON FUNCTION app_settle_job(uuid, int, text, timestamptz, text, timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_open_job(uuid) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_save_job_state(uuid, uuid, jsonb, timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_settle_job(uuid, text, text, timestamptz) TO memory_worker;
     GRANT EXECUTE ON FUNCTION app_prune_jobs(timestamptz) TO memory_worker;
     GRANT EXECUTE ON FUNCTION app_expire_agent_runs(uuid, timestamptz) TO memory_worker;
+    GRANT EXECUTE ON FUNCTION app_forget_in_runs(uuid, uuid[], uuid, text[]) TO memory_worker;
     GRANT EXECUTE ON FUNCTION app_stuck_operations(timestamptz) TO memory_worker;
   `.execute(db);
 }
@@ -408,15 +520,19 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`
     DROP FUNCTION
+      app_failed_jobs(timestamptz, timestamptz), app_health(timestamptz),
+      app_add_model_usage(timestamptz, text, text, boolean, numeric),
+      app_question_counts(timestamptz),
       app_stuck_operations(timestamptz),
+      app_forget_in_runs(uuid, uuid[], uuid, text[]),
       app_expire_agent_runs(uuid, timestamptz),
       app_prune_jobs(timestamptz),
-      app_settle_job(uuid, int, text, timestamptz, text, timestamptz),
-      app_save_job_state(uuid, int, uuid, jsonb, timestamptz),
-      app_claim_jobs(text[], timestamptz, int, interval),
-      app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz),
+      app_settle_job(uuid, text, text, timestamptz),
+      app_save_job_state(uuid, uuid, jsonb, timestamptz),
+      app_open_job(uuid),
+      app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz, text, text),
       app_mark_briefed(uuid, date), app_briefing_candidates();
-    DROP TABLE jobs, assistants, agent_operations, agent_steps, agent_runs;
+    DROP TABLE model_usage, jobs, assistants, agent_operations, agent_steps, agent_runs;
     DROP FUNCTION app_is_workspace_owner();
   `.execute(db);
 }

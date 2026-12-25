@@ -179,39 +179,43 @@ const GREETING =
 const SIGN_OFF =
   /^(best|regards|kind regards|thanks|cheers|sincerely|cordialement|bien à vous|bien à toi|merci|à bientôt|bonne journée)(?!\p{L})[^\n]{0,20}$/iu;
 
-/** Whatever breaks the channel's own rules, in plain words; none when it fits. */
-function formatProblems(place: Place, text: string, askedBy: string): string[] {
-  const problems: string[] = [];
-  const budget =
-    place.place.kind === 'email'
-      ? LENGTH.email
-      : place.place.kind === 'group'
-        ? LENGTH.group
-        : LENGTH.direct;
-  if (text.length > budget) problems.push(`${text.length} characters, over ${budget}`);
-  if (place.style === 'slack') {
-    if (MARKDOWN_BOLD.test(text)) problems.push('markdown ** in Slack');
-    if (HEADING.test(text)) problems.push('a heading in Slack');
-    if (MARKDOWN_LINK.test(text)) problems.push('a markdown link in Slack');
-  }
-  if (place.style === 'telegram') {
-    if (MARKDOWN_BOLD.test(text) || /__[^_\n]+__/.test(text))
-      problems.push('markdown emphasis in Telegram');
-    if (HEADING.test(text)) problems.push('a heading in Telegram');
-    if (text.includes('`')) problems.push('code marks in Telegram');
-    if (MARKDOWN_LINK.test(text)) problems.push('a markdown link in Telegram');
-  }
-  if (place.style === 'discord' && SLACK_LINK.test(text)) problems.push('a Slack link in Discord');
-  if (place.style === 'email') {
+type Style = NonNullable<Place['style']>;
+
+/** Each channel's own formatting rules: what breaks them, in plain words. */
+const STYLE_RULES: Record<Style, (text: string, askedBy: string) => string[]> = {
+  slack: (text) => [
+    ...(MARKDOWN_BOLD.test(text) ? ['markdown ** in Slack'] : []),
+    ...(HEADING.test(text) ? ['a heading in Slack'] : []),
+    ...(MARKDOWN_LINK.test(text) ? ['a markdown link in Slack'] : []),
+  ],
+  telegram: (text) => [
+    ...(MARKDOWN_BOLD.test(text) || /__[^_\n]+__/.test(text)
+      ? ['markdown emphasis in Telegram']
+      : []),
+    ...(HEADING.test(text) ? ['a heading in Telegram'] : []),
+    ...(text.includes('`') ? ['code marks in Telegram'] : []),
+    ...(MARKDOWN_LINK.test(text) ? ['a markdown link in Telegram'] : []),
+  ],
+  discord: (text) => (SLACK_LINK.test(text) ? ['a Slack link in Discord'] : []),
+  email: (text, askedBy) => {
     const lines = text
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '');
     const first = lines[0] ?? '';
-    if (!GREETING.test(first) || !contains(first, askedBy))
-      problems.push(`no greeting to ${askedBy}`);
-    if (SIGN_OFF.test(lines.at(-1) ?? ''))
-      problems.push('signs off (the signature is added for it)');
-  }
-  return problems;
+    return [
+      ...(!GREETING.test(first) || !contains(first, askedBy) ? [`no greeting to ${askedBy}`] : []),
+      ...(SIGN_OFF.test(lines.at(-1) ?? '') ? ['signs off (the signature is added for it)'] : []),
+    ];
+  },
+};
+
+/** Whatever breaks the channel's own rules, in plain words; none when it fits. */
+function formatProblems(place: Place, text: string, askedBy: string): string[] {
+  const kind = place.place.kind;
+  const budget = kind === 'email' ? LENGTH.email : kind === 'group' ? LENGTH.group : LENGTH.direct;
+  return [
+    ...(text.length > budget ? [`${text.length} characters, over ${budget}`] : []),
+    ...(place.style === null ? [] : STYLE_RULES[place.style](text, askedBy)),
+  ];
 }

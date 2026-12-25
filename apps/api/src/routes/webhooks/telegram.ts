@@ -7,20 +7,23 @@ import {
 import { logInfo } from '@eara/config';
 import {
   type AssistantStore,
-  type Clock,
-  type ConnectionDirectory,
   EaraError,
-  type JobQueue,
+  type ReplyReactionJob,
+  type TelegramReplyJob,
 } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import { Hono } from 'hono';
-import { secretMatches } from '../../common/utils/secret.ts';
-import type { TelegramConfig } from '../channels/telegram.ts';
+import type { ChannelDeps, TelegramConfig } from '../../common/types/app.ts';
+import { secretMatches } from '../../validation/webhook.ts';
+
+type TelegramJob =
+  | { kind: 'reply_reaction'; payload: ReplyReactionJob }
+  | { kind: 'telegram_reply'; payload: TelegramReplyJob };
 
 /** Telegram's updates: no sign-in, a shared secret. */
 export function telegramWebhook(
   telegram: TelegramConfig,
-  deps: { linkSecret: string; clock: Clock; connections: ConnectionDirectory; jobs: JobQueue },
+  deps: Pick<ChannelDeps, 'linkSecret' | 'clock' | 'connections' | 'jobs'>,
   write: MemoryWriter,
   assistants: AssistantStore,
 ): Hono {
@@ -40,35 +43,28 @@ export function telegramWebhook(
     // An update we can't read is answered 200 anyway, or Telegram retries it forever.
     const update = TelegramUpdate.safeParse(await c.req.json().catch(() => null));
     if (!update.success) return c.json({ ok: true });
-    const reaction = telegramReaction(update.data);
-    if (reaction !== null) {
-      const queued = await deps.jobs.enqueue(
+
+    // An update delivered again is queued once.
+    const enqueue = (job: TelegramJob) =>
+      deps.jobs.enqueue(
         {
-          kind: 'reply_reaction',
+          ...job,
           dedupeKey: `${telegram.botUsername}:${update.data.update_id}`,
           workspaceId: null,
-          payload: reaction,
         },
         deps.clock.now(),
       );
+
+    const reaction = telegramReaction(update.data);
+    if (reaction !== null) {
+      const queued = await enqueue({ kind: 'reply_reaction', payload: reaction });
       logInfo('telegram reaction', { queued });
       return c.json({ ok: true });
     }
-    const handled = await bot.handle(update.data);
-    // A redelivered update queues its reply once.
-    const queued =
-      handled.reply === null
-        ? null
-        : await deps.jobs.enqueue(
-            {
-              kind: 'telegram_reply',
-              dedupeKey: `${telegram.botUsername}:${update.data.update_id}`,
-              workspaceId: null,
-              payload: handled.reply,
-            },
-            deps.clock.now(),
-          );
-    logInfo('telegram update', { stored: handled.stored, reply: queued ?? 'none' });
+
+    const { reply, stored } = await bot.handle(update.data);
+    const queued = reply && (await enqueue({ kind: 'telegram_reply', payload: reply }));
+    logInfo('telegram update', { stored, reply: queued ?? 'none' });
     return c.json({ ok: true });
   });
 }

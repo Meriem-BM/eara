@@ -1,6 +1,6 @@
 import { logError } from '@eara/config';
 import { errorCode } from '../common/errors/code.ts';
-import type { DrainResult, InboxDeps } from '../common/types/inbox.ts';
+import type { DrainResult, InboxDeps } from '../common/types/schedule.ts';
 import { before } from '../common/utils/time.ts';
 
 /**

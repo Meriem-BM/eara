@@ -1,84 +1,75 @@
 import type { MemoryRecord, QueryPlan, ScoredRecord } from '@eara/core';
-import { fuseRankings } from './rrf.ts';
-import { inPeriod, type SearchWindow } from './window.ts';
+import { hasPeriod, inPeriod, type SearchWindow } from './window.ts';
 
-/** Records kept after fusing the searches. */
+/** How many records are kept. */
 export const TOP_RECORDS = 12;
 
 /**
- * Cosine similarity at which a record counts as relevant without a word match.
- * A starting point for the evals to tune: unrelated text with the embedding models
- * we use tends to sit well below it.
+ * From this similarity on, a record fits the question even without the same words. It is a first
+ * guess, to be tuned with the evals.
  */
 export const RELEVANCE_MIN_SIMILARITY = 0.3;
 
+/** The usual value for this formula. A higher one makes the first places count less. */
+const RRF_K = 60;
+
+/** What each search found, best first. */
 export interface RecordHits {
   vector: readonly ScoredRecord[];
   text: readonly MemoryRecord[];
-  /** Records linked to an entity the planner named. */
+  /** About something the question names. */
   entity: readonly MemoryRecord[];
-  /** Records said or held by a person the question is about. */
+  /** Said or held by someone the question names. */
   people: readonly MemoryRecord[];
-  /** Records from a conversation the question names. */
+  /** From a conversation the question names. */
   conversation: readonly MemoryRecord[];
 }
 
 export interface RankedRecords {
   top: MemoryRecord[];
-  /** Ids of top records that matched the words or came close in meaning. */
+  /** The ones that have the words, or are close in meaning. */
   relevantIds: Set<string>;
 }
 
 /**
- * Fuses the searches with RRF. The boosts are extra ranked lists: records linked to
- * a planned entity, by a person or from a conversation the question names, of a
- * planned kind, or from the planned period. A record found
- * by several lists rises; one found by a boost alone can still make the cut.
+ * Puts the searches together. A record found by several of them moves up, and so does one of a
+ * kind or from a period the question is about.
  */
 export function rankRecords(
-  hits: RecordHits,
+  { vector, text, entity, people, conversation }: RecordHits,
   plan: QueryPlan,
   window: SearchWindow,
 ): RankedRecords {
-  const byId = new Map<string, MemoryRecord>();
-  const all = [
-    ...hits.vector.map((hit) => hit.record),
-    ...hits.text,
-    ...hits.entity,
-    ...hits.people,
-    ...hits.conversation,
-  ];
-  for (const record of all) {
-    if (!byId.has(record.id)) byId.set(record.id, record);
+  const searches = [vector.map(({ record }) => record), text, entity, people, conversation];
+  const found = uniqueById(searches.flat());
+
+  const top = fuseRankings([
+    ...searches,
+    found.filter((record) => plan.kinds.includes(record.kind)),
+    hasPeriod(window) ? found.filter((record) => inPeriod(record.validFrom, window)) : [],
+  ]).slice(0, TOP_RECORDS);
+
+  const close = vector.filter(({ similarity }) => similarity >= RELEVANCE_MIN_SIMILARITY);
+  const fits = new Set([...text, ...close.map(({ record }) => record)].map(({ id }) => id));
+  return { top, relevantIds: new Set(top.map(({ id }) => id).filter((id) => fits.has(id))) };
+}
+
+/**
+ * Reciprocal rank fusion: each list gives an item 1 / (k + its place), and the sums decide the
+ * order. Being high in several lists beats being first in one. On a tie, the item seen first wins.
+ */
+export function fuseRankings<T extends { id: string }>(lists: readonly (readonly T[])[]): T[] {
+  const scores = new Map<string, number>();
+  for (const list of lists) {
+    for (const [index, { id }] of list.entries())
+      scores.set(id, (scores.get(id) ?? 0) + 1 / (RRF_K + index + 1));
   }
-  const candidates = [...byId.values()];
-  const hasPeriod = window.from !== null || window.to !== null;
+  const score = ({ id }: T) => scores.get(id) ?? 0;
+  return uniqueById(lists.flat()).sort((a, b) => score(b) - score(a));
+}
 
-  const lists = [
-    hits.vector.map((hit) => hit.record.id),
-    hits.text.map((record) => record.id),
-    hits.entity.map((record) => record.id),
-    hits.people.map((record) => record.id),
-    hits.conversation.map((record) => record.id),
-    plan.kinds.length === 0
-      ? []
-      : candidates.filter((record) => plan.kinds.includes(record.kind)).map((r) => r.id),
-    hasPeriod
-      ? candidates.filter((record) => inPeriod(record.validFrom, window)).map((r) => r.id)
-      : [],
-  ];
-  const top = fuseRankings(lists)
-    .slice(0, TOP_RECORDS)
-    .flatMap((id) => byId.get(id) ?? []);
-
-  const textIds = new Set(hits.text.map((record) => record.id));
-  const closeIds = new Set(
-    hits.vector
-      .filter((hit) => hit.similarity >= RELEVANCE_MIN_SIMILARITY)
-      .map((hit) => hit.record.id),
-  );
-  const relevantIds = new Set(
-    top.filter((r) => textIds.has(r.id) || closeIds.has(r.id)).map((r) => r.id),
-  );
-  return { top, relevantIds };
+function uniqueById<T extends { id: string }>(items: readonly T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const item of items) if (!byId.has(item.id)) byId.set(item.id, item);
+  return [...byId.values()];
 }

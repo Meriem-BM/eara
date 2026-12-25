@@ -5,27 +5,25 @@ import type {
   AgentRequest,
   AgentRunTrace,
   Answer,
-  AnswerInput,
-  AskInput,
   CalendarReader,
   ModelCallTrace,
-  QueryPlan,
   RetrievedItem,
   Scope,
   Telemetry,
 } from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
-import { createModels, type ModelCallLog, readLlmEnv } from '@eara/llm';
+import { createModels, readLlmEnv } from '@eara/llm';
 import {
   createMemoryReader,
   createMemoryWriter,
   type MemoryReader,
   type MemoryWriter,
 } from '@eara/memory';
+import type { CallLog } from '@eara/prompts';
 import {
-  createAgentLog,
-  createAgentOperations,
   createDatabase,
+  createPgAgentLog,
+  createPgAgentOperations,
   createPgScopedStore,
 } from '@eara/storage';
 import { createPgSystemStore } from '@eara/storage/system';
@@ -40,8 +38,8 @@ import type { AgentOutcome } from './scoring/metrics.ts';
 
 // The evals' composition root, the only evals file allowed to wire the system store
 // (see .dependency-cruiser.cjs). Same adapters as apps/api/src/main.ts, plus three
-// things only an eval needs: a clock it can move, a record of what the answerer was
-// shown, and a log of every model call for cost. Runs and model calls also go to
+// things only an eval needs: a clock it can move, a record of what the agent's tools
+// showed it, and a log of every model call for cost. Runs and model calls also go to
 // Langfuse when its keys are set, words included: eval data is nobody's.
 
 /** Story time: set to a moment, then it runs on, so steps still take the time they take. */
@@ -50,35 +48,34 @@ export interface EvalClock {
   set(date: Date): void;
 }
 
-/** Who answers the questions: ask's fixed pipeline, or the agent loop. */
-export type AnswerEngine = 'pipeline' | 'agent';
+/** A question as a member asks it; `asOf` when it is about a past day. */
+export interface AskedQuestion {
+  question: string;
+  asOf?: Date;
+}
 
 export interface ModelVersions {
-  engine: AnswerEngine;
   extractor: string;
   resolver: string;
   embedder: string;
-  planner: string;
-  answerer: string;
+  agent: string;
 }
 
 export interface EvalWiring {
   write: MemoryWriter;
   read: MemoryReader;
-  /** Asks a question the way the chosen engine answers it. */
-  ask(scope: Scope, input: AskInput): Promise<Answer>;
+  /** Asks a question in a chat, as a member would. */
+  ask(scope: Scope, asked: AskedQuestion): Promise<Answer>;
   /** Adapter versions, saved with results and part of the ingest cache key. */
   versions: ModelVersions;
   judge: Judge;
   clock: EvalClock;
   adminUrl: string;
-  /** What the last question's answer was drawn from: the answerer's items, or what the agent's tools showed. */
+  /** What the agent's tools showed it since the last take: what its answer was drawn from. */
   takeShownItems(): RetrievedItem[];
-  /** The plan of the last ask; null when the planner wasn't called (always, for the agent). */
-  takePlan(): QueryPlan | null;
   /** Model calls since the last take. */
-  takeModelCalls(): ModelCallLog[];
-  /** How the last agent run went; null since the last take, or for the pipeline. */
+  takeModelCalls(): CallLog[];
+  /** How the last agent run went; null when none has since the last take. */
   takeAgentRun(): AgentOutcome | null;
   /** The judges of agent runs: plan, task, channel. */
   agenticJudge: AgenticJudge;
@@ -111,15 +108,12 @@ export interface EarlierTurn {
   at: Date;
 }
 
-export async function wireEval(
-  env: NodeJS.ProcessEnv,
-  engine: AnswerEngine = 'pipeline',
-): Promise<EvalWiring> {
+export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
   const dbEnv = readDbEnv();
   const llmEnv = readLlmEnv(env);
   const watch = watchEvals(readTelemetryEnv(env));
-  let calls: ModelCallLog[] = [];
-  const logCall = (entry: ModelCallLog) => {
+  let calls: CallLog[] = [];
+  const logCall = (entry: CallLog) => {
     calls.push(entry);
     watch?.telemetry.recordModelCall(entry);
   };
@@ -139,22 +133,6 @@ export async function wireEval(
       setAt = performance.now();
     },
   };
-  let shown: RetrievedItem[] = [];
-  let lastPlan: QueryPlan | null = null;
-  const planner = {
-    version: models.planner.version,
-    plan: async (question: string, now: Date) => {
-      lastPlan = await models.planner.plan(question, now);
-      return lastPlan;
-    },
-  };
-  const answerer = {
-    version: models.answerer.version,
-    answer: (input: AnswerInput) => {
-      shown = input.items;
-      return models.answerer.answer(input);
-    },
-  };
 
   const db = createDatabase(dbEnv.DATABASE_URL);
   const workerDb = createDatabase(dbEnv.DATABASE_WORKER_URL);
@@ -164,21 +142,20 @@ export async function wireEval(
   const read = createMemoryReader({
     scopedStore,
     embedder: models.embedder,
-    planner,
-    answerer,
     clock,
-    ids,
   });
   const toolReads = recordShown(read);
   let lastRun: AgentOutcome | null = null;
   let lastTrace: AgentRunTrace | null = null;
   const watched = watch === null ? null : atRealTime(watch.telemetry);
-  const agentLog = createAgentLog(db);
+  const agentLog = createPgAgentLog(db);
   const agentDeps = {
     model: models.agent,
+    replies: models.replies,
+    instructions: models.instructions,
     reader: toolReads.reader,
     log: agentLog,
-    operations: createAgentOperations(db),
+    operations: createPgAgentOperations(db),
     clock,
     ids,
     telemetry: {
@@ -205,40 +182,25 @@ export async function wireEval(
       ids,
     }),
     read,
-    ask: (scope, input) =>
-      engine === 'agent'
-        ? agent.run({
-            scope,
-            surface: 'chat',
-            origin: 'eval',
-            channelRef: null,
-            question: input.question,
-            ...(input.asOf === undefined ? {} : { asOf: input.asOf }),
-            allowNoReply: false,
-          })
-        : read.ask(scope, input, 'eval'),
+    ask: (scope, asked) =>
+      agent.run({
+        scope,
+        surface: 'chat',
+        origin: 'eval',
+        channelRef: null,
+        ...asked,
+        allowNoReply: false,
+      }),
     versions: {
-      engine,
       extractor: models.extractor.version,
       resolver: models.resolver.version,
       embedder: models.embedder.version,
-      planner: models.planner.version,
-      answerer: engine === 'agent' ? models.agent.version : models.answerer.version,
+      agent: models.agent.version,
     },
     judge,
     clock,
     adminUrl: dbEnv.DATABASE_ADMIN_URL,
-    takeShownItems: () => {
-      if (engine === 'agent') return toolReads.take();
-      const items = shown;
-      shown = [];
-      return items;
-    },
-    takePlan: () => {
-      const taken = lastPlan;
-      lastPlan = null;
-      return taken;
-    },
+    takeShownItems: toolReads.take,
     takeAgentRun: () => {
       const taken = lastRun;
       lastRun = null;

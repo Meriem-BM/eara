@@ -1,11 +1,12 @@
-import type { RecordWithEmbedding } from '../ports/stores/scoped-queries.ts';
+import type { RecordWithEmbedding } from '../domain/memory/records.ts';
 import type { CitationSource } from './ask.ts';
 
 // What a live meeting keeps at hand: records loaded when the bot joins, through the
 // room's scope, so answers and checks don't search during the call.
 
 export interface MeetingRecord extends RecordWithEmbedding {
-  source: CitationSource;
+  /** Null when the conversation it came from has been erased. */
+  source: CitationSource | null;
 }
 
 export interface MeetingContext {

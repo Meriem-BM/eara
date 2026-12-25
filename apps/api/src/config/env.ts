@@ -11,7 +11,6 @@ const Core = z.object({
   AUTH_JWKS_URL: z.url(),
   AUTH_ISSUER: text,
   AUTH_AUDIENCE: text,
-  ASK_ENGINE: z.enum(['pipeline', 'agent']).default('pipeline'),
   CHANNEL_LINK_SECRET: z.string().min(32).optional(),
 });
 
@@ -40,6 +39,7 @@ const Meetings = z.object({
 const ApiEnv = z
   .object({
     ...Core.shape,
+    ...services.QuestionLimits.shape,
     ...Channels.partial().shape,
     ...AssistantEmail.partial().shape,
     ...Meetings.partial().shape,

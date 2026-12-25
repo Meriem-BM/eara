@@ -18,6 +18,10 @@ export const Scope = z
   });
 export type Scope = z.infer<typeof Scope>;
 
+/** What someone may do in the workspace. */
+export const Role = z.enum(['owner', 'admin', 'member']);
+export type Role = z.infer<typeof Role>;
+
 export const IdentityKind = z.enum([
   'email',
   'phone',
@@ -33,9 +37,9 @@ export type IdentityKind = z.infer<typeof IdentityKind>;
 export const Person = z.object({
   id: z.uuid(),
   workspaceId: z.uuid(),
-  /** Set for members who can log in; null for contacts. */
+  /** Set for members who can log in. Null for contacts. */
   userId: z.uuid().nullable(),
-  role: z.enum(['owner', 'admin', 'member']).nullable(),
+  role: Role.nullable(),
   displayName: z.string().min(1),
   mergedInto: z.uuid().nullable(),
   createdAt: z.date(),

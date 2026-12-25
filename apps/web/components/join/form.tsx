@@ -1,16 +1,15 @@
 'use client';
 
-import { useActionState } from 'react';
 import { join } from '@web/app/join/[code]/actions.ts';
-import { IDLE } from '@web/common/constants/form.ts';
-import { Arrow } from '@web/components/icon-components/arrow.tsx';
+import { Arrow } from '@web/components/icon-components/icons.tsx';
 import { Button } from '@web/components/ui/button.tsx';
 import { FormError } from '@web/components/ui/form-error.tsx';
+import { useFormAction } from '@web/hooks/useFormAction.ts';
 
 export function JoinForm({ code, yourName }: { code: string; yourName: string }) {
-  const [state, action, pending] = useActionState(join, IDLE);
+  const { state, pending, form } = useFormAction(join);
   return (
-    <form action={action} className="grid gap-4">
+    <form {...form} className="grid gap-4">
       <input type="hidden" name="code" value={code} />
       <label className="block">
         <span className="mb-1.75 block text-[13.5px] font-semibold text-ink-2">Your name</span>

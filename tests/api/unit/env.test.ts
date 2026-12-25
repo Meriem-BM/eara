@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { readApiEnv } from '@api/config/env.ts';
+import { readWorkerEnv } from '@worker/config/env.ts';
 import { describe, expect, it } from 'vitest';
 
 const base = {
@@ -30,5 +33,14 @@ describe('readApiEnv channels', () => {
     const attempt = () => readApiEnv({ ...base, TELEGRAM_WEBHOOK_SECRET: 'a-webhook-secret-16' });
     expect(attempt).toThrow('Missing or invalid env: TELEGRAM_BOT_USERNAME, CHANNEL_LINK_SECRET');
     expect(attempt).not.toThrow(/a-webhook-secret/);
+  });
+});
+
+describe('.env.example', () => {
+  it('starts the API and the worker with no channel set up', () => {
+    const file = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+    const copied = parseEnv(file.replaceAll('<your-app>', 'demo'));
+    expect(readApiEnv(copied).TELEGRAM_BOT_USERNAME).toBeUndefined();
+    expect(readWorkerEnv(copied).TELEGRAM_BOT_TOKEN).toBeUndefined();
   });
 });

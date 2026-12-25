@@ -1,3 +1,6 @@
+/** Every hour a briefing can arrive at. */
+export const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
 export const hourLabel = (hour: number): string => `${String(hour).padStart(2, '0')}:00`;
 
 /** A form's briefing hour: "8" → 8, "none" → null. */

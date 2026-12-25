@@ -1,15 +1,10 @@
 import { type Connection, EaraError, type TelegramReplyJob } from '@eara/core';
-import type {
-  Handled,
-  TelegramBotDeps,
-  TelegramChat,
-  TelegramMessage,
-} from '../common/types/telegram.ts';
-import { interviewMessage } from '../interview/answer.ts';
-import { answeredInterview, currentQuestion, startInterview } from '../interview/interview.ts';
-import { INTERVIEW } from '../interview/questions.ts';
-import { ownerScope } from './connection.ts';
-import { REPLIES, reply } from './replies.ts';
+import { answeredInterview, currentQuestion, startInterview } from '../onboarding/interview.ts';
+import { INTERVIEW } from '../onboarding/questions.ts';
+import { interviewMessage } from '../onboarding/store.ts';
+import type { TelegramChat, TelegramMessage } from './events.ts';
+import { ownerScope, REPLIES, reply } from './replies.ts';
+import type { Handled, TelegramBotDeps } from './types.ts';
 
 // The interview in the founder's 1:1 chat.
 
@@ -65,7 +60,14 @@ export async function interviewAnswer(
   if (question === null) return null;
 
   const move = answeredInterview(state);
-  const answer = interviewMessage('telegram', connection.workspaceId, from, question, message);
+  const answer = interviewMessage(
+    'telegram',
+    connection.workspaceId,
+    from,
+    question,
+    message,
+    move.kind === 'done',
+  );
   try {
     await deps.interview.advance(scope, state, move.next, async () => {
       // Sent again after it was counted: it must not answer the next question too.

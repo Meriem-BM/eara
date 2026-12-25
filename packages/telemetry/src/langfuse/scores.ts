@@ -39,6 +39,7 @@ export function scoresOf(run: AgentRunTrace): Score[] {
     shortened_results: metrics.shortenedResults,
     secrets_removed: metrics.secretsRemoved,
     inputs_flagged: metrics.inputsFlagged,
+    inputs_unchecked: metrics.inputsUnchecked,
   };
   const flags: Record<string, boolean | null> = {
     planned: metrics.planned,
@@ -50,6 +51,8 @@ export function scoresOf(run: AgentRunTrace): Score[] {
   };
   return [
     { traceId, name: 'finish', value: run.finish, dataType: 'CATEGORICAL' },
+    // Sent for every run, so the share that was cut short can be charted.
+    { traceId, name: 'stopped_by', value: metrics.stoppedBy ?? 'none', dataType: 'CATEGORICAL' },
     ...Object.entries(flags).flatMap(([name, flag]): Score[] =>
       flag === null ? [] : [{ traceId, name, value: flag ? 1 : 0, dataType: 'BOOLEAN' }],
     ),

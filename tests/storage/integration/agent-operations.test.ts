@@ -1,11 +1,11 @@
 import type { AgentRunStart } from '@eara/core';
 import {
-  createAgentLog,
-  createAgentOperations,
   createDatabase,
+  createPgAgentLog,
+  createPgAgentOperations,
   type Database,
 } from '@eara/storage';
-import { createOperationReconcile } from '@storage/system.ts';
+import { createPgOperationReconcile } from '@storage/system.ts';
 import { testEnv } from '@support/db.ts';
 import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
@@ -42,8 +42,8 @@ const start = (id: string): AgentRunStart => ({
 async function proposed(runN: number, opN: number) {
   const runId = testUuid(runN);
   const id = testUuid(opN);
-  await createAgentLog(app).startRun(scopes.sara, start(runId));
-  await createAgentOperations(app).propose(scopes.sara, {
+  await createPgAgentLog(app).startRun(scopes.sara, start(runId));
+  await createPgAgentOperations(app).propose(scopes.sara, {
     id,
     runId,
     tool: 'book_meeting',
@@ -57,7 +57,7 @@ async function proposed(runN: number, opN: number) {
 
 describe('agent operations', () => {
   it('an operation is decided once, and begun by one caller only', async () => {
-    const ops = createAgentOperations(app);
+    const ops = createPgAgentOperations(app);
     const id = await proposed(7201, 7202);
     expect(await ops.decide(scopes.sara, id, 'approved', at(1))).toBe(true);
     expect(await ops.decide(scopes.sara, id, 'declined', at(2))).toBe(false);
@@ -76,13 +76,13 @@ describe('agent operations', () => {
 
   it("an expired proposal can't be approved", async () => {
     const id = await proposed(7203, 7204);
-    expect(await createAgentOperations(app).decide(scopes.sara, id, 'approved', at(31))).toBe(
+    expect(await createPgAgentOperations(app).decide(scopes.sara, id, 'approved', at(31))).toBe(
       false,
     );
   });
 
   it('stuck lists what was left executing', async () => {
-    const ops = createAgentOperations(app);
+    const ops = createPgAgentOperations(app);
     const left = await proposed(7205, 7206);
     const done = await proposed(7207, 7208);
     for (const id of [left, done]) {
@@ -90,7 +90,7 @@ describe('agent operations', () => {
       await ops.begin(scopes.sara, id, at(0));
     }
     await ops.settle(scopes.sara, done, { status: 'failed', receipt: null }, at(1));
-    const stuck = await createOperationReconcile(worker).stuck(at(10));
+    const stuck = await createPgOperationReconcile(worker).stuck(at(10));
     expect(stuck).toContainEqual({
       id: left,
       workspaceId: ids.workspace,
@@ -102,7 +102,7 @@ describe('agent operations', () => {
 
   it("another member neither reads nor decides someone else's operation", async () => {
     const id = await proposed(7209, 7210);
-    const ops = createAgentOperations(app);
+    const ops = createPgAgentOperations(app);
     expect(await ops.get(scopes.lina, id)).toBeNull();
     expect(await ops.decide(scopes.lina, id, 'approved', at(1))).toBe(false);
     expect((await ops.get(scopes.sara, id))?.status).toBe('proposed');

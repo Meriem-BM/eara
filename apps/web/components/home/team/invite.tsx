@@ -3,12 +3,19 @@ import { resetInvite } from '@web/app/actions/invite.ts';
 import { dayLabel } from '@web/common/utils/time.ts';
 import { withoutScheme } from '@web/common/utils/url.ts';
 import { Button } from '@web/components/ui/button.tsx';
+import { CompanyField } from '@web/components/ui/company-field.tsx';
 import { CopyButton } from '@web/components/ui/copy.tsx';
 import { Group, Row } from '@web/components/ui/row.tsx';
 import { Code } from '@web/components/ui/status.tsx';
 import type { InviteLink } from '@web/data/team.ts';
 
-export function Invite({ invite, company }: { invite: InviteLink; company: string }) {
+interface InviteProps {
+  workspaceId: string;
+  invite: InviteLink;
+  company: string;
+}
+
+export function Invite({ workspaceId, invite, company }: InviteProps) {
   return (
     <Group title="Invite">
       <Row
@@ -19,6 +26,7 @@ export function Invite({ invite, company }: { invite: InviteLink; company: strin
         <Code>{withoutScheme(invite.url)}</Code>
         <CopyButton text={invite.url} />
         <form action={resetInvite}>
+          <CompanyField id={workspaceId} />
           <input type="hidden" name="back" value="/home/team" />
           <Button size="small" variant="line">
             Reset

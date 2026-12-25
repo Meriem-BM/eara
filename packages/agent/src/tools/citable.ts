@@ -1,8 +1,10 @@
 import type { Receipt } from '@eara/core';
 
+// What an answer can be based on.
+
 /**
- * Something on the asker's own calendar, as the model read it. It may be cited like a
- * receipt, but it isn't memory: it is never saved, and never shown as a source.
+ * Something from the asker's calendar. An answer can use it, but we never save it or show it
+ * as a source.
  */
 export interface CalendarItem {
   type: 'calendar';
@@ -11,8 +13,8 @@ export interface CalendarItem {
 }
 
 /**
- * What a tool outside memory returned or did in this run (an issue, a booking), as the
- * model read it. An answer may rest on it, but it isn't memory: never shown as a source.
+ * Something another tool returned or did in this run, like a booking. An answer can use it,
+ * but we never show it as a source.
  */
 export interface LiveItem {
   type: 'live';
@@ -20,5 +22,10 @@ export interface LiveItem {
   text: string;
 }
 
-/** What an answer may rest on. */
 export type CitableItem = Receipt | CalendarItem | LiveItem;
+
+/** Only memory items have ids we can keep, and can be shown as sources. */
+export const isFromMemory = (item: CitableItem | undefined): item is Receipt =>
+  item?.type === 'record' || item?.type === 'episode';
+
+export const liveItem = (id: string, text: string): LiveItem => ({ type: 'live', id, text });

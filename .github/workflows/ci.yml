@@ -19,11 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -59,11 +59,11 @@ jobs:
       DATABASE_WORKER_URL: postgres://memory_worker:memory_worker_ci@localhost:5432/eara
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -77,14 +77,19 @@ jobs:
       - name: Migrations are idempotent
         run: pnpm db:migrate
 
+      # The next step then checks that what was applied again is the same schema.
+      - name: Migrations can be reverted, all the way, and applied again
+        run: |
+          for _ in db/migrations/*.ts; do pnpm db:migrate:down; done
+          pnpm db:migrate
+
       # ...and the generated Kysely types match the schema.
       - name: Generated types are up to date
         run: |
           pnpm db:types
           git diff --exit-code -- packages/storage/src/generated/
 
-      # Gates 1, 2 and 3. Gate 5, the leak gate, calls real models and is off on CI
-      # for now: run `pnpm evals:leak` locally before merging memory, storage or llm.
+      # Gates 1, 2 and 3. Gate 5, the leak gate, calls real models, so it isn't run here.
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
@@ -96,3 +101,75 @@ jobs:
           EARA_API_URL: http://localhost:8787
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
+
+  # A known flaw in a dependency, or a secret in any commit. Accepted finds are in
+  # .gitleaks.toml, each with its reason.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: No secret in any commit
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/gitleaks.tar.gz" --directory "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner
+
+      - name: No dependency with a serious known flaw
+        if: always()
+        run: pnpm audit --audit-level high
+
+  # The app as `docker compose --profile app up` runs it. Building isn't enough: an image
+  # with a package missing still builds, and only fails when something imports it.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # The fewest settings the API and the worker start with. No model is called, but the
+      # agent's need a known price.
+      - name: Write .env
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_USER=eara
+          POSTGRES_PASSWORD=eara_ci
+          POSTGRES_DB=eara
+          DATABASE_ADMIN_URL=postgres://eara:eara_ci@127.0.0.1:54320/eara
+          DATABASE_URL=postgres://app_user:app_user_ci@127.0.0.1:54320/eara
+          DATABASE_WORKER_URL=postgres://memory_worker:memory_worker_ci@127.0.0.1:54320/eara
+          AUTH_JWKS_URL=https://example.clerk.accounts.dev/.well-known/jwks.json
+          AUTH_ISSUER=https://example.clerk.accounts.dev
+          AUTH_AUDIENCE=eara-api
+          OPENAI_API_KEY=placeholder
+          MODEL_EXTRACT=openai:placeholder
+          MODEL_RESOLVE=openai:gpt-6-luna
+          MODEL_AGENT=openai:gpt-6-luna
+          MODEL_EMBED=openai:placeholder
+          EOF
+
+      - name: Build and start the API and the worker
+        run: docker compose --profile app up --build --detach api worker
+
+      - name: The API answers and reaches its database
+        run: >-
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors
+          http://localhost:8787/health
+
+      - name: The worker starts
+        run: >-
+          timeout 30 sh -c
+          'until docker compose --profile app logs worker | grep --quiet "worker started"; do sleep 1; done'
+
+      - name: Logs
+        if: failure()
+        run: docker compose --profile app logs

@@ -1,6 +1,6 @@
-import type { GatewaySocket } from '@channels/common/types/discord.ts';
+import type { GatewaySocket } from '@channels/discord/gateway.ts';
 import { INTENTS, runDiscordGateway } from '@channels/discord/gateway.ts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** A socket the test plays Discord on: what the bot sent, and a way to answer. */
 function fakeSocket() {
@@ -16,6 +16,10 @@ function fakeSocket() {
 }
 
 describe('runDiscordGateway', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('identifies after Hello, and hands on messages once ready, with the bot’s own id', async () => {
     const { socket, sent } = fakeSocket();
     const heard: Array<[unknown, string]> = [];
@@ -80,5 +84,58 @@ describe('runDiscordGateway', () => {
     socket.close(4004);
     await gateway.stop();
     expect(connections).toBe(1);
+  });
+
+  it('connects again after the connection drops', async () => {
+    vi.useFakeTimers();
+    let connections = 0;
+    const { socket } = fakeSocket();
+    // Like a real WebSocket, which refuses to be closed with the code of a dropped connection.
+    socket.close = (code = 1000) => {
+      if (code !== 1000 && code < 3000) throw new Error('invalid code');
+    };
+    const gateway = runDiscordGateway({
+      token: 'bot-token',
+      connect: () => {
+        connections += 1;
+        return socket;
+      },
+      onMessage: () => {},
+      onReaction: () => {},
+      log: () => {},
+    });
+
+    socket.onclose?.({ code: 1006 });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(connections).toBe(2);
+    await gateway.stop();
+  });
+
+  it('connects again when the connection dies without closing', async () => {
+    vi.useFakeTimers();
+    const sockets: Array<ReturnType<typeof fakeSocket>['socket']> = [];
+    const gateway = runDiscordGateway({
+      token: 'bot-token',
+      connect: () => {
+        const { socket } = fakeSocket();
+        // A dead connection never says it closed.
+        socket.close = () => {};
+        sockets.push(socket);
+        return socket;
+      },
+      onMessage: () => {},
+      onReaction: () => {},
+      log: () => {},
+    });
+
+    sockets[0]?.receive({ op: 10, d: { heartbeat_interval: 1_000 } });
+    // Two heartbeats without an answer, then the wait before a new session.
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(sockets).toHaveLength(2);
+
+    // This one never even says hello.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sockets.length).toBeGreaterThan(2);
+    await gateway.stop();
   });
 });

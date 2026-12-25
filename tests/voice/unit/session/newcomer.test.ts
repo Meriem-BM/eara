@@ -1,12 +1,14 @@
 import type { MemoryReader } from '@eara/memory';
+import { plan } from '@support/mocks/models.ts';
 import { openMeeting } from '@voice/session/meeting.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const QUESTION = 'Eara, what is the hiring plan?';
 
-/** Memory holds one thing, and only Sara may see it. */
-function setUp(searchMs: number) {
+/** Memory holds one thing, and only Sara may see it. Recall announces Eara too. */
+function setUp(searchMs: number, announced = true) {
   const answeredFrom: string[] = [];
+  const toldBefore: string[][] = [];
   const heard: string[] = [];
   let finishAnswer: () => void = () => {};
   let hear: (transcript: string) => void = () => {};
@@ -32,11 +34,13 @@ function setUp(searchMs: number) {
     },
     botName: 'Eara',
     reader: reader as MemoryReader,
+    planner: { version: 'p', plan: async (question) => plan(question) },
     addressChecker: { version: 'a', check: async () => false },
     voiceAnswerer: {
       version: 'v',
-      stream: async ({ found }, onPiece) => {
+      stream: async ({ found, recent }, onPiece) => {
         answeredFrom.push(found);
+        toldBefore.push(recent.map(({ text }) => text));
         onPiece(found);
         await new Promise<void>((resolve) => {
           finishAnswer = resolve;
@@ -63,9 +67,9 @@ function setUp(searchMs: number) {
     audio: (pcm) => heard.push(`audio ${pcm[0]}`),
     send: (message) => heard.push(message.kind),
   });
-  const join = (id: number, name: string) =>
+  const event = (kind: string, id: number, name: string) =>
     meeting.recall({
-      event: 'participant_events.join',
+      event: `participant_events.${kind}`,
       data: {
         data: {
           participant: { id, name, email: null },
@@ -73,13 +77,17 @@ function setUp(searchMs: number) {
         },
       },
     });
+  const join = (id: number, name: string) => event('join', id, name);
+  if (announced) join(0, 'Eara');
   return {
     meeting,
     join,
-    ask: () => hear(QUESTION),
+    startTalking: (id: number, name: string) => event('speech_on', id, name),
+    ask: (question = QUESTION) => hear(question),
     audio: (byte: number) => speak(new Uint8Array([byte])),
     finishAnswer: () => finishAnswer(),
     answeredFrom,
+    toldBefore,
     heard,
   };
 }
@@ -133,4 +141,75 @@ describe('when someone joins who may not see what Eara found', () => {
     meeting.close();
     expect(answeredFrom).toEqual(['SECRET', 'shared']);
   });
+
+  it('does not tell them what was said before they came', async () => {
+    const { meeting, join, ask, finishAnswer, toldBefore } = setUp(0);
+    join(1, 'Sara');
+    await wait(10);
+    ask();
+    await wait(10);
+    finishAnswer();
+    await wait(10);
+    join(2, 'Omar');
+    await wait(10);
+    ask('Eara, what did you just say?');
+    await wait(1_000);
+    meeting.close();
+    expect(toldBefore).toEqual([[], []]);
+  });
+
+  it('counts a second Eara as a person', async () => {
+    const { meeting, join, ask, answeredFrom } = setUp(0);
+    join(1, 'Sara');
+    join(2, 'Eara');
+    await wait(10);
+    ask();
+    await wait(10);
+    meeting.close();
+    expect(answeredFrom).toEqual(['shared']);
+  });
+});
+
+describe('when Eara cannot be sure who is there', () => {
+  const answerWith = async (
+    room: ReturnType<typeof setUp>,
+    happens: (room: ReturnType<typeof setUp>) => void,
+  ) => {
+    room.join(1, 'Sara');
+    await wait(10);
+    happens(room);
+    room.ask();
+    await wait(1_000);
+    room.meeting.close();
+    return room.answeredFrom;
+  };
+
+  it('uses no memory in a meeting she picked up midway', async () => {
+    expect(await answerWith(setUp(0, false), () => {})).toEqual(['']);
+  });
+
+  it('uses no memory once the connection that says who joins was lost', async () => {
+    expect(await answerWith(setUp(0), ({ meeting }) => meeting.recallLost())).toEqual(['']);
+  });
+
+  it('uses no memory while someone who was never announced is talking', async () => {
+    const heard = ({ startTalking }: ReturnType<typeof setUp>) => startTalking(5, 'Omar');
+    expect(await answerWith(setUp(0), heard)).toEqual(['']);
+  });
+});
+
+it('keeps talking to the new page when the old one closes late', async () => {
+  const { meeting, join, ask, audio } = setUp(0);
+  const heard: Uint8Array[] = [];
+  const link = { audio: (pcm: Uint8Array) => void heard.push(pcm), send: () => {} };
+  const old = meeting.page({ ...link });
+  meeting.page(link);
+  old.closed();
+  join(1, 'Sara');
+  await wait(10);
+  ask();
+  await wait(10);
+  audio(7);
+  meeting.close();
+  expect(heard).toEqual([new Uint8Array([7])]);
 });

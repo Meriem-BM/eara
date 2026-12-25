@@ -1,9 +1,10 @@
 import type { Connection } from '@eara/core';
-import type { Handled, TelegramBotDeps, TelegramMessage } from '../common/types/telegram.ts';
 import { answerCommand } from './commands.ts';
-import { ownerScope } from './connection.ts';
+import type { TelegramMessage } from './events.ts';
+import { classifyUpdate } from './events.ts';
 import { interviewAnswer } from './interview.ts';
-import { classifyUpdate } from './route-update.ts';
+import { ownerScope } from './replies.ts';
+import type { Handled, TelegramBotDeps } from './types.ts';
 import type { TelegramUpdate } from './update.ts';
 
 const IGNORED: Handled = { stored: 'ignored', reply: null };
@@ -45,6 +46,11 @@ async function remember(
   });
   // A redelivered message was already answered.
   if (!chat.private || stored !== 'buffered') return { stored, reply: null };
-  const ask = { scope: ownerScope(connection), text: message.text, command: false };
+  const ask = {
+    scope: ownerScope(connection),
+    text: message.text,
+    command: false,
+    messageId: message.externalId,
+  };
   return { stored, reply: { chatId: chat.id, ask } };
 }

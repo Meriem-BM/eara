@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
-type Variant = 'ink' | 'white' | 'line' | 'quiet' | 'telegram';
+type Variant = 'ink' | 'white' | 'line' | 'quiet';
 type Size = 'large' | 'small';
 
 interface Look {

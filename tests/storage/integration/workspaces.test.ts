@@ -1,8 +1,7 @@
 import type { Joined, Scope } from '@eara/core';
-import { createDatabase, type Database } from '@storage/connection/db.ts';
-import { createPgMemberDirectory } from '@storage/directories/members.ts';
-import { createPgWorkspaceDirectory } from '@storage/directories/workspaces.ts';
-import { createPgInviteStore } from '@storage/workspaces/invites.ts';
+import { createPgInviteStore } from '@storage/company/invites.ts';
+import { createPgMemberDirectory, createPgWorkspaceDirectory } from '@storage/company/signup.ts';
+import { createDatabase, type Database } from '@storage/database/connect.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

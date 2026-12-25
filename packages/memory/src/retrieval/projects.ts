@@ -2,14 +2,14 @@ import type { MemoryRecord, ProjectState, Scope } from '@eara/core';
 import type { ReadDeps } from '../deps.ts';
 import { toView } from './records.ts';
 
-/** More than a project's state needs; newest first, so the oldest go first if it's cut. */
+/** More than a project needs. If there are more, the oldest are left out. */
 const PROJECT_RECORD_LIMIT = 100;
 
 const isOpenCommitment = (record: MemoryRecord) =>
   record.kind === 'commitment' &&
   (record.commitmentState === 'open' || record.commitmentState === 'overdue');
 
-/** A project as it stands for the asker: its current records, open promises and open conflicts (at `asOf`). */
+/** Where a project stands, now or at `asOf`, as far as the asker can see. */
 export function projectState(
   deps: Pick<ReadDeps, 'scopedStore'>,
   scope: Scope,
@@ -25,8 +25,7 @@ export function projectState(
       limit: PROJECT_RECORD_LIMIT,
     });
     const byId = new Map(records.map((record) => [record.id, record]));
-    // Every record here is current for the asker, so an unresolved contradiction
-    // between two of them still stands.
+    // These are all current, so a contradiction between two of them still stands.
     const edges = await tx.listEdges({
       recordIds: [...byId.keys()],
       kinds: ['contradicts'],
@@ -39,6 +38,7 @@ export function projectState(
         ? []
         : [{ a: toView(a, true), b: toView(b, true) }];
     });
+
     return {
       project: projectName,
       records: records.filter((record) => !isOpenCommitment(record)).map((r) => toView(r, true)),
