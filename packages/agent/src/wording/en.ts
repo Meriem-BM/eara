@@ -58,6 +58,16 @@ export const en = {
     forgetConversation: (title: string | null, date: string | null) =>
       `I'll forget all of ${title === null ? 'that conversation' : `“${title}”`}${date === null ? '' : ` from ${date}`} for good, and what I learned from it.`,
     forgotten: 'Forgotten for good.',
+    mergePeople: (duplicate: string, real: string, realIsMember: boolean) =>
+      `I'll treat ${duplicate} and ${real} as one person: ${real}. ${realIsMember ? `They will see everything ${duplicate} was part of, private meetings included.` : `If they join one day, they will see everything ${duplicate} was part of, private meetings included.`} Be sure it's the same person. You can undo it by telling me they're not the same.`,
+    mergeTopics: (duplicate: string, real: string) =>
+      `I'll treat “${duplicate}” and “${real}” as the same thing. Nobody sees more than they do now. You can undo it by telling me they're not the same.`,
+    merged: (duplicate: string, real: string) => `${duplicate} and ${real} are now one.`,
+    splitPeople: (duplicate: string, real: string) =>
+      `I'll treat ${duplicate} and ${real} as two people again. ${real} no longer sees what only ${duplicate} was part of. What I learned while they were one stays with ${real}.`,
+    splitTopics: (duplicate: string, real: string) =>
+      `I'll treat “${duplicate}” and “${real}” as two separate things again.`,
+    separated: (duplicate: string, real: string) => `${duplicate} and ${real} are separate again.`,
   },
 
   booking: {

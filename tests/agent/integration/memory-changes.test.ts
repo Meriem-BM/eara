@@ -6,9 +6,16 @@ import { ingestConversation } from '@memory/ingestion/ingest.ts';
 import { withAdmin } from '@support/db.ts';
 import { chat, said } from '@support/fixtures/conversations.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { addIdentity, agentLog, agentOperations } from '@support/harnesses/workspace.ts';
+import {
+  addContacts,
+  addIdentity,
+  agentLog,
+  agentOperations,
+  makeOwner,
+} from '@support/harnesses/workspace.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
 import { scriptedChat } from '@support/mocks/models.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // "That's wrong" and "forget that", in a private chat: a correction is made at once,
@@ -276,5 +283,34 @@ describe('forgetting a memory in a chat', () => {
     );
     const out = await agentOver().agent.run(ask('oui', { assistant }));
     expect(out).toMatchObject({ outcome: 'answered', answer: "C'est oublié, définitivement." });
+  });
+});
+
+describe('merging two people in a chat', () => {
+  const contact = testUuid(0xb1);
+  const realIdOf = async () =>
+    (await h.read()).people.find((person) => person.id === contact)?.mergedInto;
+
+  it('asks first, showing who will see more; a yes merges them, and it is not kept as a note', async () => {
+    await makeOwner(people.sara);
+    await addContacts(workspaceId, [{ id: contact, name: 'Omar H.' }]);
+    const question = 'Omar H. is Omar Said';
+    const drain = await buffer(question);
+    const merge = {
+      name: 'merge_duplicates',
+      input: { kind: 'people', duplicate: 'Omar H.', real: 'Omar Said' },
+    };
+    const asked = await agentOver([plan('merge_duplicates')], [merge]).agent.run(ask(question));
+    expect(asked.outcome).toBe('needs_approval');
+    expect(asked.answer).toContain('They will see everything Omar H. was part of');
+    expect(await realIdOf()).toBeNull();
+
+    const { agent } = agentOver((input) =>
+      answer(refOf(input, 'now one'), 'now one', 'Got it, same person!'),
+    );
+    const yes = { message: { channel: 'telegram', externalId: 'sara-dm:10' } } as const;
+    expect(await agent.run(ask('yes', yes))).toMatchObject({ outcome: 'answered' });
+    expect(await realIdOf()).toBe(people.omar);
+    expect(await drain()).toEqual({ processed: 0 });
   });
 });

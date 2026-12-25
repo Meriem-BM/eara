@@ -85,7 +85,7 @@ interface Offered {
   /** Only when nobody else can read the conversation. */
   readonly privateOnly?: true;
   /** Only where memory can be changed. */
-  readonly changesMemory?: 'corrects' | 'forgets';
+  readonly changesMemory?: 'corrects' | 'forgets' | 'merges';
   /** Only where the company's data can be managed. */
   readonly managesData?: true;
 }

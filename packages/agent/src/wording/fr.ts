@@ -56,6 +56,16 @@ export const fr: Wording = {
     forgetConversation: (title, date) =>
       `Je vais oublier définitivement toute la conversation${title === null ? '' : ` « ${title} »`}${date === null ? '' : ` du ${date}`}, et ce que j'en ai appris.`,
     forgotten: "C'est oublié, définitivement.",
+    mergePeople: (duplicate, real, realIsMember) =>
+      `Je vais considérer ${duplicate} et ${real} comme une seule personne : ${real}. ${realIsMember ? `Cette personne verra tout ce à quoi ${duplicate} a participé, réunions privées comprises.` : `Si cette personne rejoint l'entreprise un jour, elle verra tout ce à quoi ${duplicate} a participé, réunions privées comprises.`} Vérifiez bien que c'est la même personne. Pour annuler, dites-moi que ce n'est pas la même.`,
+    mergeTopics: (duplicate, real) =>
+      `Je vais considérer « ${duplicate} » et « ${real} » comme une seule et même chose. Personne n'en voit plus qu'avant. Pour annuler, dites-moi que ce n'est pas la même.`,
+    merged: (duplicate, real) => `${duplicate} et ${real} ne font plus qu'un.`,
+    splitPeople: (duplicate, real) =>
+      `Je vais de nouveau considérer ${duplicate} et ${real} comme deux personnes. ${real} ne voit plus ce qui ne concernait que ${duplicate}. Ce que j'ai appris entre-temps reste à ${real}.`,
+    splitTopics: (duplicate, real) =>
+      `Je vais de nouveau considérer « ${duplicate} » et « ${real} » comme deux choses différentes.`,
+    separated: (duplicate, real) => `J'ai de nouveau séparé ${duplicate} et ${real}.`,
   },
 
   booking: {

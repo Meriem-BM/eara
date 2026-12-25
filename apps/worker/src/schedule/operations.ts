@@ -26,6 +26,8 @@ export const ownFinders: Readonly<Record<string, FindByKey>> = {
   correct_memory: untold,
   forget_memory: untold,
   forget_conversation: untold,
+  merge_duplicates: untold,
+  split_duplicates: untold,
   set_how_long_to_keep: untold,
   send_my_data: untold,
   remove_member: untold,
