@@ -24,7 +24,7 @@
     "@eara/prompts": "workspace:*",
     "@eara/storage": "workspace:*",
     "@eara/telemetry": "workspace:*",
-    "kysely": "0.29.9",
+    "kysely": "0.29.10",
     "zod": "4.6.7"
   },
   "devDependencies": {
