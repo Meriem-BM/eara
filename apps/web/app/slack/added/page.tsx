@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
-import { OpenSlack } from '@web/components/channels/open-slack.tsx';
+import { slackUrl } from '@web/common/utils/channels.ts';
 import { Screen } from '@web/components/onboarding/screen.tsx';
-import { LinkButton } from '@web/components/ui/button.tsx';
+import { slackSide } from '@web/components/onboarding/sides.ts';
+import { ExternalButton, LinkButton } from '@web/components/ui/button.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import { getChatConnections } from '@web/data/channels.ts';
 import { requireMembership } from '@web/data/membership.ts';
@@ -16,13 +17,14 @@ export default async function SlackAddedPage() {
   if (slack === null || slack.teamId === null) redirect('/home/channels');
   return (
     <Screen
+      side={slackSide}
       title={`${name} is in ${slack.teamName ?? 'your Slack'}`}
-      lead={`It's sending you a direct message there. Reply to it to get started.`}
+      lead={`${name} is sending you a direct message there. Reply to it to get started.`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <OpenSlack teamId={slack.teamId} />
+        <ExternalButton href={slackUrl(slack.teamId)}>Open Slack</ExternalButton>
         <LinkButton href="/home" variant="quiet">
-          Take me home
+          Go to your dashboard
         </LinkButton>
       </div>
     </Screen>

@@ -16,7 +16,7 @@ export default async function OverviewPage() {
   return (
     <div className="animate-rise">
       <Greeting assistant={assistant} you={members.find((member) => member.you)} />
-      {isOwner && interview.question !== null && (
+      {isOwner && interview.step < interview.questions.length && (
         <InterviewBanner interview={interview} assistantName={name} />
       )}
       <Jobs assistant={assistant} memory={memory} hasTelegram={channels.telegram} />

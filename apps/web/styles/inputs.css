@@ -12,13 +12,6 @@
     outline: none;
     transition: box-shadow 0.16s;
   }
-  textarea.input {
-    height: auto;
-    min-height: 168px;
-    padding-block: 14px;
-    line-height: 1.5;
-    resize: vertical;
-  }
   select.input {
     appearance: none;
     padding-right: 40px;

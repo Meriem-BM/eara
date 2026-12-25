@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { GoogleStart } from '@eara/core';
 import { type FormState, failed, SWITCHED, succeeded, textOf } from '@web/common/utils/form.ts';
+import { newSlackInstall } from '@web/data/channels.ts';
 import { companyOf, type Membership } from '@web/data/membership.ts';
 import { api, apiNoContent } from '@web/lib/api.ts';
 import { messageFor } from '@web/lib/errors.ts';
@@ -14,7 +15,6 @@ const Meeting = z.object({
   title: z.string().trim().min(1).max(200),
 });
 const MeetingJoined = z.object({ botId: z.string() });
-const Started = z.object({ url: z.url() });
 
 export async function joinMeeting(_: FormState, form: FormData): Promise<FormState> {
   const meeting = Meeting.safeParse({
@@ -42,7 +42,7 @@ export async function joinMeeting(_: FormState, form: FormData): Promise<FormSta
 /** Off to Slack's consent screen, which comes back to /slack/callback. */
 export async function addSlack(form: FormData): Promise<void> {
   const { workspaceId } = await shownCompany(form);
-  const { url } = await api(Started, '/slack/start', { method: 'POST', workspaceId });
+  const { url } = await newSlackInstall(workspaceId);
   redirect(url);
 }
 

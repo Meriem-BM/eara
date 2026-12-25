@@ -1,36 +1,38 @@
 import type { InterviewState } from '@eara/core';
 
-// Each question carries an example answer, so the founder sees how much to write.
+// Each question carries what its answer is about, and an example so the founder sees how much to
+// write.
 export const STEPS = [
   {
+    topic: 'What {company} does',
     question: 'What does the company do, in a few sentences?',
-    example:
-      'We make scheduling software for dental clinics. Clinics use it to book patients, send reminders and fill cancelled slots. We are 12 people in Lyon, selling mostly in France and Belgium.',
+    example: 'We make scheduling software for dental clinics. We are 12 people in Lyon.',
   },
   {
+    topic: 'Customers',
     question: 'Who are your customers, and who are the most important ones right now?',
     example:
-      'Independent dental clinics with 2 to 10 chairs. The most important right now: Dentalis (40 clinics, renewing in March) and Clinique du Parc, who are piloting the new reminders.',
+      'Independent dental clinics. The most important right now is Dentalis, who renew in March.',
   },
   {
+    topic: 'Who decides',
     question: 'Who is on the team, and who decides what?',
-    example:
-      'Sara runs product and has the final say on the roadmap. Tom leads engineering. Ines handles sales and owns pricing. I decide on hiring and budget.',
+    example: 'Sara owns pricing. Omar leads engineering. I decide on hiring and budget.',
   },
   {
+    topic: 'Priorities',
     question: "What are this quarter's priorities?",
-    example:
-      'Ship online payments by the end of March, sign 20 new clinics, and halve support tickets.',
+    example: 'Ship online payments by the end of March, and sign 20 new clinics.',
   },
   {
+    topic: 'Watch for',
     question: 'What should I pay particular attention to?',
-    example:
-      'Anything a customer says about paying or cancelling, deadlines we agree to in meetings, and promises to follow up that nobody keeps.',
+    example: 'Anything a customer says about cancelling, and promises nobody follows up.',
   },
   {
+    topic: 'Words you use',
     question: 'Any words, names or abbreviations I should know?',
-    example:
-      '"DSO" is the Dentalis group account. "The review" is our Friday meeting. "Recall" is the reminder feature.',
+    example: '“The review” is our Friday meeting. “DSO” is the Dentalis group account.',
   },
 ] as const;
 

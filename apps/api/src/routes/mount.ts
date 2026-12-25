@@ -64,6 +64,8 @@ export function mountScopedRoutes(app: Hono, deps: AppDeps) {
     assistants,
     member: read.member,
     buffer: write.bufferMessage,
+    sent: write.sentMessages,
+    replace: write.replaceMessages,
   });
   const scoped = new Hono().use(requireScope(auth));
   scoped.route('/', threadRoutes(write));

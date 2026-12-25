@@ -94,6 +94,7 @@ export {
   AssistantView,
   DiscordLink,
   InterviewAnswer,
+  InterviewQuestion,
   InterviewStatus,
   InviteView,
   JoinBody,

@@ -1,4 +1,3 @@
-import { INTERVIEW } from '@eara/channels';
 import { Memberships, WorkspaceCreated } from '@eara/core';
 import { said } from '@support/fixtures/conversations.ts';
 import {
@@ -138,7 +137,7 @@ describe('the invite', () => {
       workspaceId,
       body: { step: 0, text: 'We sell payroll to bakeries.' },
     });
-    expect(await answered.json()).toMatchObject({ step: 1, question: INTERVIEW.questions[1] });
+    expect(await answered.json()).toMatchObject({ step: 1 });
     const connection = await admin
       .selectFrom('connections')
       .select(['id', 'owner_id'])

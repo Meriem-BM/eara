@@ -29,6 +29,8 @@ export async function getFirstChannels({ workspaceId, role }: Membership) {
     assistant,
     isOwner,
     offered,
+    /** Whether Eara can join meetings on this server. */
+    meetings: setup.meetings.ready,
     member,
     slack,
     telegramUrl: telegramLink?.url ?? null,

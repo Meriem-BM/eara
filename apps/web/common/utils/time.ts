@@ -3,6 +3,9 @@ export const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 export const hourLabel = (hour: number): string => `${String(hour).padStart(2, '0')}:00`;
 
+export const briefingLabel = (hour: number | null): string =>
+  hour === null ? 'Off' : hourLabel(hour);
+
 /** A form's briefing hour: "8" → 8, "none" → null. */
 export const readBriefingHour = (value: string): number | null =>
   value === 'none' ? null : Number(value);

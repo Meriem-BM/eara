@@ -22,5 +22,5 @@ export async function join(_: FormState, form: FormData): Promise<FormState> {
     const expired = 'This invite link has expired or was reset. Ask for a new one.';
     return failed(messageFor(error, { not_found: expired }));
   }
-  redirect('/onboarding/channel');
+  redirect('/onboarding/meeting');
 }
