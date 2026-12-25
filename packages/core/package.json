@@ -9,9 +9,9 @@
       "default": "./dist/index.js"
     },
     "./system-store": {
-      "development": "./src/ports/stores/system-store.ts",
-      "types": "./src/ports/stores/system-store.ts",
-      "default": "./dist/ports/stores/system-store.js"
+      "development": "./src/ports/memory/writing/store.ts",
+      "types": "./src/ports/memory/writing/store.ts",
+      "default": "./dist/ports/memory/writing/store.js"
     }
   },
   "scripts": {

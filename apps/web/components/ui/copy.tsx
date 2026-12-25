@@ -33,17 +33,15 @@ export function CopyButton({ text }: { text: string }) {
   );
 }
 
-/** A link in a box of its own, with its button. */
-export function CopyLink({ url }: { url: string }) {
-  const { state, label, copy } = useCopy(url);
+/** A link or an address in a box of its own, with its button. */
+export function CopyField({ text }: { text: string }) {
+  const { state, label, copy } = useCopy(text);
   return (
-    <div className="flex h-13.5 items-center gap-2 rounded-[18px] bg-surface p-1.5 pl-4 shadow-soft">
-      <code className="min-w-0 flex-1 truncate font-mono text-[13.5px] text-ink-2">
-        {withoutScheme(url)}
-      </code>
+    <div className="flex items-center gap-2 rounded-[18px] bg-surface p-1.5 pl-4 shadow-soft">
+      <span className="min-w-0 flex-1 truncate text-[15px] text-muted">{withoutScheme(text)}</span>
       <button
         type="button"
-        className={`btn h-10.5 px-5 text-[15px] ${state === 'copied' ? 'bg-mint text-mint-ink' : 'btn-ink'}`}
+        className={`btn h-11 rounded-[13px] px-5 ${state === 'copied' ? 'bg-mint text-mint-ink' : 'btn-ink'}`}
         onClick={copy}
       >
         {label}

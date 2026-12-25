@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { z } from 'zod';
 import {
   CalendarStatus,
   ChannelSetup,
@@ -10,6 +11,8 @@ import {
 import { chatConnections } from '@web/common/utils/channels.ts';
 import { api } from '@web/lib/api.ts';
 import { orNull } from '@web/lib/errors.ts';
+
+const SlackInstall = z.object({ url: z.url() });
 
 export const getMyChannels = cache(
   (workspaceId: string): Promise<MyChannels> => api(MyChannels, '/me/channels', { workspaceId }),
@@ -26,6 +29,10 @@ export const getChatConnections = cache(async (workspaceId: string) => {
   ]);
   return { member, slack, connections: chatConnections(member, slack) };
 });
+
+/** Where the owner adds Eara to the company's Slack. */
+export const newSlackInstall = (workspaceId: string): Promise<{ url: string }> =>
+  api(SlackInstall, '/slack/start', { method: 'POST', workspaceId });
 
 /** The member's own calendar. Null when this server has no Google set up. */
 export const getCalendar = (workspaceId: string): Promise<CalendarStatus | null> =>

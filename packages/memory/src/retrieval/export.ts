@@ -13,6 +13,7 @@ export function personalExport(
   return deps.scopedStore.withScope(scope, async (tx) => {
     const { records, episodes } = await tx.listOnlyMine();
     const shared = await tx.listSharedEpisodesISpokeIn();
+    const own = await tx.listOwnIds();
     const current = new Set(
       await tx.filterCurrent(
         records.map((record) => record.id),
@@ -29,9 +30,7 @@ export function personalExport(
         current: current.has(record.id),
       })),
       conversations: episodes.map((episode) => words(episode, threads, episode.content)),
-      saidToOthers: shared.map((episode) =>
-        words(episode, threads, spokenBy(episode, scope.personId)),
-      ),
+      saidToOthers: shared.map((episode) => words(episode, threads, spokenBy(episode, own))),
     };
   });
 }
@@ -47,9 +46,9 @@ const words = (
   text,
 });
 
-const spokenBy = ({ content, meta }: Episode, personId: string): string =>
+const spokenBy = ({ content, meta }: Episode, personIds: readonly string[]): string =>
   (meta.turns ?? [])
-    .filter((turn) => turn.personId === personId)
+    .filter(({ personId }) => personId !== null && personIds.includes(personId))
     .map((turn) => {
       const { start, end } = speechOf(turn);
       return content.slice(start, end);

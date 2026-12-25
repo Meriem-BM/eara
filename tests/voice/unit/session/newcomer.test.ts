@@ -15,7 +15,7 @@ function setUp(searchMs: number, announced = true) {
   let speak: (pcm: Uint8Array) => void = () => {};
   const reader: Pick<MemoryReader, 'matchParticipants' | 'meetingContext' | 'find'> = {
     matchParticipants: async (_scope, people) => people.map(({ name }) => name),
-    meetingContext: async () => ({ records: [], loadedAt: new Date(0) }),
+    meetingContext: async () => ({ records: [] }),
     find: async (scope) => {
       const text = scope.listenerIds === undefined ? 'SECRET' : 'shared';
       await new Promise((resolve) => setTimeout(resolve, searchMs));

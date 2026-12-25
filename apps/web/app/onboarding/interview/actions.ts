@@ -14,11 +14,12 @@ export async function saveAnswer(_: FormState, form: FormData): Promise<FormStat
     step: Number(form.get('step')),
     text: textOf(form, 'text'),
   });
-  if (!answer.success) return failed('Write an answer first, or skip for now.');
+  if (!answer.success) return failed('Write an answer first, or finish later.');
 
   try {
     await api(InterviewStatus, '/interview/answer', {
-      method: 'POST',
+      // Going back to one they gave replaces it.
+      method: form.has('correcting') ? 'PUT' : 'POST',
       workspaceId: company.workspaceId,
       body: answer.data,
     });

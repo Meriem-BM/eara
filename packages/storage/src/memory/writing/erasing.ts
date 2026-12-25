@@ -1,31 +1,15 @@
 import type { RecordsBy, SourceLocation } from '@eara/core';
-import type { SystemTx } from '@eara/core/system-store';
+import type { ErasingWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import { EPISODE_COLUMNS, RECORD_COLUMNS } from '../../common/constants/columns.ts';
 import { expectOneRow } from '../../common/errors/database.ts';
-import { columnsOf, toEpisode, toRecord } from '../../common/utils/rows.ts';
+import { columnsOf, realIdOf, toEpisode, toRecord } from '../../common/utils/rows.ts';
 import { halfvec } from '../../common/utils/search.ts';
 import type { Tx } from '../../database/scope.ts';
 
 // Forgetting: the rows stay so links to them still work, but their words are gone for good.
 
-type ErasingMethods = Pick<
-  SystemTx,
-  | 'listRecordsWithSources'
-  | 'findPreviousVersion'
-  | 'retractRecord'
-  | 'reopenRecord'
-  | 'clearSourceQuote'
-  | 'removeRecordSources'
-  | 'findEpisodes'
-  | 'findEpisodesOnlySeenBy'
-  | 'rewriteEpisode'
-  | 'eraseEpisodes'
-  | 'expireEpisodes'
-  | 'eraseThreadTitle'
->;
-
-export function erasingMethods(trx: Tx, workspaceId: string): ErasingMethods {
+export function erasingMethods(trx: Tx, workspaceId: string): ErasingWriting {
   const liveEpisodes = () =>
     trx
       .selectFrom('episodes')
@@ -69,6 +53,29 @@ export function erasingMethods(trx: Tx, workspaceId: string): ErasingMethods {
       })
       .where('workspace_id', '=', workspaceId)
       .where('deleted_at', 'is', null);
+
+  /** What was merged into a topic that goes stays together, under the oldest of the names left. */
+  const handOverDuplicates = async (goneIds: readonly string[]) => {
+    const left = await trx
+      .selectFrom('entities')
+      .select(['id', 'merged_into'])
+      .where('merged_into', '=', anyOf(goneIds))
+      .where('id', '<>', sql<string>`ALL(${[...goneIds]}::uuid[])`)
+      .orderBy('created_at')
+      .orderBy('id')
+      .execute();
+    const heirs = new Map<string | null, string>();
+    for (const { id, merged_into } of left) {
+      if (!heirs.has(merged_into)) heirs.set(merged_into, id);
+    }
+    for (const [goneId, heirId] of heirs) {
+      await trx
+        .updateTable('entities')
+        .set({ merged_into: sql`nullif(${heirId}::uuid, id)` })
+        .where('merged_into', '=', goneId)
+        .execute();
+    }
+  };
 
   return {
     listRecordsWithSources: async (by) => {
@@ -130,8 +137,9 @@ export function erasingMethods(trx: Tx, workspaceId: string): ErasingMethods {
         .returning('entity_id')
         .execute();
       // A name is a word too, so a name only this record mentioned goes with it.
-      await trx
-        .deleteFrom('entities')
+      const gone = await trx
+        .selectFrom('entities')
+        .select('id')
         .where('workspace_id', '=', workspaceId)
         .where('id', '=', anyOf(unlinked.map((link) => link.entity_id)))
         .where(({ not, exists, selectFrom }) =>
@@ -143,16 +151,10 @@ export function erasingMethods(trx: Tx, workspaceId: string): ErasingMethods {
             ),
           ),
         )
-        .where(({ not, exists, selectFrom }) =>
-          not(
-            exists(
-              selectFrom('entities as merged')
-                .select('merged.id')
-                .whereRef('merged.merged_into', '=', 'entities.id'),
-            ),
-          ),
-        )
         .execute();
+      const ids = gone.map((entity) => entity.id);
+      await handOverDuplicates(ids);
+      await trx.deleteFrom('entities').where('id', '=', anyOf(ids)).execute();
     },
 
     reopenRecord: async (recordId) => {
@@ -191,11 +193,12 @@ export function erasingMethods(trx: Tx, workspaceId: string): ErasingMethods {
 
     findEpisodesOnlySeenBy: async (personId, words) => {
       const theirsAlone = trx
-        .selectFrom('audience_set_members')
-        .select('set_id')
-        .where('workspace_id', '=', workspaceId)
-        .groupBy('set_id')
-        .having(sql<boolean>`bool_and(person_id = ${personId})`);
+        .selectFrom('audience_set_members as m')
+        .innerJoin('people as p', 'p.id', 'm.person_id')
+        .select('m.set_id')
+        .where('m.workspace_id', '=', workspaceId)
+        .groupBy('m.set_id')
+        .having(sql<boolean>`bool_and(${realIdOf('p')} = ${personId})`);
       const rows = await liveEpisodes()
         .where('audience_set_id', 'in', theirsAlone)
         .where(sql<boolean>`position(${words} in content) > 0`)

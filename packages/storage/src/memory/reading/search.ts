@@ -1,10 +1,19 @@
-import type { AsOf, PeopleRef, ScopedTx, SearchFilter, VectorQuery } from '@eara/core';
+import {
+  type AsOf,
+  nameKey,
+  type PeopleRef,
+  type SearchFilter,
+  type SearchReading,
+  type VectorQuery,
+} from '@eara/core';
 import { type ExpressionBuilder, sql } from 'kysely';
-import { toRecord } from '../../common/utils/rows.ts';
+import { ENTITY_COLUMNS } from '../../common/constants/columns.ts';
+import { realIdOf, toEntity, toRecord } from '../../common/utils/rows.ts';
 import {
   cosineDistance,
   cosineSimilarity,
   enableIterativeScan,
+  literal,
   matchesText,
   textRank,
 } from '../../common/utils/search.ts';
@@ -14,20 +23,9 @@ import { currentRecords, liveRecords } from './current.ts';
 
 // Finds records by meaning, words, name, person or conversation.
 
-type SearchMethods = Pick<
-  ScopedTx,
-  | 'searchRecordsByVector'
-  | 'searchRecordsByText'
-  | 'findRecordsByEntityNames'
-  | 'findRecordsByPeople'
-  | 'findRecordsByThreadTitles'
-  | 'listRecords'
-  | 'countRecords'
->;
-
 export type RecordsExpression = ExpressionBuilder<DB & { r: Records }, 'r'>;
 
-export function searchMethods(trx: Tx, workspaceId: string): SearchMethods {
+export function searchMethods(trx: Tx, workspaceId: string): SearchReading {
   return {
     searchRecordsByVector: async (query) => {
       await enableIterativeScan().execute(trx);
@@ -58,6 +56,18 @@ export function searchMethods(trx: Tx, workspaceId: string): SearchMethods {
         .limit(limit)
         .execute();
       return rows.map(toRecord);
+    },
+
+    findEntitiesCalled: async (name) => {
+      const rows = await trx
+        .selectFrom('entities')
+        .select(ENTITY_COLUMNS)
+        .where('workspace_id', '=', workspaceId)
+        .where((eb) => eb(eb.fn('lower', ['canonical_name']), '=', nameKey(name)))
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return rows.map(toEntity);
     },
 
     findRecordsByPeople: async ({ names, personIds, limit, ...within }) => {
@@ -159,27 +169,34 @@ function searchableRecords(
   return records;
 }
 
-/** About something with one of these names, or known by it. */
+/**
+ * About something with one of these names, or known by it, or merged with it. The person has to
+ * have heard of both names: finding more would tell them that the other one exists.
+ */
 export const mentionsEntityNamed = (eb: RecordsExpression, names: readonly string[]) => {
   const lowered = names.map((name) => name.toLowerCase());
+  const named = eb
+    .selectFrom('entities as named')
+    .select(realIdOf('named').as('id'))
+    .where((inner) =>
+      inner.or([
+        inner(inner.fn('lower', ['named.canonical_name']), 'in', lowered),
+        inner.exists(
+          inner
+            .selectFrom('entity_aliases as a')
+            .select('a.entity_id')
+            .whereRef('a.entity_id', '=', 'named.id')
+            .where((alias) => alias(alias.fn('lower', ['a.alias']), 'in', lowered)),
+        ),
+      ]),
+    );
   return eb.exists(
     eb
       .selectFrom('record_entities as re')
       .innerJoin('entities as e', 'e.id', 're.entity_id')
       .select('re.record_id')
       .whereRef('re.record_id', '=', 'r.id')
-      .where((inner) =>
-        inner.or([
-          inner(inner.fn('lower', ['e.canonical_name']), 'in', lowered),
-          inner.exists(
-            inner
-              .selectFrom('entity_aliases as a')
-              .select('a.entity_id')
-              .whereRef('a.entity_id', '=', 'e.id')
-              .where((alias) => alias(alias.fn('lower', ['a.alias']), 'in', lowered)),
-          ),
-        ]),
-      ),
+      .where(realIdOf('e'), 'in', named),
   );
 };
 
@@ -187,28 +204,31 @@ export const mentionsEntityNamed = (eb: RecordsExpression, names: readonly strin
 const byPeople = (eb: RecordsExpression, people: PeopleRef) =>
   eb.or([namesPerson(eb, 'r.asserted_by', people), namesPerson(eb, 'r.held_by', people)]);
 
-/** This column holds one of these people, by name or by id. */
-const namesPerson = (
+/** This column holds one of these people, by name or by id, or a duplicate of one. */
+export const namesPerson = (
   eb: RecordsExpression,
   column: 'r.asserted_by' | 'r.held_by',
-  { names, personIds }: PeopleRef,
-) => {
-  const byName = eb(column, 'in', peopleNamed(eb, names));
-  return personIds.length === 0 ? byName : eb.or([byName, eb(column, 'in', [...personIds])]);
-};
+  people: PeopleRef,
+) =>
+  eb(
+    column,
+    'in',
+    eb.selectFrom('people as p').select('p.id').where(realIdOf('p'), 'in', peopleMeant(eb, people)),
+  );
 
-/** People with this full name, or this first name. */
-const peopleNamed = (eb: RecordsExpression, names: readonly string[]) =>
+/** People with this full name, or this first name, or this id. */
+const peopleMeant = (eb: RecordsExpression, { names, personIds }: PeopleRef) =>
   eb
-    .selectFrom('people as p')
-    .select('p.id')
+    .selectFrom('people as named')
+    .select(realIdOf('named').as('id'))
     .where((inner) =>
-      inner.or(
-        names.flatMap((name) => [
-          inner(inner.fn('lower', ['p.display_name']), '=', name.toLowerCase()),
-          inner(inner.fn('lower', ['p.display_name']), 'like', `${literal(name)} %`),
+      inner.or([
+        ...names.flatMap((name) => [
+          inner(inner.fn('lower', ['named.display_name']), '=', name.toLowerCase()),
+          inner(inner.fn('lower', ['named.display_name']), 'like', `${literal(name)} %`),
         ]),
-      ),
+        ...(personIds.length === 0 ? [] : [inner('named.id', 'in', [...personIds])]),
+      ]),
     );
 
 /** From a conversation with one of these phrases in its title. */
@@ -228,6 +248,3 @@ const fromThreadTitled = (eb: RecordsExpression, titles: readonly string[]) =>
         ),
       ),
   );
-
-/** Escapes % and _, which mean something else in a LIKE pattern. */
-const literal = (text: string) => text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`);

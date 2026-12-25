@@ -1,4 +1,4 @@
-import type { SystemTx } from '@eara/core/system-store';
+import type { ThreadWriting } from '@eara/core/system-store';
 import { EPISODE_COLUMNS, THREAD_COLUMNS } from '../../common/constants/columns.ts';
 import { toEpisode, toThread } from '../../common/utils/rows.ts';
 import { halfvec } from '../../common/utils/search.ts';
@@ -6,21 +6,7 @@ import type { Tx } from '../../database/scope.ts';
 
 // Conversations (threads), and what was said in them (episodes).
 
-type ThreadMethods = Pick<
-  SystemTx,
-  | 'findThread'
-  | 'findThreadByExternalId'
-  | 'listCompanyThreads'
-  | 'listThreadIdsSeenBy'
-  | 'insertThread'
-  | 'setThreadAudience'
-  | 'findLastEpisode'
-  | 'listThreadEpisodes'
-  | 'insertEpisodes'
-  | 'setEpisodeAudience'
->;
-
-export function threadMethods(trx: Tx, workspaceId: string): ThreadMethods {
+export function threadMethods(trx: Tx, workspaceId: string): ThreadWriting {
   return {
     findThread: async (threadId) => {
       const row = await trx

@@ -94,6 +94,7 @@ export {
   AssistantView,
   DiscordLink,
   InterviewAnswer,
+  InterviewQuestion,
   InterviewStatus,
   InviteView,
   JoinBody,
@@ -120,149 +121,163 @@ export {
   SlackStatus,
 } from './contracts/team.ts';
 
-// ---- ports: models -------------------------------------------------------
+// ---- ports: memory ------------------------------------------------------
 
-export type { AddressChecker, AddressCheckInput } from './ports/models/address-checker.ts';
+export type { ConversationReading } from './ports/memory/reading/conversations.ts';
+export type { GraphReading, SourceWithEpisode } from './ports/memory/reading/graph.ts';
+export type { MeetingReading } from './ports/memory/reading/meetings.ts';
 export type {
-  Contradiction,
-  ContradictionChecker,
-  ContradictionCheckInput,
-} from './ports/models/contradiction-checker.ts';
-export type { EmailAskChecker, EmailAskInput } from './ports/models/email-ask-checker.ts';
-export { EMBEDDING_DIMS, type Embedder } from './ports/models/embedder.ts';
-export {
-  ConversationLine,
-  ExtractedEntity,
-  ExtractedRecord,
-  ExtractionInput,
-  ExtractionOutput,
-  type Extractor,
-} from './ports/models/extractor.ts';
-export type { InstructionCheck } from './ports/models/instruction-check.ts';
+  KnownPerson,
+  MeetingParticipant,
+  PeopleReading,
+} from './ports/memory/reading/people.ts';
+export type { PersonalReading } from './ports/memory/reading/personal.ts';
 export type {
-  LiveTranscriber,
-  LiveTranscription,
-  Turn,
-  TurnEvent,
-} from './ports/models/live-transcriber.ts';
-export { QueryPlan, type QueryPlanner } from './ports/models/planner.ts';
-export type { ReplyReader, ReplyReadInput, ReplyReading } from './ports/models/reply-reader.ts';
-export { ResolveInput, ResolveOutput, type Resolver } from './ports/models/resolver.ts';
-export type { Speaker, SpeechStream } from './ports/models/speaker.ts';
-export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/voice-answerer.ts';
+  AsOf,
+  PeopleRef,
+  ScoredRecord,
+  SearchFilter,
+  SearchReading,
+  TextQuery,
+  VectorQuery,
+} from './ports/memory/reading/search.ts';
+export type { ScopedStore, ScopedTx } from './ports/memory/reading/store.ts';
+export type {
+  RecordsBy,
+  RecordWithSources,
+  SourceLocation,
+} from './ports/memory/writing/erasing.ts';
+export type { BufferedMessage, InboundRow, NewInboundRow } from './ports/memory/writing/inbox.ts';
+export type { NewDoneVersion, NewRecord, NewRecordSource } from './ports/memory/writing/records.ts';
+export type { NewEpisode } from './ports/memory/writing/threads.ts';
 
-// ---- ports: stores -------------------------------------------------------
+// ---- ports: agent -------------------------------------------------------
 
 export {
   type AgentCheckpoint,
   type AgentLog,
   type AgentRunEnd,
-  type AgentRunExpiry,
   type AgentRunStart,
   AgentRunStatus,
   type AgentStepLog,
-  type QuestionCounter,
-  type QuestionCounts,
   type RecentTurn,
-  type RecentTurnsQuery,
   type SavedRun,
-} from './ports/stores/agent-log.ts';
+} from './ports/agent/log.ts';
 export {
   type AgentOperation,
   type AgentOperations,
-  type OperationProposal,
   type OperationReconcile,
   OperationStatus,
-  type StuckOperation,
-} from './ports/stores/agent-operations.ts';
+} from './ports/agent/operations.ts';
+export type { QuestionCounter, QuestionCounts } from './ports/agent/questions.ts';
+export type { ModelUsage } from './ports/agent/usage.ts';
+
+// ---- ports: company -----------------------------------------------------
+
 export type {
   AssistantDirectory,
   AssistantStore,
   BriefingCandidate,
   SenderCompany,
-} from './ports/stores/assistants.ts';
+} from './ports/company/assistant.ts';
+export type { Invite, InviteStore } from './ports/company/invites.ts';
+export type { KeepDays, PrivacyControls } from './ports/company/privacy.ts';
 export type {
-  ActiveInvitation,
-  BookedOccurrence,
-  CalendarAccount,
-  CalendarAccountStore,
-  MeetingBotStore,
-  MeetingInviteDirectory,
-  MeetingInviteStore,
-  SavedInvitation,
-} from './ports/stores/calendar.ts';
-export type {
-  Invite,
-  InviteStore,
   Joined,
   MemberDirectory,
   Membership,
-  NewCompany,
-  TeamStore,
   WorkspaceDirectory,
-} from './ports/stores/company.ts';
+} from './ports/company/signup.ts';
+export type { TeamStore } from './ports/company/team.ts';
+
+// ---- ports: channels ----------------------------------------------------
+
 export type {
   Connection,
   ConnectionDirectory,
   InboundQueue,
   ReadyThread,
-  SlackDirectory,
-  SlackInstall,
-  SlackInstallStore,
-} from './ports/stores/connections.ts';
-export type { FailedJobs, Health, HealthStore, ModelUsage } from './ports/stores/health.ts';
-export type { JobQueue, JobStore, NewJob, OpenJob } from './ports/stores/jobs.ts';
-export type {
-  ExpiryDirectory,
-  KeepDays,
-  OwedExports,
-  PrivacyControls,
-} from './ports/stores/privacy.ts';
-export type {
-  AsOf,
-  EdgeQuery,
-  EntityNameQuery,
-  MeetingParticipant,
-  MeetingRecordsQuery,
-  PeopleQuery,
-  PeopleRef,
-  RecordListQuery,
-  ScoredEpisode,
-  ScoredRecord,
-  SearchFilter,
-  SourceWithEpisode,
-  TextQuery,
-  ThreadTitleQuery,
-  VectorQuery,
-} from './ports/stores/scoped-queries.ts';
-export type { ScopedStore, ScopedTx } from './ports/stores/scoped-store.ts';
-export type {
-  BufferedMessage,
-  CandidateQuery,
-  EntityMatch,
-  EpisodeRewrite,
-  ForgottenInRuns,
-  InboundOutcome,
-  InboundRow,
-  NewConnection,
-  NewContact,
-  NewDoneVersion,
-  NewEdge,
-  NewEntity,
-  NewEpisode,
-  NewIdentity,
-  NewInboundRow,
-  NewPersonIdentity,
-  NewRecord,
-  NewRecordSource,
-  NewThread,
-  PersonMatch,
-  RecordsBy,
-  RecordWithSources,
-  SourceLocation,
-} from './ports/stores/system-commands.ts';
+} from './ports/channels/connections.ts';
+export type { EmailSender, OutgoingEmail } from './ports/channels/email.ts';
+export type { SlackDirectory, SlackInstall, SlackInstallStore } from './ports/channels/slack.ts';
 
-// ---- ports: calendar, email, telemetry, runtime --------------------------
+// ---- ports: calendar ----------------------------------------------------
+
+export type { CalendarAccount, CalendarAccountStore } from './ports/calendar/accounts.ts';
+export type { BookedOccurrence, MeetingBotStore } from './ports/calendar/bots.ts';
+export type {
+  AttendeeMatch,
+  BookedEvent,
+  Booking,
+  BookResult,
+  CalendarBooking,
+  CalendarDay,
+  CalendarMeeting,
+  CalendarReader,
+} from './ports/calendar/events.ts';
+export type {
+  ActiveInvitation,
+  MeetingInviteDirectory,
+  MeetingInviteStore,
+  SavedInvitation,
+} from './ports/calendar/invitations.ts';
+
+// ---- ports: worker ------------------------------------------------------
+
+export type { AgentRunExpiry, ExpiryDirectory, OwedExports } from './ports/worker/expiry.ts';
+export type { FailedJobs, Health, HealthStore } from './ports/worker/health.ts';
+export type { JobQueue, JobStore, NewJob, OpenJob } from './ports/worker/jobs.ts';
+
+// ---- ports: models ------------------------------------------------------
+
+export type { EmailAskChecker, EmailAskInput } from './ports/models/agent/email-ask.ts';
+export type { InstructionCheck } from './ports/models/agent/instruction-check.ts';
+export type {
+  ReplyReader,
+  ReplyReadInput,
+  ReplyReading,
+} from './ports/models/agent/reply-reader.ts';
+export type { AddressChecker, AddressCheckInput } from './ports/models/meeting/address.ts';
+export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/meeting/answerer.ts';
+export type {
+  ContradictionChecker,
+  ContradictionCheckInput,
+} from './ports/models/meeting/contradictions.ts';
+export { QueryPlan, type QueryPlanner } from './ports/models/meeting/planner.ts';
+export { EMBEDDING_DIMS, type Embedder } from './ports/models/memory/embedder.ts';
+export {
+  ConversationLine,
+  ExtractedRecord,
+  ExtractionInput,
+  ExtractionOutput,
+  type Extractor,
+} from './ports/models/memory/extractor.ts';
+export { ResolveInput, ResolveOutput, type Resolver } from './ports/models/memory/resolver.ts';
+export type { Speaker, SpeechStream } from './ports/models/speech/speaker.ts';
+export type {
+  LiveTranscriber,
+  LiveTranscription,
+  Turn,
+  TurnEvent,
+} from './ports/models/speech/transcriber.ts';
+
+// ---- ports: telemetry ---------------------------------------------------
+
+export type { AgentPlan, RunFinish, RunMetrics } from './ports/telemetry/metrics.ts';
+export type {
+  TracedModelStep,
+  TracedStateStep,
+  TracedStep,
+  TracedToolStep,
+} from './ports/telemetry/steps.ts';
+export type {
+  AgentRunTrace,
+  ModelCallTrace,
+  ReplyFeedback,
+  Telemetry,
+} from './ports/telemetry/telemetry.ts';
+
+// ---- ports: runtime -----------------------------------------------------
 
 export type {
   ChatMessage,
@@ -275,30 +290,6 @@ export type {
   ToolResult,
   ToolSpec,
 } from '@eara/runtime';
-export type {
-  AttendeeMatch,
-  BookedEvent,
-  Booking,
-  BookResult,
-  CalendarBooking,
-  CalendarDay,
-  CalendarMeeting,
-  CalendarReader,
-} from './ports/calendar.ts';
-export type { EmailSender, OutgoingEmail } from './ports/email-sender.ts';
-export type {
-  AgentPlan,
-  AgentRunTrace,
-  ModelCallTrace,
-  ReplyFeedback,
-  RunFinish,
-  RunMetrics,
-  Telemetry,
-  TracedModelStep,
-  TracedStateStep,
-  TracedStep,
-  TracedToolStep,
-} from './ports/telemetry.ts';
 
 // ---- errors --------------------------------------------------------------
 

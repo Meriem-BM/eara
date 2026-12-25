@@ -19,7 +19,7 @@ export function pgScopedTx(trx: Tx, scope: Scope): ScopedTx {
   const { workspaceId, personId } = scope;
   return {
     scope,
-    ...peopleMethods(trx, workspaceId),
+    ...peopleMethods(trx, workspaceId, personId),
     ...conversationMethods(trx, workspaceId),
     ...searchMethods(trx, workspaceId),
     ...graphMethods(trx, workspaceId),

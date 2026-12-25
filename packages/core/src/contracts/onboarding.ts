@@ -5,14 +5,22 @@ import { Role } from '../domain/conversation/people.ts';
 // What the web app's onboarding sends and gets back: the interview, sign-up, the
 // invite link and joining.
 
+export const InterviewQuestion = z.object({
+  /** What its answer is about, in a few words. */
+  topic: z.string(),
+  question: z.string(),
+  /** An example answer, shown as a hint. */
+  example: z.string(),
+  /** What the owner answered. Null for anyone else, and a week after Eara read it. */
+  answer: z.string().nullable(),
+});
+export type InterviewQuestion = z.infer<typeof InterviewQuestion>;
+
 /** Where the company interview is, for the web app. */
 export const InterviewStatus = z.object({
+  /** The question to answer now. As many as there are questions once it's over. */
   step: z.number().int().min(0),
-  total: z.number().int().min(1),
-  /** The question to answer now, or null once the interview is over. */
-  question: z.string().nullable(),
-  /** An example answer to that question, shown as a hint. */
-  example: z.string().nullable(),
+  questions: z.array(InterviewQuestion).min(1),
   active: z.boolean(),
   /** Only the owner answers. */
   canAnswer: z.boolean(),

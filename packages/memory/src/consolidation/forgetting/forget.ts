@@ -197,10 +197,11 @@ async function choose(
     .filter(isPrivate)
     .filter(({ payload }) => words.some((said) => payload.message.text.includes(said)));
 
+  const own = await tx.listIdsOf(asker.id);
   const messages: Chosen['messages'] = [];
   for (const said of words) {
     for (const episode of await tx.findEpisodesOnlySeenBy(asker.id, said)) {
-      const spans = messagesWith(episode, asker.id, said);
+      const spans = messagesWith(episode, own, said);
       if (spans.length > 0) messages.push({ episode, spans });
     }
   }

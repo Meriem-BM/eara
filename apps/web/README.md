@@ -13,7 +13,7 @@ What its forms do is in `actions.ts` beside it.
 | Folder | What it holds |
 |---|---|
 | `app/` | Pages, and what their forms do. `app/actions/` is for forms used on more than one page |
-| `components/` | `home/` for the dashboard, `onboarding/` for the way in, `channels/` for the rows both show, `ui/` for the shared parts, `icon-components/` for logos and icons |
+| `components/` | `home/` for the dashboard, `onboarding/` for the way in, a folder per step, `join/` for teammates, `ui/` for the shared parts, `icon-components/` for logos and icons |
 | `data/` | What pages show, from the API |
 | `lib/` | Sending requests to the API, and what its refusals mean |
 | `hooks/` | React hooks |

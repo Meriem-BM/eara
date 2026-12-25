@@ -7,7 +7,7 @@ import {
   RecordAttrs,
   type Thread,
 } from '@eara/core';
-import type { Selectable } from 'kysely';
+import { type Selectable, sql } from 'kysely';
 import type { Entities, Episodes, People, Records, Threads } from '../../generated/db.ts';
 
 // Turns rows into our own types. The generated row types say nothing about what is inside a
@@ -101,3 +101,7 @@ export const columnsOf = <Alias extends string, Column extends string>(
   alias: Alias,
   columns: readonly Column[],
 ) => columns.map((column) => `${alias}.${column}` as const);
+
+/** Who a person really is, or what a topic is: what they were merged into, else themselves. */
+export const realIdOf = (alias: string) =>
+  sql<string>`coalesce(${sql.ref(`${alias}.merged_into`)}, ${sql.ref(`${alias}.id`)})`;

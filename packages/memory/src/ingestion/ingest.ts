@@ -11,7 +11,7 @@ import type { SystemTx } from '@eara/core/system-store';
 import { assertMember } from '../common/members.ts';
 import type { WriteDeps } from '../deps.ts';
 import { type Batch, conversationBatch, transcriptBatch, withoutSecrets } from './batch.ts';
-import { canonicalId, findKnownPeople, nameKnownSpeakers } from './people/matching.ts';
+import { findKnownPeople, nameKnownSpeakers } from './people/matching.ts';
 import { type Viewing, viewersOf } from './people/viewers.ts';
 import { linesOfEpisode } from './prepare/chunks.ts';
 import { prepareBatch } from './prepare/prepare.ts';
@@ -113,10 +113,7 @@ async function contextFor(
   const last = await tx.findLastEpisode(thread.id);
   if (last === null) return [];
 
-  const viewers = await viewersOf(tx, viewing, (key) => {
-    const person = known.get(key);
-    return person && canonicalId(person);
-  });
+  const viewers = await viewersOf(tx, viewing, (key) => known.get(key)?.id);
   const allowed = await tx.listAudienceMembers(last.audienceSetId);
   return viewers?.every((id) => allowed.includes(id)) ? linesOfEpisode(last) : [];
 }

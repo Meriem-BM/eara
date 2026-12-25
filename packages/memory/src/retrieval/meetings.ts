@@ -10,7 +10,7 @@ const LONGEST_NAME = 5;
 
 /** Reads what a meeting is likely to be about. With a room scope, only what everyone there can see. */
 export function meetingContext(
-  deps: Pick<ReadDeps, 'scopedStore' | 'clock'>,
+  deps: Pick<ReadDeps, 'scopedStore'>,
   scope: Scope,
   input: MeetingContextInput,
 ): Promise<MeetingContext> {
@@ -35,7 +35,7 @@ export function meetingContext(
         source: source ? describeSource(source.episode, threads, source.charStart) : null,
       };
     });
-    return { records, loadedAt: deps.clock.now() };
+    return { records };
   });
 }
 

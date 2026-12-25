@@ -9,7 +9,7 @@ const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree', displa
 
 export const metadata: Metadata = {
   title: 'Eara',
-  description: 'Hire your company’s first AI employee.',
+  description: 'The AI teammate that remembers what your team decides.',
   robots: { index: false },
 };
 

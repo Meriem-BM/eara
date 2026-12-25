@@ -24,3 +24,6 @@ export function firstChannels(
   const open = (chat: FirstChannel) => chat !== 'slack' || isOwner || slackAdded;
   return CHATS.filter((chat) => setup[chat].ready && open(chat));
 }
+
+/** The company's Slack in the browser, where Eara is under Apps. */
+export const slackUrl = (teamId: string): string => `https://app.slack.com/client/${teamId}`;

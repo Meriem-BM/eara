@@ -36,9 +36,13 @@ export const isEmptied = ({ meta }: Episode, masked: string): boolean =>
   });
 
 /** Finds this person's messages that contain these words. Each one is taken whole. */
-export const messagesWith = (episode: Episode, personId: string, words: string): Span[] =>
+export const messagesWith = (
+  episode: Episode,
+  personIds: readonly string[],
+  words: string,
+): Span[] =>
   (episode.meta.turns ?? [])
-    .filter((turn) => turn.personId === personId)
+    .filter(({ personId }) => personId !== null && personIds.includes(personId))
     .map(speechOf)
     .filter(({ start, end }) => episode.content.slice(start, end).includes(words));
 

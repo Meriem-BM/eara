@@ -1,5 +1,5 @@
-import { formatAnswer } from '../common/format-answer.ts';
-import { CANT_SHARE_HERE, placeAnswer } from '../common/place-answer.ts';
+import { formatAnswer } from '../common/formatters.ts';
+import { CANT_SHARE_HERE, placeAnswer } from '../common/replies.ts';
 import { privateReply, replyAll } from './compose.ts';
 import type { EaraMailboxDeps, MemberEmail } from './types.ts';
 

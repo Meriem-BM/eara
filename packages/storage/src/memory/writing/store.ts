@@ -6,6 +6,7 @@ import { audienceMethods } from './audiences.ts';
 import { entityMethods } from './entities.ts';
 import { erasingMethods } from './erasing.ts';
 import { inboxMethods } from './inbox.ts';
+import { mergingMethods } from './merging.ts';
 import { peopleMethods } from './people.ts';
 import { recordMethods } from './records.ts';
 import { runMethods } from './runs.ts';
@@ -36,6 +37,7 @@ function systemTx(trx: Tx, workspaceId: string): SystemTx {
     ...audienceMethods(trx, workspaceId),
     ...threadMethods(trx, workspaceId),
     ...entityMethods(trx, workspaceId),
+    ...mergingMethods(trx, workspaceId),
     ...recordMethods(trx, workspaceId),
     ...erasingMethods(trx, workspaceId),
     ...runMethods(trx, workspaceId),

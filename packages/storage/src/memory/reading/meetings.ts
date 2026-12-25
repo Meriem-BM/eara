@@ -1,16 +1,14 @@
-import type { ScopedTx } from '@eara/core';
+import type { MeetingReading } from '@eara/core';
 import { sql } from 'kysely';
 import { fromSql } from 'pgvector';
 import { toRecord } from '../../common/utils/rows.ts';
 import type { Tx } from '../../database/scope.ts';
 import { currentRecords } from './current.ts';
-import { mentionsEntityNamed, type RecordsExpression } from './search.ts';
+import { mentionsEntityNamed, namesPerson, type RecordsExpression } from './search.ts';
 
 // What a meeting is likely to touch, loaded ahead of time.
 
-type MeetingMethods = Pick<ScopedTx, 'loadMeetingRecords'>;
-
-export function meetingMethods(trx: Tx, workspaceId: string): MeetingMethods {
+export function meetingMethods(trx: Tx, workspaceId: string): MeetingReading {
   return {
     loadMeetingRecords: async ({ seriesKey, holderIds, entityNames, limit }) => {
       const rows = await currentRecords(trx, workspaceId, null)
@@ -22,7 +20,10 @@ export function meetingMethods(trx: Tx, workspaceId: string): MeetingMethods {
             ...(holderIds.length === 0
               ? []
               : [
-                  eb.and([eb('r.held_by', 'in', holderIds), eb('r.commitment_state', '=', 'open')]),
+                  eb.and([
+                    namesPerson(eb, 'r.held_by', { names: [], personIds: holderIds }),
+                    eb('r.commitment_state', '=', 'open'),
+                  ]),
                 ]),
             ...(entityNames.length === 0 ? [] : [mentionsEntityNamed(eb, entityNames)]),
           ]),

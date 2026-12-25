@@ -35,7 +35,7 @@ export function Row({ id, icon, title, detail, children }: RowProps) {
           {icon}
         </span>
       )}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-36 flex-1 sm:min-w-0">
         <p className="font-semibold">{title}</p>
         {detail && <p className="text-[13px] text-muted">{detail}</p>}
       </div>

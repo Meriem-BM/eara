@@ -1,5 +1,5 @@
 import { Link2 } from 'lucide-react';
-import { resetInvite } from '@web/app/actions/invite.ts';
+import { resetInvite } from '@web/app/home/team/actions.ts';
 import { dayLabel } from '@web/common/utils/time.ts';
 import { withoutScheme } from '@web/common/utils/url.ts';
 import { Button } from '@web/components/ui/button.tsx';
@@ -27,7 +27,6 @@ export function Invite({ workspaceId, invite, company }: InviteProps) {
         <CopyButton text={invite.url} />
         <form action={resetInvite}>
           <CompanyField id={workspaceId} />
-          <input type="hidden" name="back" value="/home/team" />
           <Button size="small" variant="line">
             Reset
           </Button>

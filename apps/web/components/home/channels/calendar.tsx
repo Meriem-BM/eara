@@ -1,11 +1,11 @@
 import type { CalendarStatus } from '@eara/core';
 import { connectCalendar, disconnectCalendar } from '@web/app/home/channels/actions.ts';
-import { detailFor, NotSetUp } from '@web/components/channels/not-set-up.tsx';
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 import { Button } from '@web/components/ui/button.tsx';
 import { CompanyField } from '@web/components/ui/company-field.tsx';
 import { Row } from '@web/components/ui/row.tsx';
 import { Connected } from '@web/components/ui/status.tsx';
+import { detailFor, NotSetUp } from './not-set-up.tsx';
 
 type Google = CalendarStatus['google'];
 

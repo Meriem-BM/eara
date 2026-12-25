@@ -1,9 +1,10 @@
 import { SignIn } from '@clerk/nextjs';
 import { Screen } from '@web/components/onboarding/screen.tsx';
+import { welcomeBackSide } from '@web/components/onboarding/sides.ts';
 
 export default function SignInPage() {
   return (
-    <Screen title="Welcome back" lead="Sign in to your team on Eara.">
+    <Screen side={welcomeBackSide} title="Welcome back" lead="Sign in to your team on Eara.">
       <SignIn />
     </Screen>
   );

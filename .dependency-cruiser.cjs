@@ -327,7 +327,7 @@ module.exports = {
         pathNot: [
           '^packages/$2/',
           '^packages/[^/]+/src/index\\.ts$',
-          '^packages/core/src/ports/stores/system-store\\.ts$',
+          '^packages/core/src/ports/memory/writing/store\\.ts$',
           '^packages/storage/src/system\\.ts$',
         ],
       },
@@ -353,7 +353,7 @@ module.exports = {
           '^packages/storage/src/',
         ],
       },
-      to: { path: '^packages/core/src/ports/stores/system-store\\.ts$' },
+      to: { path: '^packages/core/src/ports/memory/writing/' },
     },
     {
       name: 'system-store-wired-only-in-composition-root',

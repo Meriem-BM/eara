@@ -6,6 +6,7 @@ export type {
   ForgetRequest,
   ForgetResult,
 } from './consolidation/forgetting/forget.ts';
+export type { MergePair, MergePreview, MergeRequest } from './consolidation/merging.ts';
 export type { ShareResult } from './consolidation/sharing.ts';
 export type { EditDeps, ReadDeps, WriteDeps } from './deps.ts';
 export type { LinkRequest } from './ingestion/inbox/link.ts';

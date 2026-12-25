@@ -1,4 +1,4 @@
-import type { RecordEdge, ScopedTx } from '@eara/core';
+import type { GraphReading, RecordEdge } from '@eara/core';
 import { EPISODE_COLUMNS } from '../../common/constants/columns.ts';
 import { columnsOf, toEpisode, toRecord } from '../../common/utils/rows.ts';
 import type { Tx } from '../../database/scope.ts';
@@ -6,18 +6,7 @@ import { currentRecords, liveRecords } from './current.ts';
 
 // How records relate: their versions, their links to each other, and where each was said.
 
-type GraphMethods = Pick<
-  ScopedTx,
-  | 'getRecords'
-  | 'filterCurrent'
-  | 'listEdges'
-  | 'listOpenContradictions'
-  | 'listReplacedDecisions'
-  | 'listChainVersions'
-  | 'listRecordSources'
->;
-
-export function graphMethods(trx: Tx, workspaceId: string): GraphMethods {
+export function graphMethods(trx: Tx, workspaceId: string): GraphReading {
   const currentIds = () => currentRecords(trx, workspaceId, null).clearSelect().select('r.id');
 
   // Row-level security hides a link when either record is hidden. We leave out forgotten ones.

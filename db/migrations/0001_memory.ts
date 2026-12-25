@@ -46,6 +46,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       SELECT nullif(current_setting('app.person_id', true), '')::uuid
     $$;
 
+    -- Everyone the asker is: themselves, and the contacts the owner said are them. Worked out
+    -- once per transaction, because every row asks. Without it, only themselves.
+    CREATE FUNCTION app_own_ids() RETURNS uuid[]
+    LANGUAGE sql STABLE AS $$
+      SELECT coalesce(nullif(current_setting('app.own_ids', true), '')::uuid[],
+                      ARRAY[app_person_id()])
+    $$;
+
     -- A room: several people listening at once, as in a meeting. Null when the asker
     -- reads alone.
     CREATE FUNCTION app_listener_ids() RETURNS uuid[]
@@ -70,7 +78,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       kind        text NOT NULL DEFAULT 'team'
                   CHECK (kind IN ('personal','team')),
       owner_id    uuid NOT NULL REFERENCES users(id),
-      data_region text NOT NULL DEFAULT 'eu',
       created_at  timestamptz NOT NULL DEFAULT now(),
       -- The code in the owner's invite link.
       invite_code       text UNIQUE,
@@ -99,6 +106,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       UNIQUE (workspace_id, user_id),
       UNIQUE (workspace_id, id)
     );
+    CREATE INDEX ON people (merged_into) WHERE merged_into IS NOT NULL;
 
     CREATE TYPE identity_kind AS ENUM
       ('email','phone','telegram','whatsapp','meeting_name','voiceprint','slack','discord');
@@ -110,7 +118,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       kind         identity_kind NOT NULL,
       value        text NOT NULL,                   -- normalised (lowercased email, E.164 phone)
       confidence   real NOT NULL DEFAULT 1.0,       -- <1 = auto-matched, needs confirmation
-      confirmed_by uuid REFERENCES people(id),
       created_at   timestamptz NOT NULL DEFAULT now(),
       UNIQUE (workspace_id, kind, value),
       FOREIGN KEY (workspace_id, person_id) REFERENCES people(workspace_id, id) ON DELETE CASCADE
@@ -154,6 +161,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
             AND m.person_id = listener.id
             AND m.workspace_id = app_workspace_id()
         )
+        -- Or through a contact who is really them.
+        AND NOT EXISTS (
+          SELECT 1 FROM people p
+          JOIN audience_set_members m ON m.person_id = p.id
+          WHERE p.merged_into = listener.id
+            AND m.set_id = p_set
+            AND m.workspace_id = app_workspace_id()
+        )
       )
     $$;
 
@@ -166,7 +181,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       SELECT EXISTS (
         SELECT 1 FROM audience_set_members m
         WHERE m.set_id = p_set
-          AND m.person_id = app_person_id()
+          AND m.person_id = ANY (app_own_ids())
           AND m.workspace_id = app_workspace_id()
       )
       AND (app_listener_ids() IS NULL OR app_all_listeners_in(p_set))
@@ -251,12 +266,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       created_at     timestamptz NOT NULL DEFAULT now(),
       UNIQUE (workspace_id, id)
     );
+    CREATE INDEX ON entities (merged_into) WHERE merged_into IS NOT NULL;
 
     CREATE TABLE entity_aliases (
       workspace_id uuid NOT NULL,
       entity_id    uuid NOT NULL,
       alias        text NOT NULL,
-      used_by      uuid REFERENCES audience_sets(id),
       confidence   real NOT NULL DEFAULT 1.0,
       PRIMARY KEY (entity_id, alias),
       FOREIGN KEY (workspace_id, entity_id) REFERENCES entities(workspace_id, id) ON DELETE CASCADE
@@ -385,7 +400,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
     -- Own memberships only: who else sits in which private set is not the asker's business.
     CREATE POLICY audience_set_members_visible ON audience_set_members FOR SELECT TO app_user
-      USING (workspace_id = app_workspace_id() AND person_id = app_person_id());
+      USING (workspace_id = app_workspace_id() AND person_id = ANY (app_own_ids()));
 
     CREATE POLICY audience_sets_visible ON audience_sets FOR SELECT TO app_user
       USING (workspace_id = app_workspace_id() AND app_can_see(id));
@@ -470,24 +485,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
                   AND EXISTS (SELECT 1 FROM records r WHERE r.id = record_edges.to_id));
 
     -- ---------------------------------------------------------------------
-    -- VIEWS (security_invoker: evaluated with the caller's RLS, not the owner's)
-    -- ---------------------------------------------------------------------
-
-    -- Latest non-retracted version of every chain the caller can see.
-    CREATE VIEW current_records WITH (security_invoker = true) AS
-    SELECT DISTINCT ON (chain_id) *
-    FROM records
-    WHERE retracted_at IS NULL
-    ORDER BY chain_id, version DESC;
-
-    CREATE VIEW open_contradictions WITH (security_invoker = true) AS
-    SELECT e.from_id, e.to_id, a.content AS newer, b.content AS older, e.recorded_at
-    FROM record_edges e
-    JOIN records a ON a.id = e.from_id
-    JOIN records b ON b.id = e.to_id
-    WHERE e.kind = 'contradicts' AND NOT e.resolved;
-
-    -- ---------------------------------------------------------------------
     -- GRANTS
     -- ---------------------------------------------------------------------
     -- app_user only reads memory. All memory writes
@@ -496,15 +493,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     GRANT USAGE ON SCHEMA public TO app_user, memory_worker;
 
     -- Everything but the invite, which only the owner sees, through app_invite().
-    GRANT SELECT (id, name, kind, owner_id, data_region, created_at, keep_days) ON workspaces
+    GRANT SELECT (id, name, kind, owner_id, created_at, keep_days) ON workspaces
       TO app_user, memory_worker;
     GRANT SELECT ON
       people, identities, audience_sets, audience_set_members, connections,
       threads, episodes, entities, entity_aliases, records, record_sources,
-      record_entities, record_edges, current_records, open_contradictions
+      record_entities, record_edges
     TO app_user;
 
-    GRANT SELECT ON current_records, open_contradictions TO memory_worker;
     GRANT SELECT, INSERT, UPDATE, DELETE ON
       people, identities, audience_sets, audience_set_members, connections, threads,
       episodes, entities, entity_aliases, records, record_sources, record_entities,
@@ -665,16 +661,14 @@ export async function down(db: Kysely<unknown>): Promise<void> {
       app_member_for_handle(uuid, identity_kind, text), app_connection_for(channel_kind, text),
       app_member_for(uuid, text);
 
-    DROP VIEW open_contradictions, current_records;
-
     DROP TABLE
       inbound_messages, record_edges, record_entities, record_sources, records,
       entity_aliases, entities, episodes, threads, connections,
       audience_set_members, audience_sets, identities, people, workspaces, users;
 
     DROP FUNCTION
-      app_can_see(uuid), app_all_listeners_in(uuid), app_listener_ids(), app_person_id(),
-      app_workspace_id();
+      app_can_see(uuid), app_all_listeners_in(uuid), app_own_ids(), app_listener_ids(),
+      app_person_id(), app_workspace_id();
 
     DROP TYPE edge_kind, commitment_state, record_kind, entity_kind, channel_kind, identity_kind;
 

@@ -14,7 +14,7 @@ function setUp() {
   const reader: Pick<MemoryReader, 'matchParticipants' | 'meetingContext' | 'find'> = {
     matchParticipants: (_scope, people) =>
       new Promise((resolve) => lookups.push(() => resolve(people.map(({ name }) => name)))),
-    meetingContext: async () => ({ records: [], loadedAt: new Date(0) }),
+    meetingContext: async () => ({ records: [] }),
     find: async (scope) => {
       searchedAs.push(scope);
       return { items: [], source: null };

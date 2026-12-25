@@ -28,10 +28,6 @@ const total = INTERVIEW.questions.length;
 export const currentQuestion = (state: InterviewState): string | null =>
   STEPS[state.step]?.question ?? null;
 
-/** An example answer to the current question, or null once the interview is over. */
-export const currentExample = (state: InterviewState): string | null =>
-  STEPS[state.step]?.example ?? null;
-
 const ask = (step: number) => `${step + 1}/${total}. ${INTERVIEW.questions[step] ?? ''}`;
 
 /** /onboard: from the start, where it stopped, or again from the start once finished. */

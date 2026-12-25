@@ -38,10 +38,24 @@ import {
   forget,
   previewForget,
 } from './consolidation/forgetting/forget.ts';
+import {
+  type MergePair,
+  type MergePreview,
+  type MergeRequest,
+  merge,
+  previewMerge,
+  previewSplit,
+  split,
+} from './consolidation/merging.ts';
 import { type ShareResult, shareCompanyKnowledge } from './consolidation/sharing.ts';
 import type { EditDeps, ReadDeps, WriteDeps } from './deps.ts';
 import { type LinkRequest, linkChannel } from './ingestion/inbox/link.ts';
-import { bufferMessage, drainThread } from './ingestion/inbox/messages.ts';
+import {
+  bufferMessage,
+  drainThread,
+  replaceMessages,
+  sentMessages,
+} from './ingestion/inbox/messages.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
 import { type BriefingQuery, briefingFacts } from './retrieval/briefings.ts';
 import { cite } from './retrieval/citations.ts';
@@ -66,6 +80,14 @@ export interface MemoryWriter {
   linkChannel(scope: Scope, request: LinkRequest): Promise<{ connectionId: string }>;
   /** Keeps a message from a linked chat or address until its thread is ready. */
   bufferMessage(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
+  /** What this member sent on a thread. Messages already read into memory stay for a week. */
+  sentMessages(scope: Scope, threadExternalId: string): Promise<InboundMessage[]>;
+  /** Keeps a message in the place of earlier ones on its thread, named by their external ids. */
+  replaceMessages(
+    connection: Connection,
+    message: InboundMessage,
+    earlier: readonly string[],
+  ): Promise<void>;
   /** Turns a ready thread's waiting messages into memory. */
   drainThread(target: ReadyThread): Promise<{ processed: number }>;
   /** Shares what the company already knows with someone who just joined. */
@@ -77,8 +99,8 @@ export interface MemoryWriter {
 }
 
 /**
- * What a person asks Eara to correct or forget. It is refused as forbidden when it isn't theirs
- * to change, and as not_found when they can't see it.
+ * What a person asks Eara to correct, forget or merge. It is refused as forbidden when it isn't
+ * theirs to change, and as not_found when they can't see it.
  */
 export interface MemoryEditor {
   correct(scope: Scope, correction: Correction): Promise<RecordView[]>;
@@ -86,6 +108,13 @@ export interface MemoryEditor {
   previewForget(scope: Scope, request: ForgetRequest): Promise<ForgetPreview>;
   /** Erases the words too, wherever they were kept. This can't be undone. */
   forget(scope: Scope, request: ForgetRequest): Promise<ForgetResult>;
+  /** Which two people or topics the owner means, or why they can't be merged. */
+  previewMerge(scope: Scope, request: MergeRequest): Promise<MergePreview>;
+  /** Makes them one. A person then sees what their duplicate was part of. */
+  merge(scope: Scope, pair: MergePair): Promise<void>;
+  previewSplit(scope: Scope, request: MergeRequest): Promise<MergePreview>;
+  /** Undoes a merge. */
+  split(scope: Scope, pair: MergePair): Promise<void>;
   /** Keeps a message that is still waiting from becoming memory. */
   dropMessage(scope: Scope, message: MessageRef): Promise<void>;
 }
@@ -128,6 +157,9 @@ export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
     deleteThread: (scope, threadId) => deleteThread(deps, scope, threadId),
     linkChannel: (scope, request) => linkChannel(deps, scope, request),
     bufferMessage: (connection, message) => bufferMessage(deps, connection, message),
+    sentMessages: (scope, threadExternalId) => sentMessages(deps, scope, threadExternalId),
+    replaceMessages: (connection, message, earlier) =>
+      replaceMessages(deps, connection, message, earlier),
     drainThread: (target) => drainThread(deps, target),
     shareCompanyKnowledge: (workspaceId, personId) =>
       shareCompanyKnowledge(deps, workspaceId, personId),
@@ -142,6 +174,10 @@ export function createMemoryEditor(deps: EditDeps): MemoryEditor {
     correct: (scope, correction) => correct(deps, scope, correction),
     previewForget: (scope, request) => previewForget(deps, scope, request),
     forget: (scope, request) => forget(deps, scope, request),
+    previewMerge: (scope, request) => previewMerge(deps, scope, request),
+    merge: (scope, pair) => merge(deps, scope, pair),
+    previewSplit: (scope, request) => previewSplit(deps, scope, request),
+    split: (scope, pair) => split(deps, scope, pair),
     dropMessage: (scope, message) => dropMessage(deps, scope, message),
   };
 }

@@ -1,28 +1,11 @@
 import { type BufferedMessage, InboundMessage } from '@eara/core';
-import type { SystemTx } from '@eara/core/system-store';
+import type { InboxWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import type { Tx } from '../../database/scope.ts';
 
 // Messages from channels wait here until they are read into memory.
 
-type InboxMethods = Pick<
-  SystemTx,
-  | 'replaceConnection'
-  | 'bufferMessage'
-  | 'claimInbound'
-  | 'reserveInbound'
-  | 'markInbound'
-  | 'countProcessedToday'
-  | 'listBuffered'
-  | 'listWaiting'
-  | 'findWaiting'
-  | 'setBufferedText'
-  | 'dropBuffered'
-  | 'deleteBufferedFrom'
-  | 'deleteProcessedBefore'
->;
-
-export function inboxMethods(trx: Tx, workspaceId: string): InboxMethods {
+export function inboxMethods(trx: Tx, workspaceId: string): InboxWriting {
   const messages = () =>
     trx
       .selectFrom('inbound_messages as m')
@@ -144,6 +127,16 @@ export function inboxMethods(trx: Tx, workspaceId: string): InboxMethods {
       const rows = await messages()
         .where('m.channel', '=', channel)
         .where('m.thread_external_id', '=', threadExternalId)
+        .execute();
+      return rows.map(toBuffered);
+    },
+
+    listSent: async (ownerId, threadExternalId) => {
+      const rows = await messages()
+        .where('c.owner_id', '=', ownerId)
+        .where('m.thread_external_id', '=', threadExternalId)
+        .orderBy('m.received_at')
+        .orderBy('m.id')
         .execute();
       return rows.map(toBuffered);
     },

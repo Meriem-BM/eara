@@ -107,7 +107,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/connect` | What channels and integrations share: requests with retries, signed links, time zones. | Built |
 | `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
 | `apps/worker` | Turns buffered conversations into memory, books meeting bots, and runs jobs for replies, meeting transcripts and daily briefings. | Built |
-| `apps/web` | Next.js web app: sign-up, onboarding (hire, interview, invite, first channel) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
+| `apps/web` | Next.js web app: sign-up, onboarding (six questions, invite link, first meeting or chat) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
 | `apps/voice` | Eara in a live meeting: answers when asked (§12.1). The support line is planned separately. | Built (answers when asked) |
 | `packages/mcp` | Eara as an MCP server. Eara using other tools over MCP belongs in `packages/integrations`. | Later |
 | Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers (`raw_uri`). | Later |
@@ -120,11 +120,10 @@ The schema lives in `db/migrations/` (Kysely migrations: three until launch, edi
 
 | Layer | Tables | Status |
 |---|---|---|
-| Accounts and identity | `users`, `workspaces` (`personal` / `team`, `data_region`), `people`, `identities` | Built |
+| Accounts and identity | `users`, `workspaces` (`personal` / `team`), `people`, `identities` | Built |
 | Access | `audience_sets`, `audience_set_members` | Built |
 | Raw sources | `connections`, `inbound_messages` (waiting to become memory), `threads`, `episodes` | Built |
 | Knowledge | `entities`, `entity_aliases`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
-| Views | `current_records`, `open_contradictions` (security invoker, so RLS applies) | Built |
 | Trust | `feedback` (confirm, correct, wrong, delete, leak) | Later |
 | Agent | `agent_runs`, `agent_steps`, `agent_operations` (each change it proposed, and what came of it) | Built |
 | Assistant and worker | `assistants`, `jobs` | Built |
@@ -238,13 +237,20 @@ Who may change what, checked by code under the write lock:
 | What someone else said | Only that person |
 | A whole meeting or email thread | Whoever is alone in it or alone spoke, else the owner |
 
+**Merging duplicates (Built).** In a private chat, the owner says that two people, or two topics, are the same. Eara shows what changes and waits for a yes. Saying they aren't the same undoes it.
+
+- **People:** a contact is merged into a member or another contact, who then sees everything the contact was part of. Two members can't be merged, nor someone removed whose memory isn't erased yet, and the owner can't merge anyone into themselves.
+- **Topics:** a search for one finds both, among the names the asker has already heard. Nobody gains a memory or a name.
+- The duplicate stays and points to the real one (`merged_into`), so no memory is rewritten.
+- **Later:** Eara notices likely duplicates and asks the owner once.
+
 Something the asker can't see is "not found", as if it didn't exist. Database backups keep what was forgotten until they expire.
 
 Conversations also expire when the owner sets a limit (§11.2): a record outlives its source, can still be cited, and says the source was deleted instead of quoting it.
 
 ### 6.4 Background consolidation (Later)
 
-Workers between sources: rebuild `state_snapshots` per subject and audience (a snapshot never mixes in what some of its audience can't see), merge duplicate records and entities, mark snapshots and KB docs stale when a source record changes, flip overdue commitments.
+Workers between sources: rebuild `state_snapshots` per subject and audience (a snapshot never mixes in what some of its audience can't see), merge duplicate records, mark snapshots and KB docs stale when a source record changes, flip overdue commitments.
 
 ---
 
@@ -298,8 +304,8 @@ Rules per channel:
 - **Meetings:** the bot announces itself and shows as "Eara (recording)"; the host can remove it any time. Transcript chunks keep start and end times. Audio is not stored (§11.2).
 - **Email:** one address, Eara's, for every company. An email goes to the sender's company; for someone in several, to the one that already has the thread, else the one named in brackets in the subject (`[Acme] …`), else Eara asks them which and keeps nothing. Sender and everyone in To/CC are matched to people; personal mail is never touched because only threads the assistant is on come in. Quoted history is stripped; re-delivered messages are stored once (by Message-ID). Mail is kept only when the receiving server found the sender's domain passing DMARC, and the sender is a member. A forwarded email keeps the forwarder's note and the original, the original's sender unverified.
 - A member links Telegram with a 15-minute code. In a private chat, `/ask <question>` uses that member's memory. Ordinary private messages may also get a reply, when they ask for one. Groups collect messages without answering questions from personal memory.
-- The first time someone links a private chat, or adds Slack, Eara greets them there. After a finished interview it suggests a first question it can answer from it; before that it sends the owner to the interview. Sign-up ends by sending people to a channel that works on the server, never to a demo in the web app.
-- The owner starts or resumes the company interview with `/onboard` and pauses with `/stop`, or answers it in the web app; both share where the interview is. Interview answers become company knowledge: their threads are marked `shared_with_company`, and someone who joins later is added to them (and to every record whose sources they can now all see) by a `share_company_knowledge` job. Other private messages stay private.
+- The first time someone links a private chat, or adds Slack, Eara greets them there. After a finished interview it suggests a first question it can answer from it; before that it sends the owner to the interview. Sign-up ends by adding Eara to a meeting or sending people to a channel that works on the server, never to a demo in the web app.
+- The owner starts or resumes the company interview with `/onboard` and pauses with `/stop`, or answers it in the web app; both share where the interview is. In the web app they see their answers so far and can go back to one: the new answer takes the place of one still waiting to be read, and otherwise changes what Eara remembers, like any later message. Interview answers become company knowledge: their threads are marked `shared_with_company`, and someone who joins later is added to them (and to every record whose sources they can now all see) by a `share_company_knowledge` job. Other private messages stay private.
 - **Removing a member** (owner only, in a private chat, after a yes): they lose every way in at once, the current invite link stops working, Eara no longer joins the meetings they invited it to (unless another member invites it), and they are emailed what is theirs. What only they could see is erased 30 days after that email was sent, never before it was: one that can't be sent is tried again daily, and the owner is told. Telegram groups and Discord channels they linked carry on in the owner's name. Contacts can't sign in, so what a member shared with one counts as theirs alone. What was shared stays with the company. A new invite before that brings them back as they were.
 - The worker schedules one briefing per workspace and local date when the configured hour arrives and the recipient has a linked Telegram chat. Code writes it, with no model call: today's meetings, promises late or due within two days, decisions replaced since the last briefing, and unsettled contradictions, all read in the recipient's scope. Empty sections are left out, long ones stop at five, and a calendar that can't be read is said. Headings are in English for now.
 - **Buffering:** chat messages wait in `inbound_messages` until a thread is quiet for 10 minutes or has 30 messages, then the worker extracts the batch in one call. Email is processed at once, and so is the company interview after its last answer. Processed rows are deleted after 7 days. Messages that fail are tried again after 30 seconds, 2 minutes, 10 minutes, 1 hour, 6 hours, then daily, and are never dropped; new messages don't wait for them.
@@ -359,6 +365,8 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `correct_memory` | Action | Puts right what the asker says is wrong, at once, from their own words. Private chats only |
 | `forget_memory` | Action | Forgets records, or messages of theirs, after their yes. Private chats only |
 | `forget_conversation` | Action | Forgets a whole meeting or email thread, after their yes. Private chats only |
+| `merge_duplicates` | Action | Makes two people, or two topics, one (§6.3). Owner only, after a yes. Private chats only |
+| `split_duplicates` | Action | Undoes a merge. Owner only, after a yes. Private chats only |
 | `answer` | Finish | A short answer with citations, or "I don't know"; checked before it goes out |
 | `clarify` | Finish | One question back to the asker, when the request can be read more than one way |
 | `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
@@ -397,8 +405,9 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 | GET | `/invite` | Owner only | `{ code, expiresAt }` (7 days); 404 when none | Built |
 | POST | `/invite/reset` | Owner only | A new code; the old one stops working | Built |
 | POST | `/join/:code` | `{ yourName }`; signed in, no workspace needed | `{ workspaceId }`; joins as a member and shares company knowledge with them. 404 for an unknown, reset or expired code | Built |
-| GET | `/interview` | Any member | `{ step, total, question, example, active, canAnswer, firstQuestion }` | Built |
+| GET | `/interview` | Any member | `{ step, questions: [{ topic, question, example, answer }], active, canAnswer, firstQuestion }`. Only the owner gets the answers, until a week after Eara read them | Built |
 | POST | `/interview/answer` | Owner only, `{ step, text }` | The next status; 409 when that step was already answered | Built |
+| PUT | `/interview/answer` | Owner only, `{ step, text }` | The status, with that earlier answer replaced; 409 when that step isn't answered yet | Built |
 | GET | `/assistant` | Any member | Workspace assistant and interview state | Built |
 | PUT | `/assistant` | Owner only, partial profile | 204 | Built |
 | POST | `/channels/resend/webhook` | Signed email notification | `{ ok }` | Built |
@@ -434,7 +443,7 @@ Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 
 | Surface | What it does | Status |
 |---|---|---|
-| Web app (onboarding) | Sign-up, hire the assistant, the company interview, the invite link, a first conversation in a real channel, a home page | Built |
+| Web app (onboarding) | Three steps, Questions, Team and Meeting: the company interview, the invite link, then Eara's address to add to a meeting, or a first conversation in a real channel. Role, language and briefing time have defaults to change after the questions. And a home page | Built |
 | Web app (daily use) | Ask box with receipts, decision timeline, workspace and seat settings | Later |
 | Telegram | Private questions, owner onboarding and daily briefings. Group chats only collect messages. | Built |
 | Slack | Direct messages, and mentions in invited channels; remembers those channels | Built |

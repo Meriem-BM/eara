@@ -7,7 +7,8 @@ interface InterviewBannerProps {
 }
 
 export function InterviewBanner({ interview, assistantName }: InterviewBannerProps) {
-  const { step, total } = interview;
+  const { step } = interview;
+  const total = interview.questions.length;
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-surface bg-[radial-gradient(80%_120%_at_0%_0%,rgba(84,204,142,0.14),transparent_60%)] px-4.5 py-4 shadow-[0_0_0_1px_var(--color-line)]">
       <div className="min-w-0 flex-1">

@@ -11,7 +11,6 @@ export interface MeetingRecord extends RecordWithEmbedding {
 
 export interface MeetingContext {
   records: MeetingRecord[];
-  loadedAt: Date;
 }
 
 export interface MeetingContextInput {

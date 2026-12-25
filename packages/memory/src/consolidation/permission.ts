@@ -48,6 +48,7 @@ export async function recordRefusal(
   asker: Person,
   { record, sources }: RecordWithSources,
 ): Promise<Refusal | null> {
+  const own = await tx.listIdsOf(asker.id);
   const episodes = await tx.findEpisodes(sources.map(({ episodeId }) => episodeId));
   const threads = await Promise.all(
     uniqueSorted(sources.map(({ threadId }) => threadId)).map((id) => tx.findThread(id)),
@@ -57,7 +58,8 @@ export async function recordRefusal(
     speakers: sources.map((source) => {
       const episode = episodes.find(({ id }) => id === source.episodeId);
       // When the words were erased, the record still knows who said them.
-      return episode === undefined ? record.assertedBy : speakerAt(episode, source);
+      const speaker = episode === undefined ? record.assertedBy : speakerAt(episode, source);
+      return asAsker(asker, own, speaker);
     }),
     teamDecision: record.kind === 'decision' && record.heldBy === null,
     companyKnowledge: threads.some((thread) => thread?.sharedWithCompany === true),
@@ -78,9 +80,11 @@ export async function threadRefusal(
   const speakers = episodes.flatMap(({ meta }) =>
     (meta.turns ?? []).map(({ personId }) => personId),
   );
+  const own = await tx.listIdsOf(asker.id);
+  const everyone = [...speakers, ...(await erasedSpeakers(tx, thread, episodes))];
   const refusal = refusalFor(asker, {
     viewers: await tx.listAudienceMembers(thread.audienceSetId),
-    speakers: [...speakers, ...(await erasedSpeakers(tx, thread, episodes))],
+    speakers: everyone.map((speaker) => asAsker(asker, own, speaker)),
     teamDecision: false,
     companyKnowledge: thread.sharedWithCompany,
   });
@@ -122,6 +126,10 @@ async function erasedSpeakers(
     )
     .map(({ record }) => record.assertedBy);
 }
+
+/** What a contact merged into the asker said is the asker's. */
+const asAsker = ({ id }: Person, own: readonly string[], speaker: string | null) =>
+  speaker !== null && own.includes(speaker) ? id : speaker;
 
 function speakerAt({ meta }: Episode, { charStart }: SourceLocation): string | null {
   if (charStart === null) return null;

@@ -6,6 +6,7 @@ import { removeMemberTool } from './company/members.ts';
 import type { Tool } from './definition.ts';
 import { correctMemoryTool } from './memory/correct.ts';
 import { forgetConversationTool, forgetMemoryTool } from './memory/forget.ts';
+import { mergeDuplicatesTool, splitDuplicatesTool } from './memory/merge.ts';
 import {
   getProjectStateTool,
   getRecordHistoryTool,
@@ -28,6 +29,8 @@ export const TOOLS: readonly Tool[] = [
   correctMemoryTool,
   forgetMemoryTool,
   forgetConversationTool,
+  mergeDuplicatesTool,
+  splitDuplicatesTool,
 
   listMeetingsTool,
   bookMeetingTool,

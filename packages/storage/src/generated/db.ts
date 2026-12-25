@@ -180,29 +180,6 @@ export interface Connections {
   workspace_id: string;
 }
 
-export interface CurrentRecords {
-  asserted_by: string | null;
-  attrs: Json | null;
-  audience_set_id: string | null;
-  chain_id: string | null;
-  commitment_state: CommitmentState | null;
-  confidence: number | null;
-  content: string | null;
-  embed_text: string | null;
-  embedding: string | null;
-  extractor: string | null;
-  held_by: string | null;
-  id: string | null;
-  kind: RecordKind | null;
-  recorded_at: Timestamp | null;
-  retracted_at: Timestamp | null;
-  tsv: string | null;
-  valid_from: Timestamp | null;
-  valid_to: Timestamp | null;
-  version: number | null;
-  workspace_id: string | null;
-}
-
 export interface Entities {
   canonical_name: string;
   created_at: Generated<Timestamp>;
@@ -218,7 +195,6 @@ export interface EntityAliases {
   alias: string;
   confidence: Generated<number>;
   entity_id: string;
-  used_by: string | null;
   workspace_id: string;
 }
 
@@ -244,7 +220,6 @@ export interface Episodes {
 
 export interface Identities {
   confidence: Generated<number>;
-  confirmed_by: string | null;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   kind: IdentityKind;
@@ -308,14 +283,6 @@ export interface ModelUsage {
   model: string;
   task: string;
   unpriced: Generated<number>;
-}
-
-export interface OpenContradictions {
-  from_id: string | null;
-  newer: string | null;
-  older: string | null;
-  recorded_at: Timestamp | null;
-  to_id: string | null;
 }
 
 export interface People {
@@ -410,7 +377,6 @@ export interface Users {
 
 export interface Workspaces {
   created_at: Generated<Timestamp>;
-  data_region: Generated<string>;
   id: Generated<string>;
   invite_code: string | null;
   invite_expires_at: Timestamp | null;
@@ -429,7 +395,6 @@ export interface DB {
   audience_sets: AudienceSets;
   calendar_accounts: CalendarAccounts;
   connections: Connections;
-  current_records: CurrentRecords;
   entities: Entities;
   entity_aliases: EntityAliases;
   episodes: Episodes;
@@ -439,7 +404,6 @@ export interface DB {
   meeting_bots: MeetingBots;
   meeting_invites: MeetingInvites;
   model_usage: ModelUsage;
-  open_contradictions: OpenContradictions;
   people: People;
   record_edges: RecordEdges;
   record_entities: RecordEntities;

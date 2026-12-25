@@ -55,7 +55,7 @@ eara/
 ├── apps/
 │   ├── web/                 Next.js: sign-up, onboarding, home. Calls the API with the Clerk token; imports only @eara/core.
 │   │                        app/ has pages and layouts; components/ holds all other components by feature
-│   │                        (channels/ for the rows onboarding and the dashboard share), including
+│   │                        (onboarding/ has a folder per step, and the frame around them), including
 │   │                        icon-components/ for logos and icons. hooks/ holds camelCase hooks. data/ loads what pages
 │   │                        show; actions.ts beside a page is what its forms do (shared ones in app/actions/);
 │   │                        lib/ sends requests to the API; common/, styles/. Imports start with @web/
@@ -89,8 +89,11 @@ eara/
 │   │   └── src/
 │   │       ├── domain/      The business model: assistant, conversation/ (people, threads), memory/ (records, edges, entities)
 │   │       ├── contracts/   What crosses the system edge: ingest, ask, records
-│   │       ├── ports/       Interfaces adapters implement, each with its own types:
-│   │       │                models/ (one file per model task), stores/ (scoped, system), runtime
+│   │       ├── ports/       Interfaces adapters implement, each beside the types it uses. memory/reading/
+│   │       │                (what one person may see) and memory/writing/ (a whole workspace, only for the
+│   │       │                write path: @eara/core/system-store) mirror storage's folders, a file per
+│   │       │                subject. agent/, company/, channels/, calendar/, worker/, telemetry/, and
+│   │       │                models/, grouped as in llm
 │   │       └── errors.ts
 │   ├── guard/               Text safety for agents, in any language, with no dependencies: secrets/
 │   │                        (detectors and the redactor built from them), instructions/ (text giving
@@ -141,7 +144,7 @@ eara/
 │   │                        functions, and types sit beside their code. slack/, discord/, telegram/, email/ (Eara's
 │   │                        mailbox on Resend, parse/ for raw mail), calendar/ (invitations, which come by email),
 │   │                        recall/ (meeting bots), onboarding/ (sign-up, joining, the founder's interview, the
-│   │                        welcome), common/ (formatting, link codes, and place-answer.ts: may everyone read it?)
+│   │                        welcome), common/ (formatters, signatures, and replies: may everyone read it?)
 │   ├── integrations/        What Eara uses to get things done, a folder per provider and plugin:
 │   │                        google/calendar/ (sign-in, a day's meetings, booking). MCP connections go here later
 │   ├── connect/             What channels and integrations share: requests with retries, signed links, time zones

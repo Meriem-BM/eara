@@ -28,7 +28,7 @@ flowchart LR
 - **`packages/storage`, `llm`, `channels` and `integrations`** are the adapters: Postgres, models,
   the places people talk to Eara, and the tools it uses (Google Calendar). Memory and the agent see only the interfaces in `packages/core/src/ports`.
   In storage, `memory/reading/` runs as one person, so Postgres hides what they may not see, and
-  `memory/writing/` runs for a whole workspace.
+  `memory/writing/` runs for a whole workspace. The interfaces in `ports/memory/` have the same files.
 
 Each app builds everything once, in its `src/main.ts`. To find what is really behind an interface,
 look there.

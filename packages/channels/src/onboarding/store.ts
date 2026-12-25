@@ -45,5 +45,16 @@ export const interviewMessage = (
   audience: [founder],
   sharedWithCompany: true,
   ...(last ? { endsThread: true } : {}),
-  message: { ...message, text: `Q: ${question}\nA: ${message.text}` },
+  message: { ...message, text: `${asked(question)}${message.text}` },
 });
+
+const asked = (question: string) => `Q: ${question}\nA: `;
+
+/** What the founder sent as an answer to this question, without the question. */
+export const answersTo = (question: string, sent: readonly InboundMessage[]) =>
+  sent
+    .filter(({ message }) => message.text.startsWith(asked(question)))
+    .map(({ message }) => ({
+      externalId: message.externalId,
+      text: message.text.slice(asked(question).length),
+    }));

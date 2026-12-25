@@ -13,5 +13,11 @@ export function interviewRoutes(interview: ReturnType<typeof createWebInterview>
       const status = await interview.answer(c.get('scope'), c.get('email'), body);
       logInfo('interview answered', { step: body.step });
       return c.json(status);
+    })
+    .put('/interview/answer', async (c) => {
+      const body = await parseJsonBody(c, InterviewAnswer);
+      const status = await interview.correct(c.get('scope'), c.get('email'), body);
+      logInfo('interview answer corrected', { step: body.step });
+      return c.json(status);
     });
 }

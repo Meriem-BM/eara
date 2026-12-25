@@ -9,7 +9,7 @@ import { apiNoContent } from '@web/lib/api.ts';
 import { messageFor } from '@web/lib/errors.ts';
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
-  const update = AssistantUpdate.safeParse(assistantFields(form, 'settings'));
+  const update = AssistantUpdate.safeParse(assistantFields(form));
   if (!update.success) return failed('Check the role and time zone.');
 
   const company = await companyOf(form);

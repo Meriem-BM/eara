@@ -15,6 +15,10 @@ export function runInScope<T>(db: Database, scope: Scope, fn: (trx: Tx) => Promi
     await sql`SELECT set_config('app.workspace_id', ${scope.workspaceId}, true),
                      set_config('app.person_id', ${scope.personId}, true),
                      set_config('app.listener_ids', ${listenerSetting(scope)}, true)`.execute(trx);
+    // The contacts merged into them too. A second query, because reading people needs the scope.
+    await sql`SELECT set_config('app.own_ids', ARRAY(
+                SELECT id FROM people WHERE id = ${scope.personId} OR merged_into = ${scope.personId}
+              )::text, true)`.execute(trx);
     return fn(trx);
   });
 }
