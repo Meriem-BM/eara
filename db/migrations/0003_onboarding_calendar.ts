@@ -136,11 +136,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
         RETURN;
       END IF;
 
+      -- The address may be on a duplicate: they join as the person it was merged into. The
+      -- lock keeps the owner from merging that person into someone else meanwhile.
       SELECT p.id INTO v_person FROM people p
-      JOIN identities i ON i.person_id = p.id AND i.workspace_id = p.workspace_id
+      JOIN people named ON p.id = coalesce(named.merged_into, named.id)
+      JOIN identities i ON i.person_id = named.id AND i.workspace_id = named.workspace_id
       WHERE p.workspace_id = v_workspace AND p.user_id IS NULL AND p.merged_into IS NULL
         AND i.kind = 'email' AND i.value = v_email AND i.confidence >= 1
-      ORDER BY p.created_at LIMIT 1;
+      ORDER BY p.created_at LIMIT 1
+      FOR UPDATE OF p;
       IF FOUND THEN
         UPDATE people SET user_id = v_user, role = 'member', removed_at = NULL, export_to = NULL
         WHERE id = v_person;
@@ -360,7 +364,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     $$;
 
     -- Is the asker the only one in this audience who can sign in? Contacts can't, so what
-    -- a member shares with one is still theirs alone. Only ever about the asker's own sets.
+    -- a member shares with one is still theirs alone, unless that contact is really another
+    -- member. Only ever about the asker's own sets.
     CREATE FUNCTION app_only_mine(p_set uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
@@ -368,10 +373,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       SELECT EXISTS (
         SELECT 1 FROM audience_set_members m
         WHERE m.set_id = p_set AND m.workspace_id = app_workspace_id()
-          AND m.person_id = app_person_id()
+          AND m.person_id = ANY (app_own_ids())
       ) AND NOT EXISTS (
-        SELECT 1 FROM audience_set_members m JOIN people p ON p.id = m.person_id
-        WHERE m.set_id = p_set AND m.person_id <> app_person_id() AND p.user_id IS NOT NULL
+        SELECT 1 FROM audience_set_members m
+        JOIN people named ON named.id = m.person_id
+        JOIN people p ON p.id = coalesce(named.merged_into, named.id)
+        WHERE m.set_id = p_set AND p.id <> app_person_id() AND p.user_id IS NOT NULL
       )
     $$;
 
