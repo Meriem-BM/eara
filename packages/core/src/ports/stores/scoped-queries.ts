@@ -69,6 +69,20 @@ export interface ScoredEpisode {
   similarity: number;
 }
 
+/** A person as the owner needs to know them, to say who is the same as whom. */
+export interface KnownPerson {
+  id: string;
+  /** Who they really are, when they were merged into someone. Else their own id. */
+  realId: string;
+  name: string;
+  email: string | null;
+  /** They can sign in. */
+  isMember: boolean;
+  /** They were removed, and what only they could see isn't erased yet. */
+  beingErased: boolean;
+  createdAt: Date;
+}
+
 /** People named in a question, or known by id: a name matches a display name or its first part. */
 export interface PeopleRef {
   names: readonly string[];

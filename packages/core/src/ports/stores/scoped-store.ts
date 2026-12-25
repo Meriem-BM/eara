@@ -2,11 +2,13 @@ import type { RecordCounts } from '../../contracts/records.ts';
 import type { Person, Scope } from '../../domain/conversation/people.ts';
 import type { Episode, Thread } from '../../domain/conversation/threads.ts';
 import type { RecordEdge } from '../../domain/memory/edges.ts';
+import type { Entity } from '../../domain/memory/entities.ts';
 import type { MemoryRecord, RecordWithEmbedding } from '../../domain/memory/records.ts';
 import type {
   AsOf,
   EdgeQuery,
   EntityNameQuery,
+  KnownPerson,
   MeetingParticipant,
   MeetingRecordsQuery,
   PeopleQuery,
@@ -31,8 +33,18 @@ export interface ScopedTx {
   /** A person in the scope's workspace, or null. Used to check the asker belongs there. */
   findPerson(personId: string): Promise<Person | null>;
 
-  /** People in the scope's workspace, for speaker names. */
+  /** People in the scope's workspace, for speaker names. A duplicate has the real one's name. */
   listPeople(personIds: readonly string[]): Promise<Person[]>;
+
+  /** The asker, and the contacts merged into them. */
+  listOwnIds(): Promise<string[]>;
+
+  /** Everyone a name or an address can mean, duplicates too: by whole name, else by first name. */
+  findPeopleCalled(nameOrEmail: string): Promise<KnownPerson[]>;
+  describePeople(personIds: readonly string[]): Promise<KnownPerson[]>;
+
+  /** The topics the asker has heard of by this name, in any case. */
+  findEntitiesCalled(name: string): Promise<Entity[]>;
 
   /**
    * The thread if the asker is in its audience, else null. "Not visible" and

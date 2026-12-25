@@ -40,3 +40,7 @@ export const cosineDistance = (column: string, vector: Float32Array) =>
  */
 export const enableIterativeScan = () =>
   sql`SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)`;
+
+/** Escapes % and _, which mean something else in a LIKE pattern. */
+export const literal = (text: string) =>
+  text.toLowerCase().replace(/[\\%_]/g, (char) => `\\${char}`);

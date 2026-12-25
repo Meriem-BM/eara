@@ -58,6 +58,12 @@ export async function applyRemoval(
 
   for (const { record, episodeIds, remainingAudienceSetIds } of plan.detach) {
     await tx.removeRecordSources(record.id, episodeIds);
+    const [only, ...others] = remainingAudienceSetIds;
+    // Kept as it is, so that undoing a merge still takes it from whoever wasn't there.
+    if (only !== undefined && others.length === 0) {
+      if (only !== record.audienceSetId) await tx.setRecordAudience(record.id, only);
+      continue;
+    }
     const audiences = await Promise.all(
       remainingAudienceSetIds.map((id) => tx.listAudienceMembers(id)),
     );

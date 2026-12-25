@@ -6,7 +6,10 @@ import type { PreparedEntity } from '../prepare/prepare.ts';
 /** From this similarity on, two names mean the same thing. */
 const ENTITY_SIMILARITY = 0.85;
 
-/** Finds each entity by its name, then by meaning, or adds it. Returns the ids by name key. */
+/**
+ * Finds each entity by its name, then by meaning, or adds it. Returns the ids by name key. A
+ * merged one keeps its own id: the name of the other may be one its readers never heard.
+ */
 export async function resolveEntities(
   tx: SystemTx,
   deps: Pick<WriteDeps, 'ids' | 'clock'>,
@@ -14,7 +17,7 @@ export async function resolveEntities(
 ): Promise<Map<string, string>> {
   const resolved = new Map<string, string>();
   for (const match of await tx.findEntitiesByName(entities.map((entity) => entity.name))) {
-    resolved.set(nameKey(match.name), match.entity.mergedInto ?? match.entity.id);
+    resolved.set(nameKey(match.name), match.entity.id);
   }
   // One by one, because a name can match an entity added just before it.
   for (const entity of entities) {
@@ -22,7 +25,7 @@ export async function resolveEntities(
     if (resolved.has(key)) continue;
     const similar = await tx.findMostSimilarEntity(entity.embedding, ENTITY_SIMILARITY);
     if (similar !== null) {
-      resolved.set(key, similar.mergedInto ?? similar.id);
+      resolved.set(key, similar.id);
       continue;
     }
     const created = await tx.createEntity({

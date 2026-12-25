@@ -3,19 +3,22 @@ import { sql } from 'kysely';
 import { EPISODE_COLUMNS, RECORD_COLUMNS } from '../../common/constants/columns.ts';
 import { toEpisode, toRecord } from '../../common/utils/rows.ts';
 import type { Tx } from '../../database/scope.ts';
+import { idsOf } from './people.ts';
 
 // What a person gets back in their export. Never more than they can see.
 
 type PersonalMethods = Pick<ScopedTx, 'listOnlyMine' | 'listSharedEpisodesISpokeIn'>;
 
 export function personalMethods(trx: Tx, workspaceId: string, personId: string): PersonalMethods {
-  /** The audiences this person is alone in. Contacts can't sign in, so they don't count. */
+  /**
+   * The audiences this person is alone in. Contacts can't sign in, so they don't count.
+   * Row-level security only ever shows them their own.
+   */
   const mine = () =>
     trx
       .selectFrom('audience_set_members')
       .select('set_id')
       .where('workspace_id', '=', workspaceId)
-      .where('person_id', '=', personId)
       .where(sql<boolean>`app_only_mine(set_id)`);
 
   const liveEpisodes = () =>
@@ -43,10 +46,17 @@ export function personalMethods(trx: Tx, workspaceId: string, personId: string):
     },
 
     listSharedEpisodesISpokeIn: async () => {
-      const spoken = JSON.stringify({ turns: [{ personId }] });
+      const own = await idsOf(trx, workspaceId, personId);
       const rows = await liveEpisodes()
         .where('audience_set_id', 'not in', mine())
-        .where(sql<boolean>`meta @> ${spoken}::jsonb`)
+        .where((eb) =>
+          eb.or(
+            own.map((id) => {
+              const spoken = JSON.stringify({ turns: [{ personId: id }] });
+              return sql<boolean>`meta @> ${spoken}::jsonb`;
+            }),
+          ),
+        )
         .execute();
       return rows.map(toEpisode);
     },

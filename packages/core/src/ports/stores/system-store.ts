@@ -44,9 +44,12 @@ export interface SystemTx {
   lockWorkspaceForWrite(): Promise<void>;
 
   // ---- People -------------------------------------------------------------
-  /** Exact match on normalised identity values (e.g. lowercased emails). */
+  /**
+   * Exact match on normalised identity values (e.g. lowercased emails). A duplicate's gives
+   * the real person.
+   */
   findPeopleByIdentity(kind: IdentityKind, values: readonly string[]): Promise<PersonMatch[]>;
-  /** Case-insensitive exact match on display names. */
+  /** Case-insensitive exact match on display names. A duplicate's gives the real person. */
   findPeopleByDisplayName(names: readonly string[]): Promise<PersonMatch[]>;
   createContact(contact: NewContact): Promise<Person>;
   /**
@@ -56,6 +59,8 @@ export interface SystemTx {
   addIdentity(identity: NewPersonIdentity): Promise<void>;
   /** The handles of one kind a person holds, e.g. their Telegram ids. */
   findHandles(personId: string, kind: IdentityKind): Promise<string[]>;
+  /** This person, and the contacts merged into them. */
+  listIdsOf(personId: string): Promise<string[]>;
 
   // ---- Audiences ----------------------------------------------------------
   /** Returns the existing set with this hash, or creates it with `newId`. */
@@ -64,6 +69,7 @@ export interface SystemTx {
     memberIds: readonly string[],
     memberHash: string,
   ): Promise<string>;
+  /** Who can see it, each as the person they really are. */
   listAudienceMembers(audienceSetId: string): Promise<string[]>;
   /** Who could see what the thread held at that time. */
   listThreadViewersAt(threadId: string, at: Date): Promise<string[]>;
@@ -145,8 +151,22 @@ export interface SystemTx {
   findMostSimilarEntity(embedding: Float32Array, minSimilarity: number): Promise<Entity | null>;
   createEntity(entity: NewEntity): Promise<Entity>;
 
+  // ---- Duplicates ---------------------------------------------------------
+  /**
+   * Links a contact, and the duplicates it already had, to who they really are. False when
+   * that isn't possible any more: one is gone, being erased, or the duplicate can sign in.
+   */
+  mergePeople(duplicateId: string, realId: string): Promise<boolean>;
+  /** False when they weren't merged. */
+  splitPeople(duplicateId: string): Promise<boolean>;
+  mergeEntities(duplicateId: string, realId: string): Promise<boolean>;
+  splitEntities(duplicateId: string): Promise<boolean>;
+
   // ---- Records ------------------------------------------------------------
-  /** Current records (not closed, not retracted), best match first. */
+  /**
+   * Current records (not closed, not retracted), best match first. Merged entities count as
+   * one.
+   */
   findResolutionCandidates(query: CandidateQuery): Promise<MemoryRecord[]>;
   /** Includes retracted versions, which still reserve their numbers. Call under the write lock. */
   nextRecordVersion(chainId: string): Promise<number>;
@@ -170,7 +190,8 @@ export interface SystemTx {
   listRecordsWithSources(by: RecordsBy): Promise<RecordWithSources[]>;
   /**
    * Takes a record out of memory for good: its words, sources and entity links go, and
-   * entities nothing else mentions with them. The row stays, so its version number does.
+   * entities nothing else mentions with them. Duplicates of such an entity stay together.
+   * The row stays, so its version number does.
    */
   retractRecord(recordId: string, at: Date): Promise<void>;
   /** Episodes that aren't deleted, by id. */

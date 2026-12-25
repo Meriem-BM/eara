@@ -1,7 +1,7 @@
 import type { SystemTx } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import { PERSON_COLUMNS } from '../../common/constants/columns.ts';
-import { columnsOf, toPerson } from '../../common/utils/rows.ts';
+import { columnsOf, realIdOf, toPerson } from '../../common/utils/rows.ts';
 import type { Tx } from '../../database/scope.ts';
 
 // The people of a workspace: members, and contacts who can't sign in.
@@ -24,7 +24,8 @@ export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
       if (values.length === 0) return [];
       const rows = await trx
         .selectFrom('identities as i')
-        .innerJoin('people as p', 'p.id', 'i.person_id')
+        .innerJoin('people as named', 'named.id', 'i.person_id')
+        .innerJoin('people as p', (join) => join.on('p.id', '=', realIdOf('named')))
         .select(columnsOf('p', PERSON_COLUMNS))
         .select('i.value as matched_value')
         .where('i.workspace_id', '=', workspaceId)
@@ -41,14 +42,16 @@ export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
       if (names.length === 0) return [];
       const wanted = new Map(names.map((name) => [name.toLowerCase(), name]));
       const rows = await trx
-        .selectFrom('people')
-        .select(PERSON_COLUMNS)
-        .where('workspace_id', '=', workspaceId)
-        .where(sql<string>`lower(display_name)`, 'in', [...wanted.keys()])
+        .selectFrom('people as named')
+        .innerJoin('people as p', (join) => join.on('p.id', '=', realIdOf('named')))
+        .select(columnsOf('p', PERSON_COLUMNS))
+        .select('named.display_name as matched_name')
+        .where('named.workspace_id', '=', workspaceId)
+        .where(sql<string>`lower(named.display_name)`, 'in', [...wanted.keys()])
         .execute();
-      return rows.flatMap((row) => {
-        const value = wanted.get(row.display_name.toLowerCase());
-        return value === undefined ? [] : [{ value, person: toPerson(row) }];
+      return rows.flatMap(({ matched_name, ...person }) => {
+        const value = wanted.get(matched_name.toLowerCase());
+        return value === undefined ? [] : [{ value, person: toPerson(person) }];
       });
     },
 

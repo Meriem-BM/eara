@@ -222,6 +222,7 @@ export type {
   AsOf,
   EdgeQuery,
   EntityNameQuery,
+  KnownPerson,
   MeetingParticipant,
   MeetingRecordsQuery,
   PeopleQuery,

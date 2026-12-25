@@ -11,13 +11,11 @@ const HANDLE_CONFIDENCE = 0.8;
 const MEETING_NAME_CONFIDENCE = 0.5;
 
 export interface KnownPeople {
-  /** The person behind each name key. They may have been merged into someone else. */
+  /** The person behind each name key. */
   known: Map<string, Person>;
   /** Name keys of people who share a name with someone we know, but are someone else. */
   namesakes: Set<string>;
 }
-
-export const canonicalId = (person: Person): string => person.mergedInto ?? person.id;
 
 /**
  * Finds who the participants already are: by email or account first, then by name in meetings.
@@ -76,7 +74,7 @@ async function peopleByName(
   for (const { value, person } of await tx.findPeopleByDisplayName(names)) {
     const key = nameKey(value);
     const sharing = named.get(key) ?? new Map<string, Person>();
-    named.set(key, sharing.set(canonicalId(person), person));
+    named.set(key, sharing.set(person.id, person));
   }
 
   return (key) => {
@@ -94,8 +92,11 @@ async function hasOtherHandle(
   person: Person,
   { handles }: Participant,
 ): Promise<boolean> {
-  for (const { kind } of handles) {
-    if ((await tx.findHandles(canonicalId(person), kind)).length > 0) return true;
+  if (handles.length === 0) return false;
+  for (const id of await tx.listIdsOf(person.id)) {
+    for (const { kind } of handles) {
+      if ((await tx.findHandles(id, kind)).length > 0) return true;
+    }
   }
   return false;
 }
@@ -113,7 +114,7 @@ export async function resolveParticipants(
   for (const participant of participants) {
     const key = nameKey(participant.name);
     const person = known.get(key);
-    const knownId = participant.personId ?? (person && canonicalId(person));
+    const knownId = participant.personId ?? person?.id;
     // One person can be listed under two names with the same email.
     const addedId = participant.handles
       .map((handle) => addedByHandle.get(handleKey(handle)))
@@ -189,8 +190,7 @@ function renamedPeople(
   for (const participant of participants) {
     const key = nameKey(participant.name);
     const person = known.get(key);
-    // A merged person's own name isn't theirs any more.
-    if (person === undefined || person.mergedInto !== null) continue;
+    if (person === undefined) continue;
 
     const target = nameKey(person.displayName);
     // Two people must not end up under one name.

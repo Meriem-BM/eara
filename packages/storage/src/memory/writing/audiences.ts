@@ -1,4 +1,5 @@
 import type { SystemTx } from '@eara/core/system-store';
+import { realIdOf } from '../../common/utils/rows.ts';
 import type { Tx } from '../../database/scope.ts';
 
 // Who can see what. An audience is a fixed set of people, stored once per workspace.
@@ -50,10 +51,12 @@ export function audienceMethods(trx: Tx, workspaceId: string): AudienceMethods {
 
     listAudienceMembers: async (audienceSetId) => {
       const rows = await trx
-        .selectFrom('audience_set_members')
-        .select('person_id')
-        .where('workspace_id', '=', workspaceId)
-        .where('set_id', '=', audienceSetId)
+        .selectFrom('audience_set_members as m')
+        .innerJoin('people as p', 'p.id', 'm.person_id')
+        .select(realIdOf('p').as('person_id'))
+        .distinct()
+        .where('m.workspace_id', '=', workspaceId)
+        .where('m.set_id', '=', audienceSetId)
         .orderBy('person_id')
         .execute();
       return rows.map((row) => row.person_id);
@@ -63,13 +66,14 @@ export function audienceMethods(trx: Tx, workspaceId: string): AudienceMethods {
       const rows = await trx
         .selectFrom('episodes as e')
         .innerJoin('audience_set_members as m', 'm.set_id', 'e.audience_set_id')
-        .select('m.person_id')
+        .innerJoin('people as p', 'p.id', 'm.person_id')
+        .select(realIdOf('p').as('person_id'))
         .distinct()
         .where('e.workspace_id', '=', workspaceId)
         .where('m.workspace_id', '=', workspaceId)
         .where('e.thread_id', '=', threadId)
         .where('e.ingested_at', '<=', at)
-        .orderBy('m.person_id')
+        .orderBy('person_id')
         .execute();
       return rows.map((row) => row.person_id);
     },
@@ -77,14 +81,17 @@ export function audienceMethods(trx: Tx, workspaceId: string): AudienceMethods {
     listAudiencesOnlySeenBy: async (personId) => {
       const rows = await trx
         .selectFrom('audience_set_members as mine')
+        .innerJoin('people as me', 'me.id', 'mine.person_id')
         .select('mine.set_id')
+        .distinct()
         .where('mine.workspace_id', '=', workspaceId)
-        .where('mine.person_id', '=', personId)
+        .where(realIdOf('me'), '=', personId)
         .where(({ not, exists, selectFrom }) =>
           not(
             exists(
               selectFrom('audience_set_members as other')
-                .innerJoin('people as p', 'p.id', 'other.person_id')
+                .innerJoin('people as named', 'named.id', 'other.person_id')
+                .innerJoin('people as p', (join) => join.on('p.id', '=', realIdOf('named')))
                 .select('p.id')
                 .whereRef('other.set_id', '=', 'mine.set_id')
                 .where('p.id', '<>', personId)
