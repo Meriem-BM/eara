@@ -1,0 +1,219 @@
+# Decisions
+
+Why Eara is built the way it is, newest first. Read the entry before changing what it covers. To
+reverse one, add a new entry that says what changed, and mark the old one replaced.
+
+What the product does is in [SPEC.md](SPEC.md); how the code runs is in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Channels and integrations are separate packages
+
+*2026-12-24*
+
+A channel is where people talk to Eara: Slack, Discord, Telegram, email, meetings. An integration is
+something Eara uses to get work done: Google Calendar today, tools like Notion or Linear later. They
+live in `packages/channels` and `packages/integrations`, and neither may import the other.
+
+- **Why:** they grow in different ways. Adding a tool shouldn't touch how people reach Eara, and most
+  tools will come through one MCP connection rather than code of their own.
+- **What it means:** an integration sits in `<provider>/<plugin>/`, like `google/calendar/`. The agent
+  only sees a port in `core`, never the provider. What both need is in `packages/connect`.
+- **Meeting invitations stay in channels:** they arrive by email, and tell Eara where to show up.
+- **MCP goes both ways:** Eara using other tools is an integration. Other assistants asking Eara is a
+  package of its own, not built yet.
+
+## Background jobs run on DBOS
+
+*2026-12-22*
+
+DBOS is an open-source library that keeps queues, retries and unfinished runs in our own Postgres. It
+runs every job: replies, emails, meetings, briefings. The `jobs` table stays, and holds what a job
+carries and how far it got.
+
+- **Why:** an established library instead of our own claims, leases and retries, and it can run
+  processes that last for days. The library is free, and there is no new server.
+- **Instead of:** Temporal, which needs its own server or a paid cloud; and pg-boss, a queue that can't
+  save the steps of a long process.
+- **Only ids go in:** DBOS keeps what it is given outside the rules that decide who sees what. It gets a
+  job's id, a conversation's id and error codes. Messages stay in `jobs`, cleared when the job ends.
+- **Each try is a run of its own:** a failed job is queued again for later. DBOS's own retries would
+  hold the job's place in the queue while it waits, for up to an hour.
+- **One worker at a time:** the free library doesn't move a dead worker's jobs to another one, and
+  after an update it leaves the old version's jobs unfinished. So the worker has a fixed name and
+  version, and goes on with its own jobs when it starts. Two at once could run a job twice: stop the
+  old one before starting the new one. Running several needs DBOS's paid service or our own takeover.
+
+## Meaning is read by a model, safety is decided by code
+
+*2026-12-21*
+
+Checks on what people write must work in any language, and on wording nobody listed. Code tries
+first, with exact words and patterns, and asks a model only when it can't tell.
+
+- **Why:** word lists fail on the first language or phrase they don't have.
+- **What it means:** safety never rests on the model. If its call fails, the answer is the safe one:
+  an unclear reply is not a yes, so nothing is booked.
+
+## The agent is a state machine that saves its state
+
+*2026-12-20*
+
+Each run moves through named states and is saved at every step, except a run that read a calendar.
+
+- **Why:** pausing for an approval, resuming after the answer and recovering from a crash all become
+  the same thing: restore the saved state and go on.
+- **Instead of:** adding hooks to the earlier loop, which was less work but restarted a run after a
+  crash.
+- **Cost:** one small database write per step.
+
+## One email address for every company
+
+*2026-12-18. Replaces an address per assistant.*
+
+Everyone writes to the same address. The company is found from the sender, not from the address
+written to.
+
+- **Why:** Eara is one teammate with one identity. Addresses on a customer's own domain were turned
+  down on 2026-12-16, to avoid paying for an email plan before anyone has tried the product.
+- **Cost:** someone who belongs to several companies may be asked which one an email is for.
+
+## Langfuse and Promptfoo watch the agent, and never run it
+
+*2026-12-18*
+
+Langfuse holds traces and scores, Promptfoo runs the behaviour cases, and Vitest checks correctness.
+
+- **Why:** to see what every run did, its cost and its quality, while the loop stays our own.
+- **What it means:** traces carry full text only for evals and dev data. Real users' runs send ids,
+  counts, times and costs.
+
+## The web app is for control, not for asking
+
+*2026-12-17, for now*
+
+People set Eara up, connect channels and manage the team on the web. They ask questions where they
+already talk.
+
+- **Why:** Eara should be where people already are. An Ask page was mocked up and turned down.
+
+## Three migrations until launch
+
+*2026-12-17*
+
+A schema change edits the migration it belongs to. After launch, each change is a new migration and a
+merged one is never edited.
+
+- **Why:** nothing real runs on the schema yet, so a long history would only be noise.
+- **Cost:** a database that is already migrated has to be recreated, or changed by hand.
+
+## Background jobs run on a queue in Postgres
+
+*2026-12-17. Replaced by DBOS, above.*
+
+Webhooks added rows to the `jobs` table and the worker claimed them.
+
+- **Why:** jobs are short, and Postgres was already there, so there was nothing extra to run or pay
+  for. This reason was written down later, on 2026-12-22.
+- **Cost:** claims, leases and retries were our own code.
+
+## Eara joins only the meetings it is invited to
+
+*2026-12-15*
+
+It doesn't join meetings just because they are on a connected calendar.
+
+- **Why:** nothing is recorded by default, and joining needs no access to anyone's calendar.
+
+## One answer engine: the agent
+
+*2026-12-23, replacing two engines from 2026-12-13*
+
+There were two: a fixed pipeline (plan, search once, answer), which was the default, and the agent,
+which can look several times, converse and act. The pipeline is gone.
+
+- **Why:** the agent is the product. The pipeline couldn't hold a conversation, book a meeting or
+  change a memory, and every feature and privacy check had to be built and tested twice.
+- **Cost:** the agent hasn't been measured since it was rebuilt, and there is nothing left to compare
+  it with. An answer takes more model calls. Live voice still searches once, for speed.
+
+## Old words go, what was learned stays
+
+*2026-12-23*
+
+The owner picks how long conversations and answers are kept: 90 days, 1 year or forever. When that time
+is up, the words, quotes and answers are erased. The decisions and promises learned from them stay.
+
+- **Why keep what was learned:** a company that forgets its decisions after 90 days has no memory. The
+  raw words are the sensitive part.
+- **Why forever by default:** nothing is erased until someone chooses it.
+- **Removing someone waits 30 days** before erasing what only they could see: time to undo a mistake.
+  Their access ends at once. The 30 days start once their export was sent, so nobody loses their data
+  because an email failed.
+- **Groups they linked pass to the owner:** a group is the team's. The owner sees nothing new, since a
+  group's messages are only seen by those who write in it.
+- **A chat with an outside contact is the member's alone:** contacts can't sign in, so once the member
+  leaves, nobody at the company could see it.
+- **Why in conversation:** the same reason as fixing memory. There is no settings page for it.
+- **Cost:** a fact whose conversation is gone can't be checked against the words. Database backups keep
+  what was erased until they expire.
+
+## People fix memory by talking, and only what is theirs
+
+*2026-12-23*
+
+"That's wrong" and "forget that", in a private chat with Eara. There is no page for it. People change
+what only they can see or only they said; the owner changes team decisions and company knowledge.
+
+- **Why in conversation:** that is where people notice a mistake. A page of records is one more thing
+  to learn and to keep.
+- **Why not anyone, about anything:** one person could quietly rewrite what a team decided, or what
+  someone else said.
+- **Why a correction needs no yes:** what it replaces stays as history, so it can be undone. Forgetting
+  can't be, so that shows what will go first.
+- **Why cover the words instead of cutting them:** quotes are found by their place in the text. Cutting
+  would move every quote after them.
+- **Cost:** the owner can't change what a member said, even when it's wrong; they can only add to it.
+  The model decides which records someone means, so a forget lists them.
+
+## Our code runs the voice, without LiveKit or a speech-to-speech model
+
+*2026-12-12*
+
+Speech becomes text, a model answers, and the answer is spoken. Code decides when Eara may talk.
+
+- **Why not LiveKit:** it still felt slow in an earlier project. A plain page and one WebSocket met the
+  speed targets, with one hop fewer and no fee per minute.
+- **Why not speech-to-speech:** those models bill for the whole meeting and are poor at taking turns
+  in a group, so they answer remarks not meant for them.
+
+## Chats become memory after a pause, not message by message
+
+*2026-12-12*
+
+A chat is processed after 10 quiet minutes, or once 30 messages are waiting. The company interview
+is processed right after its last answer: Eara should know it when the owner first says hi.
+
+- **Why:** one message at a time costs a model call each and loses the context: "ok, the 20th then"
+  means nothing alone.
+- **Cost:** what someone just said isn't in memory yet.
+
+## Our own agent loop, with the AI SDK only as the model client
+
+*2026-12-08*
+
+No agent framework. The loop is in `packages/agent`; the AI SDK is called only from `packages/llm`.
+
+- **Why:** checking sources, budgets, approvals and logs is the product, so it has to stay in our
+  control.
+- **What it means:** for everything that isn't the product, prefer an established library.
+
+## The database decides who sees what
+
+*From the start*
+
+Every row a person could read has an audience, and Postgres row-level security enforces it. In a
+meeting, Eara reads only what everyone listening may see.
+
+- **Why:** a filter in our code is one bug away from a leak, and in a meeting a leak is said out loud.
+- **What it means:** the app never connects as the owner role, a missing scope returns nothing, and
+  the tests that prove it are never skipped.
