@@ -1,5 +1,5 @@
 import type { RecordsBy, SourceLocation } from '@eara/core';
-import type { SystemTx } from '@eara/core/system-store';
+import type { ErasingWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import { EPISODE_COLUMNS, RECORD_COLUMNS } from '../../common/constants/columns.ts';
 import { expectOneRow } from '../../common/errors/database.ts';
@@ -9,23 +9,7 @@ import type { Tx } from '../../database/scope.ts';
 
 // Forgetting: the rows stay so links to them still work, but their words are gone for good.
 
-type ErasingMethods = Pick<
-  SystemTx,
-  | 'listRecordsWithSources'
-  | 'findPreviousVersion'
-  | 'retractRecord'
-  | 'reopenRecord'
-  | 'clearSourceQuote'
-  | 'removeRecordSources'
-  | 'findEpisodes'
-  | 'findEpisodesOnlySeenBy'
-  | 'rewriteEpisode'
-  | 'eraseEpisodes'
-  | 'expireEpisodes'
-  | 'eraseThreadTitle'
->;
-
-export function erasingMethods(trx: Tx, workspaceId: string): ErasingMethods {
+export function erasingMethods(trx: Tx, workspaceId: string): ErasingWriting {
   const liveEpisodes = () =>
     trx
       .selectFrom('episodes')

@@ -20,13 +20,14 @@ describe('INGEST_SOURCES', () => {
     for (const path of [
       'packages/llm/prompts/extract',
       'packages/llm/prompts/resolve',
-      'packages/core/src/ports/models/extractor.ts',
-      'packages/core/src/ports/stores/system-store.ts',
+      'packages/core/src/ports/models/memory',
+      'packages/core/src/ports/memory/writing',
       'packages/memory/src/ingestion',
     ]) {
       expect(INGEST_SOURCES).toContain(path);
     }
-    const readSide = /prompts\/(plan|agent|judge)|retrieval|planner|agent|scoped-|prices|config/;
+    const readSide =
+      /prompts\/(plan|agent|judge)|retrieval|planner|agent|memory\/reading|prices|config/;
     expect(INGEST_SOURCES.filter((path) => readSide.test(path))).toEqual([]);
     expect(INGEST_SOURCES).not.toContain('packages/llm/prompts');
     expect(INGEST_SOURCES).not.toContain('packages/core/src/ports');

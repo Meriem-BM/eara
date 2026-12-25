@@ -1,26 +1,15 @@
-import { type KnownPerson, membersCalled, nameKey, type ScopedTx } from '@eara/core';
+import { type KnownPerson, membersCalled, nameKey, type PeopleReading } from '@eara/core';
 import { sql } from 'kysely';
 import { PERSON_COLUMNS } from '../../common/constants/columns.ts';
 import { columnsOf, realIdOf, toPerson } from '../../common/utils/rows.ts';
 import { literal } from '../../common/utils/search.ts';
 import type { Tx } from '../../database/scope.ts';
 
-type PeopleMethods = Pick<
-  ScopedTx,
-  | 'findPerson'
-  | 'listPeople'
-  | 'listOwnIds'
-  | 'findPeopleCalled'
-  | 'describePeople'
-  | 'findPeopleByEmail'
-  | 'matchParticipants'
->;
-
-export function peopleMethods(trx: Tx, workspaceId: string, personId: string): PeopleMethods {
+export function peopleMethods(trx: Tx, workspaceId: string, personId: string): PeopleReading {
   const people = () =>
     trx.selectFrom('people').select(PERSON_COLUMNS).where('workspace_id', '=', workspaceId);
 
-  const findPeopleByEmail: PeopleMethods['findPeopleByEmail'] = async (emails) => {
+  const findPeopleByEmail: PeopleReading['findPeopleByEmail'] = async (emails) => {
     if (emails.length === 0) return [];
     const rows = await identities(trx, workspaceId, 'email')
       .where((eb) => eb(eb.fn('lower', ['i.value']), 'in', [...new Set(emails.map(nameKey))]))

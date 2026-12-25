@@ -1,18 +1,10 @@
-import type { SystemTx } from '@eara/core/system-store';
+import type { AudienceWriting } from '@eara/core/system-store';
 import { realIdOf } from '../../common/utils/rows.ts';
 import type { Tx } from '../../database/scope.ts';
 
 // Who can see what. An audience is a fixed set of people, stored once per workspace.
 
-type AudienceMethods = Pick<
-  SystemTx,
-  | 'findOrCreateAudienceSet'
-  | 'listAudienceMembers'
-  | 'listThreadViewersAt'
-  | 'listAudiencesOnlySeenBy'
->;
-
-export function audienceMethods(trx: Tx, workspaceId: string): AudienceMethods {
+export function audienceMethods(trx: Tx, workspaceId: string): AudienceWriting {
   return {
     findOrCreateAudienceSet: async (newId, memberIds, memberHash) => {
       // Someone else may have just created the same set. Then we use theirs.

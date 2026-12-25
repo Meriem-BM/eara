@@ -2,8 +2,8 @@ import {
   type AsOf,
   nameKey,
   type PeopleRef,
-  type ScopedTx,
   type SearchFilter,
+  type SearchReading,
   type VectorQuery,
 } from '@eara/core';
 import { type ExpressionBuilder, sql } from 'kysely';
@@ -23,21 +23,9 @@ import { currentRecords, liveRecords } from './current.ts';
 
 // Finds records by meaning, words, name, person or conversation.
 
-type SearchMethods = Pick<
-  ScopedTx,
-  | 'searchRecordsByVector'
-  | 'searchRecordsByText'
-  | 'findRecordsByEntityNames'
-  | 'findEntitiesCalled'
-  | 'findRecordsByPeople'
-  | 'findRecordsByThreadTitles'
-  | 'listRecords'
-  | 'countRecords'
->;
-
 export type RecordsExpression = ExpressionBuilder<DB & { r: Records }, 'r'>;
 
-export function searchMethods(trx: Tx, workspaceId: string): SearchMethods {
+export function searchMethods(trx: Tx, workspaceId: string): SearchReading {
   return {
     searchRecordsByVector: async (query) => {
       await enableIterativeScan().execute(trx);

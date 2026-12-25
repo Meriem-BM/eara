@@ -1,4 +1,4 @@
-import type { SystemTx } from '@eara/core/system-store';
+import type { MergingWriting } from '@eara/core/system-store';
 import type { Tx } from '../../database/scope.ts';
 import { idsOf } from '../reading/people.ts';
 
@@ -6,12 +6,7 @@ import { idsOf } from '../reading/people.ts';
 // points to the real one, so nothing that was saved changes and undoing it is one update.
 // Duplicates always point straight to the real one, never to another duplicate.
 
-type MergingMethods = Pick<
-  SystemTx,
-  'listIdsOf' | 'mergePeople' | 'splitPeople' | 'mergeEntities' | 'splitEntities'
->;
-
-export function mergingMethods(trx: Tx, workspaceId: string): MergingMethods {
+export function mergingMethods(trx: Tx, workspaceId: string): MergingWriting {
   const split = async (table: 'people' | 'entities', duplicateId: string) => {
     const result = await trx
       .updateTable(table)

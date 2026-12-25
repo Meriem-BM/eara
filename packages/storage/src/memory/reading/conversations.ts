@@ -1,4 +1,4 @@
-import type { ScopedTx, SearchFilter, VectorQuery } from '@eara/core';
+import type { ConversationReading, SearchFilter, VectorQuery } from '@eara/core';
 import { EPISODE_COLUMNS, THREAD_COLUMNS } from '../../common/constants/columns.ts';
 import { columnsOf, toEpisode, toThread } from '../../common/utils/rows.ts';
 import {
@@ -12,16 +12,7 @@ import type { Tx } from '../../database/scope.ts';
 
 // Conversations (threads) the person was part of, and what was said in them (episodes).
 
-type ConversationMethods = Pick<
-  ScopedTx,
-  | 'findVisibleThread'
-  | 'listVisibleThreads'
-  | 'searchEpisodesByVector'
-  | 'searchEpisodesByText'
-  | 'getEpisodes'
->;
-
-export function conversationMethods(trx: Tx, workspaceId: string): ConversationMethods {
+export function conversationMethods(trx: Tx, workspaceId: string): ConversationReading {
   const threads = () =>
     trx.selectFrom('threads').select(THREAD_COLUMNS).where('workspace_id', '=', workspaceId);
 

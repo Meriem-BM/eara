@@ -1,4 +1,4 @@
-import type { SystemTx } from '@eara/core/system-store';
+import type { EntityWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import { ENTITY_COLUMNS } from '../../common/constants/columns.ts';
 import { columnsOf, toEntity } from '../../common/utils/rows.ts';
@@ -7,12 +7,7 @@ import type { Tx } from '../../database/scope.ts';
 
 // What memories are about: projects, clients, products and so on.
 
-type EntityMethods = Pick<
-  SystemTx,
-  'findEntitiesByName' | 'findMostSimilarEntity' | 'createEntity'
->;
-
-export function entityMethods(trx: Tx, workspaceId: string): EntityMethods {
+export function entityMethods(trx: Tx, workspaceId: string): EntityWriting {
   return {
     findEntitiesByName: async (names) => {
       if (names.length === 0) return [];

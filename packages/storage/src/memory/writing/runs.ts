@@ -1,13 +1,11 @@
-import type { SystemTx } from '@eara/core/system-store';
+import type { RunWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import type { Tx } from '../../database/scope.ts';
 
 // The agent's runs belong to whoever asked, so even a workspace-wide change can't read them.
 // These database functions remove what a run kept, and only say how many they changed.
 
-type RunMethods = Pick<SystemTx, 'expireAgentRuns' | 'forgetInRuns' | 'deleteAgentRuns'>;
-
-export function runMethods(trx: Tx, workspaceId: string): RunMethods {
+export function runMethods(trx: Tx, workspaceId: string): RunWriting {
   return {
     expireAgentRuns: async () => {
       const { rows } = await sql<{ expired: number }>`

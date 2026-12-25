@@ -1,4 +1,4 @@
-import type { SystemTx } from '@eara/core/system-store';
+import type { PeopleWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import { PERSON_COLUMNS } from '../../common/constants/columns.ts';
 import { columnsOf, realIdOf, toPerson } from '../../common/utils/rows.ts';
@@ -6,19 +6,7 @@ import type { Tx } from '../../database/scope.ts';
 
 // The people of a workspace: members, and contacts who can't sign in.
 
-type PeopleMethods = Pick<
-  SystemTx,
-  | 'findPeopleByIdentity'
-  | 'findPeopleByDisplayName'
-  | 'findHandles'
-  | 'createContact'
-  | 'addIdentity'
-  | 'listMemberIds'
-  | 'wasRemovedBefore'
-  | 'finishRemoval'
->;
-
-export function peopleMethods(trx: Tx, workspaceId: string): PeopleMethods {
+export function peopleMethods(trx: Tx, workspaceId: string): PeopleWriting {
   return {
     findPeopleByIdentity: async (kind, values) => {
       if (values.length === 0) return [];

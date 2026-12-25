@@ -89,8 +89,11 @@ eara/
 │   │   └── src/
 │   │       ├── domain/      The business model: assistant, conversation/ (people, threads), memory/ (records, edges, entities)
 │   │       ├── contracts/   What crosses the system edge: ingest, ask, records
-│   │       ├── ports/       Interfaces adapters implement, each with its own types:
-│   │       │                models/ (one file per model task), stores/ (scoped, system), runtime
+│   │       ├── ports/       Interfaces adapters implement, each beside the types it uses. memory/reading/
+│   │       │                (what one person may see) and memory/writing/ (a whole workspace, only for the
+│   │       │                write path: @eara/core/system-store) mirror storage's folders, a file per
+│   │       │                subject. agent/, company/, channels/, calendar/, worker/, telemetry/, and
+│   │       │                models/, grouped as in llm
 │   │       └── errors.ts
 │   ├── guard/               Text safety for agents, in any language, with no dependencies: secrets/
 │   │                        (detectors and the redactor built from them), instructions/ (text giving

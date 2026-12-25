@@ -1,5 +1,5 @@
 import type { MemoryRecord, NewDoneVersion, NewRecordSource } from '@eara/core';
-import type { SystemTx } from '@eara/core/system-store';
+import type { RecordWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import { ENTITY_COLUMNS, RECORD_COLUMNS } from '../../common/constants/columns.ts';
 import { expectOneRow } from '../../common/errors/database.ts';
@@ -14,21 +14,7 @@ import type { Tx } from '../../database/scope.ts';
 
 // Memories (records): their versions, where each was said, and the links between them.
 
-type RecordMethods = Pick<
-  SystemTx,
-  | 'findResolutionCandidates'
-  | 'nextRecordVersion'
-  | 'listLiveVersions'
-  | 'listRecordEntities'
-  | 'insertRecord'
-  | 'insertDoneVersion'
-  | 'addRecordSource'
-  | 'addEdge'
-  | 'closeRecord'
-  | 'setRecordAudience'
->;
-
-export function recordMethods(trx: Tx, workspaceId: string): RecordMethods {
+export function recordMethods(trx: Tx, workspaceId: string): RecordWriting {
   const updateRecord = async (
     recordId: string,
     change: { valid_to: Date } | { audience_set_id: string },

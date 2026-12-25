@@ -1,4 +1,4 @@
-import type { ScopedTx } from '@eara/core';
+import type { MeetingReading } from '@eara/core';
 import { sql } from 'kysely';
 import { fromSql } from 'pgvector';
 import { toRecord } from '../../common/utils/rows.ts';
@@ -8,9 +8,7 @@ import { mentionsEntityNamed, namesPerson, type RecordsExpression } from './sear
 
 // What a meeting is likely to touch, loaded ahead of time.
 
-type MeetingMethods = Pick<ScopedTx, 'loadMeetingRecords'>;
-
-export function meetingMethods(trx: Tx, workspaceId: string): MeetingMethods {
+export function meetingMethods(trx: Tx, workspaceId: string): MeetingReading {
   return {
     loadMeetingRecords: async ({ seriesKey, holderIds, entityNames, limit }) => {
       const rows = await currentRecords(trx, workspaceId, null)

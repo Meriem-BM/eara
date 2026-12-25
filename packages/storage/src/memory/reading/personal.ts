@@ -1,4 +1,4 @@
-import type { ScopedTx } from '@eara/core';
+import type { PersonalReading } from '@eara/core';
 import { sql } from 'kysely';
 import { EPISODE_COLUMNS, RECORD_COLUMNS } from '../../common/constants/columns.ts';
 import { toEpisode, toRecord } from '../../common/utils/rows.ts';
@@ -7,9 +7,7 @@ import { idsOf } from './people.ts';
 
 // What a person gets back in their export. Never more than they can see.
 
-type PersonalMethods = Pick<ScopedTx, 'listOnlyMine' | 'listSharedEpisodesISpokeIn'>;
-
-export function personalMethods(trx: Tx, workspaceId: string, personId: string): PersonalMethods {
+export function personalMethods(trx: Tx, workspaceId: string, personId: string): PersonalReading {
   /**
    * The audiences this person is alone in. Contacts can't sign in, so they don't count.
    * Row-level security only ever shows them their own.
