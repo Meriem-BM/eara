@@ -59,10 +59,10 @@ docker compose --profile app up --build
 
 Migrations run first. `WEB_PORT` and `API_PORT` in `.env` move the web app and the API.
 
-## 4. Hire Eara
+## 4. Put Eara on your team
 
-Open http://localhost:3000, sign up and answer the questions. The last step is saying
-hi to Eara in a channel. None is set up yet, so go on to the home page.
+Open http://localhost:3000, sign up and answer the questions. The last step is adding Eara to a
+meeting or saying hi in a channel. None is set up yet, so you land on the home page.
 
 ## 5. Talk to it
 

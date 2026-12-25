@@ -55,7 +55,7 @@ eara/
 ├── apps/
 │   ├── web/                 Next.js: sign-up, onboarding, home. Calls the API with the Clerk token; imports only @eara/core.
 │   │                        app/ has pages and layouts; components/ holds all other components by feature
-│   │                        (channels/ for the rows onboarding and the dashboard share), including
+│   │                        (onboarding/ has a folder per step, and the frame around them), including
 │   │                        icon-components/ for logos and icons. hooks/ holds camelCase hooks. data/ loads what pages
 │   │                        show; actions.ts beside a page is what its forms do (shared ones in app/actions/);
 │   │                        lib/ sends requests to the API; common/, styles/. Imports start with @web/
