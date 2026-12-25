@@ -1,10 +1,9 @@
 import { type Answering, answerQuestion, type Question, replyToMessage } from '@eara/agent';
-import { formatAnswer, replyRef, type TelegramClient } from '@eara/channels';
+import { COULD_NOT_ANSWER, formatAnswer, replyRef, type TelegramClient } from '@eara/channels';
 import type { AgentLog } from '@eara/core';
 import type { JobHandler } from '../../common/types/jobs.ts';
-import { trackDelivery } from '../delivery.ts';
-
-const SORRY = "I couldn't answer that just now. Please ask me again.";
+import { alreadySent, trackDelivery } from '../delivery.ts';
+import { orLimitReached } from '../limits.ts';
 
 /** A reply to a Telegram chat: fixed text, or an answer to what was written. */
 export function telegramReplyHandler(
@@ -29,18 +28,26 @@ export function telegramReplyHandler(
         question: reply.ask.text,
         // Groups only collect messages: every question here is from a private chat.
         place: { kind: 'direct', name: null },
+        // A retry goes on with the run its last try started.
+        requestKey: `job:${job.id}`,
+        ...(reply.ask.messageId === undefined
+          ? {}
+          : { message: { channel: 'telegram', externalId: reply.ask.messageId } }),
       };
-      // An /ask gets an answer; a plain message may have been only a note.
-      const answer = reply.ask.command
-        ? await answerQuestion(answering, question)
-        : await replyToMessage(answering, question);
+      // An /ask gets an answer. A plain message may have been only a note.
+      const answer = await orLimitReached(
+        reply.ask.command
+          ? answerQuestion(answering, question)
+          : replyToMessage(answering, question),
+      );
       if (answer === null) return;
       const messageId = await telegram.sendMessage(reply.chatId, formatAnswer(answer, 'telegram'));
       const ref = messageId === null ? null : replyRef.telegram(reply.chatId, messageId);
       await delivery.sent(question.scope, answer, ref);
     },
-    giveUp: async ({ payload: reply }) => {
-      if ('ask' in reply) await telegram.sendMessage(reply.chatId, SORRY);
+    giveUp: async (job) => {
+      if (!('ask' in job.payload) || alreadySent(job)) return;
+      await telegram.sendMessage(job.payload.chatId, COULD_NOT_ANSWER);
     },
   };
 }

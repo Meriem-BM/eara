@@ -15,7 +15,7 @@ export interface Briefing {
   assistant: { name: string; emailAddress: string | null };
   /** Their local day, YYYY-MM-DD. */
   localDate: string;
-  /** Their calendar that day; 'failed' when it couldn't be read. */
+  /** Their calendar that day, or 'failed' when it couldn't be read. */
   calendar: CalendarDay | 'failed';
   facts: BriefingFacts;
 }
@@ -23,7 +23,7 @@ export interface Briefing {
 export interface BriefingDeps {
   assistants: AssistantStore;
   read: MemoryReader;
-  /** Members' own calendars; null when calendars aren't set up. */
+  /** Members' own calendars. Null when calendars aren't set up. */
   calendar: CalendarReader | null;
   clock: Clock;
   /** Eara's address, so it isn't listed among the people at a meeting. */

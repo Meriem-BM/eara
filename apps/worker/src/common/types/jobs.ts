@@ -12,7 +12,6 @@ import type {
   AssistantDirectory,
   AssistantStore,
   CalendarReader,
-  ClaimedJob,
   Clock,
   ConnectionDirectory,
   EmailAskChecker,
@@ -22,13 +21,15 @@ import type {
   MeetingInviteDirectory,
   MeetingInviteStore,
   MemberDirectory,
+  OpenJob,
+  OwedExports,
   SlackDirectory,
   Telemetry,
 } from '@eara/core';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 
-/** A claimed job, its payload parsed. */
-export interface Job<K extends JobKind> extends ClaimedJob {
+/** A job, its payload parsed. */
+export interface Job<K extends JobKind> extends OpenJob {
   payload: JobPayload<K>;
 }
 
@@ -39,16 +40,15 @@ export interface JobHandler<K extends JobKind> {
 }
 
 export interface JobProgress {
-  /** How far the run got, and the workspace once known; a retry starts from it. */
+  /** How far the run got, and the workspace once known. A retry starts from it. */
   save(state: unknown, workspaceId: string | null): Promise<void>;
 }
 
-/** The kinds this worker can run; the rest wait for a worker that can. */
+/** The kinds this worker can run: those whose service is set up. */
 export type JobHandlers = { [K in JobKind]?: JobHandler<K> };
 
-export type Outcome = 'done' | 'retried' | 'failed';
-
-export interface JobRunnerDeps {
+/** What running a job takes. */
+export interface JobRunDeps {
   store: JobStore;
   handlers: JobHandlers;
   clock: Clock;
@@ -56,7 +56,7 @@ export interface JobRunnerDeps {
 
 export type Mailbox = ReturnType<typeof createEaraMailbox>;
 
-/** Everything the handlers are built from; each takes only the part it uses. */
+/** Everything the handlers are built from. Each takes only the part it uses. */
 export interface HandlerDeps {
   write: MemoryWriter;
   read: MemoryReader;
@@ -78,13 +78,15 @@ export interface HandlerDeps {
   slack: { api: SlackApi; installs: SlackDirectory } | null;
   /** The Discord bot, and the secret members' link codes are signed with. */
   discord: { client: DiscordClient; linkSecret: string } | null;
-  /** Who answers questions: the agent (ASK_ENGINE=agent), or null for ask's fixed pipeline. */
-  agent: Agent | null;
-  /** Members' calendars for briefings; null when Google isn't set up. */
+  /** Who answers questions. */
+  agent: Agent;
+  /** Members' calendars for briefings. Null when Google isn't set up. */
   calendar: CalendarReader | null;
   /** The agent's runs: which message each reply went out as, for reactions to find. */
   agentLog: AgentLog;
-  /** Where reactions to replies go; null when Langfuse isn't set up. */
+  /** The exports people who left are still owed. */
+  owedExports: OwedExports;
+  /** Where reactions to replies go. Null when Langfuse isn't set up. */
   telemetry: Telemetry | null;
   clock: Clock;
 }

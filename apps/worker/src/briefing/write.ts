@@ -33,7 +33,7 @@ export async function writeBriefing(
   });
 }
 
-/** A calendar that can't be read is said in the briefing; the rest of it still goes out. */
+/** A calendar that can't be read is said in the briefing. The rest of it still goes out. */
 async function calendarOn(
   calendar: CalendarReader | null,
   scope: Scope,

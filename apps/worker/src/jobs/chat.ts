@@ -1,12 +1,13 @@
 import { type Answering, answerQuestion, replyToMessage } from '@eara/agent';
-import type { AgentLog, Answer, ChatContext, ClaimedJob, Scope } from '@eara/core';
+import type { AgentLog, Answer, ChatContext, OpenJob, Scope } from '@eara/core';
 import { z } from 'zod';
 import type { JobProgress } from '../common/types/jobs.ts';
 import { type ReplySent, trackDelivery } from './delivery.ts';
+import { orLimitReached } from './limits.ts';
 
 // What Slack and Discord messages share in the worker: how a question goes to whoever
-// answers, and how a job picks up where an earlier try stopped. Telegram answers on its
-// own terms (without the agent, only /ask gets an answer), so it doesn't use these.
+// answers, and how a job picks up where an earlier try stopped. A Telegram job carries one
+// reply and no message to remember, so its handler doesn't use these.
 
 /** What a chat assistant asks with: an answer always, or a reply that may be nothing. */
 export interface ChatAnswering {
@@ -14,21 +15,25 @@ export interface ChatAnswering {
   reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
 }
 
-export function chatAnswering(answering: Answering, origin: 'slack' | 'discord'): ChatAnswering {
+/** One job's answering: a retry goes on with the run its last try started. */
+export function chatAnswering(
+  answering: Answering,
+  origin: 'slack' | 'discord',
+  jobId: string,
+): ChatAnswering {
   const ask = (scope: Scope, question: string, context: ChatContext) => ({
     scope,
     surface: 'chat' as const,
     origin,
     question,
+    requestKey: `job:${jobId}`,
     ...context,
   });
   return {
-    answer: (scope, question, context) => answerQuestion(answering, ask(scope, question, context)),
-    // Without the agent, nothing can tell a note from a question: every message is one.
+    answer: (scope, question, context) =>
+      orLimitReached(answerQuestion(answering, ask(scope, question, context))),
     reply: (scope, message, context) =>
-      answering.agent === null
-        ? answerQuestion(answering, ask(scope, message, context))
-        : replyToMessage(answering, ask(scope, message, context)),
+      orLimitReached(replyToMessage(answering, ask(scope, message, context))),
   };
 }
 
@@ -53,7 +58,7 @@ const Progress = z.object({ remembered: z.boolean() });
  */
 export async function runChatJob<Outcome>(
   log: AgentLog,
-  job: ClaimedJob,
+  job: OpenJob,
   progress: JobProgress,
   handle: (run: ChatJobRun) => Promise<Outcome>,
 ): Promise<Outcome | null> {

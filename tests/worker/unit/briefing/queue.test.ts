@@ -1,5 +1,5 @@
 import type { BriefingCandidate } from '@eara/core';
-import { dayOwed } from '@worker/briefing/due.ts';
+import { dayOwed } from '@worker/briefing/queue.ts';
 import { describe, expect, it } from 'vitest';
 
 const candidate = (overrides: Partial<BriefingCandidate> = {}): BriefingCandidate => ({

@@ -4,7 +4,7 @@ import type { JobHandler } from '../../common/types/jobs.ts';
 
 export interface ReactionDeps {
   connections: ConnectionDirectory;
-  /** Who a Slack user is in the company with that team; null when Slack isn't set up. */
+  /** Who a Slack user is in the company with that team. Null when Slack isn't set up. */
   slackMember: ((teamId: string, user: string) => Promise<Scope | null>) | null;
   agentLog: AgentLog;
   /** Reactions only feed Langfuse: without it, they are dropped. */

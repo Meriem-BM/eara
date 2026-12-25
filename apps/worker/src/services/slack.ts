@@ -3,7 +3,7 @@ import type { SlackDirectory } from '@eara/core';
 import { createPgSlackDirectory, type Database } from '@eara/storage';
 import type { WorkerEnv } from '../config/env.ts';
 
-/** Companies' Slacks; null until the key that opens their tokens is set. */
+/** Companies' Slacks. Null until the key that opens their tokens is set. */
 export function connectSlack(
   { SLACK_TOKEN_KEY: tokenKey }: WorkerEnv,
   db: Database,

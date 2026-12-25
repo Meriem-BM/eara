@@ -1,12 +1,12 @@
-import { createAgent } from '@eara/agent';
-import { createCalendarBooking, createCalendarReader } from '@eara/channels';
-import { logInfo } from '@eara/config';
-import { createModels, logModelCalls, readLlmEnv } from '@eara/llm';
-import { createMemoryReader, createMemoryWriter } from '@eara/memory';
+import { createAgent, createMayAsk, QUESTIONS_PER_MINUTE } from '@eara/agent';
+import { logError, logInfo } from '@eara/config';
+import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
+import { createModels, logModelCalls, readLlmEnv, requireAgentPrices } from '@eara/llm';
+import { createMemoryEditor, createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
-  createAgentLog,
-  createAgentOperations,
   createDatabase,
+  createPgAgentLog,
+  createPgAgentOperations,
   createPgAssistantDirectory,
   createPgAssistantStore,
   createPgConnectionDirectory,
@@ -15,49 +15,89 @@ import {
   createPgMeetingInviteDirectory,
   createPgMeetingInvites,
   createPgMemberDirectory,
+  createPgModelUsage,
+  createPgPrivacyControls,
+  createPgQuestionCounter,
   createPgScopedStore,
   createPgTeamStore,
 } from '@eara/storage';
 import {
-  createAgentRunExpiry,
-  createOperationReconcile,
+  createPgAgentRunExpiry,
+  createPgExpiryDirectory,
+  createPgHealthStore,
   createPgInboundQueue,
   createPgJobStore,
+  createPgOperationReconcile,
+  createPgOwedExports,
   createPgSystemStore,
 } from '@eara/storage/system';
 import { connectLangfuseFromEnv } from '@eara/telemetry';
-import type { JobRunnerDeps } from './common/types/jobs.ts';
+import { createWatch } from './alerts/watch.ts';
 import type { ScheduleDeps } from './common/types/schedule.ts';
+import { finishedWithin } from './common/utils/time.ts';
 import { readWorkerEnv } from './config/env.ts';
-import { connectCalendar } from './integrations/calendar.ts';
-import { connectDiscord, listenToDiscord } from './integrations/discord.ts';
-import { connectRecall, voiceConfig } from './integrations/recall.ts';
-import { connectResend } from './integrations/resend.ts';
-import { connectSlack } from './integrations/slack.ts';
-import { connectTelegram } from './integrations/telegram.ts';
 import { createHandlers } from './jobs/handlers.ts';
-import { runJobs } from './jobs/runner.ts';
-import { calendarFinder } from './schedule/operations.ts';
+import { retryWait } from './jobs/retry.ts';
+import { startJobs } from './jobs/start.ts';
+import { calendarFinder, ownFinders } from './schedule/operations.ts';
 import { repeat } from './schedule/repeat.ts';
 import { scheduledLoops } from './schedule/schedule.ts';
+import { connectAlerts } from './services/alerts.ts';
+import { connectCalendar } from './services/calendar.ts';
+import { connectDiscord, listenToDiscord } from './services/discord.ts';
+import { connectRecall, voiceConfig } from './services/recall.ts';
+import { connectResend } from './services/resend.ts';
+import { connectSlack } from './services/slack.ts';
+import { connectTelegram } from './services/telegram.ts';
 
-// A loop for each scheduled task (quiet chats into memory, briefings, meeting bots, old
-// jobs) and one for the jobs webhooks queue (replies, finished meetings). Settings and
-// prompts are checked before any starts.
-const env = readWorkerEnv(process.env);
-const watch = connectLangfuseFromEnv(env);
-const models = await createModels(readLlmEnv(process.env), logModelCalls(watch?.telemetry ?? null));
+// Composition root: everything the worker runs on is built and wired together here. An
+// outside service whose settings are missing is null, and its work waits or is left out.
+// Settings and prompts are checked before anything starts: bad config stops startup.
 
-const db = createDatabase(env.DATABASE_URL);
-const workerDb = createDatabase(env.DATABASE_WORKER_URL);
+/** To finish the work in progress, then to send the last traces: under Docker's 30 seconds. */
+const FINISH_MS = 20_000;
+const CLOSE_MS = 5_000;
+
 const clock = { now: () => new Date() };
 const ids = { uuid: () => crypto.randomUUID() };
+
+// ---- settings ------------------------------------------------------------
+
+const env = readWorkerEnv(process.env);
+const llmEnv = readLlmEnv(process.env);
+requireAgentPrices(llmEnv);
+const watch = connectLangfuseFromEnv(env);
+
+// ---- database ------------------------------------------------------------
+
+const onConnectionLost = (code: string) => logError('database connection lost', { code });
+const db = createDatabase(env.DATABASE_URL, { onConnectionLost });
+const workerDb = createDatabase(env.DATABASE_WORKER_URL, { onConnectionLost });
+
+const scopedStore = createPgScopedStore(db);
+const systemStore = createPgSystemStore(workerDb);
 const assistants = createPgAssistantStore(db);
 const directory = createPgAssistantDirectory(db);
 const inviters = createPgMeetingInviteDirectory(db);
+const team = createPgTeamStore(db);
+const agentLog = createPgAgentLog(db);
+const operations = createPgAgentOperations(db);
+const queue = createPgJobQueue(db, ids);
 const jobStore = createPgJobStore(workerDb);
+const owedExports = createPgOwedExports(workerDb, ids);
 
-// Outside services: null until their settings are there.
+// ---- models --------------------------------------------------------------
+
+const usage = createPgModelUsage(db, clock, () => logError('model usage not saved'));
+const models = await createModels(
+  llmEnv,
+  logModelCalls(watch?.telemetry ?? null, usage),
+  usage.recordModelFailure,
+);
+const { embedder, extractor, resolver } = models;
+
+// ---- outside services ----------------------------------------------------
+
 const telegram = connectTelegram(env);
 const resend = connectResend(env);
 const recall = connectRecall(env);
@@ -69,16 +109,14 @@ const calendarDeps = google && {
   ...google,
   assistants,
   clock,
-  team: createPgTeamStore(db),
+  team,
   assistantAddress: resend?.address ?? null,
 };
 const calendar = calendarDeps && createCalendarReader(calendarDeps);
 const calendarBooking = calendarDeps && createCalendarBooking(calendarDeps);
 
-// Memory, and who answers questions from it.
-const { embedder, extractor, resolver, planner, answerer } = models;
-const scopedStore = createPgScopedStore(db);
-const systemStore = createPgSystemStore(workerDb);
+// ---- memory and the agent ------------------------------------------------
+
 const write = createMemoryWriter({
   scopedStore,
   systemStore,
@@ -87,25 +125,68 @@ const write = createMemoryWriter({
   resolver,
   clock,
   ids,
+  messagesPerDay: env.DAILY_MESSAGES_PER_COMPANY,
 });
-const agentLog = createAgentLog(db);
-const read = createMemoryReader({ scopedStore, embedder, planner, answerer, clock, ids });
-const agent =
-  env.ASK_ENGINE === 'agent'
-    ? createAgent({
-        model: models.agent,
-        replies: models.replies,
-        instructions: models.instructions,
-        reader: read,
-        log: agentLog,
-        operations: createAgentOperations(db),
-        clock,
-        ids,
-        ...(calendar === null ? {} : { calendar }),
-        ...(calendarBooking === null ? {} : { booking: calendarBooking }),
-        ...(watch === null ? {} : { telemetry: watch.telemetry }),
-      })
-    : null;
+const read = createMemoryReader({ scopedStore, embedder, clock });
+const mayAsk = createMayAsk(createPgQuestionCounter(db), clock, {
+  perMinute: QUESTIONS_PER_MINUTE,
+  perPerson: env.DAILY_QUESTIONS_PER_PERSON,
+  perCompany: env.DAILY_QUESTIONS_PER_COMPANY,
+  overall: env.DAILY_QUESTIONS_TOTAL,
+});
+const agent = createAgent({
+  model: models.agent,
+  replies: models.replies,
+  instructions: models.instructions,
+  reader: read,
+  editor: createMemoryEditor({ scopedStore, systemStore, embedder, clock, ids }),
+  data: {
+    privacy: createPgPrivacyControls(db, ids),
+    team,
+    canEmail: resend !== null,
+  },
+  log: agentLog,
+  operations,
+  mayAsk,
+  clock,
+  ids,
+  ...(calendar === null ? {} : { calendar }),
+  ...(calendarBooking === null ? {} : { booking: calendarBooking }),
+  ...(watch === null ? {} : { telemetry: watch.telemetry }),
+});
+
+// ---- jobs ----------------------------------------------------------------
+
+const handlers = createHandlers({
+  telegram,
+  email: resend,
+  recall,
+  slack,
+  discord,
+  calendar,
+  write,
+  read,
+  agent,
+  agentLog,
+  owedExports,
+  telemetry: watch?.telemetry ?? null,
+  assistants,
+  directory,
+  members: createPgMemberDirectory(db),
+  connections: createPgConnectionDirectory(db),
+  emailAsk: models.emailAsk,
+  invites: createPgMeetingInvites(db),
+  inviters,
+  clock,
+});
+const jobs = await startJobs(env.DATABASE_WORKER_URL, {
+  store: jobStore,
+  handlers,
+  clock,
+  waitAfter: retryWait,
+});
+
+// ---- timers --------------------------------------------------------------
 
 const schedule: ScheduleDeps = {
   inbox: {
@@ -114,7 +195,7 @@ const schedule: ScheduleDeps = {
     clock,
     limits: { quietMs: env.CHAT_QUIET_MS, maxBatch: env.CHAT_MAX_BATCH },
   },
-  briefings: telegram && { directory, jobs: createPgJobQueue(db, ids), clock },
+  briefings: telegram && { directory, jobs: queue, clock },
   booking: recall &&
     voice && {
       ...voice,
@@ -122,74 +203,57 @@ const schedule: ScheduleDeps = {
       invites: inviters,
       bots: createPgMeetingBots(db),
       assistants,
+      refused: new Set(),
       clock,
     },
-  jobs: jobStore,
-  savedRuns: createAgentRunExpiry(workerDb),
-  operations: agent && {
-    reconcile: createOperationReconcile(workerDb),
-    operations: createAgentOperations(db),
-    finders: calendarBooking === null ? {} : { book_meeting: calendarFinder(calendarBooking) },
+  oldJobs: [jobStore, jobs],
+  crashedJobs: jobs,
+  savedRuns: createPgAgentRunExpiry(workerDb),
+  expiry: { directory: createPgExpiryDirectory(workerDb), write, exports: owedExports, clock },
+  alerts: createWatch({
+    health: createPgHealthStore(workerDb),
+    send: connectAlerts(env, telegram),
+    dailyCostUsd: env.ALERT_DAILY_COST_USD,
+    clock,
+  }),
+  operations: {
+    reconcile: createPgOperationReconcile(workerDb),
+    operations,
+    finders: {
+      ...ownFinders,
+      ...(calendarBooking === null ? {} : { book_meeting: calendarFinder(calendarBooking) }),
+    },
     clock,
   },
   clock,
 };
 
-const jobs: JobRunnerDeps = {
-  store: jobStore,
-  handlers: createHandlers({
-    telegram,
-    email: resend,
-    recall,
-    slack,
-    discord,
-    calendar,
-    write,
-    read,
-    agent,
-    agentLog,
-    telemetry: watch?.telemetry ?? null,
-    assistants,
-    directory,
-    members: createPgMemberDirectory(db),
-    connections: createPgConnectionDirectory(db),
-    emailAsk: models.emailAsk,
-    invites: createPgMeetingInvites(db),
-    inviters,
-    clock,
-  }),
-  clock,
-};
-
 logInfo('worker started', {
   extractor: extractor.version,
+  agent: models.agent.version,
   pollMs: env.WORKER_POLL_MS,
-  jobPollMs: env.WORKER_JOB_POLL_MS,
-  jobs: Object.keys(jobs.handlers).join(','),
+  jobs: Object.keys(handlers).join(','),
 });
 
-const loops = [
-  ...scheduledLoops(schedule, env.WORKER_POLL_MS).map(repeat),
-  repeat({
-    name: 'jobs',
-    everyMs: env.WORKER_JOB_POLL_MS,
-    pass: async () => {
-      const { done, retried, failed } = await runJobs(jobs);
-      return done + retried + failed > 0;
-    },
-  }),
-];
+const loops = scheduledLoops(schedule, env.WORKER_POLL_MS).map(repeat);
 
 // Discord only speaks over its Gateway: the worker keeps it open and queues what it hears.
 const gateway =
   discord && env.DISCORD_BOT_TOKEN
-    ? listenToDiscord(env.DISCORD_BOT_TOKEN, { jobs: createPgJobQueue(db, ids), clock })
+    ? listenToDiscord(env.DISCORD_BOT_TOKEN, { jobs: queue, clock })
     : null;
 
-/** A job cut off here is not lost: its lease runs out and it is claimed again. */
+// ---- stopping ------------------------------------------------------------
+
+/** Work cut off here is not lost: the next start goes on with it. */
 async function stop(): Promise<void> {
-  await Promise.all([...loops.map((loop) => loop.stop()), gateway?.stop()]);
-  await Promise.all([db.destroy(), workerDb.destroy(), watch?.shutdown()]);
+  const working = [...loops.map((loop) => loop.stop()), gateway?.stop(), jobs.stop()];
+  const finished = await finishedWithin(Promise.allSettled(working), FINISH_MS);
+  // Traces go out even when a pass still holds a database connection.
+  const closing = [watch?.shutdown(), db.destroy(), workerDb.destroy()];
+  const closed = await finishedWithin(Promise.allSettled(closing), CLOSE_MS);
+  logInfo('worker stopped', { finished, closed });
+  process.exit(0);
 }
 process.once('SIGINT', stop);
 process.once('SIGTERM', stop);

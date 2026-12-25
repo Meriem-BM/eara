@@ -1,6 +1,6 @@
 import type { Briefing } from '../../common/types/briefing.ts';
-import { dateText } from '../../common/utils/day.ts';
-import { said, section } from '../../common/utils/text.ts';
+import { dateText } from '../../common/utils/time.ts';
+import { said, section } from './lines.ts';
 import { meetingLines } from './meetings.ts';
 import { promiseLines } from './promises.ts';
 

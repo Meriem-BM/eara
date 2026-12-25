@@ -1,8 +1,8 @@
-import { createGoogleClient } from '@eara/channels';
+import { createGoogleClient } from '@eara/integrations';
 import { createPgCalendarAccounts, type Database } from '@eara/storage';
 import type { WorkerEnv } from '../config/env.ts';
 
-/** Members' Google Calendars; null until the OAuth client and the sealing key are set. */
+/** Members' Google Calendars. Null until the OAuth client and the sealing key are set. */
 export function connectCalendar(env: WorkerEnv, db: Database) {
   const {
     GOOGLE_CLIENT_ID: clientId,

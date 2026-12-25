@@ -100,6 +100,13 @@ describe('drainInbox', () => {
     expect(await tick(0)).toMatchObject({ threads: 1, processed: 1 });
   });
 
+  it('processes a thread at once when its last message says nothing more is coming', async () => {
+    await buffer(message('interview', 1, 'We sell payroll to bakeries.'));
+    expect(await tick(0)).toMatchObject({ threads: 0 });
+    await buffer({ ...message('interview', 2, 'Forty new clinics.'), endsThread: true });
+    expect(await tick(0)).toMatchObject({ threads: 1, processed: 2 });
+  });
+
   it('carries on with the next thread when one fails', async () => {
     h.extractsRaw((input) => {
       if (input.episode.some((line) => line.text.includes('breaks')))

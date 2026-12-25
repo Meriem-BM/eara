@@ -1,6 +1,6 @@
 import type { CalendarMeeting } from '@eara/core';
 import type { Briefing } from '../../common/types/briefing.ts';
-import { nameList, short } from '../../common/utils/text.ts';
+import { nameList, short } from './lines.ts';
 
 /** "14:00 Pricing sync, with Omar and Lina (I'll be there)", all-day ones first. */
 export function meetingLines({ calendar, person, assistant }: Briefing): string[] {

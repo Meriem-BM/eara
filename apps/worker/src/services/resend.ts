@@ -1,7 +1,7 @@
 import { createResendClient, type ResendClient } from '@eara/channels';
 import type { WorkerEnv } from '../config/env.ts';
 
-/** Reads and sends Eara's email at its one address; null until both are set. */
+/** Reads and sends Eara's email at its one address. Null until both are set. */
 export function connectResend({
   RESEND_API_KEY: apiKey,
   EMAIL_ADDRESS: address,

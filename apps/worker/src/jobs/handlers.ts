@@ -3,17 +3,19 @@ import type { HandlerDeps, JobHandlers } from '../common/types/jobs.ts';
 import { briefingHandler } from './handlers/briefing.ts';
 import { discordMessageHandler } from './handlers/discord.ts';
 import { assistantEmailHandler } from './handlers/email.ts';
+import { exportHandler } from './handlers/export.ts';
 import { meetingTranscriptHandler } from './handlers/meeting.ts';
 import { replyReactionHandler } from './handlers/reaction.ts';
 import { shareKnowledgeHandler } from './handlers/share.ts';
-import { slackMessageHandler } from './handlers/slack.ts';
+import { slackMessageHandler, slackWelcomeHandler } from './handlers/slack.ts';
 import { telegramReplyHandler } from './handlers/telegram.ts';
 import { createMailbox } from './mailbox.ts';
+import { createTell } from './tell.ts';
 
-/** A handler for every kind of job this worker can run: one whose service is missing waits. */
+/** A handler for every kind of job this worker can run: none for a service that isn't set up. */
 export function createHandlers(deps: HandlerDeps): JobHandlers {
-  const { telegram, email, recall, slack, discord, write, read, agent, assistants } = deps;
-  const answering: Answering = { read, agent, assistants };
+  const { telegram, email, recall, slack, discord, write, agent, assistants } = deps;
+  const answering: Answering = { agent, assistants };
 
   const handlers: JobHandlers = { share_company_knowledge: shareKnowledgeHandler(write) };
   if (telegram !== null) {
@@ -26,17 +28,19 @@ export function createHandlers(deps: HandlerDeps): JobHandlers {
   }
   if (email !== null) {
     handlers.assistant_email = assistantEmailHandler(createMailbox(deps, email, answering));
+    handlers.personal_export = exportHandler(deps, email, createTell(deps));
   }
   if (recall !== null) handlers.meeting_transcript = meetingTranscriptHandler(recall, write);
-  const slackAssistant =
+  const slackMessages =
     slack === null ? null : slackMessageHandler(slack, deps, answering, deps.agentLog);
-  if (slackAssistant !== null) handlers.slack_message = slackAssistant.handler;
+  if (slackMessages !== null) handlers.slack_message = slackMessages.handler;
+  if (slack !== null) handlers.slack_welcome = slackWelcomeHandler(slack, assistants);
   if (discord !== null) {
     handlers.discord_message = discordMessageHandler(discord, deps, answering, deps.agentLog);
   }
   handlers.reply_reaction = replyReactionHandler({
     connections: deps.connections,
-    slackMember: slackAssistant?.memberOf ?? null,
+    slackMember: slackMessages?.memberOf ?? null,
     agentLog: deps.agentLog,
     telemetry: deps.telemetry,
   });

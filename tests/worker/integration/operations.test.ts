@@ -1,11 +1,11 @@
 import { type BookedEvent, EaraError } from '@eara/core';
 import {
-  createAgentLog,
-  createAgentOperations,
   createDatabase,
+  createPgAgentLog,
+  createPgAgentOperations,
   type Database,
 } from '@eara/storage';
-import { createOperationReconcile } from '@storage/system.ts';
+import { createPgOperationReconcile } from '@storage/system.ts';
 import { testEnv } from '@support/db.ts';
 import { removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { fixedClock, testUuid } from '@support/mocks/runtime.ts';
@@ -34,8 +34,8 @@ const at = (minute: number) => new Date(Date.UTC(2026, 11, 15, 10, minute));
 async function executing(runN: number, opN: number) {
   const runId = testUuid(runN);
   const id = testUuid(opN);
-  const ops = createAgentOperations(app);
-  await createAgentLog(app).startRun(scopes.sara, {
+  const ops = createPgAgentOperations(app);
+  await createPgAgentLog(app).startRun(scopes.sara, {
     id: runId,
     surface: 'chat',
     origin: 'telegram',
@@ -73,13 +73,13 @@ describe('reconciling operations', () => {
       end: at(120).toISOString(),
       attendees: [],
     };
-    const reconcile = createOperationReconcile(worker);
+    const reconcile = createPgOperationReconcile(worker);
     const result = await reconcileOperations({
       // Other tests' operations may be stuck too: only these are this test's.
       reconcile: {
         stuck: async (before) => (await reconcile.stuck(before)).filter((op) => mine.has(op.id)),
       },
-      operations: createAgentOperations(app),
+      operations: createPgAgentOperations(app),
       finders: {
         book_meeting: calendarFinder({
           findByKey: async (_scope, key) => {
@@ -94,7 +94,7 @@ describe('reconciling operations', () => {
       clock: fixedClock(at(10)),
     });
     expect(result).toEqual({ applied: 1, failed: 2, left: 2 });
-    const ops = createAgentOperations(app);
+    const ops = createPgAgentOperations(app);
     expect(await ops.get(scopes.sara, booked)).toMatchObject({
       status: 'applied',
       receipt: { receipts: [{ type: 'calendar', id: event.id }] },

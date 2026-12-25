@@ -1,6 +1,7 @@
 import { logError } from '@eara/config';
 import { type BookedOccurrence, isEaraError } from '@eara/core';
-import type { Booking, BookingDeps } from '../common/types/meetings.ts';
+import type { Booking, BookingDeps } from '../common/types/schedule.ts';
+import { bookingRefOf } from './add.ts';
 
 /**
  * Takes back the bots whose meeting hasn't started and was moved, given another link or
@@ -18,7 +19,7 @@ export async function removeBots(
       kept.push(bot);
       continue;
     }
-    if (bot.botId !== null && !(await takeBack(deps, bot.botId))) {
+    if (!(await takeBack(deps, inviteId, bot))) {
       kept.push(bot);
       continue;
     }
@@ -31,15 +32,34 @@ const keyOf = (start: Date, link: string) => `${start.getTime()} ${link}`;
 
 /**
  * Whether the booking is settled: false when Recall is down. Recall refuses once a bot is
- * on its way in; it then finds the old meeting empty and leaves by itself.
+ * on its way in. It then finds the old meeting empty and leaves by itself.
  */
-async function takeBack(deps: BookingDeps, botId: string): Promise<boolean> {
+async function takeBack(
+  deps: BookingDeps,
+  inviteId: string,
+  bot: BookedOccurrence,
+): Promise<boolean> {
   try {
-    await deps.recall.deleteBot(botId);
+    const botId = bot.botId ?? (await unsavedBot(deps, inviteId, bot));
+    if (botId !== null) await deps.recall.deleteBot(botId);
     return true;
   } catch (error) {
     if (!isEaraError(error)) throw error;
-    logError('meeting bot not taken back', { botId, error: error.code });
+    const botId = bot.botId ?? 'unknown';
+    logError('meeting bot not taken back', { inviteId, botId, error: error.code });
     return error.code === 'invalid_input';
   }
+}
+
+/** A bot Recall may have made just before the worker stopped, without its id being saved. */
+async function unsavedBot(
+  { recall, refused }: BookingDeps,
+  inviteId: string,
+  { occurrence, link }: BookedOccurrence,
+): Promise<string | null> {
+  const bookingRef = bookingRefOf(inviteId, occurrence, link);
+  if (refused.has(bookingRef)) return null;
+
+  const bot = await recall.findBot(bookingRef);
+  return bot === null ? null : bot.botId;
 }

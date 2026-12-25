@@ -10,7 +10,7 @@ import { logInfo } from '@eara/config';
 import type { Clock, JobQueue } from '@eara/core';
 import type { WorkerEnv } from '../config/env.ts';
 
-/** Writes as the Discord bot; null until its token (and the link secret) are set. */
+/** Writes as the Discord bot. Null until its token (and the link secret) are set. */
 export function connectDiscord(
   env: WorkerEnv,
 ): { client: DiscordClient; linkSecret: string } | null {
