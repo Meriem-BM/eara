@@ -50,7 +50,12 @@ import {
 import { type ShareResult, shareCompanyKnowledge } from './consolidation/sharing.ts';
 import type { EditDeps, ReadDeps, WriteDeps } from './deps.ts';
 import { type LinkRequest, linkChannel } from './ingestion/inbox/link.ts';
-import { bufferMessage, drainThread } from './ingestion/inbox/messages.ts';
+import {
+  bufferMessage,
+  drainThread,
+  replaceMessages,
+  sentMessages,
+} from './ingestion/inbox/messages.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
 import { type BriefingQuery, briefingFacts } from './retrieval/briefings.ts';
 import { cite } from './retrieval/citations.ts';
@@ -75,6 +80,14 @@ export interface MemoryWriter {
   linkChannel(scope: Scope, request: LinkRequest): Promise<{ connectionId: string }>;
   /** Keeps a message from a linked chat or address until its thread is ready. */
   bufferMessage(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
+  /** What this member sent on a thread. Messages already read into memory stay for a week. */
+  sentMessages(scope: Scope, threadExternalId: string): Promise<InboundMessage[]>;
+  /** Keeps a message in the place of earlier ones on its thread, named by their external ids. */
+  replaceMessages(
+    connection: Connection,
+    message: InboundMessage,
+    earlier: readonly string[],
+  ): Promise<void>;
   /** Turns a ready thread's waiting messages into memory. */
   drainThread(target: ReadyThread): Promise<{ processed: number }>;
   /** Shares what the company already knows with someone who just joined. */
@@ -144,6 +157,9 @@ export function createMemoryWriter(deps: WriteDeps): MemoryWriter {
     deleteThread: (scope, threadId) => deleteThread(deps, scope, threadId),
     linkChannel: (scope, request) => linkChannel(deps, scope, request),
     bufferMessage: (connection, message) => bufferMessage(deps, connection, message),
+    sentMessages: (scope, threadExternalId) => sentMessages(deps, scope, threadExternalId),
+    replaceMessages: (connection, message, earlier) =>
+      replaceMessages(deps, connection, message, earlier),
     drainThread: (target) => drainThread(deps, target),
     shareCompanyKnowledge: (workspaceId, personId) =>
       shareCompanyKnowledge(deps, workspaceId, personId),

@@ -131,6 +131,16 @@ export function inboxMethods(trx: Tx, workspaceId: string): InboxWriting {
       return rows.map(toBuffered);
     },
 
+    listSent: async (ownerId, threadExternalId) => {
+      const rows = await messages()
+        .where('c.owner_id', '=', ownerId)
+        .where('m.thread_external_id', '=', threadExternalId)
+        .orderBy('m.received_at')
+        .orderBy('m.id')
+        .execute();
+      return rows.map(toBuffered);
+    },
+
     listWaiting: async (ownerId) => (await waitingFor(ownerId).execute()).map(toBuffered),
 
     findWaiting: async (ownerId, channel, messageExternalId) => {

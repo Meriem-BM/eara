@@ -76,6 +76,9 @@ export interface InboxWriting {
   /** The buffered messages of one thread, waiting or already read. */
   listBuffered(channel: ChannelKind, threadExternalId: string): Promise<BufferedMessage[]>;
 
+  /** What came in on a thread from the chats and addresses this member linked, oldest first. */
+  listSent(ownerId: string, threadExternalId: string): Promise<BufferedMessage[]>;
+
   /** Messages still waiting in the chats and addresses this member linked. */
   listWaiting(ownerId: string): Promise<BufferedMessage[]>;
 
