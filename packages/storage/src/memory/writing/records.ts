@@ -63,7 +63,7 @@ export function recordMethods(trx: Tx, workspaceId: string): RecordMethods {
               )
               .execute();
 
-      const byId = new Map<string, { record: MemoryRecord; similarity: number }>();
+      const byId = new Map<string, Candidate>();
       for (const { similarity, ...row } of nearest) {
         if (similarity >= minSimilarity) byId.set(row.id, { record: toRecord(row), similarity });
       }
@@ -71,7 +71,7 @@ export function recordMethods(trx: Tx, workspaceId: string): RecordMethods {
         byId.set(row.id, { record: toRecord(row), similarity });
       }
       return [...byId.values()]
-        .sort((a, b) => b.similarity - a.similarity)
+        .sort(bestFirst)
         .slice(0, limit)
         .map(({ record }) => record);
     },
@@ -208,6 +208,24 @@ export const nearestCurrentRecords = (
     .select(cosineSimilarity('r.embedding', embedding).as('similarity'))
     .orderBy(cosineDistance('r.embedding', embedding))
     .limit(limit);
+
+interface Candidate {
+  record: MemoryRecord;
+  similarity: number;
+}
+
+/**
+ * The most similar first, then the newest, then by what they say. A save can run again with new
+ * ids, and has to show the model the same records in the same order, or it is asked again.
+ */
+function bestFirst(a: Candidate, b: Candidate): number {
+  const bySimilarity = b.similarity - a.similarity;
+  if (bySimilarity !== 0) return bySimilarity;
+  const byDate = b.record.validFrom.getTime() - a.record.validFrom.getTime();
+  if (byDate !== 0) return byDate;
+  if (a.record.content === b.record.content) return 0;
+  return a.record.content < b.record.content ? -1 : 1;
+}
 
 /** Records that are neither closed, nor forgotten, nor replaced by a record from another chain. */
 const currentRecords = (trx: Tx, workspaceId: string) =>

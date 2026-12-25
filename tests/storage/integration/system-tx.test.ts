@@ -231,6 +231,30 @@ describe('records', () => {
     expect(candidates[0]?.attrs.dueDate).toBe('2026-11-20');
   });
 
+  it('offers equally similar records in the same order, whatever their ids', async () => {
+    const entityId = id(8550);
+    const offered = await store().withSystemScope(sys.workspace, async (tx) => {
+      await tx.createEntity({
+        id: entityId,
+        kind: 'project',
+        canonicalName: 'Equally similar',
+        embedding: vector(0, 0, 0, 1),
+        createdAt: at,
+      });
+      for (const [n, content] of ['Call Omar.', 'Call Lina.', 'Call Sara.'].entries()) {
+        const record = { content, embedding: vector(0, 0, 0, 1), entityIds: [entityId] };
+        await tx.insertRecord(newRecord(id(8551 + n), episodeA, record));
+      }
+      return tx.findResolutionCandidates({
+        entityIds: [entityId],
+        embedding: vector(0, 0, 0, 1),
+        minSimilarity: 0.75,
+        limit: 2,
+      });
+    });
+    expect(offered.map(({ content }) => content)).toEqual(['Call Lina.', 'Call Omar.']);
+  });
+
   it('serves the nearest-records query from the HNSW index', async () => {
     const plan = await runInSystemScope(worker, sys.workspace, async (trx) => {
       // Tiny test tables would always win a seq scan, and depending on the statistics
