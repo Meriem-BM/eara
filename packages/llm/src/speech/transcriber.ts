@@ -1,5 +1,6 @@
 import type { LiveTranscriber, LiveTranscription, Turn } from '@eara/core';
 import { z } from 'zod';
+import { deepgramUrl } from './deepgram.ts';
 import { type Connect, connectWebSocket, createReconnectWait, type Socket } from './socket.ts';
 
 export interface TranscriberOptions {
@@ -85,14 +86,12 @@ function openTranscription(
 }
 
 function transcriptionUrl(model: string, keyterms: readonly string[]): string {
-  const query = new URLSearchParams({
+  const url = deepgramUrl('/v2/listen', {
     model,
-    encoding: 'linear16',
-    sample_rate: '16000',
     // Measured on calls: early enough to start an answer, late enough to be right.
     eager_eot_threshold: '0.4',
     eot_threshold: '0.7',
   });
-  for (const term of keyterms) query.append('keyterm', term);
-  return `wss://api.deepgram.com/v2/listen?${query}`;
+  for (const term of keyterms) url.searchParams.append('keyterm', term);
+  return url.href;
 }
