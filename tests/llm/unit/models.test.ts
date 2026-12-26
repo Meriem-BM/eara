@@ -42,10 +42,10 @@ describe('readLlmEnv with .env.example values', () => {
   it('treats an empty optional setting as not set, as the example file leaves them', () => {
     const parsed = readLlmEnv({
       ...env,
-      MODEL_CHECK: '',
+      MODEL_SMALL: '',
       VOICE_TIMEOUT_MS: '',
     });
-    expect(parsed.MODEL_CHECK).toBeUndefined();
+    expect(parsed.MODEL_SMALL).toBeUndefined();
     expect(parsed.VOICE_TIMEOUT_MS).toBe(8_000);
   });
 
@@ -64,7 +64,7 @@ describe("the agent's prices", () => {
   });
 
   it('asks for no price of a model the agent does not use', () => {
-    const parsed = readLlmEnv({ ...env, MODEL_AGENT: 'openai:x', MODEL_CHECK: 'openai:y' });
+    const parsed = readLlmEnv({ ...env, MODEL_AGENT: 'openai:x', MODEL_SMALL: 'openai:y' });
     const prices = { 'openai:x': price, 'openai:y': price };
     expect(() => requireAgentPrices(parsed, prices)).not.toThrow();
   });
@@ -74,7 +74,7 @@ describe('loadPrompt', () => {
   it('loads the shipped prompts', async () => {
     expect(await loadPrompt('extract')).toContain('exact');
     expect(await loadPrompt('resolve')).toContain('supersedes');
-    expect(await loadPrompt('plan')).toContain('wantsWording');
+    expect(await loadPrompt('query-planning')).toContain('wantsWording');
   });
 
   it('fails for a missing or empty prompt', async () => {
@@ -99,7 +99,7 @@ describe('createModels', () => {
       embedder: 'embed/openai:embed-c@768',
       extractor: expect.stringMatching(/^extract@v1-[0-9a-f]{6}\/openai:model-a$/),
       resolver: expect.stringMatching(/^resolve@v1-[0-9a-f]{6}\/openai:model-b$/),
-      planner: expect.stringMatching(/^plan@v1-[0-9a-f]{6}\/openai:model-b$/),
+      planner: expect.stringMatching(/^query-planning@v1-[0-9a-f]{6}\/openai:model-b$/),
       agent: expect.stringMatching(/^agent@v1-[0-9a-f]{6}\/openai:model-e$/),
     });
   });
