@@ -5,6 +5,7 @@ import {
   ConversationChannel,
   DEFAULT_ASSISTANT,
 } from '@eara/core';
+import type { CitableItem } from '../../tools/citable.ts';
 import type { MemoryChanges, ToolContext } from '../../tools/definition.ts';
 import { TOOLS, toolsetFor } from '../../tools/registry.ts';
 import { wordingFor } from '../../wording/wording.ts';
@@ -31,13 +32,15 @@ export const assistantOf = (request: AgentRequest): AssistantIdentity =>
 interface ContextParts extends Pick<ToolContext, 'asker' | 'now' | 'resolve' | 'signal'> {
   /** What the asker wrote. A correction must come from these words. */
   words: readonly string[];
+  /** Everything the run has read so far. */
+  found(): readonly CitableItem[];
 }
 
 /** Everything the tools of this request can reach. */
 export function contextFor(
   deps: AgentDeps,
   request: AgentRequest,
-  { words, ...parts }: ContextParts,
+  { words, found, ...parts }: ContextParts,
 ): ToolContext {
   return {
     ...parts,
@@ -47,6 +50,10 @@ export function contextFor(
     calendar: deps.calendar ?? null,
     booking: deps.booking ?? null,
     data: deps.data ?? null,
+    web:
+      deps.web === undefined
+        ? null
+        : { service: deps.web, mayLookUp: deps.mayLookUp ?? (async () => {}), words, found },
     changes: memoryChanges(deps, request, words),
     askedIn: askedIn(request),
     wording: wordingFor(assistantOf(request).languages),
@@ -81,6 +88,7 @@ export function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
       askBack: request.repliesElsewhere !== true,
       changesMemory: deps.editor !== undefined,
       managesData: deps.data !== undefined,
+      usesWeb: deps.web !== undefined,
     },
     deps.tools ?? TOOLS,
   );

@@ -10,6 +10,7 @@ import {
   type PrivacyControls,
   type Scope,
   type TeamStore,
+  type WebSearch,
 } from '@eara/core';
 import type { MemoryEditor, MemoryReader } from '@eara/memory';
 import {
@@ -45,6 +46,17 @@ export interface DataAccess {
   canEmail: boolean;
 }
 
+/** Lets a tool look things up on the web. */
+export interface WebAccess {
+  service: WebSearch;
+  /** Throws when the company has used the web enough today. */
+  mayLookUp(scope: Scope): Promise<void>;
+  /** What the asker wrote in this request. */
+  words: readonly string[];
+  /** Everything this run has read so far. */
+  found(): readonly CitableItem[];
+}
+
 /** What every tool gets. It never gives more access than the asker has. */
 export interface ToolContext {
   scope: Scope;
@@ -63,6 +75,8 @@ export interface ToolContext {
   changes: MemoryChanges | null;
   /** Null where the company's data can't be managed. */
   data: DataAccess | null;
+  /** Null when web search isn't set up. */
+  web: WebAccess | null;
   /** The asker's private chat, for news that comes later. Null in a group. */
   askedIn: ChatRef | null;
   /** What to say in fixed words, in the company's language. */
@@ -88,6 +102,8 @@ interface Offered {
   readonly changesMemory?: 'corrects' | 'forgets' | 'merges';
   /** Only where the company's data can be managed. */
   readonly managesData?: true;
+  /** Only when web search is set up. */
+  readonly usesWeb?: true;
 }
 
 export interface ReadTool extends RuntimeReadTool<ToolContext, ToolOutput>, Offered {}
@@ -107,11 +123,18 @@ const kit = createToolKit<ToolContext, ToolOutput>({
   },
 });
 
-const offered = ({ surfaces, privateOnly, changesMemory, managesData }: Offered): Offered => ({
+const offered = ({
+  surfaces,
+  privateOnly,
+  changesMemory,
+  managesData,
+  usesWeb,
+}: Offered): Offered => ({
   surfaces,
   ...(privateOnly === undefined ? {} : { privateOnly }),
   ...(changesMemory === undefined ? {} : { changesMemory }),
   ...(managesData === undefined ? {} : { managesData }),
+  ...(usesWeb === undefined ? {} : { usesWeb }),
 });
 
 export const defineReadTool = <Input extends z.ZodObject>(

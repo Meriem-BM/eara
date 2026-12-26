@@ -16,6 +16,7 @@ import {
 import { searchMemoryTool } from './memory/search.ts';
 import { answerTool, clarifyTool, introduceTool, noReplyTool, replyTool } from './run/finish.ts';
 import { planTool } from './run/plan.ts';
+import { readPageTool, searchWebTool } from './web/search.ts';
 
 /** Every tool Eara has. To add one, write it in the file for its subject and list it here. */
 export const TOOLS: readonly Tool[] = [
@@ -34,6 +35,9 @@ export const TOOLS: readonly Tool[] = [
 
   listMeetingsTool,
   bookMeetingTool,
+
+  searchWebTool,
+  readPageTool,
 
   howLongKeptTool,
   setHowLongToKeepTool,
@@ -59,6 +63,8 @@ export function toolsetFor(
     changesMemory?: boolean;
     /** The company's data can be managed from here. */
     managesData?: boolean;
+    /** Web search is set up. */
+    usesWeb?: boolean;
   },
   tools: readonly Tool[] = TOOLS,
 ): Tool[] {
@@ -71,7 +77,8 @@ export function toolsetFor(
       (tool.privateOnly !== true || options.private) &&
       (tool.changesMemory === undefined ||
         (options.changesMemory === true && options.askBack !== false)) &&
-      (tool.managesData === undefined || options.managesData === true),
+      (tool.managesData === undefined || options.managesData === true) &&
+      (tool.usesWeb === undefined || options.usesWeb === true),
   );
 }
 

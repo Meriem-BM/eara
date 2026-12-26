@@ -42,6 +42,7 @@ export async function openRun(
       now: state.startedAt,
       words: paused === null ? [request.question] : [paused.question, message],
       resolve: (ref) => state.evidence.get(ref),
+      found: () => state.evidence.all(),
       signal: deadline.signalFor(false),
     }),
     toolset: toolsetOf(deps, request),

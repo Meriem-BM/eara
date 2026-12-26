@@ -28,6 +28,7 @@ export async function settleApproval(
       now: startedAt,
       words: paused === null ? [request.question] : [paused.question, request.question],
       resolve: () => undefined,
+      found: () => [],
       signal: deadline.signalFor(false),
     });
     const settledRun = await settle(deps, ctx, request, paused);

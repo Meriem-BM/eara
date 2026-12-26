@@ -36,6 +36,7 @@ async function contextFor(h: ReadHarness, personId: string) {
     resolve: (ref) => evidence.get(ref),
     calendar: null,
     booking: null,
+    web: null,
     data: null,
     askedIn: null,
     wording: en,

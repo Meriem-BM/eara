@@ -11,8 +11,10 @@ export {
 } from './agent.ts';
 export {
   createMayAsk,
+  createMayLookUp,
   LIMITS,
   type MayAsk,
+  type MayLookUp,
   QUESTIONS_PER_MINUTE,
   type QuestionLimits,
 } from './limits.ts';

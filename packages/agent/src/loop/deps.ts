@@ -9,9 +9,10 @@ import type {
   Ids,
   InjectionCheck,
   Telemetry,
+  WebSearch,
 } from '@eara/core';
 import type { MemoryEditor, MemoryReader } from '@eara/memory';
-import type { MayAsk } from '../limits.ts';
+import type { MayAsk, MayLookUp } from '../limits.ts';
 import type { DataAccess, Tool } from '../tools/definition.ts';
 
 /** Everything the agent needs from outside. Each app passes these in. */
@@ -29,6 +30,10 @@ export interface AgentDeps {
   calendar?: CalendarReader;
   /** Books meetings. Left out when calendars aren't set up. */
   booking?: CalendarBooking;
+  /** Searches the web and reads pages. Left out when it isn't set up. */
+  web?: WebSearch;
+  /** Stops a company that used the web too often today. No limit when left out. */
+  mayLookUp?: MayLookUp;
   log: AgentLog;
   /** Keeps track of every change, from proposal to result. */
   operations: AgentOperations;
