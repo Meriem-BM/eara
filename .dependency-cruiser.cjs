@@ -227,11 +227,12 @@ module.exports = {
       to: { path: [CONFIG, GUARD, AGENT, MEMORY, STORAGE, LLM, CHANNELS, APPS, '^db/', '^evals/'] },
     },
     {
-      name: 'integrations-only-zod',
-      comment: 'Services are called over HTTP. A vendor SDK needs a decision first.',
+      name: 'integrations-only-zod-mcp',
+      comment:
+        'Services are called over HTTP, or through their MCP server. A vendor SDK needs a decision first.',
       severity: 'error',
       from: { path: INTEGRATIONS },
-      to: npmExcept('zod'),
+      to: npmExcept('zod', '@ai-sdk/mcp'),
     },
 
     // ---- connect: what channels and integrations share --------------------------
