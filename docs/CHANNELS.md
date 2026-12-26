@@ -68,7 +68,7 @@ its signing secret is `RESEND_WEBHOOK_SECRET`.
 In Google Cloud Console, enable the Google Calendar API and make an OAuth client of type *Web
 application* with the redirect `http://localhost:3000/calendar/google/callback`
 (`GOOGLE_REDIRECT_URL`). It gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `CALENDAR_TOKEN_KEY` is
-`openssl rand -base64 32`. Members connect theirs from Channels.
+`openssl rand -base64 32`. Members connect theirs from Integrations.
 
 ## GitHub
 
@@ -85,7 +85,7 @@ On GitHub, under *Settings → Developer settings → GitHub Apps*, make a new a
 `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `GITHUB_TOKEN_KEY` is `openssl rand -base64 32`. The API
 and the worker need all five.
 
-Members connect theirs from Channels, then press *Choose repositories*. Until the app is installed on
+Members connect theirs from Integrations, then press *Choose repositories*. Until the app is installed on
 an account, Eara sees only public repositories. An organization's owner may have to approve it,
 and again when the app's permissions change.
 
