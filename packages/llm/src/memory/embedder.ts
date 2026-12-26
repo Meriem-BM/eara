@@ -2,6 +2,12 @@ import { EaraError, EMBEDDING_DIMS, type Embedder } from '@eara/core';
 import type { Prompts } from '@eara/prompts';
 import { type EmbeddingModel, embedMany, InvalidResponseDataError } from 'ai';
 
+/**
+ * The models refuse a text over about 8,000 tokens, and a token can be a single character.
+ * The rest of a longer text is still found by its words.
+ */
+const MAX_CHARS = 8_000;
+
 interface EmbedderOptions {
   model: EmbeddingModel;
   modelRef: string;
@@ -15,7 +21,7 @@ export function createEmbedder({ model, modelRef, timeoutMs, prompts }: Embedder
     prompts.withRetries({ task: 'embed', modelRef, timeoutMs }, (abortSignal) =>
       embedMany({
         model,
-        values: [...texts],
+        values: texts.map(startOf),
         dimensions: EMBEDDING_DIMS,
         maxRetries: 0,
         abortSignal,
@@ -51,3 +57,6 @@ export function createEmbedder({ model, modelRef, timeoutMs, prompts }: Embedder
     },
   };
 }
+
+/** Never ends on half an emoji. */
+const startOf = (text: string) => text.slice(0, MAX_CHARS).replace(/[\uD800-\uDBFF]$/, '');
