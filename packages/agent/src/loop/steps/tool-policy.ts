@@ -56,7 +56,11 @@ export type CallVerdict = { run: ReadTool | ActionTool } | { refuse: Refusal };
 export function verdictOn(
   tool: Tool | undefined,
   call: ToolCall,
-  state: { position: number; maxCallsPerStep: number; planned: boolean },
+  state: {
+    position: number;
+    maxCallsPerStep: number;
+    planned: boolean;
+  },
 ): CallVerdict {
   const refuse = (code: string, message: string): CallVerdict => ({ refuse: { code, message } });
   if (state.position >= state.maxCallsPerStep) {

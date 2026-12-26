@@ -1,5 +1,5 @@
 import { checkCitations } from '@agent/loop/answer/citations.ts';
-import { createLedger } from '@agent/loop/answer/ledger.ts';
+import { createEvidence } from '@agent/loop/answer/evidence.ts';
 import { en } from '@agent/wording/en.ts';
 import type { Citation, Receipt } from '@eara/core';
 import { testUuid } from '@support/mocks/runtime.ts';
@@ -41,11 +41,11 @@ const cite = async (cited: { receipt: Receipt; quote: string }[]): Promise<Citat
 
 describe('checkCitations', () => {
   it('keeps a citation to something this run returned, and drops one it never returned', async () => {
-    const ledger = createLedger();
-    const [{ ref } = { ref: '' }] = ledger.add([decision]);
+    const evidence = createEvidence();
+    const [{ ref } = { ref: '' }] = evidence.add([decision]);
 
     const reply = await checkCitations(
-      ledger,
+      evidence,
       {
         answer: 'February 3.',
         abstained: false,
@@ -64,11 +64,11 @@ describe('checkCitations', () => {
   });
 
   it('abstains when no citation is left, whatever the model said', async () => {
-    const ledger = createLedger();
-    const [{ ref } = { ref: '' }] = ledger.add([decision]);
+    const evidence = createEvidence();
+    const [{ ref } = { ref: '' }] = evidence.add([decision]);
 
     const reply = await checkCitations(
-      ledger,
+      evidence,
       { answer: 'Next week.', abstained: false, citations: [{ ref, quote: 'next week' }] },
       cite,
       { shared: false, wording: en.reply },
@@ -83,11 +83,11 @@ describe('checkCitations', () => {
   });
 
   it('says nobody has decided when an open question on it was found', async () => {
-    const ledger = createLedger();
-    ledger.add([question]);
+    const evidence = createEvidence();
+    evidence.add([question]);
 
     const reply = await checkCitations(
-      ledger,
+      evidence,
       { answer: '', abstained: true, citations: [] },
       cite,
       { shared: false, wording: en.reply },
@@ -102,11 +102,11 @@ describe('checkCitations', () => {
   });
 
   it('never says nobody has decided where others read along', async () => {
-    const ledger = createLedger();
-    ledger.add([question]);
+    const evidence = createEvidence();
+    evidence.add([question]);
 
     const reply = await checkCitations(
-      ledger,
+      evidence,
       { answer: '', abstained: true, citations: [] },
       cite,
       {
@@ -124,20 +124,20 @@ describe('checkCitations', () => {
   });
 
   it('rests an answer on what an outside tool returned, quoted exactly', async () => {
-    const ledger = createLedger();
-    const [{ ref } = { ref: '' }] = ledger.add([
+    const evidence = createEvidence();
+    const [{ ref } = { ref: '' }] = evidence.add([
       { type: 'live', id: 'issue#15', text: 'Issue #15 (open): Paylane payment review checklist' },
     ]);
     const answer = 'Open: #15, the Paylane payment review checklist.';
 
     const quoted = await checkCitations(
-      ledger,
+      evidence,
       { answer, abstained: false, citations: [{ ref, quote: 'Paylane payment review' }] },
       cite,
       { shared: false, wording: en.reply },
     );
     const invented = await checkCitations(
-      ledger,
+      evidence,
       { answer, abstained: false, citations: [{ ref, quote: 'Stripe review' }] },
       cite,
       { shared: false, wording: en.reply },
@@ -157,10 +157,10 @@ describe('checkCitations', () => {
     };
 
     it('groups citations by claim: one surviving citation supports its claim', async () => {
-      const ledger = createLedger();
-      const [first, second] = ledger.add([decision, owner]);
+      const evidence = createEvidence();
+      const [first, second] = evidence.add([decision, owner]);
       const reply = await checkCitations(
-        ledger,
+        evidence,
         {
           answer: 'February 3, and Omar owns it.',
           abstained: false,
@@ -184,11 +184,11 @@ describe('checkCitations', () => {
     });
 
     it('a citation without a claim is a claim of its own', async () => {
-      const ledger = createLedger();
-      const [first] = ledger.add([decision]);
+      const evidence = createEvidence();
+      const [first] = evidence.add([decision]);
       const ref = first?.ref ?? '';
       const reply = await checkCitations(
-        ledger,
+        evidence,
         {
           answer: 'February 3.',
           abstained: false,
@@ -207,10 +207,10 @@ describe('checkCitations', () => {
     });
 
     it('an abstention has no claims', async () => {
-      const ledger = createLedger();
-      ledger.add([decision]);
+      const evidence = createEvidence();
+      evidence.add([decision]);
       const reply = await checkCitations(
-        ledger,
+        evidence,
         { answer: '', abstained: true, citations: [] },
         cite,
         { shared: false, wording: en.reply },

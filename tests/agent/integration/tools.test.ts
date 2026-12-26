@@ -1,4 +1,4 @@
-import { createLedger, type Ledger } from '@agent/loop/answer/ledger.ts';
+import { createEvidence, type Evidence } from '@agent/loop/answer/evidence.ts';
 import { en } from '@agent/wording/en.ts';
 import { type ReadTool, TOOLS, type ToolContext, type ToolOutput } from '@eara/agent';
 import { EaraError } from '@eara/core';
@@ -27,13 +27,13 @@ function readTool(name: string): ReadTool {
 async function contextFor(h: ReadHarness, personId: string) {
   const reader = createMemoryReader(h.readDeps);
   const scope = scopeOf(personId);
-  const ledger: Ledger = createLedger();
+  const evidence: Evidence = createEvidence();
   const ctx: ToolContext = {
     scope,
     asker: await reader.member(scope),
     reader,
     now: h.deps.clock.now(),
-    resolve: (ref) => ledger.get(ref),
+    resolve: (ref) => evidence.get(ref),
     calendar: null,
     booking: null,
     data: null,
@@ -46,11 +46,11 @@ async function contextFor(h: ReadHarness, personId: string) {
   const call = async (name: string, input: unknown): Promise<ToolOutput> => {
     const outcome = await readTool(name).call(ctx, input);
     if (!outcome.ok) throw new Error(`${name}: ${outcome.error.code}`);
-    ledger.add(outcome.output.receipts);
+    evidence.add(outcome.output.receipts);
     return outcome.output;
   };
   const refOf = (text: string) => {
-    const [found] = ledger.add(ledger.all().filter((receipt) => receipt.text.includes(text)));
+    const [found] = evidence.add(evidence.all().filter((receipt) => receipt.text.includes(text)));
     if (found === undefined) throw new Error(`nothing returned says "${text}"`);
     return found.ref;
   };

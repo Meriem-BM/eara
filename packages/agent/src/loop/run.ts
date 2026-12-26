@@ -204,7 +204,7 @@ const recordOf = ({ request, state, toolset }: Run) => ({
   started: state.startedAt,
   request,
   trace: state.trace,
-  ledger: state.ledger,
+  evidence: state.evidence,
   checks: state.checks,
   forgot: forgot(state.trace.steps, toolset.byName),
 });

@@ -5,7 +5,7 @@ import { type ActionDeps, gateAction, type Proposal } from '../actions/gate.ts';
 import { PROPOSED_OUTPUT, recordToolStep } from '../tracing/trace.ts';
 import { type CallResult, type ReadRun, runRead } from './reads.ts';
 import { type CallTiming, type ResultRun, resultFor } from './result.ts';
-import { verdictOn } from './rules.ts';
+import { verdictOn } from './tool-policy.ts';
 
 // Runs the tool calls of one step at the same time. The model gets the results in the order
 // it asked.
@@ -36,9 +36,10 @@ export async function executeCalls(
   const planned = run.trace.steps.some(
     (step) => step.kind === 'tool' && step.tool === planTool.name && step.errorCode === null,
   );
+  const state = { maxCallsPerStep, planned };
   const asked = calls.map((call, position) => ({
     call,
-    verdict: verdictOn(tools.get(call.name), call, { position, maxCallsPerStep, planned }),
+    verdict: verdictOn(tools.get(call.name), call, { ...state, position }),
   }));
   const firstAction = asked.find(
     ({ verdict }) => 'run' in verdict && verdict.run.effect === 'action',
@@ -89,7 +90,7 @@ async function runAction(
   return { result, startedAt, latencyMs, cached: false, retries: 0 };
 }
 
-/** Adds results in the order the calls were asked, because they share one ledger. */
+/** Adds results in the order the calls were asked, because they share one evidence. */
 function publish(
   run: ToolRun,
   tools: ReadonlyMap<string, Tool>,

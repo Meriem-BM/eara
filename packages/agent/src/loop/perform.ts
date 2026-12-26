@@ -130,7 +130,7 @@ async function step(run: Run, finishOnly: boolean): Promise<MachineEvent> {
 /** Runs the tools the model asked for. */
 async function act(run: Run, calls: ToolCall[]): Promise<MachineEvent> {
   const { state } = run;
-  const refsBefore = state.ledger.entries().length;
+  const refsBefore = state.evidence.entries().length;
   const { results, proposal } = await executeCalls(
     run.deps.clock,
     toolRunOf(run),
@@ -145,7 +145,7 @@ async function act(run: Run, calls: ToolCall[]): Promise<MachineEvent> {
   }
 
   state.goal = goalFrom(calls, results, state.goal);
-  const refs = { refs: state.ledger.entries().length };
+  const refs = { refs: state.evidence.entries().length };
   if (madeProgress({ refs: refsBefore }, refs, results, run.toolset.actions)) {
     state.progress = { ...state.progress, stepsWithoutProgress: 0, tried: [], noted: false };
   } else {
@@ -191,7 +191,7 @@ async function finish(run: Run, asked: Finish): Promise<Performed> {
   const { scope } = run.request;
   const final = finishing(state, asked);
   const reply = await replyFor(final, {
-    ledger: state.ledger,
+    evidence: state.evidence,
     assistant: run.assistant,
     wording: run.ctx.wording,
     shared: scope.listenerIds !== undefined,

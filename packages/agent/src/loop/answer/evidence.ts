@@ -3,25 +3,25 @@ import type { CitableItem } from '../../tools/citable.ts';
 // The numbered list of everything this run found. The model sees short refs like m1 and m2
 // instead of ids, so it can't cite something it never saw.
 
-export interface Ledger {
+export interface Evidence {
   /** The same item always keeps its first ref. */
   add(items: readonly CitableItem[]): { ref: string; receipt: CitableItem }[];
   get(ref: string): CitableItem | undefined;
   all(): CitableItem[];
   /** In ref order, for saving. Calendar items are left out, but their numbers stay taken. */
-  entries(): LedgerEntry[];
+  entries(): EvidenceItem[];
 }
 
-export interface LedgerEntry {
+export interface EvidenceItem {
   ref: string;
   item: CitableItem | null;
 }
 
-export const createLedger = (): Ledger => restoreLedger([]);
+export const createEvidence = (): Evidence => restoreEvidence([]);
 
-/** Restores a saved ledger. Empty refs stay taken, so numbering continues correctly. */
-export function restoreLedger(saved: readonly LedgerEntry[]): Ledger {
-  const entries: LedgerEntry[] = [];
+/** Restores a saved evidence. Empty refs stay taken, so numbering continues correctly. */
+export function restoreEvidence(saved: readonly EvidenceItem[]): Evidence {
+  const entries: EvidenceItem[] = [];
   const itemByRef = new Map<string, CitableItem>();
   const refByKey = new Map<string, string>();
 

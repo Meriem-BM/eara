@@ -3,7 +3,7 @@ import { AgentOutcome, Receipt, SensitiveKind } from '@eara/core';
 import type { Spent } from '@eara/runtime';
 import { z } from 'zod';
 import { AnswerInput } from '../../tools/run/finish.ts';
-import type { LedgerEntry } from '../answer/ledger.ts';
+import type { EvidenceItem } from '../answer/evidence.ts';
 import type { Goal } from '../evaluate/goal.ts';
 import type { Finish, MachineState } from '../machine.ts';
 import type { Trace } from '../tracing/trace.ts';
@@ -80,7 +80,7 @@ const LiveItem = z.object({ type: z.literal('live'), id: z.string(), text: z.str
 const SavedEntry = z.object({
   ref: z.string(),
   item: z.union([Receipt, LiveItem]).nullable(),
-}) satisfies z.ZodType<LedgerEntry>;
+}) satisfies z.ZodType<EvidenceItem>;
 
 // ---- What it did and spent
 
@@ -176,6 +176,7 @@ export const SavedState = z.object({
   startedAt: SavedDate,
   machine: Machine,
   messages: z.array(Message),
+  /** The evidence. Saved runs already use this name. */
   ledger: z.array(SavedEntry),
   trace: SavedTrace,
   spent: SavedSpent,
