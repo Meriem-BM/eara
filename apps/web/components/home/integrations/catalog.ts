@@ -1,6 +1,10 @@
-// The plugins and skills still to come. What works already has its own row above them.
+import type { PluginId } from '@web/common/utils/plugins.ts';
+
+// Every plugin and skill, built or not. To turn one on, give it an id and its actions in item.tsx.
 
 export interface CatalogItem {
+  /** Left out until it's built. */
+  id?: PluginId;
   /** A file in public/logos, or null for a skill (drawn with a generic mark). */
   logo: string | null;
   name: string;
@@ -16,6 +20,13 @@ export const PLUGIN_GROUPS: readonly CatalogGroup[] = [
   {
     title: 'Popular',
     items: [
+      {
+        id: 'calendar',
+        logo: 'googlecalendar',
+        name: 'Google Calendar',
+        detail: 'Your day, and booking meetings',
+      },
+      { id: 'github', logo: 'github', name: 'GitHub', detail: 'Issues, pull requests and code' },
       { logo: 'notion', name: 'Notion', detail: 'Search docs and wikis' },
       { logo: 'linear', name: 'Linear', detail: 'Issues, projects and cycles' },
       { logo: 'hubspot', name: 'HubSpot', detail: 'Contacts, deals and notes' },
