@@ -1,11 +1,6 @@
 import type { CalendarStatus } from '@eara/core';
 import { connectCalendar, disconnectCalendar } from '@web/app/home/channels/actions.ts';
-import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
-import { Button } from '@web/components/ui/button.tsx';
-import { CompanyField } from '@web/components/ui/company-field.tsx';
-import { Row } from '@web/components/ui/row.tsx';
-import { Connected } from '@web/components/ui/status.tsx';
-import { detailFor, NotSetUp } from './not-set-up.tsx';
+import { OwnAccount } from './own-account.tsx';
 
 type Google = CalendarStatus['google'];
 
@@ -17,39 +12,21 @@ interface CalendarProps {
   missing: readonly string[];
 }
 
-/** Each member's own: nobody else in the company sees it. */
 export function Calendar({ workspaceId, assistantName, calendar, missing }: CalendarProps) {
   const google = calendar?.google ?? null;
   return (
-    <Row
+    <OwnAccount
       id="calendar"
-      icon={<ServiceLogo name="googlecalendar" />}
+      logo="googlecalendar"
       title="Google Calendar"
-      detail={detailFor(missing, detailOf(google, assistantName))}
-    >
-      {calendar === null ? (
-        <NotSetUp />
-      ) : (
-        <>
-          {google?.status === 'active' ? (
-            <Connected />
-          ) : (
-            <form action={connectCalendar}>
-              <CompanyField id={workspaceId} />
-              <Button size="small">{google === null ? 'Connect' : 'Reconnect'}</Button>
-            </form>
-          )}
-          {google !== null && (
-            <form action={disconnectCalendar}>
-              <CompanyField id={workspaceId} />
-              <Button size="small" variant="line">
-                Disconnect
-              </Button>
-            </form>
-          )}
-        </>
-      )}
-    </Row>
+      detail={detailOf(google, assistantName)}
+      workspaceId={workspaceId}
+      isSetUp={calendar !== null}
+      missing={missing}
+      status={google?.status ?? null}
+      connect={connectCalendar}
+      disconnect={disconnectCalendar}
+    />
   );
 }
 
