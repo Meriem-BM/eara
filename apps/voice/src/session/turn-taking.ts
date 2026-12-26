@@ -1,4 +1,4 @@
-import { type AddressOptions, isAddressed, isDismissal } from './hearing/name.ts';
+import { type AddressOptions, isAddressed, isDismissal } from './hearing/wake-word.ts';
 
 // When Eara may talk. Speech models are built for one-on-one and can't tell from mixed
 // audio who is talking, so this decides from the platform's speaker events and the page's

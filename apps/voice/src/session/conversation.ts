@@ -2,9 +2,9 @@ import type { AddressChecker, Turn } from '@eara/core';
 import { FLOOR } from '../common/constants/limits.ts';
 import type { MeetingLog } from '../common/log.ts';
 import type { AnswerFlow } from './answer/flow.ts';
-import { createFloor, type FloorAction, type FloorEvent } from './floor.ts';
 import { createAddressCheck } from './hearing/address-check.ts';
 import { isFiller } from './hearing/small-talk.ts';
+import { createFloor, type FloorAction, type FloorEvent } from './turn-taking.ts';
 
 export interface ConversationDeps {
   answer: Pick<AnswerFlow, 'turn' | 'cancel'>;

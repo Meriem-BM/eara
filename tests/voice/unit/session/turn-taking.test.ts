@@ -1,4 +1,4 @@
-import { createFloor, type FloorEvent } from '@voice/session/floor.ts';
+import { createFloor, type FloorEvent } from '@voice/session/turn-taking.ts';
 import { describe, expect, it } from 'vitest';
 
 const limits = { yieldAfterMs: 8000, interruptAfterMs: 500 };
