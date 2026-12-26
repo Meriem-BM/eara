@@ -19,9 +19,7 @@ export type FloorEvent =
   | { kind: 'tick' };
 
 export type FloorAction =
-  | { kind: 'open'; addresser: string }
-  | { kind: 'close' }
-  | { kind: 'stopSpeaking' };
+  { kind: 'open'; addresser: string } | { kind: 'close' } | { kind: 'stopSpeaking' };
 
 type State = { kind: 'listening' } | { kind: 'hasFloor'; addresser: string; lastActivity: number };
 

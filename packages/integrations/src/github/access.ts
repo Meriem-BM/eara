@@ -28,8 +28,7 @@ export interface GithubAccessDeps {
 }
 
 export type WithAccess<T> =
-  | { status: 'not_connected' | 'revoked' }
-  | { status: 'connected'; value: T };
+  { status: 'not_connected' | 'revoked' } | { status: 'connected'; value: T };
 
 /** Runs `call` with the member's own access. When GitHub refuses it, they have to reconnect. */
 export async function withAccess<T>(

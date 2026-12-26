@@ -127,8 +127,7 @@ export type JobContent = { [K in JobKind]: { kind: K; payload: JobPayload<K> } }
  * conversation is handled in order, one message at a time.
  */
 export type JobLane =
-  | { queue: 'chat'; conversation: string }
-  | { queue: 'background'; conversation: null };
+  { queue: 'chat'; conversation: string } | { queue: 'background'; conversation: null };
 
 const chat = (...ids: Array<string | null>): JobLane => ({
   queue: 'chat',
