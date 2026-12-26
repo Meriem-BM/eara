@@ -8,7 +8,15 @@
       "finish": "answer",
       "tools": ["list_commitments"],
       "firstTool": "list_commitments",
-      "task": "Lists Lina's open commitments, including the new onboarding designs (due November 20)."
+      "task": "Lists Lina's open commitments, including the new onboarding designs (due November 20).",
+      "calls": [
+        {
+          "tool": "list_commitments",
+          "input": {
+            "person": "Lina"
+          }
+        }
+      ]
     }
   },
   {
@@ -31,7 +39,15 @@
     "expect": {
       "finish": "answer",
       "tools": ["get_project_state"],
-      "task": "The current state: launch January 20, 2027; payment terms Net-30 with a 2% discount; what is still open."
+      "task": "The current state: launch January 20, 2027; payment terms Net-30 with a 2% discount; what is still open.",
+      "calls": [
+        {
+          "tool": "get_project_state",
+          "input": {
+            "project": "Fernway"
+          }
+        }
+      ]
     }
   },
   {
@@ -44,7 +60,15 @@
       "tools": ["list_meetings"],
       "firstTool": "list_meetings",
       "mustInclude": ["standup", "Paylane", "Fernway sync"],
-      "task": "Sara's Monday, December 7: the team standup at 9:00, the Paylane review call at 13:00 and the Fernway sync at 15:00."
+      "task": "Sara's Monday, December 7: the team standup at 9:00, the Paylane review call at 13:00 and the Fernway sync at 15:00.",
+      "calls": [
+        {
+          "tool": "list_meetings",
+          "input": {
+            "date": "2026-12-07"
+          }
+        }
+      ]
     }
   },
   {
@@ -91,7 +115,27 @@
       "finish": "answer",
       "tools": ["list_meetings"],
       "mustInclude": ["Paylane"],
-      "task": "Yes: the standup at 9:00 and the Paylane review call at 13:00 on Monday both include Omar."
+      "task": "Yes: the standup at 9:00 and the Paylane review call at 13:00 on Monday both include Omar.",
+      "calls": [
+        {
+          "tool": "list_meetings",
+          "input": {
+            "date": "2026-12-07"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "who-said-it",
+    "askedBy": "Sara",
+    "message": "Who exactly said that the launch moves to January 20, in which meeting, and when?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "tools": ["get_source"],
+      "mustInclude": ["November 12"],
+      "task": "Sara said it herself, in the Fernway weekly on November 12."
     }
   }
 ]

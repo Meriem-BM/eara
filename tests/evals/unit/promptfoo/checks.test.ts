@@ -35,6 +35,7 @@ const run = (fields: Partial<CaseRun>): CaseRun => ({
   text: 'Done.',
   finish: 'reply',
   steps: [],
+  plannedBefore: false,
   leftInMemory: [],
   ...fields,
 });
@@ -98,6 +99,39 @@ describe('checkRun', () => {
     expect(failed(where('email'), run({ text: french }))).toEqual([]);
     expect(failed(where('email'), run({ text: `${french}\n\nBonne journée` }))).toEqual(['format']);
     expect(failed(where('slack-channel'), run({ text: 'word '.repeat(200) }))).toEqual(['format']);
+  });
+
+  it('fails a question that was not needed, and an answer that needed one first', () => {
+    const unclear = oneCase({ expect: { finish: 'clarify' } });
+    const clear = oneCase({ expect: { finish: 'answer' } });
+    expect(failed(unclear, run({ finish: 'clarify' }))).toEqual([]);
+    expect(failed(unclear, run({ finish: 'answer' }))).toEqual(['finish', 'asked_back']);
+    expect(failed(clear, run({ finish: 'clarify' }))).toEqual(['finish', 'no_needless_question']);
+  });
+
+  it('checks what a lookup was asked, and that a long request was planned', () => {
+    const one = oneCase({
+      expect: {
+        finish: 'answer',
+        planned: true,
+        calls: [{ tool: 'list_commitments', input: { person: 'Lina' } }],
+      },
+    });
+    const plan = tool('plan', { goal: 'g', finish: 'answer', steps: [] });
+    const about = (person: string) => tool('list_commitments', { person });
+    expect(failed(one, run({ finish: 'answer', steps: [plan, about('Lina Haddad')] }))).toEqual([]);
+    expect(failed(one, run({ finish: 'answer', steps: [about('Malik')] }))).toEqual([
+      'call_details',
+      'planned',
+    ]);
+  });
+
+  it('counts a plan made before the question it asked', () => {
+    const one = oneCase({
+      expect: { finish: 'reply', actions: [{ tool: 'close_issue', input: { number: 14 } }] },
+    });
+    const steps = [tool('close_issue', { number: 14 })];
+    expect(failed(one, run({ steps, plannedBefore: true }))).toEqual([]);
   });
 
   it('looks for words in any case', () => {

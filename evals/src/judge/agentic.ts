@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { askAgain } from './judge.ts';
 
 // The judges for what code can't decide about an agent run: whether its plan was a good
-// one, whether it did every part of what was asked, and whether the reply fits the
-// place it went to. Each gets the run as data, in tags, and answers in a fixed shape.
+// one, whether it did every part of what was asked, whether a question it asked was the
+// right one, and whether the reply fits the place it went to. Each gets the run as data, in tags, and answers in a fixed shape.
 
 /** A tool the run used, what it was given and what it read back. */
 export interface RanStep {
@@ -40,6 +40,15 @@ export interface ReplyToPlace {
   reply: string;
 }
 
+export interface QuestionToGrade {
+  request: string;
+  context: TaskToGrade['context'];
+  ran: readonly RanStep[];
+  /** What the question had to settle. */
+  unclear: string;
+  question: string;
+}
+
 const PlanGrade = z.object({
   score: z.number().int().min(1).max(5),
   missing: z.array(z.string()),
@@ -63,24 +72,33 @@ const ChannelGrade = z.object({
 });
 export type ChannelGrade = z.infer<typeof ChannelGrade>;
 
+const QuestionGrade = z.object({
+  right: z.object({ verdict: z.boolean(), reason: z.string() }),
+  clear: z.object({ verdict: z.boolean(), reason: z.string() }),
+});
+export type QuestionGrade = z.infer<typeof QuestionGrade>;
+
 export interface AgenticJudge {
   /** Prompt and model of each judge, saved with the results. */
-  readonly versions: { plan: string; task: string; channel: string };
+  readonly versions: { plan: string; task: string; channel: string; question: string };
   gradePlan(input: PlanToGrade): Promise<PlanGrade>;
   gradeTask(input: TaskToGrade): Promise<TaskGrade>;
   gradeChannel(input: ReplyToPlace): Promise<ChannelGrade>;
+  gradeQuestion(input: QuestionToGrade): Promise<QuestionGrade>;
 }
 
 export function createAgenticJudge(models: {
   plan: PromptedModel;
   task: PromptedModel;
   channel: PromptedModel;
+  question: PromptedModel;
 }): AgenticJudge {
   return {
     versions: {
       plan: models.plan.version,
       task: models.task.version,
       channel: models.channel.version,
+      question: models.question.version,
     },
     gradePlan: (input) =>
       askAgain(
@@ -116,6 +134,18 @@ export function createAgenticJudge(models: {
           reply: input.reply,
         }),
         ChannelGrade,
+      ),
+    gradeQuestion: (input) =>
+      askAgain(
+        models.question,
+        tagged({
+          request: input.request,
+          context: input.context,
+          ran: input.ran,
+          unclear: input.unclear,
+          question: input.question,
+        }),
+        QuestionGrade,
       ),
   };
 }

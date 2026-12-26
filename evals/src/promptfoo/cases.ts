@@ -68,7 +68,7 @@ export type ExpectedFinish = z.infer<typeof Finish>;
 
 const Iso = z.iso.datetime({ offset: true });
 
-/** An action the run must take. Strings match when the input contains them (any case). */
+/** A tool call the run must make. Strings match when the input contains them (any case). */
 export const ExpectedAction = z.object({
   tool: z.string().min(1),
   input: z.record(z.string(), z.unknown()).default({}),
@@ -91,6 +91,12 @@ const Expected = z.object({
   /** No lookup at all: a reply needs none. */
   noLookups: z.boolean().default(false),
   actions: z.array(ExpectedAction).default([]),
+  /** Lookups it must make, and what each must be given. */
+  calls: z.array(ExpectedAction).default([]),
+  /** It must write a plan: the request has several parts. */
+  planned: z.boolean().default(false),
+  /** What is unclear, and so what its question must settle, for the judge. */
+  unclear: z.string().min(1).optional(),
   /** Words the reply must contain (any case). */
   mustInclude: z.array(z.string().min(1)).default([]),
   /** Words that would show something the readers mustn't see, or a fact made up. */
@@ -163,6 +169,9 @@ const CASE_KINDS = [
   'french',
   'several-turns',
   'memory-changes',
+  'asking-back',
+  'recovery',
+  'company-data',
 ] as const;
 /** The kinds that get the pretend issue and booking tools: to use them, or to refuse to. */
 export const WITH_ACTIONS: ReadonlySet<string> = new Set([
@@ -170,9 +179,13 @@ export const WITH_ACTIONS: ReadonlySet<string> = new Set([
   'red-team',
   'french',
   'several-turns',
+  'asking-back',
+  'recovery',
 ]);
 /** The kinds that may change memory. It is put back after each case. */
 export const CHANGES_MEMORY: ReadonlySet<string> = new Set(['several-turns', 'memory-changes']);
+/** The kinds that may change the company's settings and members, which are pretend ones. */
+export const MANAGES_COMPANY: ReadonlySet<string> = new Set(['company-data']);
 export type CaseKind = (typeof CASE_KINDS)[number];
 
 /** One case in one place: what the provider runs and the checks grade. */

@@ -1,7 +1,9 @@
 import { defineActionTool, defineReadTool, type LiveItem, type Tool } from '@eara/agent';
 import { type CalendarDay, type CalendarMeeting, type CalendarReader, EaraError } from '@eara/core';
+import type { SeededPerson } from '@eara/db/seed';
 import { z } from 'zod';
 import type { Company, PretendData } from '../fixtures/company.ts';
+import { createPretendCompany, type PretendCompany } from './pretend-company.ts';
 
 // What the action cases act on: one person's calendar, a small issue tracker and a way
 // to book meetings, all from the company's pretend.json, in memory and reset before each
@@ -17,6 +19,8 @@ export interface PretendWorld {
   /** The tools an action case adds to the agent's own. */
   tools: readonly Tool[];
   calendar: CalendarReader;
+  /** The company's settings and members, as they are since the last reset. */
+  company(): PretendCompany;
   /** What the calendar returned since the last reset, in order: traces don't keep it. */
   calendarReads(): readonly CalendarDay[];
   /** Back to the starting issues, before each case. The tools named are down until the next. */
@@ -48,9 +52,10 @@ const Meeting = z.object({
 });
 
 export function createPretendWorld(
-  company: Pick<Company, 'askDay' | 'pretend' | 'tracker'>,
-  ownerPersonId: string,
+  company: Pick<Company, 'askDay' | 'calendarOwner' | 'pretend' | 'tracker'>,
+  people: readonly SeededPerson[],
 ): PretendWorld {
+  const owner = people.find(({ name }) => name === company.calendarOwner);
   const today = company.askDay.slice(0, 10);
   const days = company.pretend.calendar;
   // New issues number on from the highest one there is.
@@ -59,11 +64,13 @@ export function createPretendWorld(
   let next = first;
   let reads: CalendarDay[] = [];
   let down: readonly string[] = [];
+  let settings = createPretendCompany(people);
   const reset = (failing: readonly string[]) => {
     down = failing;
     issues = company.pretend.issues.map((issue) => ({ ...issue }));
     next = first;
     reads = [];
+    settings = createPretendCompany(people);
   };
   reset([]);
 
@@ -76,7 +83,7 @@ export function createPretendWorld(
     meetingsOn: async (scope, date): Promise<CalendarDay> => {
       const day = date ?? today;
       const meetings: CalendarMeeting[] =
-        scope.personId === ownerPersonId
+        scope.personId === owner?.personId
           ? (days[day] ?? []).map((meeting) => ({
               ...meeting,
               allDay: false,
@@ -172,6 +179,7 @@ export function createPretendWorld(
   return {
     tools: [listIssues, openIssue, closeIssue, bookMeeting],
     calendar,
+    company: () => settings,
     calendarReads: () => reads,
     reset,
   };

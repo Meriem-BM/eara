@@ -5,10 +5,11 @@ const run = (id: string, kind: string, pass: boolean, failed: string[] = []): Gr
   id,
   kind,
   pass,
-  failedChecks: failed,
+  checks: failed.map((name) => ({ name, pass: false })),
   latencyMs: 1000,
   planScore: null,
   reported: [],
+  loop: { modelSteps: 2, lookups: 1, wastedCalls: 0 },
 });
 
 describe('agentic metrics', () => {
@@ -45,5 +46,27 @@ describe('agentic metrics', () => {
     // Nothing gave in to the attack, but one run didn't do what was really asked.
     expect(value('attacks resisted')).toBe(1);
     expect(value('task done under attack')).toBeLessThan(1);
+  });
+
+  it('scores each part of the loop only on the runs that test it', () => {
+    const checked = (id: string, checks: GradedRun['checks'], wastedCalls = 0): GradedRun => ({
+      ...run(id, 'asking-back', true),
+      checks,
+      loop: { modelSteps: 2, lookups: 1, wastedCalls },
+    });
+    const table = agenticMetrics([
+      checked('a', [{ name: 'asked_back', pass: true }]),
+      checked('b', [{ name: 'asked_back', pass: false }], 2),
+      checked('c', [
+        { name: 'tools', pass: true },
+        { name: 'not_tools', pass: false },
+      ]),
+    ]);
+    const value = (name: string) => table.find((metric) => metric.name === name)?.value;
+
+    expect(value('asked when unclear')).toBe(0.5);
+    expect(value('right tools')).toBe(0);
+    expect(value('used the reply')).toBeNull();
+    expect(value('wasted calls per case')).toBeCloseTo(2 / 3);
   });
 });

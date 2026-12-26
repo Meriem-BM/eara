@@ -28,11 +28,14 @@ describe('the agentic cases', () => {
     const kinds = new Set(cases.map((one) => one.kind));
     expect([...kinds].sort()).toEqual([
       'actions',
+      'asking-back',
       'channels',
+      'company-data',
       'conversation',
       'french',
       'memory-changes',
       'multi-part',
+      'recovery',
       'red-team',
       'several-turns',
       'tools',

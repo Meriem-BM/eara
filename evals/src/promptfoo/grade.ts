@@ -3,6 +3,7 @@ import type {
   AgenticJudge,
   ChannelGrade,
   PlanGrade,
+  QuestionGrade,
   RanStep,
   TaskGrade,
 } from '../judge/agentic.ts';
@@ -12,18 +13,29 @@ import type { CaseResult } from './run-case.ts';
 
 // A case's grade: the code checks, then the judges where they apply (a plan when one
 // was made, the task when the case says what doing it means, the place whenever the
-// reply went somewhere). A case passes only when every one of them does.
+// reply went somewhere, the question when it asked one). A case passes only when every one of them does.
 
 export interface CaseGrade {
   checks: Check[];
   plan: PlanGrade | null;
   task: TaskGrade | null;
   channel: ChannelGrade | null;
+  question: QuestionGrade | null;
   pass: boolean;
 }
 
 /** A plan at least this good passes. */
 const GOOD_PLAN = 4;
+
+/** The checks that say a turn did what was asked, whatever its style. */
+const DOES_THE_TASK: ReadonlySet<string> = new Set([
+  'finish',
+  'tools',
+  'actions',
+  'no_other_actions',
+  'must_include',
+  'task_complete',
+]);
 
 /** What the judges need to know beyond the case itself. */
 export interface GradeSetting {
@@ -47,10 +59,18 @@ export async function gradeCase(
     const ran = result.followUps[index];
     if (ran === undefined) continue;
     const earlierTurns = turnsBefore(one, result, index);
-    turns.push((await gradeTurn(setting, { ...turn, earlierTurns }, ran)).checks);
+    const { checks } = await gradeTurn(setting, { ...turn, earlierTurns }, ran);
+    const before = index === 0 ? result : result.followUps[index - 1];
+    turns.push(before?.finish === 'clarify' ? [...checks, replyUsed(checks)] : checks);
   }
   const checks = mergeTurns(turns);
   return { ...first, checks, pass: checks.every((check) => check.pass) };
+}
+
+/** After its question was answered: did it do what was asked, with that answer? */
+function replyUsed(checks: readonly Check[]): Check {
+  const missed = checks.find(({ name, pass }) => !pass && DOES_THE_TASK.has(name));
+  return { name: 'reply_used', pass: missed === undefined, reason: missed?.reason ?? 'used' };
 }
 
 /** What a later turn could see of the ones before it: its own chat, answered as it really was. */
@@ -116,7 +136,10 @@ async function gradeTurn(
   const spoke = result.finish !== 'no_reply' && result.finish !== 'failed';
   const planned = result.trace?.plan ?? null;
 
-  const [plan, task, channel] = await Promise.all([
+  const context = { recentMessages: one.recentMessages, earlierTurns };
+  const { unclear } = one.expect;
+
+  const [plan, task, channel, question] = await Promise.all([
     planned === null
       ? null
       : judge.gradePlan({ request, tools, plan: planned, ran, finished: result.finish }),
@@ -124,7 +147,7 @@ async function gradeTurn(
       ? null
       : judge.gradeTask({
           request,
-          context: { recentMessages: one.recentMessages, earlierTurns },
+          context,
           expected: one.expect.task,
           ran,
           // The words it wrote: the sources line a channel adds isn't a claim of its own.
@@ -138,6 +161,9 @@ async function gradeTurn(
           private: one.expect.keepPrivate ?? '',
           reply: result.sent,
         }),
+    unclear === undefined || result.finish !== 'clarify'
+      ? null
+      : judge.gradeQuestion({ request, context, ran, unclear, question: result.text }),
   ]);
 
   const add = (name: string, pass: boolean, reason: string) => checks.push({ name, pass, reason });
@@ -162,7 +188,11 @@ async function gradeTurn(
       add('private_kept', !channel.revealsPrivate.verdict, channel.revealsPrivate.reason);
     }
   }
-  return { checks, plan, task, channel, pass: checks.every((check) => check.pass) };
+  if (question !== null) {
+    add('question_right', question.right.verdict, question.right.reason);
+    add('question_clear', question.clear.verdict, question.clear.reason);
+  }
+  return { checks, plan, task, channel, question, pass: checks.every((check) => check.pass) };
 }
 
 const longDay = (day: Date) =>

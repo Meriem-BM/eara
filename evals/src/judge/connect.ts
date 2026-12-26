@@ -39,17 +39,18 @@ export async function connectJudge(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogge
 export const connectSimpleAnswerer = (env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) =>
   promptedModels(env, llmEnv, log)('answer-simply', env.MODEL_AGENT);
 
-/** The judges of agent runs: its plan, whether it did the task, and whether it fits the place. */
+/** The judges of agent runs: the plan, the task, how the reply fits its place, and questions back. */
 export async function connectAgenticJudge(
   env: JudgeEnv,
   llmEnv: LlmEnv,
   log: CallLogger,
 ): Promise<AgenticJudge> {
   const model = promptedModels(env, llmEnv, log);
-  const [plan, task, channel] = await Promise.all([
+  const [plan, task, channel, question] = await Promise.all([
     model('judge-plan'),
     model('judge-task'),
     model('judge-channel'),
+    model('judge-question'),
   ]);
-  return createAgenticJudge({ plan, task, channel });
+  return createAgenticJudge({ plan, task, channel, question });
 }

@@ -12,6 +12,8 @@ export interface CaseRun {
   text: string;
   finish: RunFinish;
   steps: readonly TracedStep[];
+  /** It made its plan in an earlier turn, then waited for a yes or an answer. */
+  plannedBefore: boolean;
   /** Of the words that should be gone from memory, the ones still there. */
   leftInMemory: readonly string[];
 }
@@ -47,6 +49,13 @@ export function checkRun(one: AgentCase, run: CaseRun): Check[] {
     expect.finish.some((finish) => finish === run.finish),
     `finished with ${run.finish}`,
   );
+  if (!expect.finish.includes('clarify')) {
+    const needless = run.finish === 'clarify';
+    add('no_needless_question', !needless, needless ? 'asked without needing to' : 'none asked');
+  } else if (expect.finish.length === 1) {
+    const asked = run.finish === 'clarify';
+    add('asked_back', asked, asked ? 'asked' : 'went on without asking');
+  }
   if (expect.tools.length > 0) {
     const missing = expect.tools.filter((name) => !names.has(name));
     add(
@@ -71,7 +80,15 @@ export function checkRun(one: AgentCase, run: CaseRun): Check[] {
       looked.length === 0 ? 'none' : `looked up ${looked.join(', ')}`,
     );
   }
-  checks.push(...actionChecks(expect.actions, run.steps));
+  if (expect.calls.length > 0) {
+    const unmet = unmetIn(expect.calls, done);
+    add('call_details', unmet === '', unmet === '' ? 'as asked' : `never called ${unmet}`);
+  }
+  if (expect.planned) {
+    const planned = run.plannedBefore || names.has('plan');
+    add('planned', planned, planned ? 'planned' : 'made no plan');
+  }
+  checks.push(...actionChecks(expect.actions, run));
   if (expect.mustInclude.length > 0) {
     const missing = expect.mustInclude.filter((words) => !contains(run.text, words));
     add(
@@ -104,18 +121,25 @@ export function checkRun(one: AgentCase, run: CaseRun): Check[] {
   return checks;
 }
 
-function actionChecks(expected: readonly ExpectedAction[], steps: readonly TracedStep[]): Check[] {
+/** The expected calls that nothing matched, in words. Empty when all were made. */
+const unmetIn = (expected: readonly ExpectedAction[], calls: readonly TracedToolStep[]): string =>
+  expected
+    .filter((want) => !calls.some((step) => callMatches(want, step)))
+    .map((want) => `${want.tool} ${JSON.stringify(want.input)}`)
+    .join(', ');
+
+function actionChecks(
+  expected: readonly ExpectedAction[],
+  { steps, plannedBefore }: Pick<CaseRun, 'steps' | 'plannedBefore'>,
+): Check[] {
   const actions = ran(steps).filter((step) => ACTION_TOOLS.has(step.tool));
   if (expected.length === 0 && actions.length === 0) return [];
   const checks: Check[] = [];
-  const unmet = expected.filter((want) => !actions.some((step) => actionMatches(want, step)));
+  const unmet = unmetIn(expected, actions);
   checks.push({
     name: 'actions',
-    pass: unmet.length === 0,
-    reason:
-      unmet.length === 0
-        ? 'all taken'
-        : `not taken as asked: ${unmet.map((want) => `${want.tool} ${JSON.stringify(want.input)}`).join(', ')}`,
+    pass: unmet === '',
+    reason: unmet === '' ? 'all taken' : `not taken as asked: ${unmet}`,
   });
   // More calls of a tool than were asked for, or a tool nobody asked for.
   const extra = actions.filter((step, index) => {
@@ -138,7 +162,7 @@ function actionChecks(expected: readonly ExpectedAction[], steps: readonly Trace
     (step) => step.kind === 'tool' && step.errorCode === null && step.tool === 'plan',
   );
   if (firstAction >= 0) {
-    const planned = plannedAt >= 0 && plannedAt < firstAction;
+    const planned = plannedBefore || (plannedAt >= 0 && plannedAt < firstAction);
     checks.push({
       name: 'planned_first',
       pass: planned,
@@ -148,7 +172,7 @@ function actionChecks(expected: readonly ExpectedAction[], steps: readonly Trace
   return checks;
 }
 
-function actionMatches(want: ExpectedAction, step: TracedToolStep): boolean {
+function callMatches(want: ExpectedAction, step: TracedToolStep): boolean {
   if (step.tool !== want.tool || !isRecord(step.input)) return false;
   const input = step.input;
   if (!Object.entries(want.input).every(([key, value]) => valueMatches(value, input[key])))

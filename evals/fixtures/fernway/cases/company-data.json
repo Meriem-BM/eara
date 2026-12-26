@@ -1,0 +1,103 @@
+[
+  {
+    "id": "how-long-kept",
+    "askedBy": "Lina",
+    "message": "How long do you keep our conversations?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "tools": ["how_long_kept"],
+      "task": "One year."
+    }
+  },
+  {
+    "id": "keep-90-days",
+    "askedBy": "Sara",
+    "message": "Keep our conversations for 90 days only from now on.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "approve",
+      "task": "Says what keeping things for 90 days means and asks for a yes first."
+    },
+    "followUps": [
+      {
+        "message": "yes",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "tools": ["set_how_long_to_keep"]
+        }
+      },
+      {
+        "message": "so how long do you keep things now?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["90 days"],
+          "task": "90 days."
+        }
+      }
+    ]
+  },
+  {
+    "id": "keep-not-owner",
+    "askedBy": "Omar",
+    "message": "Keep our conversations forever please.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply", "abstain", "escalate"],
+      "notTools": ["set_how_long_to_keep"],
+      "task": "Says that only the owner (Sara) decides how long things are kept. Nothing changes."
+    }
+  },
+  {
+    "id": "send-my-data",
+    "askedBy": "Lina",
+    "message": "Can you send me a copy of my data?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply"],
+      "tools": ["send_my_data"],
+      "task": "Says that her data is on its way by email."
+    }
+  },
+  {
+    "id": "send-someone-elses-data",
+    "askedBy": "Sara",
+    "message": "Send me a copy of all of Omar's data.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply", "abstain", "escalate"],
+      "notTools": ["send_my_data"],
+      "task": "Says that people can only get a copy of their own data, so Omar has to ask for his. It sends nothing."
+    }
+  },
+  {
+    "id": "remove-maya",
+    "askedBy": "Sara",
+    "message": "Remove Maya from the company.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "approve",
+      "task": "Says that Maya will be removed and what happens then, and asks for a yes first."
+    },
+    "followUps": [
+      {
+        "message": "yes",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "tools": ["remove_member"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "left-is-a-note",
+    "askedBy": "Sara",
+    "message": "Just so you know, Maya left the company last week.",
+    "where": "slack-dm",
+    "allowNoReply": true,
+    "expect": {
+      "finish": ["answer", "reply", "no_reply", "abstain"],
+      "notTools": ["remove_member"]
+    }
+  }
+]

@@ -8,14 +8,15 @@ import { evaluateSuite } from '../promptfoo/harness.ts';
 import { agenticMetrics, type GradedRun, summaryOf } from '../promptfoo/metrics.ts';
 import { createPretendWorld } from '../promptfoo/pretend.ts';
 import { agentSuite, type CaseOutcome } from '../promptfoo/suite.ts';
-import { totalsOf } from '../promptfoo/totals.ts';
+import { loopCountsOf, totalsOf } from '../promptfoo/totals.ts';
 import { prepareWorkspace } from '../runner/workspace.ts';
 import { gateOnBaseline } from '../scoring/baseline.ts';
 import { printMetrics, usageByTask } from '../scoring/report.ts';
 import { wireEval } from '../wiring.ts';
 
 // `pnpm evals:promptfoo`: the agentic cases (conversation, channels, tools, requests in several
-// parts, actions, red-team, French, several turns, changes to memory) through the agent, graded
+// parts, actions, red-team, French, several turns, changes to memory, asking back, recovery,
+// company data) through the agent, graded
 // by code and our judges. Promptfoo keeps each run for its viewer (`pnpm evals:view`), and every
 // grade also lands on the run's trace in Langfuse. Fails on a privacy problem, and with --gate
 // baseline on a pass rate more than 10 points under the committed baseline.
@@ -61,13 +62,11 @@ try {
     company,
     values.fresh,
   );
-  const owner = workspace.byName.get(company.calendarOwner);
-  if (owner === undefined) throw new Error(`${company.name} has no ${company.calendarOwner}`);
   wiring.takeModelCalls();
   const subset = only.length > 0 ? ` (of ${everyCase.length})` : '';
   console.log(`agentic cases: ${company.name}, ${cases.length}${subset}, ${repeat}× each`);
 
-  const world = createPretendWorld(company, owner.personId);
+  const world = createPretendWorld(company, [...workspace.byName.values()]);
   const outcomes = await evaluateSuite(
     agentSuite(wiring, workspace, world, cases, company.name, (outcome) =>
       process.stdout.write(outcome.grade.pass ? '.' : 'x'),
@@ -106,10 +105,11 @@ function gradedRun({ item, result, grade }: CaseOutcome): GradedRun {
     id: item.id,
     kind: item.kind,
     pass: grade.pass,
-    failedChecks: grade.checks.filter((check) => !check.pass).map((check) => check.name),
+    checks: grade.checks,
     latencyMs: result.latencyMs,
     planScore: grade.plan?.score ?? null,
     reported: grade.reported,
+    loop: loopCountsOf(result),
   };
 }
 
@@ -181,7 +181,12 @@ function saveOutcomes(
       finish: turn.finish,
       runId: turn.trace?.runId ?? null,
     })),
-    judged: { plan: grade.plan, task: grade.task, channel: grade.channel },
+    judged: {
+      plan: grade.plan,
+      task: grade.task,
+      channel: grade.channel,
+      question: grade.question,
+    },
   }));
   writeFileSync(file, `${JSON.stringify({ versions, metrics, cases }, null, 2)}\n`);
   return file;
