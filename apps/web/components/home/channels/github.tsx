@@ -59,7 +59,7 @@ export function Github({ workspaceId, assistantName, status, missing }: GithubPr
 function detailOf(github: GithubStatus['github'], assistantName: string): string {
   switch (github?.status) {
     case undefined:
-      return `Only for you: ${assistantName} reads your issues, pull requests and code, and changes nothing`;
+      return `Only for you: ${assistantName} reads your issues, pull requests and code, and changes an issue once you say yes`;
     case 'active':
       return `${github?.account}. ${assistantName} sees only the repositories you choose.`;
     case 'revoked':

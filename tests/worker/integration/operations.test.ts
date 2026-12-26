@@ -9,7 +9,7 @@ import { createPgOperationReconcile } from '@storage/system.ts';
 import { testEnv } from '@support/db.ts';
 import { removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls.ts';
 import { fixedClock, testUuid } from '@support/mocks/runtime.ts';
-import { calendarFinder, reconcileOperations } from '@worker/schedule/operations.ts';
+import { calendarFinder, githubFinders, reconcileOperations } from '@worker/schedule/operations.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // A change whose call was cut off stays executing: the provider is asked what came of it.
@@ -103,5 +103,36 @@ describe('reconciling operations', () => {
     expect(await ops.get(scopes.sara, unknown)).toMatchObject({ status: 'executing' });
     expect(await ops.get(scopes.sara, refused)).toMatchObject({ status: 'failed' });
     expect(await ops.get(scopes.sara, broken)).toMatchObject({ status: 'executing' });
+  });
+
+  it('looks on GitHub for exactly what the asker said yes to, since then', async () => {
+    const change = { kind: 'comment', repo: 'acme/shop', number: 7, body: 'Fixed in main.' };
+    const looked: unknown[] = [];
+    const operation = {
+      id: testUuid(2),
+      runId: testUuid(1),
+      tool: 'comment_on_github',
+      input: change,
+      description: '',
+      status: 'executing' as const,
+      receipt: null,
+      decidedAt: at(5),
+      expiresAt: at(60),
+    };
+    const finders = githubFinders(
+      { get: async () => operation },
+      {
+        find: async (_, wanted, since) => {
+          looked.push(wanted, since);
+          return 'https://github.test/c/1';
+        },
+      },
+    );
+
+    expect(await finders.comment_on_github?.(scopes.sara, operation.id)).toMatchObject({
+      receipt: { receipts: [{ type: 'live', id: 'https://github.test/c/1' }] },
+    });
+    // A minute earlier, in case the clocks differ.
+    expect(looked).toEqual([change, at(4)]);
   });
 });

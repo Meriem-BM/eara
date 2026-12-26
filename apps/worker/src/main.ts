@@ -4,6 +4,7 @@ import {
   createCalendarBooking,
   createCalendarReader,
   createGithubReader,
+  createGithubWriter,
 } from '@eara/integrations';
 import {
   createModels,
@@ -50,7 +51,7 @@ import { readWorkerEnv } from './config/env.ts';
 import { createHandlers } from './jobs/handlers.ts';
 import { retryWait } from './jobs/retry.ts';
 import { startJobs } from './jobs/start.ts';
-import { calendarFinder, ownFinders } from './schedule/operations.ts';
+import { calendarFinder, githubFinders, ownFinders } from './schedule/operations.ts';
 import { repeat } from './schedule/repeat.ts';
 import { scheduledLoops } from './schedule/schedule.ts';
 import { connectAlerts } from './services/alerts.ts';
@@ -119,7 +120,9 @@ const slack = connectSlack(env, db);
 const discord = connectDiscord(env);
 const voice = voiceConfig(env);
 const web = connectWeb(env);
-const github = connectGithub(env, db);
+const githubAccounts = connectGithub(env, db);
+const github = githubAccounts && { ...githubAccounts, clock, fetch };
+const githubChanges = github && createGithubWriter(github);
 const google = connectCalendar(env, db);
 const calendarDeps = google && {
   ...google,
@@ -173,7 +176,8 @@ const agent = createAgent({
     env.DAILY_WEB_LOOKUPS_PER_COMPANY,
   ),
   ...(web === null ? {} : { web }),
-  ...(github === null ? {} : { github: createGithubReader({ ...github, clock, fetch }) }),
+  ...(github === null ? {} : { github: createGithubReader(github) }),
+  ...(githubChanges === null ? {} : { githubChanges }),
   ...(calendar === null ? {} : { calendar }),
   ...(calendarBooking === null ? {} : { booking: calendarBooking }),
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
@@ -246,6 +250,7 @@ const schedule: ScheduleDeps = {
     finders: {
       ...ownFinders,
       ...(calendarBooking === null ? {} : { book_meeting: calendarFinder(calendarBooking) }),
+      ...(githubChanges === null ? {} : githubFinders(operations, githubChanges)),
     },
     clock,
   },

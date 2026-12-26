@@ -1,4 +1,11 @@
-import { type CalendarBooking, isEaraError, type Scope } from '@eara/core';
+import {
+  type AgentOperations,
+  type CalendarBooking,
+  GithubChange,
+  type GithubWriter,
+  isEaraError,
+  type Scope,
+} from '@eara/core';
 import type { FindByKey, ReconcileDeps } from '../common/types/schedule.ts';
 
 // A change whose call was cut off (the provider didn't answer) stays executing: nobody
@@ -13,6 +20,30 @@ export function calendarFinder(booking: Pick<CalendarBooking, 'findByKey'>): Fin
     const text = 'The meeting was booked on the calendar.';
     return { receipt: { receipts: [{ type: 'calendar', id: event.id, text }] } };
   };
+}
+
+/** Our clock and GitHub's may differ by this much. */
+const CLOCK_DRIFT_MS = 60_000;
+
+/**
+ * An issue or a comment, by what the asker said yes to and when. GitHub keeps no key of ours,
+ * so the exact words are what we look for.
+ */
+export function githubFinders(
+  operations: Pick<AgentOperations, 'get'>,
+  github: Pick<GithubWriter, 'find'>,
+): Readonly<Record<string, FindByKey>> {
+  const find: FindByKey = async (scope, key) => {
+    const operation = await operations.get(scope, key);
+    const change = GithubChange.safeParse(operation?.input);
+    if (!change.success || !operation?.decidedAt) return null;
+    const since = new Date(operation.decidedAt.getTime() - CLOCK_DRIFT_MS);
+    const url = await github.find(scope, change.data, since);
+    if (url === null) return null;
+    const text = `The change was made on GitHub: ${url}`;
+    return { receipt: { receipts: [{ type: 'live', id: url, text }] } };
+  };
+  return { create_github_issue: find, comment_on_github: find, close_github_issue: find };
 }
 
 const untold: FindByKey = async () => null;

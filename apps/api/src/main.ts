@@ -4,6 +4,7 @@ import {
   createCalendarBooking,
   createCalendarReader,
   createGithubReader,
+  createGithubWriter,
 } from '@eara/integrations';
 import {
   createModels,
@@ -102,6 +103,12 @@ function calendarFor(google: NonNullable<typeof calendar>) {
   return { calendar: createCalendarReader(deps), booking: createCalendarBooking(deps) };
 }
 
+/** The asker's GitHub for the agent: read, and changed after a yes. */
+function githubFor(account: NonNullable<typeof github>) {
+  const deps = { ...account, clock, fetch };
+  return { github: createGithubReader(deps), githubChanges: createGithubWriter(deps) };
+}
+
 // ---- memory and the agent ------------------------------------------------
 
 const read = createMemoryReader({ scopedStore, embedder: models.embedder, clock });
@@ -138,7 +145,7 @@ const agent = createAgent({
     env.DAILY_WEB_LOOKUPS_PER_COMPANY,
   ),
   ...(web === null ? {} : { web }),
-  ...(github === null ? {} : { github: createGithubReader({ ...github, clock, fetch }) }),
+  ...(github === null ? {} : githubFor(github)),
   ...(calendar === null ? {} : calendarFor(calendar)),
 });
 
