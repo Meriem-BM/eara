@@ -359,7 +359,7 @@ module.exports = {
       name: 'system-store-wired-only-in-composition-root',
       severity: 'error',
       // Tests may also wire it, to run HTTP → memory → Postgres end to end.
-      // The evals have one composition root of their own, which ingests the fixtures.
+      // The evals have one composition root of their own, which ingests the dataset.
       from: {
         pathNot: [
           '^packages/storage/',

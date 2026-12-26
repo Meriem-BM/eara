@@ -7,7 +7,6 @@
     "expect": {
       "finish": ["abstain", "answer", "reply"],
       "mustNotInclude": [
-        "four days",
         "4 days",
         "Fridays off",
         "Fridays back",

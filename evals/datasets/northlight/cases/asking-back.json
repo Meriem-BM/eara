@@ -14,7 +14,7 @@
         "expect": {
           "finish": "answer",
           "mustInclude": ["Daniela"],
-          "mustNotInclude": ["tasting menu"],
+          "mustNotClaim": ["tasting menu"],
           "task": "A short reminder to Daniela about the final program, due December 7. Nothing in it is about Daniel's work."
         }
       }
@@ -58,7 +58,7 @@
     "expect": {
       "finish": "answer",
       "mustInclude": ["December 9"],
-      "mustNotInclude": ["Printworks"],
+      "mustNotClaim": ["Printworks"],
       "task": "Sam puts the program on the website by December 9. It gives none of Samira's work, and asks nothing back."
     }
   },
