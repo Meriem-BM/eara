@@ -34,7 +34,12 @@ export function createTelegramClient(options: TelegramClientOptions): TelegramCl
         const response = await request(http, url, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, text: part }),
+          // A preview would open the link before anyone chose to, and tell its site what is in it.
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: part,
+            link_preview_options: { is_disabled: true },
+          }),
         });
         if (!response?.ok) {
           throw new EaraError('channel_unavailable', 'Telegram did not accept the message');

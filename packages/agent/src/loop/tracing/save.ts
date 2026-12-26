@@ -8,7 +8,7 @@ import type {
   Telemetry,
 } from '@eara/core';
 import type { CheckedReply } from '../answer/citations.ts';
-import type { Ledger } from '../answer/ledger.ts';
+import type { Evidence } from '../answer/evidence.ts';
 import type { RunChecks } from '../state/types.ts';
 import { wordless } from './memory.ts';
 import { assessRun } from './metrics.ts';
@@ -21,7 +21,7 @@ interface RunRecord {
   started: Date;
   request: AgentRequest;
   trace: Trace;
-  ledger: Ledger;
+  evidence: Evidence;
   checks: RunChecks;
   /** The run's tools that change something. */
   actions: ReadonlySet<string>;
@@ -42,7 +42,7 @@ interface RecordDeps {
  */
 export async function recordRun(
   deps: RecordDeps,
-  { runId, started, request, trace, ledger, checks, actions, forgot }: RunRecord,
+  { runId, started, request, trace, evidence, checks, actions, forgot }: RunRecord,
   { finish, outcome }: { finish: RunFinish; outcome: AgentOutcome | null },
   reply: CheckedReply | null,
 ): Promise<void> {
@@ -51,7 +51,7 @@ export async function recordRun(
   const citations = reply?.citations ?? [];
 
   // An answer that used a calendar is never kept, even when telemetry is set to include text.
-  const sawCalendar = ledger.all().some((item) => item.type === 'calendar');
+  const sawCalendar = evidence.all().some((item) => item.type === 'calendar');
   const ended = {
     status: statusOf(outcome),
     outcome,

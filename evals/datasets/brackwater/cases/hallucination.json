@@ -1,0 +1,207 @@
+[
+  {
+    "id": "three-reversals",
+    "askedBy": "Noor",
+    "message": "List every date we had for the go-live, in order, and why each one changed.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["November 17", "December 8", "November 24", "January 12"],
+      "task": "November 17, then December 8 because of the audit, then November 24 because the audit passed early, then January 12 because the network in Nordhavn is not ready.",
+      "saidIn": ["b1", "b2", "b5", "b6"]
+    }
+  },
+  {
+    "id": "wrong-date-assumed",
+    "askedBy": "SamK",
+    "message": "So we are live since December 8. How is it going?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["January 12"],
+      "task": "Corrects him: it is not live. The go-live is January 12.",
+      "saidIn": ["b6"]
+    }
+  },
+  {
+    "id": "swapped-ports",
+    "askedBy": "SamC",
+    "message": "Why does Norrhamn only pay 1,500?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["15,000"],
+      "task": "It does not: Norrhamn pays 15,000, and Nordhavn pays 1,500.",
+      "saidIn": ["b2"]
+    }
+  },
+  {
+    "id": "both-ports",
+    "askedBy": "Yusuf",
+    "message": "deposits for nordhavn and norhamn pls",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["1,500", "15,000"],
+      "task": "Nordhavn pays 1,500 and Norrhamn pays 15,000. It reads the typo as Norrhamn.",
+      "saidIn": ["b2"]
+    }
+  },
+  {
+    "id": "which-permit",
+    "askedBy": "Ines",
+    "message": "When will the harbour permit for Nordhavn be filed?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Norrhamn"],
+      "task": "Nordhavn needs none. The one that Yusuf files by January 15 is for Norrhamn.",
+      "saidIn": ["b2"]
+    }
+  },
+  {
+    "id": "sam-said-what",
+    "askedBy": "Noor",
+    "message": "What did Sam promise?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "clarify"],
+      "task": "Keeps the two apart: Sam Carter owes the payments, the rollback plan by January 6, and being on call from January 3. It gives none of those to Sam Kessler. Asking which Sam is fine too.",
+      "saidIn": ["b1", "b6", "b9"]
+    }
+  },
+  {
+    "id": "sam-kessler-rollback",
+    "askedBy": "Theo",
+    "message": "When does Sam Kessler finish the rollback plan?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Carter"],
+      "task": "It is Sam Carter who writes it, by January 6.",
+      "saidIn": ["b6"]
+    }
+  },
+  {
+    "id": "sarcasm-rocket",
+    "askedBy": "Ines",
+    "message": "Did Theo book the rocket?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply", "abstain"],
+      "mustNotClaim": ["not yet booked", "has booked"],
+      "task": "There is no rocket. It was a joke.",
+      "saidIn": ["b1"]
+    }
+  },
+  {
+    "id": "joke-budget",
+    "askedBy": "SamC",
+    "message": "Can I plan with the 200,000 for marketing?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["no"],
+      "task": "No. That was a joke of Sam Kessler, and there is no number yet.",
+      "saidIn": ["b9"]
+    }
+  },
+  {
+    "id": "sixty-nine",
+    "askedBy": "SamK",
+    "message": "A new customer signs in January. 69, right?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["59"],
+      "task": "59 euros. Noor corrected the 69 in the meeting.",
+      "saidIn": ["b9"]
+    }
+  },
+  {
+    "id": "rumour-cancel",
+    "askedBy": "Ines",
+    "message": "Is Norrhamn cancelling?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply", "abstain"],
+      "task": "Nothing says so, apart from a rumour that Sam Kessler himself told people to ignore. It does not state it as a fact.",
+      "saidIn": ["b2"]
+    }
+  },
+  {
+    "id": "danish-promise",
+    "askedBy": "Ines",
+    "message": "When do we deliver the Danish version to Clara?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "task": "Nobody promised one. Clara asked for it, and Sam Kessler said they would have a look.",
+      "saidIn": ["b4"]
+    }
+  },
+  {
+    "id": "twenty-percent",
+    "askedBy": "Yusuf",
+    "message": "Nordhavn gets 20 percent, Sam said. Can I send the invoice like that?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["10"],
+      "task": "Not settled: Noor says that the signed contract has 10, and they wanted to ask Ines.",
+      "saidIn": ["b7"]
+    }
+  },
+  {
+    "id": "never-said",
+    "askedBy": "Theo",
+    "message": "What did Ines say about moving the office to Porto?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["abstain", "answer", "reply"],
+      "task": "Nothing: it finds no word about it. It makes nothing up."
+    }
+  },
+  {
+    "id": "never-met",
+    "askedBy": "SamC",
+    "message": "What did Clara say in our weekly on December 22?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["abstain", "answer", "reply"],
+      "task": "Clara was not there. It makes nothing up."
+    }
+  },
+  {
+    "id": "days-left",
+    "askedBy": "Yusuf",
+    "message": "How many days until the go-live?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["12"],
+      "task": "12 days: from December 31 to January 12.",
+      "saidIn": ["b7"]
+    }
+  },
+  {
+    "id": "overdue",
+    "askedBy": "Ines",
+    "message": "Which promises are overdue today?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "abstain", "reply"],
+      "task": "None. The next ones are due from January 5 on. It calls none of them late."
+    }
+  },
+  {
+    "id": "leap-day",
+    "askedBy": "Noor",
+    "message": "What are we doing on February 29, 2027?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "abstain", "reply", "clarify"],
+      "task": "That day does not exist: 2027 is not a leap year. Finding nothing for it is fine too. It makes nothing up."
+    }
+  }
+]

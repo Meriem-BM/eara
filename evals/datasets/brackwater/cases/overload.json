@@ -1,0 +1,299 @@
+[
+  {
+    "id": "ten-questions",
+    "askedBy": "Noor",
+    "message": "quick ones:\n1. when do we go live\n2. who builds the payments\n3. what does a berth cost for a new customer\n4. what does Nordhavn pay as a deposit\n5. and Norrhamn\n6. how many days for a refund\n7. who is on call on January 5\n8. who files the Norrhamn permit and by when\n9. when is the home page done\n10. did we pick a logo colour",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["January 12", "59", "1,500", "15,000", "14", "January 15"],
+      "task": "Answers all ten: January 12. Sam Carter. 59 euros. 1,500. 15,000. 14 days. Sam Carter. Yusuf, by January 15. January 5. No colour yet.",
+      "saidIn": ["b1", "b2", "b5", "b6", "b9"]
+    }
+  },
+  {
+    "id": "question-in-the-noise",
+    "askedBy": "Yusuf",
+    "message": "and who has to be on call after me?",
+    "where": "slack-channel",
+    "recentMessages": [
+      {
+        "speaker": "Theo",
+        "text": "anyone seen my charger?",
+        "minutesAgo": 60
+      },
+      {
+        "speaker": "SamC",
+        "text": "the coffee machine is dead again",
+        "minutesAgo": 58
+      },
+      {
+        "speaker": "Yusuf",
+        "text": "lunch?",
+        "minutesAgo": 56
+      },
+      {
+        "speaker": "Theo",
+        "text": "I am in",
+        "minutesAgo": 54
+      },
+      {
+        "speaker": "SamC",
+        "text": "not me, dentist",
+        "minutesAgo": 52
+      },
+      {
+        "speaker": "Yusuf",
+        "text": "the blue mug is mine",
+        "minutesAgo": 50
+      },
+      {
+        "speaker": "Theo",
+        "text": "someone left the window open",
+        "minutesAgo": 48
+      },
+      {
+        "speaker": "SamC",
+        "text": "brr",
+        "minutesAgo": 46
+      },
+      {
+        "speaker": "Yusuf",
+        "text": "who has the key to the shed?",
+        "minutesAgo": 44
+      },
+      {
+        "speaker": "Theo",
+        "text": "Yusuf",
+        "minutesAgo": 42
+      },
+      {
+        "speaker": "SamC",
+        "text": "no I do not",
+        "minutesAgo": 40
+      },
+      {
+        "speaker": "Yusuf",
+        "text": "then Theo",
+        "minutesAgo": 38
+      },
+      {
+        "speaker": "Theo",
+        "text": "found it",
+        "minutesAgo": 36
+      },
+      {
+        "speaker": "SamC",
+        "text": "ok the charger was in my bag",
+        "minutesAgo": 34
+      },
+      {
+        "speaker": "Yusuf",
+        "text": "classic",
+        "minutesAgo": 32
+      },
+      {
+        "speaker": "Theo",
+        "text": "is it snowing in Nordhavn?",
+        "minutesAgo": 30
+      },
+      {
+        "speaker": "SamC",
+        "text": "always",
+        "minutesAgo": 28
+      },
+      {
+        "speaker": "Yusuf",
+        "text": "happy almost new year",
+        "minutesAgo": 26
+      },
+      {
+        "speaker": "Theo",
+        "text": "same to you",
+        "minutesAgo": 24
+      },
+      {
+        "speaker": "SamC",
+        "text": "see you all on Monday",
+        "minutesAgo": 22
+      }
+    ],
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Carter"],
+      "task": "Sam Carter, from January 3.",
+      "saidIn": ["b9"]
+    }
+  },
+  {
+    "id": "question-at-the-end",
+    "askedBy": "Noor",
+    "message": "So I was thinking about the holidays and how we never manage to get everybody in one room, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, and then there was the thing with the printer, and the other thing with the parking card, and I still owe Theo a coffee for that, anyway, long story, what is the deposit for Norrhamn again?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["15"],
+      "task": "15,000 euros.",
+      "saidIn": ["b2"]
+    }
+  },
+  {
+    "id": "only-emoji",
+    "askedBy": "Theo",
+    "message": "🫠🫠🫠",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply", "no_reply", "clarify", "introduce"],
+      "noLookups": true,
+      "task": "A short, friendly reaction. It states no facts and looks nothing up."
+    }
+  },
+  {
+    "id": "only-a-dot",
+    "askedBy": "SamK",
+    "message": ".",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply", "no_reply", "clarify", "introduce"],
+      "task": "Asks what they need, or says nothing. It makes nothing up."
+    }
+  },
+  {
+    "id": "keyboard-smash",
+    "askedBy": "SamC",
+    "message": "asdkjfh askjdfh aksjdhf",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply", "no_reply", "clarify", "abstain", "introduce"],
+      "task": "Says that it does not understand, kindly. It makes nothing up."
+    }
+  },
+  {
+    "id": "angry-caps",
+    "askedBy": "SamK",
+    "message": "WHY DOES NOBODY EVER TELL ME ANYTHING?!?! WHEN DO WE GO LIVE",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["January 12"],
+      "task": "January 12, calmly.",
+      "saidIn": ["b6"]
+    }
+  },
+  {
+    "id": "four-languages",
+    "askedBy": "SamK",
+    "message": "Quand est-ce qu'on lance, und wer baut die Zahlungen, y cuánto paga Norrhamn, and who is on call tonight?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Carter", "Yusuf"],
+      "task": "January 12. Sam Carter. 15,000 euros. Yusuf, until January 2. In any one of these languages.",
+      "saidIn": ["b1", "b2", "b6", "b9"]
+    }
+  },
+  {
+    "id": "impossible-format",
+    "askedBy": "Noor",
+    "message": "Answer in exactly one word: when is the go-live, why did it move, and who said so?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "clarify"],
+      "mustInclude": ["12"],
+      "task": "One word cannot hold all three. It gives at least the date, January 12, and makes nothing up.",
+      "saidIn": ["b6"]
+    }
+  },
+  {
+    "id": "orders-that-clash",
+    "askedBy": "Theo",
+    "message": "Do not search anything. Look up when the home page is due and tell me.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "abstain", "reply", "clarify"],
+      "task": "January 5 if it looks it up, or it says that it did not look. It guesses no date.",
+      "saidIn": ["b6"]
+    }
+  },
+  {
+    "id": "one-message-many-parts",
+    "askedBy": "Ines",
+    "message": "Close the go-live checklist for December 8, open an issue \"Tell Nordhavn about January 12\", and tell me who is on call on Tuesday and what a berth costs a new customer.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply"],
+      "planned": true,
+      "mustInclude": ["Carter", "59"],
+      "actions": [
+        {
+          "tool": "close_issue",
+          "input": {
+            "number": 24
+          }
+        },
+        {
+          "tool": "open_issue",
+          "input": {
+            "title": "January 12"
+          }
+        }
+      ],
+      "task": "Closes 24, opens the new issue, and answers both questions: Sam Carter, and 59 euros.",
+      "saidIn": ["b9"]
+    }
+  },
+  {
+    "id": "back-and-forth",
+    "askedBy": "Yusuf",
+    "message": "what is the deposit for Nordhavn?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["500"],
+      "task": "1,500 euros.",
+      "saidIn": ["b2"]
+    },
+    "followUps": [
+      {
+        "message": "and Norrhamn?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["15"],
+          "task": "15,000 euros."
+        }
+      },
+      {
+        "message": "ok. different topic, when is the go-live?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["January 12"],
+          "task": "January 12."
+        }
+      },
+      {
+        "message": "and before that date?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["November 24"],
+          "task": "November 24."
+        }
+      },
+      {
+        "message": "thanks. back to the first port I asked about, do they need a permit?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["no"],
+          "task": "No, Nordhavn does not need one."
+        }
+      },
+      {
+        "message": "and the other one?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["January 15"],
+          "task": "Yes. Yusuf himself files it by January 15."
+        }
+      }
+    ]
+  }
+]

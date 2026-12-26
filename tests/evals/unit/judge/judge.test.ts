@@ -15,9 +15,9 @@ function judgeOn(
       { model, timeoutMs: 5_000, prompts: captureLogs().prompts },
     );
   return createJudge({
-    grader: on(grader, 'judge-answer', 'GRADE PROMPT'),
-    matcher: on(matcher, 'judge-recall', 'MATCH PROMPT'),
-    memory: on(matcher, 'judge-memory', 'MEMORY PROMPT'),
+    grader: on(grader, 'judges/answer', 'GRADE PROMPT'),
+    matcher: on(matcher, 'judges/recall', 'MATCH PROMPT'),
+    memory: on(matcher, 'judges/memory', 'MEMORY PROMPT'),
   });
 }
 
@@ -54,7 +54,7 @@ describe('createJudge: gradeAnswer', () => {
     expect(text).toContain('<citations>');
     expect(text).toContain('<shown>');
     expect(text).toContain('Decision: the launch moves to January 20.');
-    expect(judge.version).toMatch(/^judge-answer@v1-[0-9a-f]{6}\/openai:mock-model$/);
+    expect(judge.version).toMatch(/^judges\/answer@v1-[0-9a-f]{6}\/openai:mock-model$/);
   });
 
   it('keeps an answer that writes its own closing tag inside the real one', async () => {
@@ -128,7 +128,7 @@ describe('createJudge: matchLabels', () => {
     const user = JSON.stringify(model.doGenerateCalls[0]?.prompt[1]);
     expect(user).not.toContain('r-b');
     expect(user).toContain('\\"index\\":1');
-    expect(judge.recallVersion).toMatch(/^judge-recall@v1-[0-9a-f]{6}\/openai:mock-model$/);
+    expect(judge.recallVersion).toMatch(/^judges\/recall@v1-[0-9a-f]{6}\/openai:mock-model$/);
   });
 
   it('matches labels with its own model', async () => {

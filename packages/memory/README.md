@@ -23,7 +23,7 @@ asker may see.
 ## Changing it
 
 - **What gets remembered:** the prompt in `packages/llm/prompts/extract/`, then what code checks in
-  `ingestion/prepare/checks.ts`.
+  `ingestion/prepare/grounding.ts`.
 - **Who can see it:** `ingestion/people/viewers.ts`. Who a name belongs to: `ingestion/people/matching.ts`.
 - **What a new record does to an old one:** `consolidation/resolution/decide.ts`.
 - **What is found first:** `retrieval/search/rank.ts`.

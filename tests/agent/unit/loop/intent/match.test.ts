@@ -26,6 +26,15 @@ describe('yes or no to a proposed change', () => {
     '%s is neither',
     (m) => expect(matchDecision(m)).toBeNull(),
   );
+
+  it.each(['yes?', 'ok 2', 'yes, 3', 'yes ❌', 'sure 🙅', 'نعم؟'])(
+    '%s is not a plain yes: a number, a question or another sign changes it',
+    (m) => expect(matchDecision(m)).toBeNull(),
+  );
+
+  it.each(['👍🏽', 'yes 🙏', '"yes"', 'yes ✅', 'yes 😊', 'ok 👌'])('%s is still yes', (m) =>
+    expect(matchDecision(m)).toBe('yes'),
+  );
 });
 
 describe('"try again"', () => {

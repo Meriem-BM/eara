@@ -77,6 +77,10 @@ describe('answers as each channel shows them', () => {
   });
 });
 
+it('never cuts an emoji in two', () => {
+  expect(splitText(`${'a'.repeat(9)}🎉🎉bb`, 10)).toEqual(['a'.repeat(9), '🎉🎉bb']);
+});
+
 it('never makes an empty message, which the chat apps refuse', () => {
   const parts = splitText(`${'a'.repeat(10)}\n\n${'b'.repeat(12)}`, 10);
   expect(parts).toEqual(['a'.repeat(10), 'b'.repeat(10), 'bb']);

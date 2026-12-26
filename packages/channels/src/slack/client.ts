@@ -96,6 +96,9 @@ export function createSlackApi(http: HttpOptions): SlackApi {
       const fields = {
         channel,
         text: escapedText(text),
+        // A preview would open the link before anyone chose to, and tell its site what is in it.
+        unfurl_links: 'false',
+        unfurl_media: 'false',
         ...(threadTs === undefined ? {} : { thread_ts: threadTs }),
       };
       const posted = await callSlack(http, 'chat.postMessage', fields, Posted, token);

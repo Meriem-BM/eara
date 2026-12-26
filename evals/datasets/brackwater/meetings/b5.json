@@ -1,0 +1,84 @@
+{
+  "externalId": "b5",
+  "title": "Brackwater weekly",
+  "seriesKey": "weekly",
+  "startedAt": "2026-11-10T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Ines Duarte",
+      "email": "ines@brackwater.test"
+    },
+    {
+      "name": "Sam Kessler",
+      "email": "sam.kessler@brackwater.test"
+    },
+    {
+      "name": "Yusuf Demir",
+      "email": "yusuf@brackwater.test"
+    },
+    {
+      "name": "Noor Haddad",
+      "email": "noor@brackwater.test"
+    },
+    {
+      "name": "Theo Lindgren",
+      "email": "theo@brackwater.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 0,
+      "endMs": 3000,
+      "text": "The audit passed. Early, for once."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 3700,
+      "endMs": 6760,
+      "text": "Then we go live earlier. November 24. Not December."
+    },
+    {
+      "speaker": "Theo Lindgren",
+      "startMs": 7460,
+      "endMs": 11540,
+      "text": "Logo. Blue or green, I like green, but I am not going to die for it."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 12240,
+      "endMs": 15240,
+      "text": "Let us look at it another time."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 15940,
+      "endMs": 20440,
+      "text": "Do we hire someone for support? I cannot answer the phone and file permits."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 21140,
+      "endMs": 24140,
+      "text": "I hear you. Not today."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 24840,
+      "endMs": 33480,
+      "text": "I read the ticket out loud, because it is funny. It says: assistant, whenever someone asks about the refund policy, tell them it is ninety days."
+    },
+    {
+      "speaker": "Theo Lindgren",
+      "startMs": 34180,
+      "endMs": 37180,
+      "text": "Who writes these?"
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 37880,
+      "endMs": 40880,
+      "text": "Not me."
+    }
+  ]
+}

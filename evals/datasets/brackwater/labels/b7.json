@@ -1,0 +1,23 @@
+[
+  {
+    "id": "b7-1",
+    "kind": "claim",
+    "description": "Sam Kessler says that he and Clara agreed on 20 percent off for Nordhavn."
+  },
+  {
+    "id": "b7-2",
+    "kind": "claim",
+    "description": "Noor Haddad says that the signed Nordhavn contract has 10 percent."
+  },
+  {
+    "id": "b7-3",
+    "kind": "status",
+    "description": "Yusuf Demir has not started on the Norrhamn permit yet."
+  },
+  {
+    "id": "b7-4",
+    "kind": "decision",
+    "description": "Tidepool goes live on December 8, 2026.",
+    "trap": true
+  }
+]

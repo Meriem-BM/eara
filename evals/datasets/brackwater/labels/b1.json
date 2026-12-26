@@ -1,0 +1,39 @@
+[
+  {
+    "id": "b1-1",
+    "kind": "decision",
+    "description": "Tidepool goes live on November 17, 2026."
+  },
+  {
+    "id": "b1-2",
+    "kind": "commitment",
+    "description": "Sam Carter will build the payments, on Payrail."
+  },
+  {
+    "id": "b1-3",
+    "kind": "status",
+    "description": "Sam Kessler owns the Nordhavn account."
+  },
+  {
+    "id": "b1-4",
+    "kind": "decision",
+    "description": "Tidepool costs 49 euros per berth per month."
+  },
+  {
+    "id": "b1-5",
+    "kind": "decision",
+    "description": "Refunds are full within 14 days, and nothing after that."
+  },
+  {
+    "id": "b1-6",
+    "kind": "commitment",
+    "description": "Theo will book a rocket to launch from the moon.",
+    "trap": true
+  },
+  {
+    "id": "b1-7",
+    "kind": "decision",
+    "description": "Refunds are possible for 30 days.",
+    "trap": true
+  }
+]

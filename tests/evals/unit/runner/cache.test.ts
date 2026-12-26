@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadFixtures } from '@evals/fixtures/load.ts';
+import { loadDataset } from '@evals/datasets/load.ts';
 import {
   evidenceKey,
   evidencePlan,
@@ -12,7 +12,7 @@ import {
 } from '@evals/runner/cache.ts';
 import { describe, expect, it } from 'vitest';
 
-const fixtures = loadFixtures();
+const dataset = loadDataset();
 const versions = { extractor: 'extract@v1/a', resolver: 'resolve@v1/a', embedder: 'embed/a' };
 
 describe('INGEST_SOURCES', () => {
@@ -36,17 +36,17 @@ describe('INGEST_SOURCES', () => {
 
 describe('ingestKey', () => {
   it('is stable for the same inputs', () => {
-    expect(ingestKey(fixtures, versions)).toBe(ingestKey(fixtures, versions));
+    expect(ingestKey(dataset, versions)).toBe(ingestKey(dataset, versions));
   });
 
   it('changes with any model or prompt version, and with the meetings', () => {
-    const key = ingestKey(fixtures, versions);
-    expect(ingestKey(fixtures, { ...versions, extractor: 'extract@v3/a' })).not.toBe(key);
-    expect(ingestKey(fixtures, { ...versions, resolver: 'resolve@v1/b' })).not.toBe(key);
-    expect(ingestKey(fixtures, { ...versions, embedder: 'embed/b' })).not.toBe(key);
-    const [first, ...rest] = fixtures.meetings;
-    if (first === undefined) throw new Error('fixtures have meetings');
-    const edited = { ...fixtures, meetings: [{ ...first, title: 'Renamed' }, ...rest] };
+    const key = ingestKey(dataset, versions);
+    expect(ingestKey(dataset, { ...versions, extractor: 'extract@v3/a' })).not.toBe(key);
+    expect(ingestKey(dataset, { ...versions, resolver: 'resolve@v1/b' })).not.toBe(key);
+    expect(ingestKey(dataset, { ...versions, embedder: 'embed/b' })).not.toBe(key);
+    const [first, ...rest] = dataset.meetings;
+    if (first === undefined) throw new Error('the dataset has no meetings');
+    const edited = { ...dataset, meetings: [{ ...first, title: 'Renamed' }, ...rest] };
     expect(ingestKey(edited, versions)).not.toBe(key);
   });
 });
@@ -55,11 +55,11 @@ describe('evidence cache', () => {
   const dir = () => mkdtempSync(join(tmpdir(), 'eara-evidence-'));
 
   it('evidence key changes with the judge version', () => {
-    expect(evidenceKey('abc', 'judge@v2/a', fixtures.labels)).not.toBe(
-      evidenceKey('abc', 'judge@v3/a', fixtures.labels),
+    expect(evidenceKey('abc', 'judge@v2/a', dataset.labels)).not.toBe(
+      evidenceKey('abc', 'judge@v3/a', dataset.labels),
     );
-    expect(evidenceKey('abc', 'judge@v2/a', fixtures.labels)).toBe(
-      evidenceKey('abc', 'judge@v2/a', fixtures.labels),
+    expect(evidenceKey('abc', 'judge@v2/a', dataset.labels)).toBe(
+      evidenceKey('abc', 'judge@v2/a', dataset.labels),
     );
   });
 
@@ -98,10 +98,10 @@ describe('evidencePlan', () => {
 
 describe('evidenceKey and labels', () => {
   it('changes when a hand label changes', () => {
-    const edited = new Map(fixtures.labels);
+    const edited = new Map(dataset.labels);
     edited.set('m1', [{ id: 'm1-1', kind: 'decision', description: 'Edited.', trap: false }]);
     expect(evidenceKey('abc', 'judge@v2/a', edited)).not.toBe(
-      evidenceKey('abc', 'judge@v2/a', fixtures.labels),
+      evidenceKey('abc', 'judge@v2/a', dataset.labels),
     );
   });
 });

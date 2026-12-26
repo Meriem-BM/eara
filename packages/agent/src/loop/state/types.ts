@@ -1,6 +1,6 @@
 import type { ChatMessage, SensitiveKind, ToolCall } from '@eara/core';
 import type { Spent } from '@eara/runtime';
-import type { Ledger } from '../answer/ledger.ts';
+import type { Evidence } from '../answer/evidence.ts';
 import type { Goal } from '../evaluate/goal.ts';
 import type { Finish, MachineState } from '../machine.ts';
 import type { Trace } from '../tracing/trace.ts';
@@ -11,7 +11,7 @@ export interface RunState {
   startedAt: Date;
   machine: MachineState;
   messages: ChatMessage[];
-  ledger: Ledger;
+  evidence: Evidence;
   trace: Trace;
   spent: Spent;
   /** Calls that read a calendar. Their results are never saved. */

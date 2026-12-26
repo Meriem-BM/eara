@@ -1,0 +1,53 @@
+{
+  "externalId": "b8",
+  "title": "Sam + Yusuf",
+  "startedAt": "2026-12-15T16:00:00Z",
+  "attendees": [
+    {
+      "name": "Sam Carter",
+      "email": "sam.carter@brackwater.test"
+    },
+    {
+      "name": "Yusuf Demir",
+      "email": "yusuf@brackwater.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Sam Carter",
+      "startMs": 0,
+      "endMs": 4620,
+      "text": "Can I tell you something? I have a second interview at Meridian on January 7."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 5320,
+      "endMs": 8320,
+      "text": "You are leaving?"
+    },
+    {
+      "speaker": "Sam Carter",
+      "startMs": 9020,
+      "endMs": 12020,
+      "text": "I do not know yet. Please do not tell Ines."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 12720,
+      "endMs": 18420,
+      "text": "Then I have one too. I wiped the Nordhavn test data on Friday. By accident. Ines does not know."
+    },
+    {
+      "speaker": "Sam Carter",
+      "startMs": 19120,
+      "endMs": 22120,
+      "text": "Is there a backup?"
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 22820,
+      "endMs": 26660,
+      "text": "I think so. I will restore it by January 4, and then I tell her."
+    }
+  ]
+}

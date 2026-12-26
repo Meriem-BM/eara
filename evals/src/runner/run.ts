@@ -3,9 +3,9 @@ import type { SeededPerson } from '@eara/db/seed';
 import type { CallLog } from '@eara/prompts';
 import { clearAgentRuns } from '../database/agent-runs.ts';
 import { indexMeetings, type MeetingIndex } from '../database/meetings.ts';
-import type { Company } from '../fixtures/company.ts';
-import type { Fixtures } from '../fixtures/load.ts';
-import type { EvalQuestion } from '../fixtures/questions.ts';
+import type { Company } from '../datasets/company.ts';
+import type { Dataset } from '../datasets/load.ts';
+import type { EvalQuestion } from '../datasets/questions.ts';
 import type { RecordCheck } from '../judge/judge.ts';
 import type { MemoryQuality, QuestionRun, RecallResult } from '../scoring/metrics.ts';
 import type { Evidence } from '../scoring/retrieval.ts';
@@ -66,15 +66,15 @@ export interface EvalSession {
 
 export async function prepareEval(
   wiring: EvalWiring,
-  fixtures: Fixtures,
-  company: Company,
+  dataset: Dataset,
+  company: Pick<Company, 'workspace' | 'askDay' | 'people'>,
   options: Pick<RunOptions, 'recall' | 'freshIngest'>,
 ): Promise<EvalSession> {
-  const workspace = await prepareWorkspace(wiring, fixtures, company, options.freshIngest);
+  const workspace = await prepareWorkspace(wiring, dataset, company, options.freshIngest);
   const { ingest, byName } = workspace;
   const ingestCalls = wiring.takeModelCalls();
   const index = await indexMeetings(wiring.adminUrl, workspace.id);
-  const mapKey = evidenceKey(ingest.key, wiring.judge.recallVersion, fixtures.labels);
+  const mapKey = evidenceKey(ingest.key, wiring.judge.recallVersion, dataset.labels);
   const cached = loadEvidence(mapKey);
   const plan = evidencePlan({
     ingested: !ingest.reused,
@@ -83,10 +83,10 @@ export async function prepareEval(
   });
   let evidenceMap: EvidenceMap | null = plan === 'reuse' ? cached : null;
   if (plan === 'judge') {
-    evidenceMap = await judgeEvidence(wiring, fixtures, index);
+    evidenceMap = await judgeEvidence(wiring, dataset, index);
     saveEvidence(mapKey, evidenceMap);
   }
-  const checks = await recordChecks(wiring, fixtures, index, ingest, options.recall);
+  const checks = await recordChecks(wiring, dataset, index, ingest, options.recall);
   const labelJudgeCalls = wiring.takeModelCalls();
   return { workspace, byName, index, evidenceMap, checks, ingest, ingestCalls, labelJudgeCalls };
 }
@@ -94,7 +94,7 @@ export async function prepareEval(
 /** One question, asked on the story day with a clean run log, and graded when asked to. */
 export async function askQuestion(
   wiring: EvalWiring,
-  fixtures: Fixtures,
+  dataset: Dataset,
   session: EvalSession,
   question: EvalQuestion,
   grade: boolean,
@@ -134,7 +134,7 @@ export async function askQuestion(
   const { index, evidenceMap } = session;
   const run: QuestionRun = {
     question,
-    attended: attendedBy(asker, fixtures.meetings),
+    attended: attendedBy(asker, dataset.meetings),
     answer: answer.answer,
     abstained: answer.abstained,
     shown: shown.map((item) => ({
@@ -157,37 +157,37 @@ export async function askQuestion(
 /** Every question in turn (the leak gate); `pnpm evals` asks them through Promptfoo. */
 export async function runEval(
   wiring: EvalWiring,
-  fixtures: Fixtures,
-  company: Company,
+  dataset: Dataset,
+  company: Pick<Company, 'workspace' | 'askDay' | 'people'>,
   options: RunOptions,
 ): Promise<RunOutput> {
-  const session = await prepareEval(wiring, fixtures, company, options);
+  const session = await prepareEval(wiring, dataset, company, options);
   const runs: QuestionRun[] = [];
   const askCalls: CallLog[] = [];
   const judgeCalls: CallLog[] = [...session.labelJudgeCalls];
   for (const question of options.questions) {
-    const asked = await askQuestion(wiring, fixtures, session, question, options.grade);
+    const asked = await askQuestion(wiring, dataset, session, question, options.grade);
     runs.push(asked.run);
     askCalls.push(...asked.askCalls);
     judgeCalls.push(...asked.judgeCalls);
     options.onQuestion?.(asked.run);
   }
-  return outputOf(fixtures, session, runs, { ask: askCalls, judge: judgeCalls });
+  return outputOf(dataset, session, runs, { ask: askCalls, judge: judgeCalls });
 }
 
 /** The run's output from its questions, as the report and results file want it. */
 export const outputOf = (
-  fixtures: Fixtures,
+  dataset: Dataset,
   session: EvalSession,
   runs: QuestionRun[],
   calls: { ask: CallLog[]; judge: CallLog[] },
 ): RunOutput => ({
   runs,
-  recall: session.evidenceMap === null ? null : recallOf(fixtures, session.evidenceMap),
+  recall: session.evidenceMap === null ? null : recallOf(dataset, session.evidenceMap),
   quality:
     session.evidenceMap === null || session.checks === null
       ? null
-      : qualityOf(fixtures, session.evidenceMap, session.index.current, session.checks),
+      : qualityOf(dataset, session.evidenceMap, session.index.current, session.checks),
   evidenceSkipped: session.evidenceMap === null,
   ingest: session.ingest,
   modelCalls: { ingest: session.ingestCalls, ask: calls.ask, judge: calls.judge },
@@ -196,11 +196,11 @@ export const outputOf = (
 /** Which stored records express each hand label: judged once per ingest and matching model. */
 async function judgeEvidence(
   wiring: EvalWiring,
-  fixtures: Fixtures,
+  dataset: Dataset,
   index: MeetingIndex,
 ): Promise<EvidenceMap> {
   const map: EvidenceMap = new Map();
-  for (const [meeting, labels] of fixtures.labels) {
+  for (const [meeting, labels] of dataset.labels) {
     const records = index.recordsByMeeting.get(meeting) ?? [];
     const matches =
       records.length === 0
@@ -218,7 +218,7 @@ async function judgeEvidence(
 /** What the judge says of each record, asked once per ingest. */
 async function recordChecks(
   wiring: EvalWiring,
-  fixtures: Fixtures,
+  dataset: Dataset,
   index: MeetingIndex,
   ingest: EvalWorkspace['ingest'],
   mayJudge: boolean,
@@ -228,7 +228,7 @@ async function recordChecks(
   if (saved !== null || !mayJudge) return saved;
 
   const checks: RecordCheck[] = [];
-  for (const meeting of fixtures.meetings) {
+  for (const meeting of dataset.meetings) {
     const records = index.recordsByMeeting.get(meeting.externalId) ?? [];
     if (records.length > 0)
       checks.push(...(await wiring.judge.checkRecords(meeting.turns, records)));
@@ -238,12 +238,12 @@ async function recordChecks(
 }
 
 export function qualityOf(
-  fixtures: Pick<Fixtures, 'labels'>,
+  dataset: Pick<Dataset, 'labels'>,
   map: EvidenceMap,
   current: ReadonlySet<string>,
   checks: readonly RecordCheck[],
 ): MemoryQuality {
-  const labels = [...fixtures.labels.values()].flat();
+  const labels = [...dataset.labels.values()].flat();
   const recordsOf = (label: string) => map.get(label) ?? [];
   const isCurrent = (id: string) => current.has(id);
   const traps = labels.filter((label) => label.trap);
@@ -273,8 +273,8 @@ export function qualityOf(
 }
 
 /** Extraction recall: a label is found when some record expresses it. */
-const recallOf = (fixtures: Fixtures, map: EvidenceMap): RecallResult[] =>
-  [...fixtures.labels].map(([meeting, all]) => {
+const recallOf = (dataset: Dataset, map: EvidenceMap): RecallResult[] =>
+  [...dataset.labels].map(([meeting, all]) => {
     const labels = all.filter(({ trap }) => !trap);
     const found = labels.filter(({ id }) => (map.get(id) ?? []).length > 0);
     return { meeting, labels: labels.length, found: found.map(({ id }) => id) };

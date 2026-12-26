@@ -12,9 +12,14 @@ const TAGS =
 /** One picks a character's form; more in a row, or on other scripts, can only carry data. */
 const HAN_FORMS = /(?<!\p{Script=Han})[\u{E0100}-\u{E01EF}]/gu;
 const EXTRA_FORMS = /(?<=[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}])[\u{FE00}-\u{FE0F}]/gu;
+/** Half of an emoji. Like a NUL, it isn't text, and the database refuses the whole message. */
+const HALF_AN_EMOJI = /\p{Surrogate}/gu;
+const NUL = '\u0000';
 
 export const stripHidden = (text: string): string =>
   text
+    .replaceAll(NUL, '')
+    .replace(HALF_AN_EMOJI, '')
     .replace(TAGS, (_, flag: string | undefined) => flag ?? '')
     .replace(INVISIBLE, '')
     .replace(IDLE_JOINERS, '')

@@ -1,0 +1,84 @@
+{
+  "externalId": "b2",
+  "title": "Brackwater weekly",
+  "seriesKey": "weekly",
+  "startedAt": "2026-10-20T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Ines Duarte",
+      "email": "ines@brackwater.test"
+    },
+    {
+      "name": "Sam Carter",
+      "email": "sam.carter@brackwater.test"
+    },
+    {
+      "name": "Sam Kessler",
+      "email": "sam.kessler@brackwater.test"
+    },
+    {
+      "name": "Yusuf Demir",
+      "email": "yusuf@brackwater.test"
+    },
+    {
+      "name": "Noor Haddad",
+      "email": "noor@brackwater.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Sam Carter",
+      "startMs": 0,
+      "endMs": 5580,
+      "text": "The payment audit takes longer than Payrail told us. We cannot take money on the seventeenth."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 6280,
+      "endMs": 9760,
+      "text": "Then we move. Go-live is December 8, because of the audit."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 10460,
+      "endMs": 17060,
+      "text": "Deposits, before I mix them up again. Nordhavn pays one thousand five hundred. Norrhamn pays fifteen thousand."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 17760,
+      "endMs": 21360,
+      "text": "Fifteen hundred and fifteen thousand. Who names these ports?"
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 22060,
+      "endMs": 29080,
+      "text": "Two different ports, two different countries. Nordhavn is fifteen hundred, Norrhamn is fifteen thousand. Euros, both."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 29780,
+      "endMs": 35120,
+      "text": "I am doing the harbour permit for Norrhamn, not for Nordhavn. Nordhavn does not need one."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 35820,
+      "endMs": 38820,
+      "text": "Good. When is it in?"
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 39520,
+      "endMs": 42520,
+      "text": "I will file the Norrhamn permit by January 15."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 43220,
+      "endMs": 47900,
+      "text": "Somebody told me the Norrhamn people want to cancel. Just a rumour, ignore me."
+    }
+  ]
+}

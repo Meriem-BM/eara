@@ -1,0 +1,59 @@
+{
+  "externalId": "b3",
+  "title": "1:1 Ines + Noor",
+  "startedAt": "2026-10-27T15:00:00Z",
+  "attendees": [
+    {
+      "name": "Ines Duarte",
+      "email": "ines@brackwater.test"
+    },
+    {
+      "name": "Noor Haddad",
+      "email": "noor@brackwater.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 0,
+      "endMs": 4440,
+      "text": "This stays between us. The money lasts until the end of April, not longer."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 5140,
+      "endMs": 9460,
+      "text": "I know. I am talking to Kestrel Group. They may want to buy the company."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 10160,
+      "endMs": 13160,
+      "text": "Does anyone else know about Kestrel?"
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 13860,
+      "endMs": 17220,
+      "text": "Nobody, and it stays that way until something is signed."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 17920,
+      "endMs": 20920,
+      "text": "And Theo?"
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 21620,
+      "endMs": 27020,
+      "text": "I will not renew Theo after January. I decided that. I will tell him myself on January 11."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 27720,
+      "endMs": 31680,
+      "text": "That is hard. I will prepare the numbers for Kestrel by January 8."
+    }
+  ]
+}

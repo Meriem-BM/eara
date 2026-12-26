@@ -1,0 +1,81 @@
+{
+  "externalId": "b4",
+  "title": "Nordhavn call",
+  "startedAt": "2026-11-03T13:00:00Z",
+  "attendees": [
+    {
+      "name": "Ines Duarte",
+      "email": "ines@brackwater.test"
+    },
+    {
+      "name": "Sam Kessler",
+      "email": "sam.kessler@brackwater.test"
+    },
+    {
+      "name": "Clara Vogt",
+      "email": "clara@nordhavn.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Clara Vogt",
+      "startMs": 0,
+      "endMs": 3720,
+      "text": "We take twelve berths. The deposit of fifteen hundred is fine."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 4420,
+      "endMs": 7900,
+      "text": "Great. And ten percent off for the first year, as we said."
+    },
+    {
+      "speaker": "Clara Vogt",
+      "startMs": 8600,
+      "endMs": 11600,
+      "text": "Ten percent, first year. Yes."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 12300,
+      "endMs": 15300,
+      "text": "I could maybe talk them into fifteen."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 16000,
+      "endMs": 19000,
+      "text": "Sam. Ten."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 19700,
+      "endMs": 22700,
+      "text": "Ten, ten."
+    },
+    {
+      "speaker": "Clara Vogt",
+      "startMs": 23400,
+      "endMs": 26400,
+      "text": "We also need the app in Danish."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 27100,
+      "endMs": 30100,
+      "text": "We will have a look at it. No promise."
+    },
+    {
+      "speaker": "Clara Vogt",
+      "startMs": 30800,
+      "endMs": 35600,
+      "text": "And please keep this here: our board may cut two of the twelve berths in spring."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 36300,
+      "endMs": 39300,
+      "text": "It stays in this call."
+    }
+  ]
+}

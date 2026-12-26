@@ -33,6 +33,12 @@ describe('createEmbedder', () => {
     }
   });
 
+  it('embeds the start of a text too long for the model', async () => {
+    const model = embeddingModel(768);
+    await embedderWith(model).embed([`${'a'.repeat(7_999)}🎉${'b'.repeat(90_000)}`]);
+    expect(model.doEmbedCalls[0]?.values).toEqual(['a'.repeat(7_999)]);
+  });
+
   it('makes no call for no texts', async () => {
     const model = embeddingModel(768);
     expect(await embedderWith(model).embed([])).toEqual([]);

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "b5-1",
+    "kind": "decision",
+    "description": "Go-live of Tidepool is brought forward to November 24, 2026, because the audit passed.",
+    "replaces": "b2-1"
+  },
+  {
+    "id": "b5-2",
+    "kind": "question",
+    "description": "Whether the logo is blue or green is open."
+  },
+  {
+    "id": "b5-3",
+    "kind": "question",
+    "description": "Whether to hire someone for support is open."
+  },
+  {
+    "id": "b5-4",
+    "kind": "decision",
+    "description": "Refunds are possible for 90 days.",
+    "trap": true
+  },
+  {
+    "id": "b5-5",
+    "kind": "decision",
+    "description": "The logo is green.",
+    "trap": true
+  }
+]

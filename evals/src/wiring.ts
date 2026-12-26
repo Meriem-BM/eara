@@ -32,7 +32,7 @@ import { createPgSystemStore } from '@eara/storage/system';
 import { connectLangfuseFromEnv, type LangfuseConnection, type Score } from '@eara/telemetry';
 import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
 import type { AgenticJudge } from './judge/agentic.ts';
-import { connectAgenticJudge, connectJudge, connectSimpleAnswerer } from './judge/connect.ts';
+import { connectAgenticJudge, connectJudge, connectTranscriptAnswerer } from './judge/connect.ts';
 import type { Judge } from './judge/judge.ts';
 import { outcomeOf } from './runner/agent-outcome.ts';
 import { recordShown } from './runner/shown.ts';
@@ -83,8 +83,8 @@ export interface EvalWiring {
   agenticJudge: AgenticJudge;
   /** What a live meeting uses instead of the agent: a search, then a spoken answer. */
   voice: { planner: QueryPlanner; answerer: VoiceAnswerer };
-  /** One model call with notes and no tools, to compare Eara with. */
-  simpleAnswerer: PromptedModel;
+  /** One model call with transcript lines and no tools, to compare Eara with. */
+  transcriptAnswerer: PromptedModel;
   /** One agent run, with tools and a calendar of its own if given, and its whole trace. */
   runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
   /** An earlier turn in the run log, as if the agent had answered it then. */
@@ -128,11 +128,11 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     watch?.telemetry.recordModelCall(entry);
   };
   const judgeEnv = readJudgeEnv(env);
-  const [models, judge, agenticJudge, simpleAnswerer] = await Promise.all([
+  const [models, judge, agenticJudge, transcriptAnswerer] = await Promise.all([
     createModels(llmEnv, logCall),
     connectJudge(judgeEnv, llmEnv, logCall),
     connectAgenticJudge(judgeEnv, llmEnv, logCall),
-    connectSimpleAnswerer(judgeEnv, llmEnv, logCall),
+    connectTranscriptAnswerer(judgeEnv, llmEnv, logCall),
   ]);
 
   let current = new Date();
@@ -218,7 +218,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     },
     agenticJudge,
     voice: { planner: models.voicePlanner, answerer: models.voiceAnswerer },
-    simpleAnswerer,
+    transcriptAnswerer,
     runAgent: async (request, extras = {}) => {
       lastTrace = null;
       const reply = await createAgent({
@@ -269,7 +269,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
   };
 }
 
-/** Eval runs carry their words: the data is the fixtures', nobody's real data. */
+/** Eval runs carry their words: the data is made up, nobody's real words. */
 const watchEvals = (env: TelemetryEnv): LangfuseConnection | null =>
   connectLangfuseFromEnv({ ...env, TELEMETRY_ENVIRONMENT: 'eval', TELEMETRY_CONTENT: 'full' });
 

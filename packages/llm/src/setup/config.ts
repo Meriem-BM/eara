@@ -12,7 +12,7 @@ const LlmEnv = z.object({
   MODEL_AGENT: ModelRef,
   MODEL_EMBED: ModelRef,
   /** Small checks, made often, so a cheap model. MODEL_RESOLVE when it isn't set. */
-  MODEL_CHECK: ModelRef.optional(),
+  MODEL_SMALL: ModelRef.optional(),
   /** Live meetings, where a fast first word matters most. The small model when it isn't set. */
   MODEL_VOICE: ModelRef.optional(),
   /** A spoken answer that takes longer than this is too late to say. */
@@ -32,4 +32,4 @@ export const readLlmEnv = (source: EnvSource): LlmEnv => readEnv(LlmEnv, source)
 
 export const readSpeechEnv = (source: EnvSource): SpeechEnv => readEnv(SpeechEnv, source);
 
-export const smallModelOf = (env: LlmEnv): ModelRef => env.MODEL_CHECK ?? env.MODEL_RESOLVE;
+export const smallModelOf = (env: LlmEnv): ModelRef => env.MODEL_SMALL ?? env.MODEL_RESOLVE;

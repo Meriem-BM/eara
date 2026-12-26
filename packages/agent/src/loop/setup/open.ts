@@ -41,7 +41,7 @@ export async function openRun(
       asker,
       now: state.startedAt,
       words: paused === null ? [request.question] : [paused.question, message],
-      resolve: (ref) => state.ledger.get(ref),
+      resolve: (ref) => state.evidence.get(ref),
       signal: deadline.signalFor(false),
     }),
     toolset: toolsetOf(deps, request),

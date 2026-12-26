@@ -1,5 +1,5 @@
 import type { AgentCheckpoint, ChatMessage, ToolResult, TracedStep } from '@eara/core';
-import { restoreLedger } from '../answer/ledger.ts';
+import { restoreEvidence } from '../answer/evidence.ts';
 import { CHECKPOINT_VERSION, SavedState } from './schema.ts';
 import type { RunState } from './types.ts';
 
@@ -21,7 +21,7 @@ export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
       startedAt: state.startedAt.toISOString(),
       machine: state.machine,
       messages: withoutCalendar(state.messages, state.unkeptCalls),
-      ledger: state.ledger.entries(),
+      ledger: state.evidence.entries(),
       trace: { ...state.trace, steps: state.trace.steps.map(savedStep) },
       spent: state.spent,
       goal: state.goal,
@@ -43,7 +43,7 @@ export function fromCheckpoint(runId: string, state: unknown): RunState | null {
   return {
     ...saved,
     runId,
-    ledger: restoreLedger(ledger),
+    evidence: restoreEvidence(ledger),
     // Calendar content was never saved, so there is none to track.
     unkeptCalls: new Set(),
     calendarReads: [],

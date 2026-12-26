@@ -49,6 +49,13 @@ export interface AgentOperations {
   latestOf(scope: Scope, runId: string): Promise<AgentOperation | null>;
   /** The asker's latest operation proposed in this conversation since then. Null for none. */
   latestIn(scope: Scope, channelRef: string, since: Date): Promise<AgentOperation | null>;
+  /**
+   * Whether this same change was already tried in this run, and nobody knows if it went through.
+   */
+  maybeDone(
+    scope: Scope,
+    change: Pick<OperationProposal, 'runId' | 'tool' | 'input'>,
+  ): Promise<boolean>;
   /** Proposed → approved or declined, only while proposed and not expired. Whether it moved. */
   decide(scope: Scope, id: string, decision: 'approved' | 'declined', now: Date): Promise<boolean>;
   /** Approved → executing. True only for the one caller that moved it: that one calls out. */

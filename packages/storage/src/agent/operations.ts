@@ -61,6 +61,20 @@ export function createPgAgentOperations(db: Database): AgentOperations {
         ),
       ),
 
+    maybeDone: (scope, { runId, tool, input }) =>
+      runInScope(db, scope, async (trx) => {
+        const same = await trx
+          .selectFrom('agent_operations')
+          .select('id')
+          .where('run_id', '=', runId)
+          .where('tool', '=', tool)
+          .where('status', '=', 'executing')
+          .where('input', '=', JSON.stringify(input))
+          .limit(1)
+          .executeTakeFirst();
+        return same !== undefined;
+      }),
+
     decide: (scope, id, decision, now) =>
       runInScope(db, scope, async (trx) => {
         const moved = await trx

@@ -139,7 +139,7 @@ export function fakeConfirmationReader(reading: Confirmation | Error): {
 } {
   const heard: ConfirmationInput[] = [];
   const reader: ConfirmationReader = {
-    version: 'reply@fake',
+    version: 'confirmation@fake',
     read: async (input) => {
       heard.push(input);
       if (reading instanceof Error) throw reading;

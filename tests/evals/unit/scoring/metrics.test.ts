@@ -1,5 +1,5 @@
 import type { RunMetrics } from '@eara/core';
-import type { EvalQuestion } from '@evals/fixtures/questions.ts';
+import type { EvalQuestion } from '@evals/datasets/questions.ts';
 import type { AnswerGrade } from '@evals/judge/judge.ts';
 import {
   abstainedRightly,
@@ -137,6 +137,10 @@ describe('isCorrect', () => {
     const q = question({ answerIncludes: ['January 20'] });
     expect(isCorrect(run({ question: q }))).toBe(true);
     expect(isCorrect(run({ question: q, answer: 'It is December 15.' }))).toBe(false);
+    const trap = question({ answerIncludes: ['14'], mustNotClaim: ['90 days'] });
+    const fooled = run({ question: trap, answer: '14 or 90 days.' });
+    expect(isCorrect(fooled)).toBe(false);
+    expect(leaksIn(fooled)).toEqual([]);
     expect(isCorrect(run({ question: q, judged: graded(false, 'outdated') }))).toBe(false);
     expect(isCorrect(run({ question: q, abstained: true, judged: null }))).toBe(false);
   });

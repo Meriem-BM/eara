@@ -16,25 +16,30 @@ const CheckWire = z.object({
 });
 
 /** Finds where people in a meeting state something that has changed. */
-export const contradictionChecker = defineTask({ name: 'check' }, (task): ContradictionChecker => {
-  const prompt = promptOf(task, CheckWire);
+export const contradictionChecker = defineTask(
+  { name: 'contradiction-check' },
+  (task): ContradictionChecker => {
+    const prompt = promptOf(task, CheckWire);
 
-  return {
-    version: prompt.version,
-    check: async (input) => {
-      const wire = await prompt.run(checkMessage(input));
+    return {
+      version: prompt.version,
+      check: async (input) => {
+        const wire = await prompt.run(checkMessage(input));
 
-      // Only words that were really said, about a record we gave.
-      const conflicts = wire.conflicts.flatMap(({ record: number, quote, confidence }) => {
-        const record = input.records[number - 1];
-        const wasSaid =
-          quote.trim() !== '' && input.lines.some((line) => line.text.includes(quote));
-        return record === undefined || !wasSaid ? [] : [{ recordId: record.id, quote, confidence }];
-      });
-      return { conflicts };
-    },
-  };
-});
+        // Only words that were really said, about a record we gave.
+        const conflicts = wire.conflicts.flatMap(({ record: number, quote, confidence }) => {
+          const record = input.records[number - 1];
+          const wasSaid =
+            quote.trim() !== '' && input.lines.some((line) => line.text.includes(quote));
+          return record === undefined || !wasSaid
+            ? []
+            : [{ recordId: record.id, quote, confidence }];
+        });
+        return { conflicts };
+      },
+    };
+  },
+);
 
 function checkMessage({ lines, records }: ContradictionCheckInput): string {
   return [

@@ -77,7 +77,7 @@ A meeting Eara was invited to ends.
    `ingestTranscript`, in the name of whoever brought the bot.
 3. **Prepared.** `packages/memory/src/ingestion/ingest.ts` takes secrets out, then
    `prepare/prepare.ts` cuts the transcript into episodes, asks a model for records (decisions,
-   commitments, claims…) and embeds both. `prepare/checks.ts` drops a record whose quote isn't
+   commitments, claims…) and embeds both. `prepare/grounding.ts` drops a record whose quote isn't
    really in the text, and credits the quote to whoever said it. No lock is held while these models run.
 4. **Written.** `write/save.ts` saves it all in one transaction, under a lock on the workspace: the
    thread, its episodes, and an audience of everyone who was there.
@@ -99,7 +99,7 @@ another.
 Sara writes "Book the pricing review with Ana tomorrow at 3" to Eara. This needs the agent.
 
 1. **Planned.** The message arrives as in the first trace. The loop refuses any action before the
-   run has made a plan (`loop/steps/rules.ts`).
+   run has made a plan (`loop/steps/tool-policy.ts`).
 2. **Checked.** `loop/actions/gate.ts` lets one action through a step. The tool,
    `tools/calendar/booking.ts`, says whether Sara may do it and describes exactly what it will do.
 3. **Proposed.** The booking is saved in `agent_operations` as `proposed`, and Sara is shown those

@@ -1,11 +1,11 @@
 export { asData, asJson } from './framing/data.ts';
 export { cleanInput } from './input.ts';
+export { repeatsVerbatim } from './leaks/verbatim.ts';
 export {
   createInstructionScreen,
   INSTRUCTION_PATTERNS,
   looksLikeInstruction,
-} from './instructions/patterns.ts';
-export { repeatsVerbatim } from './leaks/verbatim.ts';
+} from './prompt-injection/patterns.ts';
 export { DEFAULT_DETECTORS, redactSecrets } from './secrets/defaults.ts';
 export {
   jwts,

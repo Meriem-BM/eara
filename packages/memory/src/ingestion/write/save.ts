@@ -8,7 +8,7 @@ import { uniqueSorted } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
 import { resolveParticipants } from '../people/matching.ts';
 import { type Viewing, viewersOf } from '../people/viewers.ts';
-import type { CheckedRecord } from '../prepare/checks.ts';
+import type { CheckedRecord } from '../prepare/grounding.ts';
 import type { PreparedBatch, PreparedEpisode, PreparedRecord } from '../prepare/prepare.ts';
 import { resolveEntities } from './entities.ts';
 

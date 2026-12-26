@@ -1,0 +1,112 @@
+{
+  "externalId": "b9",
+  "title": "Brackwater weekly",
+  "seriesKey": "weekly",
+  "startedAt": "2026-12-22T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Ines Duarte",
+      "email": "ines@brackwater.test"
+    },
+    {
+      "name": "Sam Carter",
+      "email": "sam.carter@brackwater.test"
+    },
+    {
+      "name": "Sam Kessler",
+      "email": "sam.kessler@brackwater.test"
+    },
+    {
+      "name": "Yusuf Demir",
+      "email": "yusuf@brackwater.test"
+    },
+    {
+      "name": "Noor Haddad",
+      "email": "noor@brackwater.test"
+    },
+    {
+      "name": "Theo Lindgren",
+      "email": "theo@brackwater.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 0,
+      "endMs": 3000,
+      "text": "Holidays. Who is on call?"
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 3700,
+      "endMs": 6700,
+      "text": "I am, until January 2."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 7400,
+      "endMs": 10400,
+      "text": "And after that, Sam."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 11100,
+      "endMs": 14100,
+      "text": "Me?"
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 14800,
+      "endMs": 17800,
+      "text": "Carter. From January 3, Sam Carter is on call."
+    },
+    {
+      "speaker": "Sam Carter",
+      "startMs": 18500,
+      "endMs": 21500,
+      "text": "Okay. From January 3."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 22200,
+      "endMs": 29040,
+      "text": "New price. Fifty-nine euros per berth from January 1, for new customers only. Whoever is with us keeps forty-nine."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 29740,
+      "endMs": 32740,
+      "text": "Yes. Decided."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 33440,
+      "endMs": 36440,
+      "text": "So sixty-nine for the new ones?"
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 37140,
+      "endMs": 40140,
+      "text": "Fifty-nine. Five nine."
+    },
+    {
+      "speaker": "Theo Lindgren",
+      "startMs": 40840,
+      "endMs": 43840,
+      "text": "Marketing budget, do we have a number?"
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 44540,
+      "endMs": 47540,
+      "text": "No number yet."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 48240,
+      "endMs": 51240,
+      "text": "I heard two hundred thousand. Kidding."
+    }
+  ]
+}

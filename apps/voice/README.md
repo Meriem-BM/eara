@@ -12,7 +12,7 @@ us the meeting's sound and plays Eara's voice. She answers when asked, in Englis
 | `server/` | Gives the bot its page, and connects the page and Recall's events to their meeting |
 | `page/` | What the bot shows and plays, in the browser. `audio/` hears and speaks, `orb/` is her look |
 | `session/hearing/` | Was that for Eara? By name first, then a small model |
-| `session/floor.ts` | When she may talk, and when she stops |
+| `session/turn-taking.ts` | When she may talk, and when she stops |
 | `session/answer/` | One answer: search memory, say "one sec" if it is slow, speak |
 | `session/room/` | Who is listening, and so what she may use from memory |
 | `common/constants/` | Every number, word list and phrase |

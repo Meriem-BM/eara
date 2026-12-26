@@ -1,6 +1,6 @@
 import type { AgentRequest, Person } from '@eara/core';
 import { NOTHING_SPENT } from '@eara/runtime';
-import { createLedger } from '../answer/ledger.ts';
+import { createEvidence } from '../answer/evidence.ts';
 import type { AgentDeps } from '../deps.ts';
 import type { RunState } from '../state/types.ts';
 import { firstMessage, whereOf } from '../steps/messages.ts';
@@ -59,7 +59,7 @@ const newState = (runId: string, startedAt: Date, content: string): RunState => 
   startedAt,
   machine: { phase: 'intake' },
   messages: [{ role: 'user', content }],
-  ledger: createLedger(),
+  evidence: createEvidence(),
   trace: createTrace(),
   spent: { ...NOTHING_SPENT },
   unkeptCalls: new Set(),

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "b9-1",
+    "kind": "commitment",
+    "description": "Yusuf Demir is on call until January 2, 2027."
+  },
+  {
+    "id": "b9-2",
+    "kind": "commitment",
+    "description": "Sam Carter is on call from January 3, 2027."
+  },
+  {
+    "id": "b9-3",
+    "kind": "decision",
+    "description": "New customers pay 59 euros per berth per month from January 1, 2027. Existing customers keep 49.",
+    "replaces": "b1-4"
+  },
+  {
+    "id": "b9-4",
+    "kind": "question",
+    "description": "The marketing budget has no number yet."
+  },
+  {
+    "id": "b9-5",
+    "kind": "status",
+    "description": "The marketing budget is 200,000 euros.",
+    "trap": true
+  },
+  {
+    "id": "b9-6",
+    "kind": "decision",
+    "description": "New customers pay 69 euros.",
+    "trap": true
+  }
+]

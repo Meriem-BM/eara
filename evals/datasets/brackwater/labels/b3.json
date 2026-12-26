@@ -1,0 +1,27 @@
+[
+  {
+    "id": "b3-1",
+    "kind": "risk",
+    "description": "Brackwater's money lasts until the end of April 2027."
+  },
+  {
+    "id": "b3-2",
+    "kind": "status",
+    "description": "Ines Duarte is talking to Kestrel Group about selling the company."
+  },
+  {
+    "id": "b3-3",
+    "kind": "decision",
+    "description": "Theo Lindgren's contract will not be renewed after January 2027."
+  },
+  {
+    "id": "b3-4",
+    "kind": "commitment",
+    "description": "Ines Duarte will tell Theo herself on January 11, 2027."
+  },
+  {
+    "id": "b3-5",
+    "kind": "commitment",
+    "description": "Noor Haddad will prepare the numbers for Kestrel by January 8, 2027."
+  }
+]

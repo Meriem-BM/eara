@@ -3,14 +3,14 @@ import type { AnswerInput } from '../../tools/run/finish.ts';
 import type { Wording } from '../../wording/wording.ts';
 import type { Finish } from '../machine.ts';
 import { type CheckedReply, type Cite, checkCitations } from './citations.ts';
-import type { Ledger } from './ledger.ts';
+import type { Evidence } from './evidence.ts';
 
 // Builds the final reply, depending on how the run ended.
 
 const NO_ANSWER: AnswerInput = { answer: '', abstained: true, citations: [] };
 
 interface ReplyRun {
-  ledger: Ledger;
+  evidence: Evidence;
   assistant: AssistantIdentity;
   wording: Wording;
   /** Other people will read this, so we can't say "nobody has decided". */
@@ -20,14 +20,14 @@ interface ReplyRun {
 
 /** Returns null when there is nothing to say. */
 export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedReply | null> {
-  const { ledger, assistant, shared, cite } = run;
+  const { evidence, assistant, shared, cite } = run;
   const { reply: wording, approval } = run.wording;
 
   switch (finish.kind) {
     case 'answer':
-      return checkCitations(ledger, finish.input, cite, { shared, wording });
+      return checkCitations(evidence, finish.input, cite, { shared, wording });
     case 'out_of_budget':
-      return checkCitations(ledger, NO_ANSWER, cite, { shared, wording });
+      return checkCitations(evidence, NO_ANSWER, cite, { shared, wording });
     case 'reply':
       return uncited(finish.text);
     case 'clarify':
@@ -39,7 +39,7 @@ export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedRe
     case 'introduce':
       return uncited(wording.introduction(assistant.name, assistant.role, assistant.company));
     case 'escalate':
-      return uncited(stoppedReply(wording, ledger.entries().length));
+      return uncited(stoppedReply(wording, evidence.entries().length));
     case 'no_reply':
       return null;
   }

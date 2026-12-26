@@ -1,4 +1,4 @@
-import { createLedger } from '@agent/loop/answer/ledger.ts';
+import { createEvidence } from '@agent/loop/answer/evidence.ts';
 import { replyFor } from '@agent/loop/answer/reply.ts';
 import { UNNAMED_ASSISTANT } from '@agent/loop/setup/context.ts';
 import { en } from '@agent/wording/en.ts';
@@ -7,8 +7,8 @@ import { expect, it } from 'vitest';
 
 /** The reply of a run that stopped after finding this many things. */
 async function stoppedAfter(found: number) {
-  const ledger = createLedger();
-  ledger.add(
+  const evidence = createEvidence();
+  evidence.add(
     Array.from({ length: found }, (_, index) => ({
       type: 'record' as const,
       id: testUuid(index + 1),
@@ -18,7 +18,7 @@ async function stoppedAfter(found: number) {
   );
   const reply = await replyFor(
     { kind: 'escalate', failed: 'model', resumeAt: { phase: 'step', finishOnly: false } },
-    { ledger, assistant: UNNAMED_ASSISTANT, wording: en, shared: false, cite: async () => [] },
+    { evidence, assistant: UNNAMED_ASSISTANT, wording: en, shared: false, cite: async () => [] },
   );
   return reply?.answer;
 }

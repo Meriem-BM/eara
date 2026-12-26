@@ -2,7 +2,7 @@ import type { Citation, Receipt } from '@eara/core';
 import { type CitableItem, isFromMemory } from '../../tools/citable.ts';
 import type { AnswerInput } from '../../tools/run/finish.ts';
 import type { Wording } from '../../wording/wording.ts';
-import type { Ledger } from './ledger.ts';
+import type { Evidence } from './evidence.ts';
 
 // Checks that an answer is backed by something this run really found.
 
@@ -35,17 +35,17 @@ type Cited = AnswerInput['citations'][number] & { item: CitableItem | undefined 
  * are never shown as sources. If nothing valid is left, the answer becomes "I don't know".
  */
 export async function checkCitations(
-  ledger: Ledger,
+  evidence: Evidence,
   output: AnswerInput,
   cite: Cite,
   { shared, wording }: { shared: boolean; wording: Wording['reply'] },
 ): Promise<CheckedReply> {
-  const unknown = { answer: abstention(ledger, shared, wording), abstained: true, citations: [] };
+  const unknown = { answer: abstention(evidence, shared, wording), abstained: true, citations: [] };
   if (output.abstained) return { ...unknown, rejected: 0, claims: [] };
 
   const cited = output.citations.map((citation) => ({
     ...citation,
-    item: ledger.get(citation.ref),
+    item: evidence.get(citation.ref),
   }));
   const remembered = cited.flatMap(({ item, quote }) =>
     isFromMemory(item) ? [{ receipt: item, quote }] : [],
@@ -84,8 +84,8 @@ function claimsOf(cited: readonly Cited[], confirmed: readonly Citation[]): Clai
  * We only say "nobody has decided" when the run found an open question and the asker is
  * alone. In a group, a decision may exist that some people there can't see.
  */
-function abstention(ledger: Ledger, shared: boolean, wording: Wording['reply']): string {
-  const openQuestion = ledger
+function abstention(evidence: Evidence, shared: boolean, wording: Wording['reply']): string {
+  const openQuestion = evidence
     .all()
     .some((item) => item.type === 'record' && item.recordKind === 'question');
   return openQuestion && !shared ? wording.notDecided : wording.nothingYet;

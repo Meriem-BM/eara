@@ -14,7 +14,7 @@ import {
 import type { Finish } from '../machine.ts';
 import type { RunState } from '../state/types.ts';
 import { recordModelStep } from '../tracing/trace.ts';
-import { isLookup, offeredFinishes } from './rules.ts';
+import { isLookup, offeredFinishes } from './tool-policy.ts';
 
 // Takes one step with the model.
 
@@ -46,7 +46,7 @@ export async function takeStep(
 ): Promise<{ finish: Finish | null; calls: ToolCall[] }> {
   const offered = offeredFinishes(toolset.finishing, {
     last: finishOnly,
-    readMemory: run.ledger.all().length > 0,
+    readMemory: run.evidence.all().length > 0,
     looked: run.trace.steps.some(isLookup),
     clarified: run.clarifications > 0,
   });

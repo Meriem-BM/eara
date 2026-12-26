@@ -73,6 +73,13 @@ const connections = () =>
 const MINUTE = 60_000;
 
 describe('buffering and draining', () => {
+  it('keeps a message with characters the database refuses', async () => {
+    const broken = note(1, 'Launch is\u0000 on May 4 \uD83D');
+    expect(await bufferMessage(h.deps, connection(), broken)).toBe('buffered');
+    const retitled = { ...note(2, 'ok'), title: 'Notes\u0000 to Eara' };
+    expect(await bufferMessage(h.deps, connection(), retitled)).toBe('buffered');
+  });
+
   it('a secret in a message is out before the message is kept', async () => {
     await bufferMessage(h.deps, connection(), note(1, 'wifi password: Tr0ub4dor&3'));
     const payloads = await withOwner(async (db) =>

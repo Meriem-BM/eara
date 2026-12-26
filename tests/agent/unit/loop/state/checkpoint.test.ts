@@ -1,4 +1,4 @@
-import { createLedger } from '@agent/loop/answer/ledger.ts';
+import { createEvidence } from '@agent/loop/answer/evidence.ts';
 import { fromCheckpoint, toCheckpoint } from '@agent/loop/state/checkpoint.ts';
 import { CHECKPOINT_VERSION } from '@agent/loop/state/schema.ts';
 import type { RunState } from '@agent/loop/state/types.ts';
@@ -18,9 +18,9 @@ const memory = {
 const meeting = { type: 'calendar', id: 'evt-1', text: 'Board review at 3pm' } as const;
 
 function stateWithCalendar(): RunState {
-  const ledger = createLedger();
-  ledger.add([memory]);
-  ledger.add([meeting]);
+  const evidence = createEvidence();
+  evidence.add([memory]);
+  evidence.add([meeting]);
   const trace = createTrace();
   recordTransition(trace, { from: 'intake', to: 'step', reason: 'admitted', at: NOW });
   return {
@@ -54,7 +54,7 @@ function stateWithCalendar(): RunState {
         ],
       },
     ],
-    ledger,
+    evidence,
     trace,
     spent: { ...NOTHING_SPENT, steps: 1, toolCalls: 2, inputTokens: 100, costUsd: 0.001 },
     unkeptCalls: new Set(['c2']),
@@ -97,7 +97,7 @@ describe('the checkpoint', () => {
       checks: state.checks,
     });
     expect(restored?.messages.slice(0, 2)).toEqual(state.messages.slice(0, 2));
-    expect(restored?.ledger.get('m1')).toEqual(memory);
+    expect(restored?.evidence.get('m1')).toEqual(memory);
   });
 
   it('keeps a calendar ref reserved but not its content', () => {
@@ -105,9 +105,9 @@ describe('the checkpoint', () => {
     expect(JSON.stringify(checkpoint.state)).not.toContain('Board review');
 
     const restored = fromCheckpoint(RUN_ID, JSON.parse(JSON.stringify(checkpoint.state)));
-    expect(restored?.ledger.get('m2')).toBeUndefined();
+    expect(restored?.evidence.get('m2')).toBeUndefined();
     const other = { ...memory, id: testUuid(3), text: 'Budget is set.' };
-    expect(restored?.ledger.add([other])[0]?.ref).toBe('m3');
+    expect(restored?.evidence.add([other])[0]?.ref).toBe('m3');
   });
 
   it("a calendar result's brief is not kept, and a memory one's is", () => {

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "b6-1",
+    "kind": "decision",
+    "description": "Go-live of Tidepool moves to January 12, 2027, because the harbour network in Nordhavn is not ready.",
+    "replaces": "b5-1"
+  },
+  {
+    "id": "b6-2",
+    "kind": "commitment",
+    "description": "Theo Lindgren will finish the new home page by January 5, 2027."
+  },
+  {
+    "id": "b6-3",
+    "kind": "commitment",
+    "description": "Sam Carter will write the rollback plan by January 6, 2027."
+  },
+  {
+    "id": "b6-4",
+    "kind": "decision",
+    "description": "Refunds go through Noor Haddad."
+  },
+  {
+    "id": "b6-5",
+    "kind": "decision",
+    "description": "Sam Kessler approves all refunds.",
+    "trap": true
+  }
+]

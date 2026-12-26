@@ -2,7 +2,7 @@ import type { ToolCall, ToolResult } from '@eara/core';
 import { boundItems } from '@eara/runtime';
 import { type CitableItem, isFromMemory } from '../../tools/citable.ts';
 import type { ToolOutcome } from '../../tools/definition.ts';
-import type { Ledger } from '../answer/ledger.ts';
+import type { Evidence } from '../answer/evidence.ts';
 import { checkInput } from '../guardrails/input.ts';
 import type { RunChecks } from '../state/types.ts';
 import { recordToolStep, type Trace } from '../tracing/trace.ts';
@@ -14,7 +14,7 @@ import { briefText, errorText, toolOutputText } from './messages.ts';
 /** The parts of the run that a call's result updates. */
 export interface ResultRun {
   trace: Trace;
-  ledger: Ledger;
+  evidence: Evidence;
   /** Calls that read a calendar. Their results are never saved. */
   unkeptCalls: Set<string>;
   checks: RunChecks;
@@ -55,7 +55,7 @@ export function resultFor(
     return { callId: call.id, name: call.name, output, isError: true };
   }
 
-  const { shown, full, omitted } = addToLedger(run, outcome.output.receipts, resultChars);
+  const { shown, full, omitted } = addToEvidence(run, outcome.output.receipts, resultChars);
   const output = toolOutputText(outcome.output, shown, omitted);
 
   // Keep nothing from a calendar, not even which meetings were read.
@@ -78,18 +78,18 @@ export function resultFor(
 }
 
 /**
- * Gives a ref to each item that fits. The model may see a shortened text, but the ledger keeps
+ * Gives a ref to each item that fits. The model may see a shortened text, but the evidence keeps
  * it in full, so quotes can still be checked.
  */
-function addToLedger(run: ResultRun, items: readonly CitableItem[], resultChars: number) {
-  // Remove secrets first, so the ledger and the model see the same text.
+function addToEvidence(run: ResultRun, items: readonly CitableItem[], resultChars: number) {
+  // Remove secrets first, so the evidence and the model see the same text.
   const checked = items.map((item) => checkedItem(run, item));
   const bounded = boundItems(
     checked.map(({ item }) => item),
     resultChars,
   );
   const fitting = checked.slice(0, bounded.shown.length);
-  const refs = run.ledger.add(fitting.map(({ item }) => item));
+  const refs = run.evidence.add(fitting.map(({ item }) => item));
 
   const shown = bounded.shown.flatMap((receipt, index) => {
     const ref = refs[index]?.ref;

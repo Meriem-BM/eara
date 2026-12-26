@@ -111,7 +111,7 @@ describe('recovering from a failure', () => {
     expect(resultsIn(inputs[1])[0]?.output).toContain("Don't call it again");
   });
 
-  it('an action that fails is not tried again, and is reported as maybe done', async () => {
+  it('an action that fails runs once, even when the model calls it again', async () => {
     let calls = 0;
     const close = defineActionTool({
       name: 'close_issue',
@@ -131,15 +131,53 @@ describe('recovering from a failure', () => {
       finish: 'reply',
       steps: [{ tool: 'close_issue', why: 'asked' }],
     };
-    const { inputs } = await run(
+    const { inputs, reply } = await run(
       [close],
       0,
       [{ name: 'plan', input: plan }],
+      [{ name: 'close_issue', input: {} }],
       [{ name: 'close_issue', input: {} }],
       [{ name: 'reply', input: { text: 'It may not have gone through.' } }],
     );
     expect(calls).toBe(1);
     expect(resultsIn(inputs[2])[0]?.output).toContain('may or may not have happened');
+    expect(reply.answer).toContain('(That may or may not have gone through');
+  });
+
+  it('a change that breaks stops only itself: another one with the same tool still runs', async () => {
+    const tried: number[] = [];
+    const close = defineActionTool({
+      name: 'close_issue',
+      description: 'Closes one.',
+      input: z.object({ number: z.number() }),
+      change: z.object({ number: z.number() }),
+      surfaces: ['chat'],
+      approval: 'none',
+      prepare: async (_ctx, change) => ({ description: `Close ${change.number}.`, change }),
+      run: async (_ctx, { number }) => {
+        tried.push(number);
+        if (number === 23) throw new EaraError('unavailable', 'Issues are unavailable');
+        return { receipts: [{ type: 'live', id: `issue-${number}`, text: `Closed ${number}.` }] };
+      },
+    });
+    const plan = {
+      goal: 'Close both',
+      finish: 'reply',
+      steps: [{ tool: 'close_issue', why: 'asked' }],
+    };
+    const closing = (number: number) => [{ name: 'close_issue', input: { number } }];
+    const { inputs } = await run(
+      [close],
+      0,
+      [{ name: 'plan', input: plan }],
+      closing(23),
+      closing(24),
+      closing(23),
+      [{ name: 'reply', input: { text: 'Closed 24.' } }],
+    );
+    expect(tried).toEqual([23, 24]);
+    expect(resultsIn(inputs[3])[0]?.output).toContain('Closed 24.');
+    expect(resultsIn(inputs[4])[0]?.output).toContain('may or may not have happened');
   });
 
   it('a retry never sleeps past the time left', async () => {

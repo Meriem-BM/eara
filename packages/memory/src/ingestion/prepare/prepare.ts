@@ -12,8 +12,8 @@ import { sha256Hex } from '../../utils/hash.ts';
 import { at } from '../../utils/lists.ts';
 import type { Batch } from '../batch.ts';
 import type { Participant } from '../people/participants.ts';
-import { type CheckedRecord, checkExtraction } from './checks.ts';
 import { chunkLimitsFor, chunkTurns, type EpisodeChunk, linesOf } from './chunks.ts';
+import { type CheckedRecord, checkExtraction } from './grounding.ts';
 
 // Everything that calls a model happens here, before a transaction is open.
 

@@ -35,3 +35,19 @@ export const passwords: Detector = {
       return found === null ? [] : [found];
     }),
 };
+
+/**
+ * The password in "postgres://user:<password>@host", up to the last @ before a slash. One with a
+ * slash in it runs to the last @ there is. A port isn't one: "localhost:3000?user=bob@x.com".
+ */
+const URL_PASSWORD = /(:\/\/[^\s/:@[]{0,100}:)(?!\d{1,5}[/?#])([^\s/]{1,200}|\S{1,200})@/g;
+
+export const urlPasswords: Detector = {
+  name: 'url_passwords',
+  find: (text) =>
+    [...text.matchAll(URL_PASSWORD)].map((match) => {
+      const [, before = '', value = ''] = match;
+      const start = match.index + before.length;
+      return { start, end: start + value.length, kind: 'password' };
+    }),
+};

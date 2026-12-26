@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { withOwner } from '../common/owner.ts';
 
 // The Fernway workspace: its people and their email identities. People
-// come from the eval fixtures, so the seed and the evals can never disagree. Used
+// come from the eval dataset, so the seed and the evals can never disagree. Used
 // by `pnpm db:seed` for the dev workspace and by the eval runner for its own.
 
 const FernwayPerson = z.object({
@@ -18,7 +18,7 @@ const FernwayPerson = z.object({
 });
 export type FernwayPerson = z.infer<typeof FernwayPerson>;
 
-const PEOPLE_FILE = path.join(import.meta.dirname, '../../evals/fixtures/fernway/people.json');
+const PEOPLE_FILE = path.join(import.meta.dirname, '../../evals/datasets/fernway/people.json');
 
 export function loadFernwayPeople(file = PEOPLE_FILE): FernwayPerson[] {
   return z.array(FernwayPerson).parse(JSON.parse(readFileSync(file, 'utf8')));
