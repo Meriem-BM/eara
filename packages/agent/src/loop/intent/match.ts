@@ -3,8 +3,18 @@ import { FILLERS, NO, PHRASES, TRY_AGAIN, YES } from './phrases.ts';
 // Compares a reply with the known phrases. The whole message has to match, so "yes but at
 // 3pm" is not a yes.
 
+/** A yes, a no, a thank you or a smile. Any other sign may change the answer: "yes ❌". */
+const HARMLESS_SIGNS = '👍👎🙏✅✔☑👌🙂😊😀😃😄😁🤝🙌👏🎉';
+
+/** A number, a question mark or a sign we don't know: "ok 2", "yes?". */
+const CHANGES_THE_ANSWER = new RegExp(
+  `[\\p{N}?？؟]|(?![${HARMLESS_SIGNS}])\\p{Extended_Pictographic}`,
+  'u',
+);
+
 /** Returns null when the reply is not a plain yes or no. */
 export function matchDecision(message: string): 'yes' | 'no' | null {
+  if (CHANGES_THE_ANSWER.test(message)) return null;
   let said = ` ${plainWords(message)} `;
   for (const [phrase, answer] of Object.entries(PHRASES))
     said = said.replaceAll(` ${phrase} `, ` ${answer} `);
