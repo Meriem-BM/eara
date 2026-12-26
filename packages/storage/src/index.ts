@@ -2,6 +2,7 @@ export { createPgAgentLog } from './agent/log.ts';
 export { createPgAgentOperations } from './agent/operations.ts';
 export { createPgQuestionCounter } from './agent/questions.ts';
 export { createPgModelUsage } from './agent/usage.ts';
+export { createPgWebLookupCounter } from './agent/web-lookups.ts';
 export { createPgCalendarAccounts } from './channels/calendar.ts';
 export { createPgConnectionDirectory } from './channels/connections.ts';
 export {
