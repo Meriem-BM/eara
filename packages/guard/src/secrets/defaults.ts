@@ -1,6 +1,6 @@
 import { jwts, namedSecrets, prefixedKeys, privateKeys, providerKeys } from './detectors/keys.ts';
 import { cards, ibans } from './detectors/numbers.ts';
-import { passwords } from './detectors/passwords.ts';
+import { passwords, urlPasswords } from './detectors/passwords.ts';
 import { createRedactor } from './redactor.ts';
 import type { Detector } from './types.ts';
 
@@ -14,6 +14,7 @@ export const DEFAULT_DETECTORS: readonly Detector[] = [
   jwts,
   cards,
   ibans,
+  urlPasswords,
   passwords,
   namedSecrets,
 ];
