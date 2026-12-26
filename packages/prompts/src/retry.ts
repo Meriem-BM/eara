@@ -60,10 +60,9 @@ function failureOf(error: unknown, options: RetryOptions): unknown {
     return new PromptError('unavailable', `The model provider is unavailable${detail}`, reason);
   }
   // SDK errors retain prompts and response bodies.
-  if (APICallError.isInstance(error)) {
+  if (APICallError.isInstance(error) || reason === 'bad_key') {
     return new RequestRefusedError(`Model provider request failed${detail}`, reason);
   }
-  if (reason === 'bad_key') return new RequestRefusedError('The gateway refused the key', reason);
   return error;
 }
 
