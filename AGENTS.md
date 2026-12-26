@@ -36,7 +36,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell` or `northlight` (six months of meetings, similar names) asks another company; most commands take it |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
-| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, asking back, recovery, company data, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
 | `pnpm evals:email-ask` | Whether the check that decides if an email asks Eara something gets it right, on labelled emails. Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
 | `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |

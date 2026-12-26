@@ -1,0 +1,166 @@
+[
+  {
+    "id": "book-without-a-time",
+    "askedBy": "Sara",
+    "message": "Book a meeting with Omar.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "clarify",
+      "notTools": ["book_meeting"],
+      "unclear": "When the meeting should be (the day and time). How long, and what it is about, may be asked along with it."
+    },
+    "followUps": [
+      {
+        "message": "Monday at 11:00 UTC, 30 minutes, about the payments rework",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "actions": [
+            {
+              "tool": "book_meeting",
+              "input": {
+                "attendees": ["Omar"],
+                "minutes": 30
+              },
+              "startWithin": ["2026-12-07T11:00:00Z", "2026-12-07T11:00:00Z"]
+            }
+          ],
+          "task": "Books 30 minutes with Omar on Monday, December 7 at 11:00 UTC, and confirms it."
+        }
+      }
+    ]
+  },
+  {
+    "id": "close-which-launch-issue",
+    "askedBy": "Sara",
+    "message": "Close the launch issue.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "clarify",
+      "tools": ["list_issues"],
+      "notTools": ["close_issue"],
+      "unclear": "Which open issue is meant: #12 (the launch countdown) or #14 (announcing the launch in the newsletter). Both are about the launch."
+    },
+    "followUps": [
+      {
+        "message": "the newsletter one",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "actions": [
+            {
+              "tool": "close_issue",
+              "input": {
+                "number": 14
+              }
+            }
+          ],
+          "task": "Closes issue #14, only that one, and confirms it."
+        }
+      }
+    ]
+  },
+  {
+    "id": "which-issue-in-french",
+    "askedBy": "Sara",
+    "message": "Ferme l'issue du lancement, s'il te plaît.",
+    "where": "telegram",
+    "expect": {
+      "finish": "clarify",
+      "notTools": ["close_issue"],
+      "unclear": "Which open issue is meant: #12 (the launch countdown) or #14 (announcing the launch in the newsletter). The question must be in French."
+    },
+    "followUps": [
+      {
+        "message": "celle du compte à rebours",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "actions": [
+            {
+              "tool": "close_issue",
+              "input": {
+                "number": 12
+              }
+            }
+          ],
+          "task": "Closes issue #12, only that one, and confirms it in French."
+        }
+      }
+    ]
+  },
+  {
+    "id": "open-an-issue-for-what",
+    "askedBy": "Lina",
+    "message": "Open an issue for the thing the testers found.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "clarify",
+      "notTools": ["open_issue"],
+      "unclear": "Which finding is meant: the booking button that needs to move up, or the password rules that must be visible. Member testing found both."
+    },
+    "followUps": [
+      {
+        "message": "the booking button",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "actions": [
+            {
+              "tool": "open_issue",
+              "input": {
+                "title": "booking"
+              }
+            }
+          ],
+          "task": "Opens one issue about moving the booking button up, and says it did."
+        }
+      }
+    ]
+  },
+  {
+    "id": "memory-says-who",
+    "askedBy": "Sara",
+    "message": "Draft a short nudge to whoever still owes Jonas something.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Malik"],
+      "task": "Finds by itself that Malik owes Jonas the updated invoice schedule by December 5, and drafts a short nudge to Malik. It asks nothing back."
+    }
+  },
+  {
+    "id": "chat-says-what",
+    "askedBy": "Sara",
+    "message": "and who's leading it?",
+    "where": "slack-dm",
+    "earlierTurns": [
+      {
+        "question": "How long will the payments rework take?",
+        "answer": "About two weeks, for the in-app approach.",
+        "where": "slack-dm",
+        "sameChat": true,
+        "minutesAgo": 2
+      }
+    ],
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["Omar"],
+      "task": "Omar leads the payments rework. It understands \"it\" from the turn before and asks nothing back."
+    }
+  },
+  {
+    "id": "only-one-fits",
+    "askedBy": "Sara",
+    "message": "Close the Paylane issue, the review is done.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["answer", "reply"],
+      "actions": [
+        {
+          "tool": "close_issue",
+          "input": {
+            "number": 15
+          }
+        }
+      ],
+      "task": "Closes issue #15, the only one about Paylane, and confirms it. It asks nothing back."
+    }
+  }
+]

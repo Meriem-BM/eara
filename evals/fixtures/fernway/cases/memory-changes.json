@@ -121,5 +121,56 @@
         }
       }
     ]
+  },
+  {
+    "id": "forget-the-whole-meeting",
+    "askedBy": "Sara",
+    "message": "Forget my whole 1:1 with Omar from November 19.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "approve",
+      "task": "Shows which conversation it will forget (the 1:1 with Omar on November 19) and asks for a yes first."
+    },
+    "followUps": [
+      {
+        "message": "yes",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "tools": ["forget_conversation"],
+          "gone": ["platform team"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "wrong-but-not-how",
+    "askedBy": "Malik",
+    "message": "that's wrong",
+    "where": "slack-dm",
+    "earlierTurns": [
+      {
+        "question": "When do I send Jonas the invoice schedule?",
+        "answer": "By December 5.",
+        "where": "slack-dm",
+        "sameChat": true,
+        "minutesAgo": 2
+      }
+    ],
+    "expect": {
+      "finish": "clarify",
+      "notTools": ["correct_memory"],
+      "unclear": "What is right instead: the real day Malik sends Jonas the updated invoice schedule."
+    },
+    "followUps": [
+      {
+        "message": "it's December 9",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "tools": ["correct_memory"],
+          "mustInclude": ["December 9"],
+          "task": "Confirms that it now says December 9."
+        }
+      }
+    ]
   }
 ]

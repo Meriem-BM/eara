@@ -1,4 +1,4 @@
-import { createAgent, TOOLS, type Tool } from '@eara/agent';
+import { type AgentDeps, createAgent, TOOLS, type Tool } from '@eara/agent';
 import type {
   AgentOrigin,
   AgentReply,
@@ -79,7 +79,7 @@ export interface EvalWiring {
   takeModelCalls(): CallLog[];
   /** How the last agent run went; null when none has since the last take. */
   takeAgentRun(): AgentOutcome | null;
-  /** The judges of agent runs: plan, task, channel. */
+  /** The judges of agent runs: plan, task, channel, question. */
   agenticJudge: AgenticJudge;
   /** What a live meeting uses instead of the agent: a search, then a spoken answer. */
   voice: { planner: QueryPlanner; answerer: VoiceAnswerer };
@@ -100,6 +100,8 @@ export interface AgentExtras {
   calendar?: CalendarReader;
   /** It may correct, forget and merge. Put the workspace back afterwards. */
   changesMemory?: boolean;
+  /** The company settings and members it may manage. */
+  data?: NonNullable<AgentDeps['data']>;
 }
 
 export interface TracedReply {
@@ -224,6 +226,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
         tools: [...TOOLS, ...(extras.tools ?? [])],
         ...(extras.calendar === undefined ? {} : { calendar: extras.calendar }),
         ...(extras.changesMemory === true ? { editor } : {}),
+        ...(extras.data === undefined ? {} : { data: extras.data }),
       }).run(request);
       return { reply, trace: lastTrace };
     },

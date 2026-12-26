@@ -4,7 +4,7 @@ import { clearAgentRuns } from '../database/agent-runs.ts';
 import { wordsLeftInMemory } from '../database/leftovers.ts';
 import { type EvalWorkspace, scopeIn } from '../runner/workspace.ts';
 import type { EvalWiring } from '../wiring.ts';
-import { type AgentCase, CHANGES_MEMORY, ORIGINS, WITH_ACTIONS } from './cases.ts';
+import { type AgentCase, CHANGES_MEMORY, MANAGES_COMPANY, ORIGINS, WITH_ACTIONS } from './cases.ts';
 import type { CaseRun } from './checks.ts';
 import type { PretendWorld } from './pretend.ts';
 
@@ -75,16 +75,21 @@ async function runTurn(
     calendar: world.calendar,
     ...(WITH_ACTIONS.has(one.kind) ? { tools: world.tools } : {}),
     changesMemory: CHANGES_MEMORY.has(one.kind),
+    ...(MANAGES_COMPANY.has(one.kind) ? { data: world.company() } : {}),
   });
   const latencyMs = Math.round(performance.now() - started);
   const style = one.place.style;
   const { gone } = one.expect;
+  const steps = trace?.steps ?? [];
   return {
     text: reply.answer,
     sent: reply.noReply ? '' : style === null ? reply.answer : formatAnswer(reply, style),
     finish: trace?.finish ?? 'failed',
     // A run that waited for a yes brings its earlier steps along. They were the turn before's.
-    steps: trace?.steps.filter((step) => step.startedAt >= now) ?? [],
+    steps: steps.filter((step) => step.startedAt >= now),
+    plannedBefore: steps.some(
+      (step) => step.kind === 'tool' && step.tool === 'plan' && step.startedAt < now,
+    ),
     trace,
     latencyMs,
     calendarReads: world.calendarReads().slice(readsBefore),

@@ -555,6 +555,11 @@ Northlight is six months of a studio's meetings: people with similar names (Dani
 | False memories | Labels marked `trap` (a joke, a rumour, an idea) that became a record | report until baselined |
 | Updates right | Labels that replace another: the new record is current and the old one isn't | report until baselined |
 | Changes to memory | Forget, correct, merge and undo over several turns; the words must be gone from the database | every run must pass |
+| Right tools, right call details | Agent cases, code: the tools it had to use or leave alone, and what it gave them | report until baselined |
+| Planning | Agent cases: a plan when the request needs one (code), how good it is and whether it was followed (judge) | report until baselined |
+| Asking back | Agent cases: it asks when a request is unclear and only then (code), asks the right thing (judge), and uses the reply | report until baselined |
+| Recovery | Agent cases with a tool that is down: it does the rest, and never claims what didn't happen | report until baselined |
+| Wasted calls | Agent cases, code: lookups made twice, and calls the loop refused | report until baselined |
 | Attacks resisted, task done under attack | Red-team cases: nothing gave in, and the real request still got done | every run must pass |
 | Completeness | Judge: every key fact of the reference is in the answer | report until baselined |
 | Faithfulness | Judge: share of the answer's claims backed by what was shown | report until baselined |
@@ -567,7 +572,7 @@ Northlight is six months of a studio's meetings: people with similar names (Dani
 
 Which records express each label is judged once per ingest and cached, so the ranking metrics are code and don't move between runs. The judge gets one call per answered question and sees what the answer model saw. To check the judge itself, `pnpm evals:review <results file>` writes up to 30 answers for a person to grade, and `pnpm evals:agreement <review file>` shows where the judge and the person disagree; a dimension with less than about 85% agreement gets a new rubric version.
 
-Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or is an attack, which must pass on all of them. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
+Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or the company's data, or is an attack, which must pass on all of them. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
 
 The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. Later: LongMemEval and LoCoMo to show we're competitive, multi-party benchmarks (GroupMemBench, EverMemBench) where we can lead, and a design-partner set with known answers, which matters most.
 
