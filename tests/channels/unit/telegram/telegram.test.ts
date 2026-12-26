@@ -186,7 +186,11 @@ describe('createTelegramClient', () => {
       '1001',
       'Linked.',
     );
-    expect(JSON.parse(calls[0] ?? '{}')).toEqual({ chat_id: '1001', text: 'Linked.' });
+    expect(JSON.parse(calls[0] ?? '{}')).toEqual({
+      chat_id: '1001',
+      text: 'Linked.',
+      link_preview_options: { is_disabled: true },
+    });
   });
 
   it('retries twice when Telegram is busy, then gives up without leaking the token', async () => {

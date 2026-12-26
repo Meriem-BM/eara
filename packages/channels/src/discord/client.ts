@@ -20,6 +20,8 @@ export interface DiscordClient {
 const API = 'https://discord.com/api/v10';
 /** Discord refuses a longer message. */
 const MAX_LENGTH = 2000;
+/** A preview would open the link before anyone chose to, and tell its site what is in it. */
+const NO_PREVIEWS = 1 << 2;
 
 const Channel = z.object({ id: z.string().min(1) });
 const SentMessage = z.object({ id: z.string().min(1) });
@@ -64,6 +66,7 @@ export function createDiscordClient(options: HttpOptions & { token: string }): D
           content: part,
           // Never pings anyone, whatever the answer quotes.
           allowed_mentions: { parse: [] },
+          flags: NO_PREVIEWS,
         });
         if (!response?.ok) {
           throw new EaraError('channel_unavailable', 'Discord did not accept the message');

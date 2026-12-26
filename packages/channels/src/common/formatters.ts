@@ -82,8 +82,14 @@ export function splitText(text: string, maxLength: number): string[] {
 }
 
 function cut(line: string, maxLength: number): string[] {
-  const pieces = Math.max(1, Math.ceil(line.length / maxLength));
-  return Array.from({ length: pieces }, (_, index) =>
-    line.slice(index * maxLength, (index + 1) * maxLength),
-  );
+  const pieces: string[] = [];
+  let from = 0;
+  do {
+    const piece = line.slice(from, from + maxLength);
+    // Half an emoji at the end goes to the next piece, with its other half.
+    const whole = from + piece.length < line.length ? piece.replace(/[\uD800-\uDBFF]$/, '') : piece;
+    pieces.push(whole);
+    from += whole.length;
+  } while (from < line.length);
+  return pieces;
 }
