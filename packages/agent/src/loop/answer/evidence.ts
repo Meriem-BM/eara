@@ -1,4 +1,4 @@
-import type { CitableItem } from '../../tools/citable.ts';
+import { type CitableItem, isUnkept } from '../../tools/citable.ts';
 
 // The numbered list of everything this run found. The model sees short refs like m1 and m2
 // instead of ids, so it can't cite something it never saw.
@@ -8,7 +8,7 @@ export interface Evidence {
   add(items: readonly CitableItem[]): { ref: string; receipt: CitableItem }[];
   get(ref: string): CitableItem | undefined;
   all(): CitableItem[];
-  /** In ref order, for saving. Calendar items are left out, but their numbers stay taken. */
+  /** In ref order, for saving. What we never keep is left out, but their numbers stay taken. */
   entries(): EvidenceItem[];
 }
 
@@ -26,7 +26,7 @@ export function restoreEvidence(saved: readonly EvidenceItem[]): Evidence {
   const refByKey = new Map<string, string>();
 
   const store = (ref: string, item: CitableItem | null) => {
-    entries.push({ ref, item: item?.type === 'calendar' ? null : item });
+    entries.push({ ref, item: item === null || isUnkept(item) ? null : item });
     if (item === null) return;
     itemByRef.set(ref, item);
     refByKey.set(keyOf(item), ref);
@@ -50,6 +50,11 @@ export function restoreEvidence(saved: readonly EvidenceItem[]): Evidence {
   };
 }
 
-/** What makes two items the same. A live item gets a new ref when its text changes. */
+/**
+ * What makes two items the same. A live item gets a new ref when its text changes, and so do a
+ * web page and something on GitHub, because a search shows only part of them.
+ */
 const keyOf = ({ type, id, text }: CitableItem): string =>
-  type === 'live' ? `${type}:${id}:${text}` : `${type}:${id}`;
+  type === 'live' || type === 'web' || type === 'github'
+    ? `${type}:${id}:${text}`
+    : `${type}:${id}`;

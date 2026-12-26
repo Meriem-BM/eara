@@ -1,11 +1,13 @@
 import {
   type AgentSurface,
   type Clock,
+  EaraError,
   LimitReached,
   type QuestionCounter,
   type QuestionCounts,
   type QuestionLimit,
   type Scope,
+  type WebLookupCounter,
 } from '@eara/core';
 import type { Limits } from '@eara/runtime';
 
@@ -64,6 +66,20 @@ export const createMayAsk =
   async (scope) => {
     const reached = limitReached(await counter.count(scope, clock.now()), limits);
     if (reached !== null) throw new LimitReached(reached);
+  };
+
+/** Throws when the company has to wait until tomorrow. */
+export type MayLookUp = (scope: Scope) => Promise<void>;
+
+/** Web lookups cost credits that every company shares. Two at once can go slightly over. */
+export const createMayLookUp =
+  (counter: WebLookupCounter, clock: Clock, perDay: number): MayLookUp =>
+  async (scope) => {
+    if ((await counter.today(scope, clock.now())) < perDay) return;
+    throw new EaraError(
+      'limit_reached',
+      'The company has used all its web lookups for today. There are more after midnight UTC.',
+    );
   };
 
 export function limitReached(counts: QuestionCounts, limits: QuestionLimits): QuestionLimit | null {

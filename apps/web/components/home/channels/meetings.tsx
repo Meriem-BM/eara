@@ -1,8 +1,8 @@
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
+import { detailFor, NotSetUp } from '@web/components/ui/not-set-up.tsx';
 import { Row } from '@web/components/ui/row.tsx';
 import { Soon } from '@web/components/ui/status.tsx';
 import { JoinMeeting } from './join-meeting.tsx';
-import { detailFor, NotSetUp } from './not-set-up.tsx';
 
 interface MeetingsProps {
   workspaceId: string;

@@ -6,6 +6,59 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## GitHub is changed through its ordinary API, after a yes
+
+*2026-12-26*
+
+Eara can open an issue, comment, and close an issue, as the person who asks. She can't merge, change
+code or delete anything.
+
+- **Why not MCP:** its tools answer in text, where a refusal and a lost connection look alike. The
+  API's status code says for certain whether something was posted. The MCP connection stays read-only.
+- **What the yes covers:** the exact words, the repository, and whether it is public. Nothing else is
+  posted.
+- **Cut off halfway:** it isn't tried again. The worker looks on GitHub for the same words from the
+  same person since the yes, and records what it finds.
+- **What is kept:** the proposal, with the issue's title, stays with the approval, as a booking does.
+- **Cost:** GitHub keeps no key of ours. If the person posts the very same words themselves in those
+  minutes, theirs is taken for Eara's.
+
+## GitHub is read through its own MCP server, with our own tools
+
+*2026-12-26*
+
+A member connects their GitHub, and Eara reads issues, pull requests and code for them in a private
+chat. The calls go to GitHub's official MCP server through `@ai-sdk/mcp`.
+
+- **Why MCP:** Linear, Notion and others offer it too, so the next tool reuses the client in
+  `packages/integrations/src/mcp`.
+- **Why our own tools:** the usual way gives the model whatever tools a server lists, in the server's
+  words. A server could then change what Eara is told. Ours are three, written here with their own
+  checks, and the server only answers them. We also ask it for read-only, and for those calls alone.
+- **Why each person connects:** Eara then sees only what they can see. In a group others may not have
+  that access, so it isn't offered there.
+- **Kept like a calendar:** nothing read is saved, in memory, in a run's steps or in telemetry.
+- **One renewal at a time:** GitHub's refresh token works once. The row stays locked while it is used,
+  so two questions at once can't end the connection.
+- **Cost:** each lookup opens its own connection to the server, a few requests more than one. GitHub
+  sees what Eara searches for, and a search may use words from memory.
+
+## Web search goes through Tavily, and code checks what leaves
+
+*2026-12-26*
+
+Eara can search the public web and read a page. Tavily does both, with 1,000 free credits a month.
+
+- **Why not a browser:** searching and reading cover most questions. A browser is slower, costs more
+  and has far more ways to go wrong.
+- **Why checks in code:** a hidden order in a page or a message could ask Eara to search for
+  something private. A search that repeats 30 characters in a row of what the run read is refused,
+  and only a link the asker wrote or a search returned can be opened.
+- **What it means:** web pages are shown as sources by their link, and never become memory
+  themselves. Without a key, the tools aren't offered.
+- **Cost:** a private fact put in other words isn't caught by the code. Only the prompt covers that.
+  Tavily sees every search and every link opened.
+
 ## The owner merges duplicates, and a merge is only a link
 
 *2026-12-25*

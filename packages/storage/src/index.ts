@@ -2,6 +2,7 @@ export { createPgAgentLog } from './agent/log.ts';
 export { createPgAgentOperations } from './agent/operations.ts';
 export { createPgQuestionCounter } from './agent/questions.ts';
 export { createPgModelUsage } from './agent/usage.ts';
+export { createPgWebLookupCounter } from './agent/web-lookups.ts';
 export { createPgCalendarAccounts } from './channels/calendar.ts';
 export { createPgConnectionDirectory } from './channels/connections.ts';
 export {
@@ -10,6 +11,7 @@ export {
   createPgMeetingInvites,
 } from './channels/meetings.ts';
 export { createPgSlackDirectory, createPgSlackInstalls } from './channels/slack.ts';
+export { createPgToolConnections } from './channels/tool-connections.ts';
 export { createPgAssistantDirectory, createPgAssistantStore } from './company/assistant.ts';
 export { createPgInviteStore } from './company/invites.ts';
 export { createPgPrivacyControls } from './company/privacy.ts';

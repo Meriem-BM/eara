@@ -20,7 +20,7 @@ import type {
   TranscriptInput,
 } from '@eara/core';
 import { EaraError } from '@eara/core';
-import type { GoogleClient } from '@eara/integrations';
+import type { GithubSignIn, GoogleClient } from '@eara/integrations';
 import { createMemoryReader, createMemoryWriter, type MemoryWriter } from '@eara/memory';
 import {
   createPgAgentLog,
@@ -39,6 +39,7 @@ import {
   createPgSlackDirectory,
   createPgSlackInstalls,
   createPgTeamStore,
+  createPgToolConnections,
   createPgWorkspaceDirectory,
   pingDatabase,
 } from '@eara/storage';
@@ -318,6 +319,27 @@ export const calendar = {
   },
 };
 
+/** GitHub, faked at the sign-in: each code gives its own account. */
+export const github = {
+  key: Buffer.alloc(32, 5),
+  stateKey: Buffer.alloc(32, 6),
+  revoked: [] as string[],
+  signIn: {
+    authUrl: (state: string, verifier: string) =>
+      `https://github.test/authorize?state=${state}&verifier=${verifier}`,
+    exchange: async (code: string, verifier: string) => ({
+      account: `${code}-account`,
+      accessToken: `access-${verifier}`,
+      refreshToken: 'refresh',
+      expiresAt: new Date('2026-12-08T18:00:00Z'),
+    }),
+    renew: async () => null,
+    revoke: async (accessToken: string) => {
+      github.revoked.push(accessToken);
+    },
+  } satisfies GithubSignIn,
+};
+
 const NO_LIMITS: QuestionLimits = {
   perMinute: Number.POSITIVE_INFINITY,
   perPerson: Number.POSITIVE_INFINITY,
@@ -508,6 +530,13 @@ export function app(
       jobs: createPgJobQueue(appDb, ids),
       assistants: createPgAssistantStore(appDb),
     },
+    github: {
+      connections: createPgToolConnections(appDb, github.key, 'github'),
+      signIn: github.signIn,
+      stateKey: github.stateKey,
+      repositoriesUrl: 'https://github.test/apps/eara/installations/new',
+      clock,
+    },
     calendar:
       options.calendar === false
         ? null
@@ -548,6 +577,7 @@ export function app(
       email: [],
       meetings: ['RECALL_API_KEY'],
       calendar: [],
+      github: [],
     },
   });
 }

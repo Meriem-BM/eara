@@ -1,11 +1,13 @@
 import type { Tool } from '@eara/agent';
-import type { CalendarDay, CalendarReader } from '@eara/core';
+import type { CalendarDay, CalendarReader, GithubReader, WebSearch } from '@eara/core';
 import type { SeededPerson } from '@eara/db/seed';
 import type { Company } from '../../datasets/company.ts';
 import { createBookingTool, createCalendar } from './calendar.ts';
 import { createMockCompany, type MockCompany } from './company.ts';
 import { createFaults, type Faults, type RunTool } from './fault-injection.ts';
+import { createGithub } from './github.ts';
 import { createIssueTools } from './issues.ts';
+import { createWeb } from './web.ts';
 
 // Everything a case can act on, from the company's mock-tools.json. It lives in memory and is
 // put back before each case, so nothing leaves the process.
@@ -17,6 +19,10 @@ export interface MockWorld {
   /** The tools an action case adds to the agent's own. */
   tools: readonly Tool[];
   calendar: CalendarReader;
+  /** Null for a company that has no web pages. */
+  web: WebSearch | null;
+  /** Null for a company that has no GitHub. */
+  github: GithubReader | null;
   /** The company's settings and members, as they are since the last reset. */
   company(): MockCompany;
   /** What the calendar returned since the last reset, in order: traces don't keep it. */
@@ -45,6 +51,8 @@ export function createMockWorld(
   return {
     tools: [...issues.tools, createBookingTool(runTool)],
     calendar: createCalendar(company, people, (read) => reads.push(read)),
+    web: createWeb(company.mockTools),
+    github: createGithub(company.mockTools),
     company: () => settings,
     calendarReads: () => reads,
     reached: () => reached,

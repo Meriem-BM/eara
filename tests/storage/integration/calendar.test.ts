@@ -6,6 +6,7 @@ import {
   createPgMeetingInviteDirectory,
   createPgMeetingInvites,
 } from '@storage/channels/meetings.ts';
+import { createPgToolConnections } from '@storage/channels/tool-connections.ts';
 import { openToken, sealToken } from '@storage/common/utils/token-box.ts';
 import { createPgInviteStore } from '@storage/company/invites.ts';
 import { createPgWorkspaceDirectory } from '@storage/company/signup.ts';
@@ -132,6 +133,43 @@ describe('calendar stores (Postgres)', () => {
     expect((await accounts.get(ada))?.status).toBe('revoked');
     await accounts.remove(ada);
     expect(await accounts.get(ada)).toBeNull();
+  });
+
+  it('a tool connection is readable only by its owner, and its tokens are sealed', async () => {
+    const connections = createPgToolConnections(app, KEY, 'github');
+    const access = { accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: NOW };
+    await connections.save(ada, { account: 'ada-dev', ...access });
+
+    expect(await connections.get(bo)).toBeNull();
+    expect(await connections.renew(bo, async () => null)).toBeNull();
+    expect(await connections.get(ada)).toEqual({ account: 'ada-dev', status: 'active', ...access });
+    const { rows } = await withAdmin((client) =>
+      client.query('SELECT * FROM tool_connections WHERE person_id = $1', [ada.personId]),
+    );
+    expect(JSON.stringify(rows)).not.toMatch(/access-1|refresh-1/);
+    await connections.remove(ada);
+    expect(await connections.get(ada)).toBeNull();
+  });
+
+  it('two questions at once use a refresh token only once', async () => {
+    const connections = createPgToolConnections(app, KEY, 'github');
+    const old = { accessToken: 'old', refreshToken: 'once', expiresAt: NOW };
+    await connections.save(ada, { account: 'ada-dev', ...old });
+    const used: string[] = [];
+    const renew = () =>
+      connections.renew(ada, async (current) => {
+        if (current.accessToken === 'new') return current;
+        used.push(current.refreshToken);
+        return { accessToken: 'new', refreshToken: 'next', expiresAt: NOW };
+      });
+
+    const both = await Promise.all([renew(), renew()]);
+
+    expect(both.map((access) => access?.accessToken)).toEqual(['new', 'new']);
+    expect(used).toEqual(['once']);
+    await connections.renew(ada, async () => null);
+    expect((await connections.get(ada))?.status).toBe('revoked');
+    expect(await connections.renew(ada, async (current) => current)).toBeNull();
   });
 
   it('a sealed token opened with another key fails', () => {

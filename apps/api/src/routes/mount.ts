@@ -9,6 +9,7 @@ import { channelLinks } from './channels/links.ts';
 import { channelSetupRoutes } from './channels/setup.ts';
 import { slackRoutes } from './channels/slack.ts';
 import { healthRoutes } from './health.ts';
+import { githubRoutes } from './integrations/github.ts';
 import { calendarRoutes } from './integrations/google-calendar.ts';
 import { meetingRoutes } from './meetings/join.ts';
 import { askRoutes } from './memory/ask.ts';
@@ -57,8 +58,19 @@ export function mountSignedInRoutes(app: Hono, { onboarding, assistants, write, 
 
 /** For a member of the workspace the request names. */
 export function mountScopedRoutes(app: Hono, deps: AppDeps) {
-  const { write, read, assistants, onboarding, channels, meetings, calendar, slack, auth, agent } =
-    deps;
+  const {
+    write,
+    read,
+    assistants,
+    onboarding,
+    channels,
+    meetings,
+    calendar,
+    github,
+    slack,
+    auth,
+    agent,
+  } = deps;
   const interview = createWebInterview({
     ...onboarding,
     assistants,
@@ -79,6 +91,7 @@ export function mountScopedRoutes(app: Hono, deps: AppDeps) {
   if (channels) scoped.route('/', channelLinks(channels));
   if (meetings) scoped.route('/', meetingRoutes(meetings));
   if (calendar) scoped.route('/', calendarRoutes(calendar));
+  if (github) scoped.route('/', githubRoutes(github));
   if (slack) scoped.route('/', slackRoutes(slack));
   app.route('/', scoped);
 }

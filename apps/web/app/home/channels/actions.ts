@@ -3,12 +3,13 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { GoogleStart } from '@eara/core';
 import { type FormState, failed, SWITCHED, succeeded, textOf } from '@web/common/utils/form.ts';
 import { newSlackInstall } from '@web/data/channels.ts';
-import { companyOf, type Membership } from '@web/data/membership.ts';
+import { companyOf, shownCompany } from '@web/data/membership.ts';
 import { api, apiNoContent } from '@web/lib/api.ts';
 import { messageFor } from '@web/lib/errors.ts';
+
+const PAGE = '/home/channels';
 
 const Meeting = z.object({
   meetingUrl: z.url({ protocol: /^https$/ }),
@@ -41,31 +42,13 @@ export async function joinMeeting(_: FormState, form: FormData): Promise<FormSta
 
 /** Off to Slack's consent screen, which comes back to /slack/callback. */
 export async function addSlack(form: FormData): Promise<void> {
-  const { workspaceId } = await shownCompany(form);
+  const { workspaceId } = await shownCompany(form, PAGE);
   const { url } = await newSlackInstall(workspaceId);
   redirect(url);
 }
 
 export async function removeSlack(form: FormData): Promise<void> {
-  const { workspaceId } = await shownCompany(form);
+  const { workspaceId } = await shownCompany(form, PAGE);
   await apiNoContent('/slack', { method: 'DELETE', workspaceId });
-  revalidatePath('/home/channels');
-}
-
-/** Off to Google's sign-in, which comes back to /calendar/google/callback. */
-export async function connectCalendar(form: FormData): Promise<void> {
-  const { workspaceId } = await shownCompany(form);
-  const { url } = await api(GoogleStart, '/calendar/google/start', { method: 'POST', workspaceId });
-  redirect(url);
-}
-
-export async function disconnectCalendar(form: FormData): Promise<void> {
-  const { workspaceId } = await shownCompany(form);
-  await apiNoContent('/calendar/google', { method: 'DELETE', workspaceId });
-  revalidatePath('/home/channels');
-}
-
-/** If another company was opened since, the page is shown again, for that one. */
-async function shownCompany(form: FormData): Promise<Membership> {
-  return (await companyOf(form)) ?? redirect('/home/channels');
+  revalidatePath(PAGE);
 }

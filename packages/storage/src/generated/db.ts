@@ -369,6 +369,19 @@ export interface Threads {
   workspace_id: string;
 }
 
+export interface ToolConnections {
+  access_token_sealed: string;
+  account: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  person_id: string;
+  refresh_token_sealed: string;
+  status: Generated<string>;
+  tool: string;
+  workspace_id: string;
+}
+
 export interface Users {
   created_at: Generated<Timestamp>;
   email: string;
@@ -412,6 +425,7 @@ export interface DB {
   records: Records;
   slack_installs: SlackInstalls;
   threads: Threads;
+  tool_connections: ToolConnections;
   users: Users;
   workspaces: Workspaces;
 }

@@ -1,4 +1,4 @@
-import type { Answer, Citation } from '@eara/core';
+import type { Answer, Citation, MemoryCitation } from '@eara/core';
 
 // How what Eara says is written out: answers with their sources, lists and long messages.
 
@@ -20,7 +20,8 @@ const DATE = new Intl.DateTimeFormat('en-US', {
 
 /**
  * The answer, then where it comes from. A chat names each conversation once, in a
- * short line in its own markup. An email lists every quote, with who said it.
+ * short line in its own markup, and each web page by its link. An email lists every quote,
+ * with who said it.
  */
 export function formatAnswer(answer: Answer, style: AnswerStyle): string {
   if (answer.abstained) return answer.answer.trim() === '' ? DONT_KNOW : answer.answer;
@@ -30,7 +31,11 @@ export function formatAnswer(answer: Answer, style: AnswerStyle): string {
 }
 
 function quoted(citations: readonly Citation[]): string {
-  const lines = citations.map(({ source, quote }, index) => {
+  const lines = citations.map((citation, index) => {
+    if (citation.type === 'web') {
+      return `${index + 1}. ${citation.url} "${citation.quote.replace(/\s+/g, ' ')}"`;
+    }
+    const { source, quote } = citation;
     if (source === null) return `${index + 1}. The source has been deleted`;
     const where = [source.threadTitle ?? 'Untitled', DATE.format(source.occurredAt), source.speaker]
       .filter((part) => part !== null)
@@ -41,6 +46,21 @@ function quoted(citations: readonly Citation[]): string {
 }
 
 function named(citations: readonly Citation[], style: Exclude<AnswerStyle, 'email'>): string {
+  const remembered = citations.filter((citation) => citation.type !== 'web');
+  const links = [...new Set(citations.flatMap((each) => (each.type === 'web' ? [each.url] : [])))];
+  return [
+    remembered.length === 0 ? null : conversations(remembered, style),
+    // Each on its own line, so an app can't take a comma for part of the link.
+    links.length === 0 ? null : `From the web:\n${links.join('\n')}`,
+  ]
+    .filter((part) => part !== null)
+    .join('\n');
+}
+
+function conversations(
+  citations: readonly MemoryCitation[],
+  style: Exclude<AnswerStyle, 'email'>,
+): string {
   const places = [
     ...new Set(
       citations.map(({ source }) =>

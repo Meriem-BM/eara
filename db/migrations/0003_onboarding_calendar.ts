@@ -227,6 +227,22 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       FOREIGN KEY (workspace_id, person_id) REFERENCES people(workspace_id, id) ON DELETE CASCADE
     );
 
+    -- A member's own connection to a tool, like GitHub, with both tokens sealed.
+    CREATE TABLE tool_connections (
+      id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      workspace_id         uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+      person_id            uuid NOT NULL,
+      tool                 text NOT NULL CHECK (tool = 'github'),
+      account              text NOT NULL,
+      access_token_sealed  text NOT NULL,
+      refresh_token_sealed text NOT NULL,
+      expires_at           timestamptz NOT NULL,
+      status               text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked')),
+      created_at           timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (workspace_id, person_id, tool),
+      FOREIGN KEY (workspace_id, person_id) REFERENCES people(workspace_id, id) ON DELETE CASCADE
+    );
+
     ALTER TABLE meeting_invites ENABLE ROW LEVEL SECURITY;
     CREATE POLICY meeting_invites_workspace ON meeting_invites TO app_user
       USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
@@ -256,6 +272,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       USING (workspace_id = app_workspace_id() AND person_id = app_person_id())
       WITH CHECK (workspace_id = app_workspace_id() AND person_id = app_person_id());
     GRANT SELECT, INSERT, UPDATE, DELETE ON calendar_accounts TO app_user;
+
+    ALTER TABLE tool_connections ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY tool_connections_own ON tool_connections TO app_user
+      USING (workspace_id = app_workspace_id() AND person_id = app_person_id())
+      WITH CHECK (workspace_id = app_workspace_id() AND person_id = app_person_id());
+    GRANT SELECT, INSERT, UPDATE, DELETE ON tool_connections TO app_user;
 
     -- The worker's way to the invitations it books bots for, in every workspace: the
     -- active ones, and ones that no longer are but still have a bot booked to remove. The
@@ -414,6 +436,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       UPDATE connections SET status = 'removed'
       WHERE workspace_id = v_workspace AND owner_id = p_person AND status = 'active';
       DELETE FROM calendar_accounts WHERE workspace_id = v_workspace AND person_id = p_person;
+      DELETE FROM tool_connections WHERE workspace_id = v_workspace AND person_id = p_person;
       UPDATE assistants SET reports_to = NULL
       WHERE workspace_id = v_workspace AND reports_to = p_person;
       UPDATE agent_runs SET status = 'expired', state = NULL, state_version = NULL
@@ -507,6 +530,6 @@ export async function down(db: Kysely<unknown>): Promise<void> {
       app_meeting_inviters(text), app_sender_companies(text, text, text),
       app_join_workspace(text, text, text, timestamptz), app_reset_invite(text, timestamptz),
       app_invite(timestamptz), app_workspaces_for(text), app_create_company(text, text, text);
-    DROP TABLE slack_installs, calendar_accounts, meeting_bots, meeting_invites;
+    DROP TABLE slack_installs, tool_connections, calendar_accounts, meeting_bots, meeting_invites;
   `.execute(db);
 }

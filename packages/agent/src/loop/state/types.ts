@@ -14,7 +14,7 @@ export interface RunState {
   evidence: Evidence;
   trace: Trace;
   spent: Spent;
-  /** Calls that read a calendar. Their results are never saved. */
+  /** Calls that read a calendar or GitHub. Their results are never saved. */
   unkeptCalls: Set<string>;
   /** What was asked, once there is a plan. */
   goal: Goal | null;

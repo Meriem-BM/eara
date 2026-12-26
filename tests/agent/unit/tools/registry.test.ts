@@ -53,11 +53,21 @@ describe('the tool registry', () => {
     ).toContain('plan');
   });
 
-  it('the calendar tool is offered only in a private chat', () => {
+  it.each([
+    'list_meetings',
+    'search_github',
+    'read_github',
+    'read_github_file',
+    'create_github_issue',
+    'comment_on_github',
+    'close_github_issue',
+  ])('%s is offered only in a private chat', (name) => {
     const offered = (surface: 'chat' | 'email', isPrivate: boolean) =>
-      toolsetFor(surface, { allowNoReply: false, private: isPrivate }).some(
-        (tool) => tool.name === 'list_meetings',
-      );
+      toolsetFor(surface, {
+        allowNoReply: false,
+        private: isPrivate,
+        has: ['github', 'githubChanges'],
+      }).some((tool) => tool.name === name);
     expect(offered('chat', true)).toBe(true);
     expect(offered('chat', false)).toBe(false);
     expect(offered('email', true)).toBe(false);

@@ -3,7 +3,9 @@ import { bookMeetingTool } from './calendar/booking.ts';
 import { listMeetingsTool } from './calendar/meetings.ts';
 import { howLongKeptTool, sendMyDataTool, setHowLongToKeepTool } from './company/data.ts';
 import { removeMemberTool } from './company/members.ts';
-import type { Tool } from './definition.ts';
+import type { Service, Tool } from './definition.ts';
+import { closeIssueTool, commentTool, createIssueTool } from './github/change.ts';
+import { readGithubFileTool, readGithubTool, searchGithubTool } from './github/read.ts';
 import { correctMemoryTool } from './memory/correct.ts';
 import { forgetConversationTool, forgetMemoryTool } from './memory/forget.ts';
 import { mergeDuplicatesTool, splitDuplicatesTool } from './memory/merge.ts';
@@ -16,6 +18,7 @@ import {
 import { searchMemoryTool } from './memory/search.ts';
 import { answerTool, clarifyTool, introduceTool, noReplyTool, replyTool } from './run/finish.ts';
 import { planTool } from './run/plan.ts';
+import { readPageTool, searchWebTool } from './web/search.ts';
 
 /** Every tool Eara has. To add one, write it in the file for its subject and list it here. */
 export const TOOLS: readonly Tool[] = [
@@ -34,6 +37,16 @@ export const TOOLS: readonly Tool[] = [
 
   listMeetingsTool,
   bookMeetingTool,
+
+  searchWebTool,
+  readPageTool,
+
+  searchGithubTool,
+  readGithubTool,
+  readGithubFileTool,
+  createIssueTool,
+  commentTool,
+  closeIssueTool,
 
   howLongKeptTool,
   setHowLongToKeepTool,
@@ -57,8 +70,8 @@ export function toolsetFor(
     askBack?: boolean;
     /** Memory can be changed from here. */
     changesMemory?: boolean;
-    /** The company's data can be managed from here. */
-    managesData?: boolean;
+    /** What is set up on this server. */
+    has?: readonly Service[];
   },
   tools: readonly Tool[] = TOOLS,
 ): Tool[] {
@@ -71,7 +84,7 @@ export function toolsetFor(
       (tool.privateOnly !== true || options.private) &&
       (tool.changesMemory === undefined ||
         (options.changesMemory === true && options.askBack !== false)) &&
-      (tool.managesData === undefined || options.managesData === true),
+      (tool.needs === undefined || options.has?.includes(tool.needs) === true),
   );
 }
 

@@ -1,13 +1,8 @@
-import { EaraError, type KeepDays } from '@eara/core';
+import type { KeepDays } from '@eara/core';
 import { z } from 'zod';
 import type { Wording } from '../../wording/wording.ts';
 import { liveItem } from '../citable.ts';
-import {
-  type DataAccess,
-  defineActionTool,
-  defineReadTool,
-  type ToolContext,
-} from '../definition.ts';
+import { defineActionTool, defineReadTool, serviceOf } from '../definition.ts';
 
 // How long the company's data is kept, and sending someone a copy of their own. The database
 // also checks who is allowed.
@@ -28,9 +23,9 @@ export const howLongKeptTool = defineReadTool({
   input: NoInput,
   surfaces: ['chat'],
   privateOnly: true,
-  managesData: true,
+  needs: 'data',
   run: async (ctx) => {
-    const days = await dataOf(ctx).privacy.keepDays(ctx.scope);
+    const days = await serviceOf(ctx, 'data').privacy.keepDays(ctx.scope);
     return { receipts: [liveItem(ctx.scope.workspaceId, keptFor(ctx.wording, days))] };
   },
 });
@@ -43,7 +38,7 @@ export const setHowLongToKeepTool = defineActionTool({
   change: PeriodInput,
   surfaces: ['chat'],
   privateOnly: true,
-  managesData: true,
+  needs: 'data',
   approval: 'ask',
 
   prepare: async (ctx, change) => {
@@ -51,7 +46,7 @@ export const setHowLongToKeepTool = defineActionTool({
       return { refusal: 'Only the owner decides how long things are kept.' };
     }
     const days = PERIODS[change.period];
-    const now = await dataOf(ctx).privacy.keepDays(ctx.scope);
+    const now = await serviceOf(ctx, 'data').privacy.keepDays(ctx.scope);
     if (now === days) return { refusal: `It's already so: ${keptFor(ctx.wording, now)}` };
 
     const { data } = ctx.wording;
@@ -61,7 +56,7 @@ export const setHowLongToKeepTool = defineActionTool({
 
   run: async (ctx, { period }, key) => {
     const days = PERIODS[period];
-    await dataOf(ctx).privacy.setKeepDays(ctx.scope, days);
+    await serviceOf(ctx, 'data').privacy.setKeepDays(ctx.scope, days);
     return { receipts: [liveItem(key, keptFor(ctx.wording, days))] };
   },
 });
@@ -74,26 +69,21 @@ export const sendMyDataTool = defineActionTool({
   change: NoInput,
   surfaces: ['chat'],
   privateOnly: true,
-  managesData: true,
+  needs: 'data',
   approval: 'none',
 
   prepare: async (ctx, change) =>
-    dataOf(ctx).canEmail
+    serviceOf(ctx, 'data').canEmail
       ? { description: ctx.wording.data.sendMine, change }
       : { refusal: NO_EMAIL },
 
   run: async (ctx, _, key) => {
     const { data } = ctx.wording;
-    const sent = await dataOf(ctx).privacy.sendExport(ctx.scope, ctx.now, ctx.askedIn);
+    const sent = await serviceOf(ctx, 'data').privacy.sendExport(ctx.scope, ctx.now, ctx.askedIn);
     return { receipts: [liveItem(key, sent === 'queued' ? data.onItsWay : data.sentAlready)] };
   },
 });
 
 /** These tools are only offered where the company's data can be managed. */
-export function dataOf({ data }: ToolContext): DataAccess {
-  if (data === null) throw new EaraError('forbidden', "That can't be done from here.");
-  return data;
-}
-
 const keptFor = ({ data }: Wording, days: KeepDays): string =>
   days === null ? data.keptForGood : data.keptFor(data.periods[days]);

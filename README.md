@@ -14,6 +14,6 @@ Open http://localhost:3000.
 2. Check how Eara will work: its language, role and briefing time. You can change them later in Settings.
 3. Send your team the invite link.
 4. Add Eara to a meeting, or say hi in Slack, Telegram, Discord or by email, whichever is set up. It greets you and suggests a first question. The daily briefing is sent on Telegram, to the owner.
-5. Add the other channels, or your Google Calendar, from the Channels page. Each channel needs [its settings](docs/CHANNELS.md) first.
+5. Add the other channels, from the Channels page, and your Google Calendar or GitHub from Integrations. Each channel needs [its settings](docs/CHANNELS.md) first.
 
 New to the code? Start with [how it works](docs/ARCHITECTURE.md) and [why it's built this way](docs/DECISIONS.md). See the [product spec](docs/SPEC.md) for behavior and [AGENTS.md](AGENTS.md) for package boundaries and checks.

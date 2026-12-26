@@ -1,6 +1,11 @@
-import { createAgent, createMayAsk, QUESTIONS_PER_MINUTE } from '@eara/agent';
+import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
 import { logError, logInfo } from '@eara/config';
-import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
+import {
+  createCalendarBooking,
+  createCalendarReader,
+  createGithubReader,
+  createGithubWriter,
+} from '@eara/integrations';
 import {
   createModels,
   logModelCalls,
@@ -22,6 +27,7 @@ import {
   createPgQuestionCounter,
   createPgScopedStore,
   createPgTeamStore,
+  createPgWebLookupCounter,
   createPgWorkspaceDirectory,
   pingDatabase,
 } from '@eara/storage';
@@ -34,9 +40,11 @@ import { createTokenVerifier } from './auth/token.ts';
 import { readApiEnv } from './config/env.ts';
 import { connectCalendar } from './services/calendar.ts';
 import { connectChannels } from './services/channels.ts';
+import { connectGithub } from './services/github.ts';
 import { connectRecall } from './services/recall.ts';
 import { missingSettings } from './services/setup.ts';
 import { connectSlack } from './services/slack.ts';
+import { connectWeb } from './services/web.ts';
 import { finishRequests } from './shutdown.ts';
 
 // Composition root: everything the app runs on is built and wired together here. An
@@ -86,6 +94,8 @@ const channels = connectChannels(env);
 const recall = connectRecall(env);
 const calendar = connectCalendar(env, db);
 const slack = connectSlack(env, db);
+const web = connectWeb(env);
+const github = connectGithub(env, db, clock);
 
 /** The asker's calendar for the agent: read, and booked on. */
 function calendarFor(google: NonNullable<typeof calendar>) {
@@ -123,6 +133,15 @@ const agent = createAgent({
   clock,
   ids,
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
+  mayLookUp: createMayLookUp(
+    createPgWebLookupCounter(db),
+    clock,
+    env.DAILY_WEB_LOOKUPS_PER_COMPANY,
+  ),
+  ...(web === null ? {} : { web }),
+  ...(github === null
+    ? {}
+    : { github: createGithubReader(github), githubChanges: createGithubWriter(github) }),
   ...(calendar === null ? {} : calendarFor(calendar)),
 });
 
@@ -155,6 +174,7 @@ const app = createApp({
     emailAddress,
   },
   calendar: calendar && { ...calendar, clock },
+  github,
   slack: slack && { ...slack, assistants, jobs, clock },
   missingSettings: missingSettings(process.env),
 });

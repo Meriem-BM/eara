@@ -64,6 +64,8 @@ async function runTurn(
   const started = performance.now();
   const { reply, trace } = await wiring.runAgent(request, {
     calendar: world.calendar,
+    ...(world.web === null ? {} : { web: world.web }),
+    ...(world.github === null ? {} : { github: world.github }),
     ...(one.rules.issueTools ? { tools: world.tools } : {}),
     changesMemory: one.rules.changesMemory === true,
     ...(one.rules.managesCompany ? { data: world.company() } : {}),

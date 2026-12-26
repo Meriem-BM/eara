@@ -14,6 +14,7 @@ const NEEDS: Record<ChannelName, string[]> = {
   email: [...keys(services.AssistantEmail, services.ResendWebhook, services.Resend), LINK],
   meetings: keys(services.Recall, services.RecallWebhook, services.VoicePage),
   calendar: keys(services.GoogleCalendar),
+  github: keys(services.Github),
 };
 
 /** Per channel, the settings that are empty or missing. */

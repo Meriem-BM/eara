@@ -1,9 +1,9 @@
 import { splitText } from '@channels/common/formatters.ts';
 import { formatAnswer } from '@eara/channels';
-import type { Answer, Citation } from '@eara/core';
+import type { Answer, MemoryCitation } from '@eara/core';
 import { describe, expect, it } from 'vitest';
 
-const cited = (title: string, day: string, quote: string): Citation => ({
+const cited = (title: string, day: string, quote: string): MemoryCitation => ({
   type: 'record',
   id: '00000000-0000-4000-8000-000000000001',
   quote,
@@ -52,6 +52,21 @@ describe('answers as each channel shows them', () => {
         '3. 1:1 Sara + Omar, Jan 9, 2026, Sara Lindqvist: "launch slips"',
       ].join('\n'),
     );
+  });
+
+  it('shows each web page once, by its link, apart from what came from memory', () => {
+    const page = {
+      type: 'web',
+      url: 'https://stripe.test/pricing',
+      quote: '1.5%\na card',
+    } as const;
+    const mixed = answer({
+      citations: [cited('Fernway weekly', '2026-01-14', 'January 20 it is'), page, page],
+    });
+    expect(formatAnswer(mixed, 'slack')).toBe(
+      'We launch on January 20.\n\n_From Fernway weekly (Jan 14, 2026)_\nFrom the web:\nhttps://stripe.test/pricing',
+    );
+    expect(formatAnswer(mixed, 'email')).toContain('2. https://stripe.test/pricing "1.5% a card"');
   });
 
   it('says when the conversation behind a memory has been deleted', () => {

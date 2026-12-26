@@ -1,16 +1,14 @@
 import { Anywhere } from '@web/components/home/channels/anywhere.tsx';
-import { Calendar } from '@web/components/home/channels/calendar.tsx';
-import { ComingSoon } from '@web/components/home/channels/coming-soon.tsx';
 import { Discord } from '@web/components/home/channels/discord.tsx';
 import { Email } from '@web/components/home/channels/email.tsx';
 import { Meetings } from '@web/components/home/channels/meetings.tsx';
 import { Slack } from '@web/components/home/channels/slack.tsx';
 import { Telegram } from '@web/components/home/channels/telegram.tsx';
+import { WhatsApp } from '@web/components/home/channels/whatsapp.tsx';
 import { Page } from '@web/components/ui/page.tsx';
 import { Group } from '@web/components/ui/row.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import {
-  getCalendar,
   getChannelSetup,
   getChatConnections,
   newDiscordLink,
@@ -20,11 +18,10 @@ import { requireMembership } from '@web/data/membership.ts';
 
 export default async function ChannelsPage() {
   const { workspaceId } = await requireMembership();
-  const [assistant, { member, slack, connections }, setup, calendar] = await Promise.all([
+  const [assistant, { member, slack, connections }, setup] = await Promise.all([
     getAssistant(workspaceId),
     getChatConnections(workspaceId),
     getChannelSetup(workspaceId),
-    getCalendar(workspaceId),
   ]);
   const { name, emailAddress, canEdit: isOwner } = assistant;
   // Only when they're needed: each is a 15-minute code.
@@ -61,6 +58,7 @@ export default async function ChannelsPage() {
           address={setup.email.ready ? emailAddress : null}
           missing={setup.email.missing}
         />
+        <WhatsApp />
       </Group>
       <Group title="Meetings">
         <Meetings
@@ -71,15 +69,6 @@ export default async function ChannelsPage() {
           missing={setup.meetings.missing}
         />
       </Group>
-      <Group title="Your calendar">
-        <Calendar
-          workspaceId={workspaceId}
-          assistantName={name}
-          calendar={calendar}
-          missing={setup.calendar.missing}
-        />
-      </Group>
-      <ComingSoon />
     </Page>
   );
 }

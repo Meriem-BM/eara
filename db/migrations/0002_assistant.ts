@@ -505,6 +505,23 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       FROM placed
     $$;
 
+    -- How often the company used the web today: the total only, since each step is private to
+    -- who asked. Lookups that failed or were refused don't count.
+    CREATE FUNCTION app_web_lookups(p_now timestamptz) RETURNS int
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT count(*)::int
+      FROM agent_runs r
+      JOIN agent_steps s ON s.run_id = r.id
+      WHERE r.workspace_id = app_workspace_id()
+        AND r.created_at >= date_trunc('day', p_now, 'UTC')
+        AND s.tool IN ('search_web', 'read_page')
+        AND s.error_code IS NULL
+    $$;
+
+    REVOKE ALL ON FUNCTION app_web_lookups(timestamptz) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION app_web_lookups(timestamptz) TO app_user;
     REVOKE ALL ON FUNCTION app_question_counts(timestamptz) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION app_question_counts(timestamptz) TO app_user;
     REVOKE ALL ON FUNCTION app_enqueue_job(uuid, text, text, uuid, jsonb, timestamptz, text, text) FROM PUBLIC;
@@ -533,7 +550,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
     DROP FUNCTION
       app_failed_jobs(timestamptz, timestamptz), app_health(timestamptz),
       app_add_model_usage(timestamptz, text, text, boolean, numeric),
-      app_question_counts(timestamptz),
+      app_question_counts(timestamptz), app_web_lookups(timestamptz),
       app_stuck_operations(timestamptz),
       app_forget_in_runs(uuid, uuid[], uuid, text[]),
       app_expire_agent_runs(uuid, timestamptz),

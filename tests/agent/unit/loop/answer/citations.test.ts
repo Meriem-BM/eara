@@ -1,7 +1,7 @@
 import { checkCitations } from '@agent/loop/answer/citations.ts';
 import { createEvidence } from '@agent/loop/answer/evidence.ts';
 import { en } from '@agent/wording/en.ts';
-import type { Citation, Receipt } from '@eara/core';
+import type { MemoryCitation, Receipt } from '@eara/core';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -19,7 +19,7 @@ const question: Receipt = {
 };
 
 /** Stands in for memory's check: a citation survives only for an exact quote. */
-const cite = async (cited: { receipt: Receipt; quote: string }[]): Promise<Citation[]> =>
+const cite = async (cited: { receipt: Receipt; quote: string }[]): Promise<MemoryCitation[]> =>
   cited.flatMap(({ receipt, quote }) =>
     receipt.text.includes(quote)
       ? [
@@ -59,7 +59,7 @@ describe('checkCitations', () => {
     );
 
     expect(reply.abstained).toBe(false);
-    expect(reply.citations.map((citation) => citation.id)).toEqual([decision.id]);
+    expect(reply.citations).toMatchObject([{ id: decision.id }]);
     expect(reply.rejected).toBe(1);
   });
 

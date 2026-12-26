@@ -1,19 +1,23 @@
 'use client';
 
-import { Plus, Search, Sparkles } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useState } from 'react';
-import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
-import type { CatalogGroup, CatalogItem } from './catalog.ts';
+import type { Plugin, PluginId } from '@web/common/utils/plugins.ts';
+import type { CatalogGroup } from './catalog.ts';
+import { Item } from './item.tsx';
 
 type Tab = 'plugins' | 'skills';
 
 interface BrowserProps {
+  workspaceId: string;
   plugins: readonly CatalogGroup[];
   skills: readonly CatalogGroup[];
+  /** The plugins that work, as this member has them. */
+  added: Record<PluginId, Plugin>;
 }
 
 /** Plugins and skills, by group, with a search over both names and descriptions. */
-export function IntegrationsBrowser({ plugins, skills }: BrowserProps) {
+export function IntegrationsBrowser({ workspaceId, plugins, skills, added }: BrowserProps) {
   const [tab, setTab] = useState<Tab>('plugins');
   const [query, setQuery] = useState('');
   const groups = matching(tab === 'plugins' ? plugins : skills, query);
@@ -44,7 +48,11 @@ export function IntegrationsBrowser({ plugins, skills }: BrowserProps) {
           />
         </label>
       </div>
-      <p className="mt-3 text-[13px] text-faint">Adding {tab} is coming soon.</p>
+      <p className="mt-3 text-[13px] text-faint">
+        {tab === 'plugins'
+          ? 'What you add is only for you. More plugins are coming soon.'
+          : 'Skills are coming soon.'}
+      </p>
 
       {groups.length === 0 ? (
         <p className="mt-10 text-muted">Nothing matches "{query}".</p>
@@ -54,7 +62,12 @@ export function IntegrationsBrowser({ plugins, skills }: BrowserProps) {
             <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{group.title}</h2>
             <ul className="mt-3 grid gap-x-10 gap-y-1 sm:grid-cols-2">
               {group.items.map((item) => (
-                <Item key={item.name} item={item} />
+                <Item
+                  key={item.name}
+                  item={item}
+                  plugin={item.id && added[item.id]}
+                  workspaceId={workspaceId}
+                />
               ))}
             </ul>
           </section>
@@ -85,33 +98,6 @@ function TabButton({
     >
       {children}
     </button>
-  );
-}
-
-function Item({ item }: { item: CatalogItem }) {
-  return (
-    <li className="flex items-center gap-3 py-2.5">
-      <span className="grid size-9.5 shrink-0 place-items-center rounded-[10px] bg-surface shadow-[0_0_0_1px_var(--color-line)]">
-        {item.logo === null ? (
-          <Sparkles className="size-4.5 text-sky-ink" aria-hidden />
-        ) : (
-          <ServiceLogo name={item.logo} size={19} />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-semibold">{item.name}</p>
-        <p className="truncate text-[13px] text-muted">{item.detail}</p>
-      </div>
-      <button
-        type="button"
-        disabled
-        title="Coming soon"
-        aria-label={`Add ${item.name} (coming soon)`}
-        className="grid size-8 shrink-0 place-items-center rounded-full text-faint disabled:cursor-not-allowed"
-      >
-        <Plus className="size-4.5" aria-hidden />
-      </button>
-    </li>
   );
 }
 

@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@ai-sdk/mcp": "2.0.122",
     "@eara/connect": "workspace:*",
     "@eara/core": "workspace:*",
     "zod": "4.6.7"

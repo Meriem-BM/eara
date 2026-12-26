@@ -7,6 +7,7 @@ import type {
   RunFinish,
   Telemetry,
 } from '@eara/core';
+import { isUnkept } from '../../tools/citable.ts';
 import type { CheckedReply } from '../answer/citations.ts';
 import type { Evidence } from '../answer/evidence.ts';
 import type { RunChecks } from '../state/types.ts';
@@ -50,12 +51,12 @@ export async function recordRun(
   const steps = forgot ? wordless(trace.steps) : trace.steps;
   const citations = reply?.citations ?? [];
 
-  // An answer that used a calendar is never kept, even when telemetry is set to include text.
-  const sawCalendar = evidence.all().some((item) => item.type === 'calendar');
+  // An answer that used a calendar or GitHub is never kept, even when telemetry includes text.
+  const unkept = evidence.all().some(isUnkept);
   const ended = {
     status: statusOf(outcome),
     outcome,
-    answer: sawCalendar || forgot ? null : (reply?.answer ?? null),
+    answer: unkept || forgot ? null : (reply?.answer ?? null),
     finishedAt: deps.clock.now(),
     inputTokens: trace.inputTokens,
     outputTokens: trace.outputTokens,

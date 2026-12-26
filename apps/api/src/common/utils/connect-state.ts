@@ -1,4 +1,4 @@
-import { hkdfSync } from 'node:crypto';
+import { createHmac, hkdfSync } from 'node:crypto';
 import { readState } from '@eara/connect';
 import { EaraError, type Scope } from '@eara/core';
 
@@ -8,6 +8,13 @@ import { EaraError, type Scope } from '@eara/core';
 /** The key that signs it, derived from the one that seals tokens: neither passes for the other. */
 export const stateKeyFrom = (tokenKey: Buffer, purpose: string): Buffer =>
   Buffer.from(hkdfSync('sha256', tokenKey, '', purpose, 32));
+
+/**
+ * The secret that proves to the other side that whoever finishes also started. It's worked out
+ * from the state again when they come back, so it's never stored or sent to the browser.
+ */
+export const verifierOf = (state: string, key: Buffer): string =>
+  createHmac('sha256', key).update(`verifier:${state}`).digest('base64url');
 
 /** Throws unless this member started it, a short while ago. */
 export function requireOwnState(state: string, scope: Scope, key: Buffer, now: Date): void {

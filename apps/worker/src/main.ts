@@ -1,6 +1,11 @@
-import { createAgent, createMayAsk, QUESTIONS_PER_MINUTE } from '@eara/agent';
+import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
 import { logError, logInfo } from '@eara/config';
-import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
+import {
+  createCalendarBooking,
+  createCalendarReader,
+  createGithubReader,
+  createGithubWriter,
+} from '@eara/integrations';
 import {
   createModels,
   logModelCalls,
@@ -26,6 +31,7 @@ import {
   createPgQuestionCounter,
   createPgScopedStore,
   createPgTeamStore,
+  createPgWebLookupCounter,
 } from '@eara/storage';
 import {
   createPgAgentRunExpiry,
@@ -45,16 +51,18 @@ import { readWorkerEnv } from './config/env.ts';
 import { createHandlers } from './jobs/handlers.ts';
 import { retryWait } from './jobs/retry.ts';
 import { startJobs } from './jobs/start.ts';
-import { calendarFinder, ownFinders } from './schedule/operations.ts';
+import { calendarFinder, githubFinders, ownFinders } from './schedule/operations.ts';
 import { repeat } from './schedule/repeat.ts';
 import { scheduledLoops } from './schedule/schedule.ts';
 import { connectAlerts } from './services/alerts.ts';
 import { connectCalendar } from './services/calendar.ts';
 import { connectDiscord, listenToDiscord } from './services/discord.ts';
+import { connectGithub } from './services/github.ts';
 import { connectRecall, voiceConfig } from './services/recall.ts';
 import { connectResend } from './services/resend.ts';
 import { connectSlack } from './services/slack.ts';
 import { connectTelegram } from './services/telegram.ts';
+import { connectWeb } from './services/web.ts';
 
 // Composition root: everything the worker runs on is built and wired together here. An
 // outside service whose settings are missing is null, and its work waits or is left out.
@@ -111,6 +119,9 @@ const recall = connectRecall(env);
 const slack = connectSlack(env, db);
 const discord = connectDiscord(env);
 const voice = voiceConfig(env);
+const web = connectWeb(env);
+const github = connectGithub(env, db, clock);
+const githubChanges = github && createGithubWriter(github);
 const google = connectCalendar(env, db);
 const calendarDeps = google && {
   ...google,
@@ -158,6 +169,14 @@ const agent = createAgent({
   mayAsk,
   clock,
   ids,
+  mayLookUp: createMayLookUp(
+    createPgWebLookupCounter(db),
+    clock,
+    env.DAILY_WEB_LOOKUPS_PER_COMPANY,
+  ),
+  ...(web === null ? {} : { web }),
+  ...(github === null ? {} : { github: createGithubReader(github) }),
+  ...(githubChanges === null ? {} : { githubChanges }),
   ...(calendar === null ? {} : { calendar }),
   ...(calendarBooking === null ? {} : { booking: calendarBooking }),
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
@@ -230,6 +249,7 @@ const schedule: ScheduleDeps = {
     finders: {
       ...ownFinders,
       ...(calendarBooking === null ? {} : { book_meeting: calendarFinder(calendarBooking) }),
+      ...(githubChanges === null ? {} : githubFinders(operations, githubChanges)),
     },
     clock,
   },

@@ -36,7 +36,7 @@ const GROUPS: readonly { label: string | null; items: readonly Item[] }[] = [
     items: [
       { href: '/home/channels', label: 'Channels', icon: MessageCircle },
       { href: '/home/agents', label: 'Personal agents', icon: Bot, soon: true },
-      { href: '/home/integrations', label: 'Integrations', icon: Blocks, soon: true },
+      { href: '/home/integrations', label: 'Integrations', icon: Blocks },
       { href: '/home/team', label: 'Team', icon: Users },
     ],
   },

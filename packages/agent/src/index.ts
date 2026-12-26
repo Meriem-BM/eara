@@ -11,13 +11,15 @@ export {
 } from './agent.ts';
 export {
   createMayAsk,
+  createMayLookUp,
   LIMITS,
   type MayAsk,
+  type MayLookUp,
   QUESTIONS_PER_MINUTE,
   type QuestionLimits,
 } from './limits.ts';
 export type { AgentDeps } from './loop/deps.ts';
-export type { LiveItem } from './tools/citable.ts';
+export type { OutsideItem } from './tools/citable.ts';
 export {
   type ActionTool,
   defineActionTool,

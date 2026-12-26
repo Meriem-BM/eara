@@ -1,6 +1,5 @@
 import type {
   BriefingFacts,
-  Citation,
   Connection,
   ConversationInput,
   Findings,
@@ -9,6 +8,7 @@ import type {
   MeetingContext,
   MeetingContextInput,
   MeetingParticipant,
+  MemoryCitation,
   MessageRef,
   Person,
   PersonalExport,
@@ -141,7 +141,10 @@ export interface MemoryReader {
   /** What a search finds, as items the agent can cite. */
   search(scope: Scope, plan: QueryPlan, asOf?: Date): Promise<Receipt[]>;
   /** The quotes that are right and that the asker can see. The others are dropped. */
-  cite(scope: Scope, cited: readonly { receipt: Receipt; quote: string }[]): Promise<Citation[]>;
+  cite(
+    scope: Scope,
+    cited: readonly { receipt: Receipt; quote: string }[],
+  ): Promise<MemoryCitation[]>;
   /** Where a project stands, now or at `asOf`. */
   projectState(scope: Scope, projectName: string, asOf?: Date): Promise<ProjectState>;
   /** What a daily briefing says: promises due, decisions that changed and open conflicts. */

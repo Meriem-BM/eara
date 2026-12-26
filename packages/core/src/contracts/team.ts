@@ -38,6 +38,7 @@ export const CHANNEL_NAMES = [
   'email',
   'meetings',
   'calendar',
+  'github',
 ] as const;
 export type ChannelName = (typeof CHANNEL_NAMES)[number];
 
@@ -49,6 +50,7 @@ export const ChannelSetup = z.object({
   email: ChannelReady,
   meetings: ChannelReady,
   calendar: ChannelReady,
+  github: ChannelReady,
 });
 export type ChannelSetup = z.infer<typeof ChannelSetup>;
 
