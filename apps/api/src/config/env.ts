@@ -19,6 +19,7 @@ const {
   AssistantEmail,
   ResendWebhook,
   GoogleCalendar,
+  Github,
   Tavily,
   SlackApp,
   DiscordApp,
@@ -46,13 +47,22 @@ const ApiEnv = z
     ...AssistantEmail.partial().shape,
     ...Meetings.partial().shape,
     ...GoogleCalendar.partial().shape,
+    ...Github.partial().shape,
     ...Tavily.partial().shape,
     ...SlackApp.partial().shape,
     ...Langfuse.partial().shape,
     ...Tracing.shape,
   })
   .superRefine(
-    allOrNone([TelegramWebhook, ResendWebhook, Meetings, GoogleCalendar, SlackApp, Langfuse]),
+    allOrNone([
+      TelegramWebhook,
+      ResendWebhook,
+      Meetings,
+      GoogleCalendar,
+      Github,
+      SlackApp,
+      Langfuse,
+    ]),
   )
   .superRefine((env, ctx) => {
     const anyChannel = Object.keys(Channels.shape).some((name) => name in env);

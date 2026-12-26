@@ -23,6 +23,7 @@ const setup = (...ready: Array<keyof ChannelSetup>): ChannelSetup => {
     email: state('email'),
     meetings: state('meetings'),
     calendar: state('calendar'),
+    github: state('github'),
   };
 };
 

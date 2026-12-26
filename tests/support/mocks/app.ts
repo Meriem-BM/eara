@@ -34,6 +34,7 @@ export const stubApp = (parts: Partial<AppDeps> = {}) =>
       emailAddress: null,
     },
     calendar: null,
+    github: null,
     slack: null,
     missingSettings: {
       telegram: [],
@@ -42,6 +43,7 @@ export const stubApp = (parts: Partial<AppDeps> = {}) =>
       email: [],
       meetings: [],
       calendar: [],
+      github: [],
     },
     ...parts,
   });

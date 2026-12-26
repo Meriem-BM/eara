@@ -1,6 +1,10 @@
 import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
 import { logError, logInfo } from '@eara/config';
-import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
+import {
+  createCalendarBooking,
+  createCalendarReader,
+  createGithubReader,
+} from '@eara/integrations';
 import {
   createModels,
   logModelCalls,
@@ -52,6 +56,7 @@ import { scheduledLoops } from './schedule/schedule.ts';
 import { connectAlerts } from './services/alerts.ts';
 import { connectCalendar } from './services/calendar.ts';
 import { connectDiscord, listenToDiscord } from './services/discord.ts';
+import { connectGithub } from './services/github.ts';
 import { connectRecall, voiceConfig } from './services/recall.ts';
 import { connectResend } from './services/resend.ts';
 import { connectSlack } from './services/slack.ts';
@@ -114,6 +119,7 @@ const slack = connectSlack(env, db);
 const discord = connectDiscord(env);
 const voice = voiceConfig(env);
 const web = connectWeb(env);
+const github = connectGithub(env, db);
 const google = connectCalendar(env, db);
 const calendarDeps = google && {
   ...google,
@@ -167,6 +173,7 @@ const agent = createAgent({
     env.DAILY_WEB_LOOKUPS_PER_COMPANY,
   ),
   ...(web === null ? {} : { web }),
+  ...(github === null ? {} : { github: createGithubReader({ ...github, clock, fetch }) }),
   ...(calendar === null ? {} : { calendar }),
   ...(calendarBooking === null ? {} : { booking: calendarBooking }),
   ...(watch === null ? {} : { telemetry: watch.telemetry }),

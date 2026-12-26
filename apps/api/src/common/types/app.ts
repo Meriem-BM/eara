@@ -11,9 +11,10 @@ import type {
   JobQueue,
   SlackInstallStore,
   TeamStore,
+  ToolConnectionStore,
   WorkspaceDirectory,
 } from '@eara/core';
-import type { GoogleClient } from '@eara/integrations';
+import type { GithubSignIn, GoogleClient } from '@eara/integrations';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
 import type { ScopeDeps } from '../../middlewares/scope.ts';
 
@@ -34,6 +35,8 @@ export interface AppDeps extends HealthDeps {
   onboarding: OnboardingDeps;
   /** Members' Google Calendars, when Google is configured. */
   calendar: CalendarDeps | null;
+  /** Members' GitHub, when the GitHub App is configured. */
+  github: GithubDeps | null;
   /** The company's Slack, when the Slack app is configured. */
   slack: SlackDeps | null;
   /** Per channel, the settings this server still needs (names only). */
@@ -102,6 +105,16 @@ export interface CalendarDeps {
   google: GoogleClient;
   /** Signs the sign-in's state, so Google's redirect finishes only for who started it. */
   stateKey: Buffer;
+  clock: Clock;
+}
+
+export interface GithubDeps {
+  connections: ToolConnectionStore;
+  signIn: GithubSignIn;
+  /** Signs the sign-in's state, so GitHub's redirect finishes only for who started it. */
+  stateKey: Buffer;
+  /** Where members choose the repositories Eara may see. */
+  repositoriesUrl: string;
   clock: Clock;
 }
 

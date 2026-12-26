@@ -1,6 +1,10 @@
 import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
 import { logError, logInfo } from '@eara/config';
-import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
+import {
+  createCalendarBooking,
+  createCalendarReader,
+  createGithubReader,
+} from '@eara/integrations';
 import {
   createModels,
   logModelCalls,
@@ -35,6 +39,7 @@ import { createTokenVerifier } from './auth/token.ts';
 import { readApiEnv } from './config/env.ts';
 import { connectCalendar } from './services/calendar.ts';
 import { connectChannels } from './services/channels.ts';
+import { connectGithub } from './services/github.ts';
 import { connectRecall } from './services/recall.ts';
 import { missingSettings } from './services/setup.ts';
 import { connectSlack } from './services/slack.ts';
@@ -89,6 +94,7 @@ const recall = connectRecall(env);
 const calendar = connectCalendar(env, db);
 const slack = connectSlack(env, db);
 const web = connectWeb(env);
+const github = connectGithub(env, db);
 
 /** The asker's calendar for the agent: read, and booked on. */
 function calendarFor(google: NonNullable<typeof calendar>) {
@@ -132,6 +138,7 @@ const agent = createAgent({
     env.DAILY_WEB_LOOKUPS_PER_COMPANY,
   ),
   ...(web === null ? {} : { web }),
+  ...(github === null ? {} : { github: createGithubReader({ ...github, clock, fetch }) }),
   ...(calendar === null ? {} : calendarFor(calendar)),
 });
 
@@ -164,6 +171,7 @@ const app = createApp({
     emailAddress,
   },
   calendar: calendar && { ...calendar, clock },
+  github: github && { ...github, clock },
   slack: slack && { ...slack, assistants, jobs, clock },
   missingSettings: missingSettings(process.env),
 });

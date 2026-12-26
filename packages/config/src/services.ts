@@ -67,6 +67,16 @@ export const GoogleCalendar = z.object({
   CALENDAR_TOKEN_KEY: sealingKey,
 });
 
+/** Members' GitHub: our GitHub App, and the key that seals their tokens. */
+export const Github = z.object({
+  /** The app's name in its address: github.com/apps/<this>. */
+  GITHUB_APP_NAME: z.string().regex(/^[a-z0-9-]+$/),
+  GITHUB_CLIENT_ID: text,
+  GITHUB_CLIENT_SECRET: text,
+  GITHUB_REDIRECT_URL: z.url({ protocol: /^https?$/ }),
+  GITHUB_TOKEN_KEY: sealingKey,
+});
+
 /** Searches the web and reads pages. */
 export const Tavily = z.object({ TAVILY_API_KEY: z.string().startsWith('tvly-') });
 
