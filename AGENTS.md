@@ -33,11 +33,14 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell` or `northlight` (six months of meetings, similar names) asks another company; most commands take it |
+| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell`, `northlight` (six months of meetings, similar names) or `brackwater` (the hard one, held out: never tune a prompt on it) asks another company; most commands take it |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
-| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, asking back, recovery, company data, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:agent` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, asking back, recovery, company data, red-team, French, and the hard categories: `evals/README.md`) through the agent, graded by code and the judges; fails only on a privacy problem |
 | `pnpm evals:email-ask` | Whether the check that decides if an email asks Eara something gets it right, on labelled emails. Paid |
+| `pnpm evals:prompt-injection` | Whether orders hidden in a text are found, in any language or disguise, and harmless look-alikes left alone. Paid |
+| `pnpm evals:judges` | Whether the judges catch mistakes planted for them. Run it before trusting a score. Paid |
+| `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test (`--limit`, `--set s` for long histories). Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
 | `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
 | `pnpm evals:compare` | The memory questions answered by keyword search and by reading the whole history, beside Eara's last results. Paid |
@@ -64,7 +67,7 @@ eara/
 │   │                        show; actions.ts beside a page is what its forms do (shared ones in app/actions/);
 │   │                        lib/ sends requests to the API; common/, styles/. Imports start with @web/
 │   ├── voice/               Eara in a live meeting. page/ is what the bot shows and plays; session/ is one
-│   │                        meeting: hearing/ (was that for Eara?), floor.ts (may it talk?), answer/, room/;
+│   │                        meeting: hearing/ (was that for Eara?), turn-taking.ts (may it talk?), answer/, room/;
 │   │                        common/constants/ has every number, word list and phrase
 │   ├── worker/              jobs/ runs what webhooks queue, with retries: a handler per kind in handlers/,
 │   │                        and delivery (a reply is sent once, however often its job is retried). DBOS runs
@@ -100,7 +103,7 @@ eara/
 │   │       │                models/, grouped as in llm
 │   │       └── errors.ts
 │   ├── guard/               Text safety for agents, in any language, with no dependencies: secrets/
-│   │                        (detectors and the redactor built from them), instructions/ (text giving
+│   │                        (detectors and the redactor built from them), prompt-injection/ (text giving
 │   │                        orders), leaks/ (a reply quoting a private text), text/ (randomness, checksums)
 │   ├── runtime/             What any agent loop is built from, generic over the agent's own types. A file per
 │   │                        subject: model (messages, tool calls, the ChatModel port), machine (states and
@@ -163,14 +166,17 @@ eara/
 │   ├── migrate/             The migration runner (pnpm db:migrate), DBOS's tables and dev role logins
 │   ├── seed/                Fernway workspace, people, identities
 │   └── common/              env, withOwner (the owner connection)
-├── evals/                   Everything about evals, apart from their tests
-│   ├── fixtures/<company>/  One folder per company the evals ask in (fernway, tidewell, northlight):
-│   │                        company.json, people.json, meetings/, labels/, questions.json, cases/, pretend.json,
+├── evals/                   Everything about evals, apart from their tests. README.md says how to add a case
+│   ├── datasets/<company>/  One folder per company the evals ask in (fernway, tidewell, northlight,
+│   │                        brackwater), and checks/ for the yes-or-no checks and the judges:
+│   │                        company.json, people.json, meetings/, labels/, questions.json, cases/, mock-tools.json,
 │   │                        spoken.json, briefings.json
-│   ├── prompts/             The judges' prompts, and the one the simple ways answer with
-│   ├── src/                 commands/ (one per `pnpm evals…`), runner/, judge/, scoring/, review/, fixtures/,
+│   ├── prompts/             judges/ grade, answers/ is what the naive baselines answer with
+│   ├── src/                 commands/ (one per `pnpm evals…`: suites/, checks/, review/), runner/,
+│   │                        judge/, scoring/, review/, datasets/,
 │   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/,
-│   │                        promptfoo/ (the agentic cases: loader, code checks, pretend tools, grading)
+│   │                        agent-cases/ (the agentic cases: cases/, mocks/, run/, grading/, report/),
+│   │                        promptfoo/ (the only code that knows Promptfoo)
 │   └── results/             One JSON per run (git-ignored except baselines/)
 ├── tests/                   Every test, apart from the code.
 │   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
@@ -245,7 +251,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 ### Data at the edges
 
-- Everything that crosses a boundary is parsed with Zod: HTTP bodies, env vars, DB rows that aren't generated types, **every LLM output**, fixture files.
+- Everything that crosses a boundary is parsed with Zod: HTTP bodies, env vars, DB rows that aren't generated types, **every LLM output**, dataset files.
 - Inside the code, trust the types. Don't re-validate the same data twice.
 - Dates are `Date` inside the code and ISO strings at the edges. All times in UTC.
 - IDs are UUIDs from the `Ids` port, so tests can be deterministic.
@@ -279,7 +285,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 ### LLM code
 
-- Prompts live in `packages/llm/prompts/<name>/vN.md` (the eval judge's in `evals/prompts/`), not inline in code. One file per prompt, `v1.md`, edited in place; earlier wording lives in git history. The version label adds a short hash of the prompt text, so each edit is traceable on its own.
+- Prompts live in `packages/llm/prompts/<name>/vN.md` (the evals' in `evals/prompts/judges/` and `answers/`), not inline in code. One file per prompt, `v1.md`, edited in place; earlier wording lives in git history. The version label adds a short hash of the prompt text, so each edit is traceable on its own.
 - Every adapter reports a `version` string (`extract@v1-3fa9c2/<model>`: prompt, a hash of its text, model). It's saved on records and answers so old data can be traced and re-run.
 - Every model call returns structured output parsed by Zod. Free text is never parsed with regex.
 - Source text (transcripts, emails, anything a person wrote) goes in the user message, never in the system prompt, framed with `asData` from `@eara/guard`: as JSON inside a tag the prompt describes, with `<` and `>` escaped so nothing in it can close the tag. A value named inline (`Asker: …`) goes through `asJson`. Treat it as data.

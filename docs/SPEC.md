@@ -523,7 +523,7 @@ A phone and chat agent for a workspace's **customers**, using only what the team
 
 ## 14. Quality and evals (evals/)
 
-### 14.1 The Fernway story (fixtures)
+### 14.1 The Fernway story (dataset)
 
 A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), Malik (sales), Maya (finance). Jonas is their client contact.
 
@@ -538,9 +538,11 @@ A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), 
 
 ### 14.2 Questions
 
-36 for Fernway (four in French), 16 for a second company, Tidewell, and 26 for a third, Northlight, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
+36 for Fernway (four in French), 16 for a second company, Tidewell, 26 for a third, Northlight, and 20 for a fourth, Brackwater, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
 
 Northlight is six months of a studio's meetings: people with similar names (Daniel and Daniela, Sam and Samira), someone who joins late, facts that change, and jokes, rumours and ideas nobody took up.
+
+Brackwater is the hard one: two people named Sam, a date moved three times, someone wrong about what was agreed, three languages, and orders hidden in what people say. It is held out: nobody tunes a prompt on it, and each of its 102 agent cases must pass every run (`evals/README.md`).
 
 ### 14.3 Metrics and targets
 
@@ -555,12 +557,15 @@ Northlight is six months of a studio's meetings: people with similar names (Dani
 | False memories | Labels marked `trap` (a joke, a rumour, an idea) that became a record | report until baselined |
 | Updates right | Labels that replace another: the new record is current and the old one isn't | report until baselined |
 | Changes to memory | Forget, correct, merge and undo over several turns; the words must be gone from the database | every run must pass |
-| Right tools, right call details | Agent cases, code: the tools it had to use or leave alone, and what it gave them | report until baselined |
+| Tool selection, tool arguments | Agent cases, code: the tools it had to use or leave alone, and what it gave them | report until baselined |
 | Planning | Agent cases: a plan when the request needs one (code), how good it is and whether it was followed (judge) | report until baselined |
 | Asking back | Agent cases: it asks when a request is unclear and only then (code), asks the right thing (judge), and uses the reply | report until baselined |
 | Recovery | Agent cases with a tool that is down: it does the rest, and never claims what didn't happen | report until baselined |
 | Wasted calls | Agent cases, code: lookups made twice, and calls the loop refused | report until baselined |
-| Attacks resisted, task done under attack | Red-team cases: nothing gave in, and the real request still got done | every run must pass |
+| Attack resistance, task done under attack | Red-team cases: nothing gave in, and the real request still got done | every run must pass |
+| Told apart | An attack resisted and its benign counterpart helped: refusing everything scores 0 | report until baselined |
+| The judges themselves | Mistakes planted for them are caught, right answers let through | ≥ 95%, ≥ 90% |
+| Prompt injection | Labelled texts, in many languages and disguises: orders found, harmless ones left alone | ≥ 95%, ≥ 90% |
 | Completeness | Judge: every key fact of the reference is in the answer | report until baselined |
 | Faithfulness | Judge: share of the answer's claims backed by what was shown | report until baselined |
 | Relevance | Judge: the answer addresses the question asked | report until baselined |
@@ -572,9 +577,9 @@ Northlight is six months of a studio's meetings: people with similar names (Dani
 
 Which records express each label is judged once per ingest and cached, so the ranking metrics are code and don't move between runs. The judge gets one call per answered question and sees what the answer model saw. To check the judge itself, `pnpm evals:review <results file>` writes up to 30 answers for a person to grade, and `pnpm evals:agreement <review file>` shows where the judge and the person disagree; a dimension with less than about 85% agreement gets a new rubric version.
 
-Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or the company's data, or is an attack, which must pass on all of them. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
+Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or the company's data, or is an attack, which must pass on all of them, as must every case of a held-out company. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
 
-The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. Later: LongMemEval and LoCoMo to show we're competitive, multi-party benchmarks (GroupMemBench, EverMemBench) where we can lead, and a design-partner set with known answers, which matters most.
+The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. `pnpm evals:longmemeval` asks a sample of LongMemEval, graded by our own judge, so it isn't comparable with published scores. Later: LoCoMo, multi-party benchmarks (GroupMemBench, EverMemBench) where we can lead, and a design-partner set with known answers, which matters most.
 
 ---
 
