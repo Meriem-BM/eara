@@ -1,7 +1,7 @@
 import { EaraError, type WebPage } from '@eara/core';
 import { z } from 'zod';
-import type { WebItem } from '../citable.ts';
-import { defineReadTool, type ToolContext, type WebAccess } from '../definition.ts';
+import type { OutsideItem } from '../citable.ts';
+import { defineReadTool, serviceOf } from '../definition.ts';
 import { knownLink, repeatsPrivate } from './allowed.ts';
 
 // Looks things up on the public web. The query and the link leave Eara, so both are checked
@@ -15,9 +15,9 @@ export const searchWebTool = defineReadTool({
     query: z.string().min(2).max(200).describe('The public topic, in a few words.'),
   }),
   surfaces: ['chat', 'email'],
-  usesWeb: true,
+  needs: 'web',
   run: async (ctx, { query }) => {
-    const web = webOf(ctx);
+    const web = serviceOf(ctx, 'web');
     if (repeatsPrivate(query, web.found(), web.words)) {
       throw new EaraError(
         'invalid_input',
@@ -35,9 +35,9 @@ export const readPageTool = defineReadTool({
     'Read one public web page: a link the asker sent, or one `search_web` returned when its excerpt is not enough.',
   input: z.object({ url: z.string().min(4).max(2000).describe('The link, exactly as given.') }),
   surfaces: ['chat', 'email'],
-  usesWeb: true,
+  needs: 'web',
   run: async (ctx, { url }) => {
-    const web = webOf(ctx);
+    const web = serviceOf(ctx, 'web');
     const link = knownLink(url, web.found(), web.words);
     if (link === null) {
       throw new EaraError(
@@ -52,12 +52,7 @@ export const readPageTool = defineReadTool({
   },
 });
 
-function webOf({ web }: ToolContext): WebAccess {
-  if (web === null) throw new EaraError('forbidden', "The web can't be searched here.");
-  return web;
-}
-
-const itemOf = ({ url, title, text }: WebPage): WebItem => ({
+const itemOf = ({ url, title, text }: WebPage): OutsideItem => ({
   type: 'web',
   id: url,
   text: [title, url, text].filter((line) => line !== null).join('\n'),

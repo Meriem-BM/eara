@@ -19,7 +19,7 @@ export {
   type QuestionLimits,
 } from './limits.ts';
 export type { AgentDeps } from './loop/deps.ts';
-export type { LiveItem } from './tools/citable.ts';
+export type { OutsideItem } from './tools/citable.ts';
 export {
   type ActionTool,
   defineActionTool,

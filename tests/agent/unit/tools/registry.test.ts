@@ -66,8 +66,7 @@ describe('the tool registry', () => {
       toolsetFor(surface, {
         allowNoReply: false,
         private: isPrivate,
-        usesGithub: true,
-        changesGithub: true,
+        has: ['github', 'githubChanges'],
       }).some((tool) => tool.name === name);
     expect(offered('chat', true)).toBe(true);
     expect(offered('chat', false)).toBe(false);

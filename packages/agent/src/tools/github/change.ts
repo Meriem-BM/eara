@@ -5,25 +5,33 @@ import {
   type GithubChange,
   type GithubPlace,
   GithubRepo,
-  type GithubWriter,
 } from '@eara/core';
+import { stripHidden } from '@eara/guard';
 import { z } from 'zod';
 import type { Wording } from '../../wording/wording.ts';
 import { liveItem } from '../citable.ts';
-import { AskerError, defineActionTool, type ToolContext, type ToolOutput } from '../definition.ts';
+import {
+  AskerError,
+  defineActionTool,
+  serviceOf,
+  type ToolContext,
+  type ToolOutput,
+} from '../definition.ts';
 
 // Changes GitHub as the asker. They see the exact words and say yes first, because everyone who
 // can open the repository will read them.
 
 const Repo = GithubRepo.describe('The repository, as owner/name.');
 const Num = z.number().int().positive();
-const Body = z.string().trim().min(1).max(4_000);
+/** Nothing is posted that the asker couldn't see when they said yes. */
+const Words = (max: number) => z.string().max(max).overwrite(stripHidden).trim().min(1);
+const Body = Words(4_000);
 const SEEN = 'The asker is shown exactly what will be posted and says yes first.';
 
 const offered = {
   surfaces: ['chat'],
   privateOnly: true,
-  changesGithub: true,
+  needs: 'githubChanges',
   approval: 'ask',
 } as const;
 
@@ -32,7 +40,7 @@ export const createIssueTool = defineActionTool({
   description: `Opens an issue on GitHub, as the asker. ${SEEN}`,
   input: z.object({
     repo: Repo,
-    title: z.string().trim().min(1).max(200),
+    title: Words(200),
     body: Body.describe('What the issue says, in Markdown.'),
   }),
   change: CreateIssue,
@@ -104,8 +112,7 @@ async function lookAt(
   number: number | null,
 ): Promise<Extract<GithubPlace, { status: 'found' }> | { refusal: string }> {
   const words = ctx.wording.github;
-  if (ctx.githubChanges === null) return { refusal: words.notSetUp };
-  const place = await ctx.githubChanges.look(ctx.scope, repo, number);
+  const place = await serviceOf(ctx, 'githubChanges').look(ctx.scope, repo, number);
   switch (place.status) {
     case 'found':
       return place;
@@ -118,11 +125,10 @@ async function lookAt(
 
 async function make(ctx: ToolContext, change: GithubChange): Promise<ToolOutput> {
   const words = ctx.wording.github;
-  const github: GithubWriter | null = ctx.githubChanges;
-  if (github === null) throw new AskerError('forbidden', words.notSetUp);
-  const made = await github.make(ctx.scope, change);
-  if (made.status === 'done')
+  const made = await serviceOf(ctx, 'githubChanges').make(ctx.scope, change);
+  if (made.status === 'done') {
     return { receipts: [liveItem(made.url, doneText(words, change, made.url))] };
+  }
   throw new AskerError('forbidden', made.status === 'refused' ? words.refused : words.connect);
 }
 

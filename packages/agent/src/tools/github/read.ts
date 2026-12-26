@@ -1,13 +1,7 @@
-import {
-  EaraError,
-  type GithubAnswer,
-  type GithubPart,
-  type GithubReader,
-  GithubRepo,
-} from '@eara/core';
+import { EaraError, type GithubAnswer, type GithubPart, GithubRepo } from '@eara/core';
 import { z } from 'zod';
-import type { GithubText } from '../citable.ts';
-import { defineReadTool, type ToolContext, type ToolOutput } from '../definition.ts';
+import type { OutsideItem } from '../citable.ts';
+import { defineReadTool, serviceOf, type ToolOutput } from '../definition.ts';
 
 // Reads the asker's own GitHub. Only offered in a private chat, because others in a group may
 // not have access to the same repositories.
@@ -30,9 +24,12 @@ export const searchGithubTool = defineReadTool({
   }),
   surfaces: ['chat'],
   privateOnly: true,
-  usesGithub: true,
+  needs: 'github',
   run: async (ctx, { what, query }) =>
-    outputOf(await githubOf(ctx).search(ctx.scope, what, query), 'Nothing on GitHub matches that.'),
+    outputOf(
+      await serviceOf(ctx, 'github').search(ctx.scope, what, query),
+      'Nothing on GitHub matches that.',
+    ),
 });
 
 export const readGithubTool = defineReadTool({
@@ -47,10 +44,10 @@ export const readGithubTool = defineReadTool({
   }),
   surfaces: ['chat'],
   privateOnly: true,
-  usesGithub: true,
+  needs: 'github',
   run: async (ctx, { kind, repo, number, part }) => {
     const wanted = partOf(kind, part);
-    return outputOf(await githubOf(ctx).read(ctx.scope, { ...wanted, repo, number }));
+    return outputOf(await serviceOf(ctx, 'github').read(ctx.scope, { ...wanted, repo, number }));
   },
 });
 
@@ -68,9 +65,9 @@ export const readGithubFileTool = defineReadTool({
   }),
   surfaces: ['chat'],
   privateOnly: true,
-  usesGithub: true,
+  needs: 'github',
   run: async (ctx, { repo, path, ref }) =>
-    outputOf(await githubOf(ctx).file(ctx.scope, { repo, path, ref: ref ?? null })),
+    outputOf(await serviceOf(ctx, 'github').file(ctx.scope, { repo, path, ref: ref ?? null })),
 });
 
 function partOf(
@@ -82,17 +79,12 @@ function partOf(
   throw new EaraError('invalid_input', 'An issue only has a description and comments.');
 }
 
-function githubOf({ github }: ToolContext): GithubReader {
-  if (github === null) throw new EaraError('forbidden', "GitHub can't be read here.");
-  return github;
-}
-
 /** A missing connection or an empty search is an item too, so the model can cite it. */
 function outputOf(answer: GithubAnswer, none = 'Nothing here.'): ToolOutput {
   return { receipts: itemsOf(answer, none), data: { status: answer.status } };
 }
 
-function itemsOf(answer: GithubAnswer, none: string): GithubText[] {
+function itemsOf(answer: GithubAnswer, none: string): OutsideItem[] {
   if (answer.status === 'not_connected') {
     return [status('No GitHub is connected. The asker can connect theirs in Channels.')];
   }
@@ -103,4 +95,4 @@ function itemsOf(answer: GithubAnswer, none: string): GithubText[] {
   return answer.items.map(({ id, text }) => ({ type: 'github', id, text }));
 }
 
-const status = (text: string): GithubText => ({ type: 'github', id: 'status', text });
+const status = (text: string): OutsideItem => ({ type: 'github', id: 'status', text });

@@ -3,40 +3,19 @@ import type { Receipt } from '@eara/core';
 // What an answer can be based on.
 
 /**
- * Something from the asker's calendar. An answer can use it, but we never save it or show it
- * as a source.
+ * Something a tool found or did outside memory. An answer can use it, and only a web page is
+ * shown as a source.
+ * - `calendar`, `github`: from an account only the asker can open.
+ * - `live`: what a tool did, like a booking.
+ * - `web`: a public page. The id is its link.
  */
-export interface CalendarItem {
-  type: 'calendar';
+export interface OutsideItem {
+  type: 'calendar' | 'github' | 'live' | 'web';
   id: string;
   text: string;
 }
 
-/** Something from the asker's own GitHub. Like a calendar, never saved and never a source. */
-export interface GithubText {
-  type: 'github';
-  id: string;
-  text: string;
-}
-
-/**
- * Something another tool returned or did in this run, like a booking. An answer can use it,
- * but we never show it as a source.
- */
-export interface LiveItem {
-  type: 'live';
-  id: string;
-  text: string;
-}
-
-/** A public web page. The id is its link, which we show as a source. */
-export interface WebItem {
-  type: 'web';
-  id: string;
-  text: string;
-}
-
-export type CitableItem = Receipt | CalendarItem | GithubText | LiveItem | WebItem;
+export type CitableItem = Receipt | OutsideItem;
 
 /** Read from an account only the asker can open, so we keep nothing of it. */
 export const isUnkept = ({ type }: CitableItem): boolean =>
@@ -46,4 +25,4 @@ export const isUnkept = ({ type }: CitableItem): boolean =>
 export const isFromMemory = (item: CitableItem | undefined): item is Receipt =>
   item?.type === 'record' || item?.type === 'episode';
 
-export const liveItem = (id: string, text: string): LiveItem => ({ type: 'live', id, text });
+export const liveItem = (id: string, text: string): OutsideItem => ({ type: 'live', id, text });

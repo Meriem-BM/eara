@@ -1,4 +1,4 @@
-import { defineActionTool, defineReadTool, type LiveItem, type Tool } from '@eara/agent';
+import { defineActionTool, defineReadTool, type OutsideItem, type Tool } from '@eara/agent';
 import { EaraError } from '@eara/core';
 import { z } from 'zod';
 import type { Company } from '../../datasets/company.ts';
@@ -10,7 +10,7 @@ import type { RunTool } from './fault-injection.ts';
 type Issue = Company['mockTools']['issues'][number];
 
 /** An issue as the model reads it, and may cite: "Closed issue #12 (closed): …". */
-const live = (issue: Issue, done?: string): LiveItem => ({
+const live = (issue: Issue, done?: string): OutsideItem => ({
   type: 'live',
   id: `issue#${issue.number}`,
   text: `${done === undefined ? '' : `${done} `}issue #${issue.number} (${issue.state}): ${issue.title}`,

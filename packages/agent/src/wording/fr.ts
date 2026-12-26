@@ -96,7 +96,6 @@ export const fr: Wording = {
     created: (title, url) => `Le ticket « ${title} » est ouvert : ${url}`,
     commented: (url) => `Le commentaire est ajouté : ${url}`,
     closed: (url) => `Le ticket est fermé : ${url}`,
-    notSetUp: "GitHub n'est pas configuré.",
     connect: "Connectez d'abord votre GitHub, depuis la page Channels.",
     missing:
       'Je ne trouve pas cela sur GitHub, ou vous ne pouvez pas le voir avec les dépôts que vous avez choisis.',

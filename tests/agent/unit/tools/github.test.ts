@@ -56,6 +56,16 @@ describe('changing GitHub', () => {
     expect(done).toMatchObject({ ok: true, output: { receipts: [{ type: 'live', id: URL }] } });
   });
 
+  it('sends no character the asker could not see, and no path posing as a repository', async () => {
+    const { ctx } = github({ place: { status: 'found', isPublic: true, issue: null } });
+    const create = tool('create_github_issue');
+    const hidden = await create.check(ctx, { ...draft, title: 'Slow\u200B search' });
+    expect(hidden).toMatchObject({ ok: true, change: { title: 'Slow search' } });
+    for (const repo of ['../user', 'acme/..', './shop']) {
+      expect(await create.check(ctx, { ...draft, repo })).toMatchObject({ ok: false });
+    }
+  });
+
   it('closes only an open issue, never a pull request', async () => {
     const close = async (isOpen: boolean, isPullRequest: boolean) => {
       const place = {

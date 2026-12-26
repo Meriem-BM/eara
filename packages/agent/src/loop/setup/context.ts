@@ -6,7 +6,7 @@ import {
   DEFAULT_ASSISTANT,
 } from '@eara/core';
 import type { CitableItem } from '../../tools/citable.ts';
-import type { MemoryChanges, ToolContext } from '../../tools/definition.ts';
+import { type MemoryChanges, SERVICES, type ToolContext } from '../../tools/definition.ts';
 import { TOOLS, toolsetFor } from '../../tools/registry.ts';
 import { wordingFor } from '../../wording/wording.ts';
 import type { AgentDeps } from '../deps.ts';
@@ -89,10 +89,7 @@ export function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
       private: request.scope.listenerIds === undefined,
       askBack: request.repliesElsewhere !== true,
       changesMemory: deps.editor !== undefined,
-      managesData: deps.data !== undefined,
-      usesWeb: deps.web !== undefined,
-      usesGithub: deps.github !== undefined,
-      changesGithub: deps.githubChanges !== undefined,
+      has: SERVICES.filter((service) => deps[service] !== undefined),
     },
     deps.tools ?? TOOLS,
   );

@@ -1,6 +1,6 @@
 import type { CalendarDay, CalendarMeeting } from '@eara/core';
 import { z } from 'zod';
-import type { CalendarItem } from '../citable.ts';
+import type { OutsideItem } from '../citable.ts';
 import { defineReadTool } from '../definition.ts';
 
 // Reads the asker's own calendar. Only offered in a private chat, so nobody else sees their
@@ -28,7 +28,7 @@ export const listMeetingsTool = defineReadTool({
 });
 
 /** A free day or a missing calendar is an item too, so the model can cite it. */
-function itemsOf(day: CalendarDay): CalendarItem[] {
+function itemsOf(day: CalendarDay): OutsideItem[] {
   if (day.status === 'not_connected') {
     return [item('status', 'No calendar is connected. The asker can connect one in Channels.')];
   }
@@ -45,7 +45,7 @@ function itemsOf(day: CalendarDay): CalendarItem[] {
   );
 }
 
-const item = (id: string, text: string): CalendarItem => ({ type: 'calendar', id, text });
+const item = (id: string, text: string): OutsideItem => ({ type: 'calendar', id, text });
 
 /**
  * For example: "2026-12-08, 10:00 to 10:30: Pricing review, with Omar Said. The assistant is

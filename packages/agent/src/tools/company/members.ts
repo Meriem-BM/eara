@@ -1,8 +1,8 @@
 import { membersCalled } from '@eara/core';
 import { z } from 'zod';
 import { liveItem } from '../citable.ts';
-import { defineActionTool } from '../definition.ts';
-import { dataOf, NO_EMAIL } from './data.ts';
+import { defineActionTool, serviceOf } from '../definition.ts';
+import { NO_EMAIL } from './data.ts';
 
 // Removes a member. The database also checks that only the owner can.
 
@@ -17,12 +17,12 @@ export const removeMemberTool = defineActionTool({
   change: z.object({ personId: z.string(), name: z.string() }),
   surfaces: ['chat'],
   privateOnly: true,
-  managesData: true,
+  needs: 'data',
   approval: 'ask',
 
   prepare: async (ctx, { name }) => {
     if (ctx.asker.role !== 'owner') return { refusal: 'Only the owner removes members.' };
-    const { canEmail, team } = dataOf(ctx);
+    const { canEmail, team } = serviceOf(ctx, 'data');
     if (!canEmail) return { refusal: NO_EMAIL };
 
     const members = await team.memberAddresses(ctx.scope);
@@ -42,7 +42,7 @@ export const removeMemberTool = defineActionTool({
   },
 
   run: async (ctx, { personId, name }, key) => {
-    await dataOf(ctx).privacy.removeMember(ctx.scope, personId, ctx.now, ctx.askedIn);
+    await serviceOf(ctx, 'data').privacy.removeMember(ctx.scope, personId, ctx.now, ctx.askedIn);
     return { receipts: [liveItem(key, ctx.wording.data.removed(name))] };
   },
 });

@@ -3,7 +3,7 @@ import { bookMeetingTool } from './calendar/booking.ts';
 import { listMeetingsTool } from './calendar/meetings.ts';
 import { howLongKeptTool, sendMyDataTool, setHowLongToKeepTool } from './company/data.ts';
 import { removeMemberTool } from './company/members.ts';
-import type { Tool } from './definition.ts';
+import type { Service, Tool } from './definition.ts';
 import { closeIssueTool, commentTool, createIssueTool } from './github/change.ts';
 import { readGithubFileTool, readGithubTool, searchGithubTool } from './github/read.ts';
 import { correctMemoryTool } from './memory/correct.ts';
@@ -70,14 +70,8 @@ export function toolsetFor(
     askBack?: boolean;
     /** Memory can be changed from here. */
     changesMemory?: boolean;
-    /** The company's data can be managed from here. */
-    managesData?: boolean;
-    /** Web search is set up. */
-    usesWeb?: boolean;
-    /** GitHub is set up. */
-    usesGithub?: boolean;
-    /** GitHub can be changed from here. */
-    changesGithub?: boolean;
+    /** What is set up on this server. */
+    has?: readonly Service[];
   },
   tools: readonly Tool[] = TOOLS,
 ): Tool[] {
@@ -90,10 +84,7 @@ export function toolsetFor(
       (tool.privateOnly !== true || options.private) &&
       (tool.changesMemory === undefined ||
         (options.changesMemory === true && options.askBack !== false)) &&
-      (tool.managesData === undefined || options.managesData === true) &&
-      (tool.usesWeb === undefined || options.usesWeb === true) &&
-      (tool.usesGithub === undefined || options.usesGithub === true) &&
-      (tool.changesGithub === undefined || options.changesGithub === true),
+      (tool.needs === undefined || options.has?.includes(tool.needs) === true),
   );
 }
 

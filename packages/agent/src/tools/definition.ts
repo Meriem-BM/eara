@@ -91,6 +91,20 @@ export interface ToolContext {
   signal: AbortSignal;
 }
 
+/** What a server may not have set up. A tool that needs one is only offered where it is. */
+export const SERVICES = ['data', 'web', 'github', 'githubChanges'] as const;
+export type Service = (typeof SERVICES)[number];
+
+/** The service a tool needs. */
+export function serviceOf<S extends Service>(
+  ctx: ToolContext,
+  name: S,
+): NonNullable<ToolContext[S]> {
+  const service = ctx[name];
+  if (!service) throw new EaraError('forbidden', "That can't be done from here.");
+  return service;
+}
+
 /** What a tool found. The model can cite `receipts`, and can read `data` but not cite it. */
 export interface ToolOutput {
   receipts: readonly CitableItem[];
@@ -106,14 +120,8 @@ interface Offered {
   readonly privateOnly?: true;
   /** Only where memory can be changed. */
   readonly changesMemory?: 'corrects' | 'forgets' | 'merges';
-  /** Only where the company's data can be managed. */
-  readonly managesData?: true;
-  /** Only when web search is set up. */
-  readonly usesWeb?: true;
-  /** Only when GitHub is set up. */
-  readonly usesGithub?: true;
-  /** Only where GitHub can be changed. */
-  readonly changesGithub?: true;
+  /** Only when this is set up. */
+  readonly needs?: Service;
 }
 
 export interface ReadTool extends RuntimeReadTool<ToolContext, ToolOutput>, Offered {}
@@ -133,22 +141,11 @@ const kit = createToolKit<ToolContext, ToolOutput>({
   },
 });
 
-const offered = ({
-  surfaces,
-  privateOnly,
-  changesMemory,
-  managesData,
-  usesWeb,
-  usesGithub,
-  changesGithub,
-}: Offered): Offered => ({
+const offered = ({ surfaces, privateOnly, changesMemory, needs }: Offered): Offered => ({
   surfaces,
   ...(privateOnly === undefined ? {} : { privateOnly }),
   ...(changesMemory === undefined ? {} : { changesMemory }),
-  ...(managesData === undefined ? {} : { managesData }),
-  ...(usesWeb === undefined ? {} : { usesWeb }),
-  ...(usesGithub === undefined ? {} : { usesGithub }),
-  ...(changesGithub === undefined ? {} : { changesGithub }),
+  ...(needs === undefined ? {} : { needs }),
 });
 
 export const defineReadTool = <Input extends z.ZodObject>(

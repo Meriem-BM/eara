@@ -98,7 +98,6 @@ export const en = {
     created: (title: string, url: string) => `Opened the issue “${title}”: ${url}`,
     commented: (url: string) => `Added the comment: ${url}`,
     closed: (url: string) => `Closed the issue: ${url}`,
-    notSetUp: "GitHub isn't set up.",
     connect: 'Connect your GitHub first, from the Channels page.',
     missing: "I can't find that on GitHub, or you can't see it with the repositories you chose.",
     notAnIssue: 'That is a pull request, and I only close issues.',
