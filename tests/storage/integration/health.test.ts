@@ -79,6 +79,32 @@ it("adds up the day's model calls, their cost and the ones that failed", async (
   expect(onError).not.toHaveBeenCalled();
 });
 
+it('counts how recent answers went, and the 👎 they got', async () => {
+  const run = {
+    workspace_id: ids.workspace,
+    person_id: ids.sara,
+    surface: 'chat',
+    origin: 'slack',
+    question: 'q',
+    model: 'm',
+    created_at: new Date(TODAY.getTime() - 60_000),
+  };
+  await owner
+    .insertInto('agent_runs')
+    .values([
+      { ...run, id: testUuid(0x7a11), status: 'failed', latency_ms: 40_000 },
+      { ...run, id: testUuid(0x7a12), status: 'completed', latency_ms: 900, helpful: false },
+    ])
+    .execute();
+
+  expect(await health.read(TODAY)).toMatchObject({
+    answers: 2,
+    failedAnswers: 1,
+    slowAnswers: 1,
+    unhelpful: 1,
+  });
+});
+
 it('keeps the totals from the app itself', async () => {
   await expect(sql`SELECT * FROM model_usage`.execute(app)).rejects.toThrow('permission denied');
 });

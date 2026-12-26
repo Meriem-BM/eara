@@ -2,7 +2,8 @@
   {
     "id": "m3-1",
     "kind": "decision",
-    "description": "The Fernway launch moves from December 15 to January 20 because the Paylane review slipped."
+    "description": "The Fernway launch moves from December 15 to January 20 because the Paylane review slipped.",
+    "replaces": "m1-1"
   },
   {
     "id": "m3-2",

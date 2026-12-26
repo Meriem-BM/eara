@@ -7,21 +7,20 @@ export interface ReactionDeps {
   /** Who a Slack user is in the company with that team. Null when Slack isn't set up. */
   slackMember: ((teamId: string, user: string) => Promise<Scope | null>) | null;
   agentLog: AgentLog;
-  /** Reactions only feed Langfuse: without it, they are dropped. */
-  telemetry: Telemetry | null;
+  telemetry: Pick<Telemetry, 'recordFeedback'> | null;
 }
 
 /**
- * A 👍 or 👎 on a reply goes on its run's trace. The run is looked up as whoever reacted,
+ * A 👍 or 👎 on a reply is kept on its run, and on the run's trace. The run is looked up as whoever reacted,
  * so it is found only when they are the one it answered.
  */
 export function replyReactionHandler(deps: ReactionDeps): JobHandler<'reply_reaction'> {
   return {
     run: async (job) => {
-      if (deps.telemetry === null) return;
       const scope = await reactorOf(deps, job.payload);
-      const runId = scope === null ? null : await deps.agentLog.runForReply(scope, job.payload.ref);
-      if (runId !== null) deps.telemetry.recordFeedback({ runId, helpful: job.payload.helpful });
+      const { ref, helpful } = job.payload;
+      const runId = scope === null ? null : await deps.agentLog.rateReply(scope, ref, helpful);
+      if (runId !== null) deps.telemetry?.recordFeedback({ runId, helpful });
       logInfo('reply reaction', { jobId: job.id, rated: runId !== null });
     },
   };

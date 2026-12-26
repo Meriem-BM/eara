@@ -9,6 +9,7 @@ const model = (...calls: { name: string; input: unknown }[]): TracedModelStep =>
   startedAt: at,
   latencyMs: 900,
   inputTokens: 100,
+  cachedInputTokens: 0,
   outputTokens: 20,
   costUsd: 0.001,
   calls,

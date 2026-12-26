@@ -1,0 +1,17 @@
+[
+  {
+    "id": "n3-1",
+    "kind": "decision",
+    "description": "The studio moves to Kiln Street on September 14."
+  },
+  {
+    "id": "n3-2",
+    "kind": "claim",
+    "description": "The lease of the old office ends on September 30."
+  },
+  {
+    "id": "n3-3",
+    "kind": "commitment",
+    "description": "Priya Nair will book the movers by the end of July."
+  }
+]

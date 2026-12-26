@@ -60,7 +60,7 @@ describe('spoken answer', () => {
       const { answerer, failures } = answererOn(model);
       const answer = answerer.stream(INPUT, () => {}, new AbortController().signal);
       await expect(answer).rejects.toMatchObject({ code: 'unavailable' });
-      expect(failures).toEqual([{ task: 'voice-answer', model: 'openai:mock-model' }]);
+      expect(failures).toMatchObject([{ task: 'voice-answer', model: 'openai:mock-model' }]);
     }
     expect(printed).not.toHaveBeenCalled();
     printed.mockRestore();

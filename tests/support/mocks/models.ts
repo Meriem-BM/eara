@@ -123,6 +123,7 @@ export function scriptedChat(...steps: ScriptedStep[]): { model: ChatModel; inpu
       return {
         toolCalls: calls.map((call, position) => ({ id: `call-${index}-${position}`, ...call })),
         inputTokens: 100,
+        cachedInputTokens: 0,
         outputTokens: 20,
         costUsd: 0.001,
       };

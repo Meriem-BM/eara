@@ -1,0 +1,12 @@
+[
+  {
+    "id": "n8-1",
+    "kind": "decision",
+    "description": "Team lunch is on Thursdays."
+  },
+  {
+    "id": "n8-2",
+    "kind": "commitment",
+    "description": "Priya Nair will chase the old landlord until the deposit is back."
+  }
+]

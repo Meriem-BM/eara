@@ -1,0 +1,12 @@
+[
+  {
+    "for": "Malik",
+    "mentions": ["invoice schedule"],
+    "neverMentions": ["platform team", "hiring freeze"]
+  },
+  {
+    "for": "Lina",
+    "mentions": [],
+    "neverMentions": ["hiring freeze", "leads the payments rework"]
+  }
+]

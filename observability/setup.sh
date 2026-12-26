@@ -26,7 +26,9 @@ LANGFUSE_LOGIN_PASSWORD=$(hex 12)
 ENV
 app=../.env
 touch "$app"
-for line in "LANGFUSE_BASE_URL=http://localhost:3030" "LANGFUSE_PUBLIC_KEY=$public" "LANGFUSE_SECRET_KEY=$secret"; do
+for line in "LANGFUSE_BASE_URL=http://localhost:3030" \
+  "LANGFUSE_CONTAINER_URL=http://host.docker.internal:3030" \
+  "LANGFUSE_PUBLIC_KEY=$public" "LANGFUSE_SECRET_KEY=$secret"; do
   key="${line%%=*}"
   grep -q "^$key=." "$app" || { sed -i.bak "/^$key=\$/d" "$app" && rm -f "$app.bak"; echo "$line" >> "$app"; }
 done

@@ -7,8 +7,19 @@ import { HOUR_MS, MINUTE_MS } from '../common/utils/time.ts';
 const JOB_WAITS_MS = 15 * MINUTE_MS;
 const MESSAGE_WAITS_MS = 24 * HOUR_MS;
 const MANY_FAILURES = 5;
+/** Fewer than this says little about the rest. */
+const FEW_ANSWERS = 3;
+const TOO_MANY_FAIL = 0.2;
+const TOO_MANY_SLOW = 0.5;
 
-export type ProblemKind = 'jobs' | 'messages' | 'models' | 'cost';
+export type ProblemKind =
+  | 'jobs'
+  | 'messages'
+  | 'models'
+  | 'cost'
+  | 'failing'
+  | 'slow'
+  | 'unhelpful';
 
 export interface Problem {
   kind: ProblemKind;
@@ -21,6 +32,9 @@ export const OVER: Record<ProblemKind, string | null> = {
   messages: 'Over: messages are becoming memory again.',
   models: 'Over: the model is answering again.',
   cost: null,
+  failing: 'Over: answers are no longer failing.',
+  slow: 'Over: answers are quick again.',
+  unhelpful: null,
 };
 
 export function problemsIn(
@@ -58,6 +72,18 @@ export function problemsIn(
     const cost = `Models have cost $${health.costToday.toFixed(2)} today; the alert is set at $${dailyCostUsd}.`;
     const missing = ` Not counted: ${health.unpricedToday} calls to a model without a known price.`;
     problems.push({ kind: 'cost', text: health.unpricedToday === 0 ? cost : cost + missing });
+  }
+  const { answers, failedAnswers, slowAnswers, unhelpful } = health;
+  if (failedAnswers >= FEW_ANSWERS && failedAnswers / answers >= TOO_MANY_FAIL) {
+    const text = `Answers are failing: ${failedAnswers} of ${answers} in the last hour.`;
+    problems.push({ kind: 'failing', text });
+  }
+  if (slowAnswers >= FEW_ANSWERS && slowAnswers / answers >= TOO_MANY_SLOW) {
+    const text = `Answers are slow: ${slowAnswers} of ${answers} took over 30 seconds in the last hour.`;
+    problems.push({ kind: 'slow', text });
+  }
+  if (unhelpful >= FEW_ANSWERS) {
+    problems.push({ kind: 'unhelpful', text: `${unhelpful} replies got a 👎 in the last day.` });
   }
   return problems;
 }

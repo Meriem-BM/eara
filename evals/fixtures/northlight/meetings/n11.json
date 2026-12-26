@@ -1,0 +1,124 @@
+{
+  "externalId": "n11",
+  "title": "Studio weekly",
+  "seriesKey": "studio-weekly",
+  "startedAt": "2026-11-11T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Daniela Ruiz",
+      "email": "daniela@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    },
+    {
+      "name": "Samira Haddad",
+      "email": "samira@northlight.test"
+    },
+    {
+      "name": "Priya Nair",
+      "email": "priya@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 0,
+      "endMs": 5808,
+      "text": "Bad news first. Halden Hall is repairing its floor in March. We can't have the 18th."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 6508,
+      "endMs": 8782,
+      "text": "Oh no. What can they offer?"
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 9482,
+      "endMs": 12004,
+      "text": "April 8. Same price, same room."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 12704,
+      "endMs": 17830,
+      "text": "Or we look elsewhere. Riverside Pavilion is free in March, I called them."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 18530,
+      "endMs": 22106,
+      "text": "The speakers would rather stay with Halden Hall."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 22806,
+      "endMs": 28428,
+      "text": "I agree. We stay at Halden Hall and we move the date. Aurora is on April 8, 2027."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 29128,
+      "endMs": 31588,
+      "text": "I'll change the website today."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 32288,
+      "endMs": 38530,
+      "text": "Good news, though. Ada Lindqvist said yes. She signed yesterday, she's our keynote speaker."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 39230,
+      "endMs": 40326,
+      "text": "Amazing!"
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 41026,
+      "endMs": 46710,
+      "text": "Registration went live on November 2, as planned. A hundred and ten people so far."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 47410,
+      "endMs": 50862,
+      "text": "Wonderful. Samira, the letter to the sponsors?"
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 51562,
+      "endMs": 54332,
+      "text": "Sent on October 22. No answers yet."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 55032,
+      "endMs": 58918,
+      "text": "I heard that tickets might become free. Is that true?"
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 59618,
+      "endMs": 64372,
+      "text": "Who says these things? No. Tickets are two hundred and forty euros."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 65072,
+      "endMs": 68834,
+      "text": "Good, because the sheet says two hundred and forty."
+    }
+  ]
+}

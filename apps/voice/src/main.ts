@@ -4,11 +4,13 @@ import {
   createModels,
   createSpeechModels,
   logModelCalls,
+  logModelFailures,
   readLlmEnv,
   readSpeechEnv,
 } from '@eara/llm';
 import { createMemoryReader } from '@eara/memory';
 import { createDatabase, createPgModelUsage, createPgScopedStore } from '@eara/storage';
+import { connectLangfuseFromEnv } from '@eara/telemetry';
 import { NAME } from './common/constants/words.ts';
 import { readVoiceEnv } from './config/env.ts';
 import { startVoiceServer } from './server/routes.ts';
@@ -27,6 +29,7 @@ const clock = { now: () => new Date() };
 const env = readVoiceEnv(process.env);
 const llmEnv = readLlmEnv(process.env);
 const speechEnv = readSpeechEnv(process.env);
+const watch = connectLangfuseFromEnv(env);
 
 // ---- database ------------------------------------------------------------
 
@@ -37,7 +40,12 @@ const db = createDatabase(env.DATABASE_URL, {
 // ---- models --------------------------------------------------------------
 
 const usage = createPgModelUsage(db, clock, () => logError('model usage not saved'));
-const models = await createModels(llmEnv, logModelCalls(usage), usage.recordModelFailure);
+const watchers = [watch?.telemetry ?? null, usage];
+const models = await createModels(
+  llmEnv,
+  logModelCalls(...watchers),
+  logModelFailures(...watchers),
+);
 const { transcriber, speaker } = createSpeechModels(speechEnv);
 
 // ---- meetings ------------------------------------------------------------
@@ -64,6 +72,7 @@ const meeting = {
   speaker,
   sendChat: recall.sendChat,
   log: logInfo,
+  ...(watch === null ? {} : { telemetry: watch.telemetry }),
 };
 
 // ---- the server ----------------------------------------------------------
@@ -76,11 +85,11 @@ const server = await startVoiceServer({
 });
 logInfo('voice worker listening', { port: server.port });
 
-/** Meetings first: they read from the database until they close. */
+/** Meetings first: they read from the database until they close, and their last times are sent. */
 async function stop(): Promise<void> {
   setTimeout(() => process.exit(0), STOP_MS).unref();
   await server.close();
-  await db.destroy();
+  await Promise.all([db.destroy(), watch?.shutdown()]);
 }
 process.once('SIGINT', stop);
 process.once('SIGTERM', stop);

@@ -77,7 +77,8 @@ answers when you ask it something.
 - **Test data:** `pnpm db:seed` adds Fernway, a made-up company. It has people but no memories, and
   your own sign-in isn't a member of it.
 - **Traces:** `pnpm observe:setup`, then `pnpm observe:up`, shows every agent run and model call at
-  http://localhost:3030.
+  http://localhost:3030. `pnpm observe:dashboard` adds the "Eara" dashboard: cost, speed, memory and
+  answers. When the app runs in Docker, set `LANGFUSE_CONTAINER_URL` too (see `.env.example`).
 - **Live meetings:** `pnpm voice`, once the meeting settings are in place.
 
 Before changing code, read [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md) and [AGENTS.md](../AGENTS.md).

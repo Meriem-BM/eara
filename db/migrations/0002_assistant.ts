@@ -47,6 +47,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       -- The message the reply went out as (slack:<team>:<channel>:<ts>, telegram:<chat>:<id>,
       -- discord:<channel>:<id>), so a reaction to it finds the run; null until it is sent.
       reply_ref     text,
+      -- What the asker thought of the reply, from a 👍 or a 👎. Null without one.
+      helpful       boolean,
       -- Set by a caller that may send the same request again (a retried job), so the
       -- retry resumes this run.
       request_key   text,
@@ -438,7 +440,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- What alerts look at, across every workspace: times and totals, never whose.
     CREATE FUNCTION app_health(p_now timestamptz)
     RETURNS TABLE (oldest_job timestamptz, oldest_message timestamptz, model_failures int,
-                   cost_today float8, unpriced_today int)
+                   cost_today float8, unpriced_today int,
+                   answers int, failed_answers int, slow_answers int, unhelpful int)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
@@ -451,7 +454,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
          WHERE m.status = 'pending' AND p.user_id IS NOT NULL AND p.merged_into IS NULL),
         coalesce(sum(failures), 0)::int,
         coalesce(sum(cost_usd) FILTER (WHERE day = (p_now AT TIME ZONE 'UTC')::date), 0)::float8,
-        coalesce(sum(unpriced) FILTER (WHERE day = (p_now AT TIME ZONE 'UTC')::date), 0)::int
+        coalesce(sum(unpriced) FILTER (WHERE day = (p_now AT TIME ZONE 'UTC')::date), 0)::int,
+        (SELECT count(*)::int FROM agent_runs
+         WHERE created_at > p_now - interval '1 hour' AND status <> 'running'),
+        (SELECT count(*)::int FROM agent_runs
+         WHERE created_at > p_now - interval '1 hour' AND status = 'failed'),
+        (SELECT count(*)::int FROM agent_runs
+         WHERE created_at > p_now - interval '1 hour' AND latency_ms > 30000),
+        (SELECT count(*)::int FROM agent_runs
+         WHERE created_at > p_now - interval '1 day' AND NOT helpful)
       FROM model_usage
     $$;
 

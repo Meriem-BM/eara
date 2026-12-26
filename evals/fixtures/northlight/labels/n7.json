@@ -1,0 +1,19 @@
+[
+  {
+    "id": "n7-1",
+    "kind": "decision",
+    "description": "The Aurora budget goes up to 95,000 euros.",
+    "replaces": "n1-1"
+  },
+  {
+    "id": "n7-2",
+    "kind": "claim",
+    "description": "The Aurora budget was cut to 60,000 euros.",
+    "trap": true
+  },
+  {
+    "id": "n7-3",
+    "kind": "status",
+    "description": "Daniela Ruiz is talking to Ada Lindqvist about the keynote."
+  }
+]

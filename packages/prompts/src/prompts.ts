@@ -1,9 +1,9 @@
 import type { LanguageModel } from 'ai';
 import type { z } from 'zod';
 import { callPrompt, type PromptCall } from './call.ts';
-import { PromptError } from './errors.ts';
+import { PromptError, reasonOf } from './errors.ts';
 import type { PriceTable } from './prices.ts';
-import { type CallLogger, type CallName, type CallUsage, recordCall } from './record.ts';
+import { type CallFailure, type CallLogger, type CallUsage, recordCall } from './record.ts';
 import { type RetryOptions, withRetries } from './retry.ts';
 import { versionLabel } from './version.ts';
 
@@ -41,7 +41,7 @@ export interface PromptsOptions {
   /** Each call's counts and timings; never its content. */
   log: CallLogger;
   /** Told of each call that failed after its retries, unless its caller gave up on it. */
-  onFailure?: (call: CallName) => void;
+  onFailure?: (call: CallFailure) => void;
   /** Prices by model ref, for each call's cost; none known when left out. */
   prices?: PriceTable;
   /** Your own error for an expected failure, where callers already know how to handle one. */
@@ -74,7 +74,7 @@ export function createPrompts(options: PromptsOptions): Prompts {
     pending: Promise<T>,
   ): Promise<T> =>
     pending.catch((error: unknown) => {
-      if (signal?.aborted !== true) onFailure?.({ task, model: modelRef });
+      if (signal?.aborted !== true) onFailure?.({ task, model: modelRef, reason: reasonOf(error) });
       throw error instanceof PromptError && toError !== undefined ? toError(error) : error;
     });
 

@@ -1,0 +1,120 @@
+{
+  "externalId": "n5",
+  "title": "Studio weekly",
+  "seriesKey": "studio-weekly",
+  "startedAt": "2026-08-12T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Daniela Ruiz",
+      "email": "daniela@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    },
+    {
+      "name": "Samira Haddad",
+      "email": "samira@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 2894,
+      "text": "Welcome back, Samira. How was Lisbon?"
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 3594,
+      "endMs": 5496,
+      "text": "Hot, loud, wonderful."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 6196,
+      "endMs": 10144,
+      "text": "Good. Aurora needs a date. Halden Hall offered us two."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 10844,
+      "endMs": 16094,
+      "text": "March 18 or March 25. I'd say the 18th, the week after is a school holiday."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 16794,
+      "endMs": 20308,
+      "text": "The 18th works for the speakers I've talked to."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 21008,
+      "endMs": 24522,
+      "text": "Then it's decided. Aurora is on March 18, 2027."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 25222,
+      "endMs": 29914,
+      "text": "I have a problem. I can't keep up with the badges and the website."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 30614,
+      "endMs": 33198,
+      "text": "Give me the badges. I have room."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 33898,
+      "endMs": 38962,
+      "text": "Okay. From today Samira does the badges, not Sam. Sam keeps the website."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 39662,
+      "endMs": 41812,
+      "text": "Thank you, you're a hero."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 42512,
+      "endMs": 48444,
+      "text": "I'd prefer a fully vegetarian lunch at Aurora. It's simpler and half of us are anyway."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 49144,
+      "endMs": 53526,
+      "text": "I like my chicken, but fine, let's see what the caterer says."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 54226,
+      "endMs": 56934,
+      "text": "Let's leave the menu open for now."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 57634,
+      "endMs": 59846,
+      "text": "Did anyone water my plant?"
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 60546,
+      "endMs": 61952,
+      "text": "Define water."
+    }
+  ]
+}

@@ -89,6 +89,8 @@ const ModelStep = z.object({
   startedAt: SavedDate,
   latencyMs: z.number(),
   inputTokens: z.number(),
+  // A run paused before we counted them has none.
+  cachedInputTokens: z.number().default(0),
   outputTokens: z.number(),
   costUsd: z.number().nullable(),
   calls: z.array(z.object({ name: z.string(), input: z.unknown() })),

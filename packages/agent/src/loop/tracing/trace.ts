@@ -39,6 +39,7 @@ export function recordModelStep(
     contextTokens: step.contextTokens,
     shortened: step.shortened,
     inputTokens: output.inputTokens,
+    cachedInputTokens: output.cachedInputTokens,
     outputTokens: output.outputTokens,
     costUsd: output.costUsd,
     calls: output.toolCalls.map((call) => ({ name: call.name, input: call.input })),

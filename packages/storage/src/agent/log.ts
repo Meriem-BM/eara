@@ -233,13 +233,14 @@ export function createPgAgentLog(db: Database): AgentLog {
           .execute();
       }),
 
-    runForReply: (scope, replyRef) =>
+    rateReply: (scope, replyRef, helpful) =>
       runInScope(db, scope, async (trx) => {
         const row = await trx
-          .selectFrom('agent_runs')
-          .select('id')
+          .updateTable('agent_runs')
+          .set({ helpful })
           .where('workspace_id', '=', scope.workspaceId)
           .where('reply_ref', '=', replyRef)
+          .returning('id')
           .executeTakeFirst();
         return row?.id ?? null;
       }),

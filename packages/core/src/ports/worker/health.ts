@@ -12,6 +12,14 @@ export interface Health {
   costToday: number;
   /** Today's calls to a model without a known price: not in the cost. */
   unpricedToday: number;
+  /** Agent runs that ended in the last hour. */
+  answers: number;
+  /** Of those, the ones that failed. */
+  failedAnswers: number;
+  /** Of those, the ones that took more than 30 seconds. */
+  slowAnswers: number;
+  /** Replies of the last day that got a 👎. */
+  unhelpful: number;
 }
 
 /** Jobs of one kind that failed for good with the same error code. */

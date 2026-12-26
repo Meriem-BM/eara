@@ -5,7 +5,9 @@ export interface TracedModelStep {
   kind: 'model';
   startedAt: Date;
   latencyMs: number;
+  /** All of them, the cached ones too. */
   inputTokens: number;
+  cachedInputTokens: number;
   outputTokens: number;
   /** Null when the model's price is unknown. */
   costUsd: number | null;

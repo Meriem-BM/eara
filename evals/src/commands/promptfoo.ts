@@ -5,20 +5,20 @@ import { DEFAULT_COMPANY, loadCompany } from '../fixtures/company.ts';
 import { loadFixtures } from '../fixtures/load.ts';
 import { type AgentCase, loadCases } from '../promptfoo/cases.ts';
 import { evaluateSuite } from '../promptfoo/harness.ts';
-import { agenticMetrics, type GradedRun } from '../promptfoo/metrics.ts';
+import { agenticMetrics, type GradedRun, summaryOf } from '../promptfoo/metrics.ts';
 import { createPretendWorld } from '../promptfoo/pretend.ts';
 import { agentSuite, type CaseOutcome } from '../promptfoo/suite.ts';
+import { totalsOf } from '../promptfoo/totals.ts';
 import { prepareWorkspace } from '../runner/workspace.ts';
 import { gateOnBaseline } from '../scoring/baseline.ts';
-import { byItem } from '../scoring/repeats.ts';
 import { printMetrics, usageByTask } from '../scoring/report.ts';
 import { wireEval } from '../wiring.ts';
 
-// `pnpm evals:promptfoo`: the agentic cases (conversation, channels, tools, requests in
-// several parts, actions, red-team, French) through the agent, graded by code and our judges.
-// Promptfoo keeps each run for its viewer (`pnpm evals:view`); every grade also lands on
-// the run's trace in Langfuse. Fails on a privacy problem, and with --gate baseline on a
-// pass rate more than 10 points under the committed baseline.
+// `pnpm evals:promptfoo`: the agentic cases (conversation, channels, tools, requests in several
+// parts, actions, red-team, French, several turns, changes to memory) through the agent, graded
+// by code and our judges. Promptfoo keeps each run for its viewer (`pnpm evals:view`), and every
+// grade also lands on the run's trace in Langfuse. Fails on a privacy problem, and with --gate
+// baseline on a pass rate more than 10 points under the committed baseline.
 //   --only <ids, id prefixes or kinds>  comma-separated
 //   --repeat <n>                        ask every case n times (default 1)
 //   --gate baseline                     compare with evals/results/baselines/agentic-*.json
@@ -26,7 +26,7 @@ import { wireEval } from '../wiring.ts';
 //   --company <slug>                    another company's fixtures (default fernway)
 
 const RESULTS_DIR = join(import.meta.dirname, '../../results');
-const FINISHES = new Set(['answer', 'reply', 'introduce', 'no_reply']);
+const FINISHES = new Set(['answer', 'reply', 'introduce', 'no_reply', 'clarify']);
 
 const { values } = parseArgs({
   options: {
@@ -127,8 +127,8 @@ function printDetail(outcomes: readonly CaseOutcome[]): void {
       `  ${name.padEnd(22)} ${((100 * passed) / of.length).toFixed(1)}% (${passed}/${of.length})`,
     );
   }
-  const summary = byItem(
-    outcomes.map((outcome) => ({ id: outcome.item.id, pass: outcome.grade.pass })),
+  const summary = summaryOf(
+    outcomes.map(({ item, grade }) => ({ id: item.id, kind: item.kind, pass: grade.pass })),
   );
   for (const item of summary.items.filter((one) => !one.pass || !one.steady)) {
     const failures = outcomes
@@ -159,8 +159,7 @@ function saveOutcomes(
     sent: result.sent,
     finish: result.finish,
     runId: result.trace?.runId ?? null,
-    latencyMs: result.latencyMs,
-    costUsd: result.trace?.costUsd ?? null,
+    ...totalsOf(result),
     pass: grade.pass,
     checks: grade.checks,
     budgets: grade.reported,
@@ -175,6 +174,13 @@ function saveOutcomes(
         ? [{ tool: step.tool, input: step.input, errorCode: step.errorCode, output: step.output }]
         : [],
     ),
+    followUps: result.followUps.map((turn, index) => ({
+      askedBy: one.followUps[index]?.askedBy,
+      message: one.followUps[index]?.message,
+      sent: turn.sent,
+      finish: turn.finish,
+      runId: turn.trace?.runId ?? null,
+    })),
     judged: { plan: grade.plan, task: grade.task, channel: grade.channel },
   }));
   writeFileSync(file, `${JSON.stringify({ versions, metrics, cases }, null, 2)}\n`);

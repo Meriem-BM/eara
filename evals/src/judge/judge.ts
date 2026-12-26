@@ -49,6 +49,17 @@ export interface LabelMatch {
   recordIds: string[];
 }
 
+export interface RecordToCheck extends RecordToMatch {
+  person: string | null;
+}
+
+export interface RecordCheck {
+  recordId: string;
+  true: boolean;
+  rightPerson: boolean;
+  reason: string;
+}
+
 export interface Judge {
   readonly version: string;
   /** The label-matching side: its results are cached per ingest under this version. */
@@ -59,6 +70,12 @@ export interface Judge {
     labels: readonly LabelToMatch[],
     records: readonly RecordToMatch[],
   ): Promise<LabelMatch[]>;
+  readonly memoryVersion: string;
+  /** Each record against what was said. One the judge skipped is left out. */
+  checkRecords(
+    meeting: ReadonlyArray<{ speaker: string; text: string }>,
+    records: readonly RecordToCheck[],
+  ): Promise<RecordCheck[]>;
 }
 
 const VerdictWire = z.object({ verdict: z.boolean(), reason: z.string() });
@@ -82,17 +99,32 @@ const MatchWire = z.object({
   matches: z.array(z.object({ labelId: z.string(), recordIndexes: z.array(z.number().int()) })),
 });
 
+const ChecksWire = z.object({
+  records: z.array(
+    z.object({
+      index: z.number().int(),
+      true: z.boolean(),
+      rightPerson: z.boolean(),
+      reason: z.string(),
+    }),
+  ),
+});
+
 export function createJudge({
   grader,
   matcher,
+  memory,
 }: {
   grader: PromptedModel;
   /** Matches labels to records. */
   matcher: PromptedModel;
+  /** Checks records against the meeting they came from. */
+  memory: PromptedModel;
 }): Judge {
   return {
     version: grader.version,
     recallVersion: matcher.version,
+    memoryVersion: memory.version,
     gradeAnswer: async (input) => {
       const grade = await askAgain(grader, gradingMessage(input), GradeWire);
       const given = new Set(input.citations.map((citation) => citation.index));
@@ -109,6 +141,15 @@ export function createJudge({
           .flatMap((match) => match.recordIndexes);
         const ids = indexes.flatMap((index) => records[index]?.id ?? []);
         return { labelId: label.id, recordIds: [...new Set(ids)] };
+      });
+    },
+    checkRecords: async (meeting, records) => {
+      const wire = await askAgain(memory, checkingMessage(meeting, records), ChecksWire);
+      return records.flatMap(({ id }, position) => {
+        const found = wire.records.find(({ index }) => index === position);
+        if (found === undefined) return [];
+        const { index: _, ...check } = found;
+        return [{ recordId: id, ...check }];
       });
     },
   };
@@ -150,5 +191,21 @@ const matchingMessage = (labels: readonly LabelToMatch[], records: readonly Reco
     asData(
       'records',
       records.map((record, index) => ({ index, kind: record.kind, content: record.content })),
+    ),
+  ].join('\n');
+
+const checkingMessage = (
+  meeting: ReadonlyArray<{ speaker: string; text: string }>,
+  records: readonly RecordToCheck[],
+) =>
+  [
+    asData(
+      'meeting',
+      meeting.map(({ speaker, text }) => ({ speaker, text })),
+    ),
+    '',
+    asData(
+      'records',
+      records.map(({ kind, person, content }, index) => ({ index, kind, person, content })),
     ),
   ].join('\n');

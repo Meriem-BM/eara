@@ -94,6 +94,7 @@ export interface AgentRuns {
   created_at: Timestamp;
   expires_at: Timestamp | null;
   finished_at: Timestamp | null;
+  helpful: boolean | null;
   id: string;
   input_tokens: Generated<number>;
   latency_ms: number | null;

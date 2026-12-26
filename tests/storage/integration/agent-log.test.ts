@@ -122,10 +122,10 @@ describe('agent log', () => {
 
     await log.recordReply(scopes.sara, run, ref);
 
-    expect(await log.runForReply(scopes.sara, ref)).toBe(run);
+    expect(await log.rateReply(scopes.sara, ref, false)).toBe(run);
     // Someone else reacting to Sara's answer, even in her workspace, finds nothing to rate.
-    expect(await log.runForReply(scopes.lina, ref)).toBeNull();
-    expect(await log.runForReply(scopes.sara, 'slack:T1:C1:other')).toBeNull();
+    expect(await log.rateReply(scopes.lina, ref, true)).toBeNull();
+    expect(await log.rateReply(scopes.sara, 'slack:T1:C1:other', true)).toBeNull();
   });
 
   const checkpoint = (minute: number): AgentCheckpoint => ({

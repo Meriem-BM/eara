@@ -48,6 +48,7 @@ describe('agentModel', () => {
         { id: 'c2', name: 'search_memory', input: { wrong: 1 } },
       ],
       inputTokens: 120,
+      cachedInputTokens: 0,
       outputTokens: 30,
       costUsd: null,
     });

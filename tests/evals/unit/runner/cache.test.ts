@@ -99,7 +99,7 @@ describe('evidencePlan', () => {
 describe('evidenceKey and labels', () => {
   it('changes when a hand label changes', () => {
     const edited = new Map(fixtures.labels);
-    edited.set('m1', [{ id: 'm1-1', kind: 'decision', description: 'Edited.' }]);
+    edited.set('m1', [{ id: 'm1-1', kind: 'decision', description: 'Edited.', trap: false }]);
     expect(evidenceKey('abc', 'judge@v2/a', edited)).not.toBe(
       evidenceKey('abc', 'judge@v2/a', fixtures.labels),
     );

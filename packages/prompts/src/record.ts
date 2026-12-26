@@ -1,3 +1,4 @@
+import type { FailureReason } from './errors.ts';
 import { costUsd, type PriceTable } from './prices.ts';
 
 /** One line per model call: ids, counts and timings only, never prompt or output content. */
@@ -15,10 +16,11 @@ export interface CallLog {
 
 export type CallLogger = (entry: CallLog) => void;
 
-/** Which call, when that is all there is to say: one that failed. */
-export interface CallName {
+/** A call that failed, after its retries. */
+export interface CallFailure {
   task: string;
   model: string;
+  reason: FailureReason;
 }
 
 /** What one call used, as the SDK reports it, and when it started (`performance.now()`). */

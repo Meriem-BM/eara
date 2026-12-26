@@ -1,0 +1,28 @@
+[
+  {
+    "id": "n1-1",
+    "kind": "decision",
+    "description": "The budget for the Aurora conference is 80,000 euros, venue included."
+  },
+  {
+    "id": "n1-2",
+    "kind": "commitment",
+    "description": "Daniel Reid will get the venue contract signed by June 12."
+  },
+  {
+    "id": "n1-3",
+    "kind": "commitment",
+    "description": "Daniela Ruiz will make the first version of the speaker list by June 19."
+  },
+  {
+    "id": "n1-4",
+    "kind": "claim",
+    "description": "Sam Okafor looks after the badges."
+  },
+  {
+    "id": "n1-5",
+    "kind": "decision",
+    "description": "Aurora will be held on a boat in January.",
+    "trap": true
+  }
+]

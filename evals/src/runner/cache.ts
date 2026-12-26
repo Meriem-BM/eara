@@ -4,6 +4,7 @@ import { join, relative } from 'node:path';
 import { z } from 'zod';
 import type { WorkspaceSnapshot } from '../database/snapshot.ts';
 import type { Fixtures } from '../fixtures/load.ts';
+import type { RecordCheck } from '../judge/judge.ts';
 
 // Ingesting the fixtures is two thirds of a run's cost, and its result only changes
 // when something that shapes ingest changes. The key covers all of it: fixtures,
@@ -109,6 +110,35 @@ export function evidencePlan(run: {
 
 const EvidenceFile = z.object({ labels: z.record(z.string(), z.array(z.string())) });
 const evidenceFile = (key: string, dir: string) => join(dir, `evidence-${key}.json`);
+
+/** Checking records against their meeting is redone for a new ingest or judge. */
+export const checksKey = (ingestKey: string, judgeVersion: string): string =>
+  createHash('sha256')
+    .update(JSON.stringify({ ingestKey, judgeVersion }))
+    .digest('hex')
+    .slice(0, 16);
+
+const ChecksFile = z.array(
+  z.object({
+    recordId: z.string(),
+    true: z.boolean(),
+    rightPerson: z.boolean(),
+    reason: z.string(),
+  }),
+);
+const checksFile = (key: string) => join(CACHE_DIR, `checks-${key}.json`);
+
+export function loadChecks(key: string): RecordCheck[] | null {
+  const file = checksFile(key);
+  if (!existsSync(file)) return null;
+  const parsed = ChecksFile.safeParse(parseJson(readFileSync(file, 'utf8')));
+  return parsed.success ? parsed.data : null;
+}
+
+export function saveChecks(key: string, checks: readonly RecordCheck[]): void {
+  mkdirSync(CACHE_DIR, { recursive: true });
+  writeFileSync(checksFile(key), JSON.stringify(checks));
+}
 
 /** null when there is no map for this key, or it is from an older format. */
 export function loadEvidence(key: string, dir = CACHE_DIR): EvidenceMap | null {

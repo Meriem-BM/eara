@@ -1,0 +1,82 @@
+{
+  "externalId": "n4",
+  "title": "Harbor Foods call",
+  "seriesKey": "harbor-foods",
+  "startedAt": "2026-07-22T10:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Lee Sanders",
+      "email": "lee@harborfoods.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Lee Sanders",
+      "startMs": 0,
+      "endMs": 6056,
+      "text": "Thanks for making time. We're happy with the spring tasting, people still talk about it."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 6756,
+      "endMs": 9836,
+      "text": "Good to hear. So you'd like us all year?"
+    },
+    {
+      "speaker": "Lee Sanders",
+      "startMs": 10536,
+      "endMs": 15166,
+      "text": "Yes. We'd like a retainer. We talked about four thousand a month."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 15866,
+      "endMs": 20434,
+      "text": "Four thousand euros a month works for us, starting in September."
+    },
+    {
+      "speaker": "Lee Sanders",
+      "startMs": 21134,
+      "endMs": 25020,
+      "text": "Agreed. And we pay within thirty days, like everyone."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 25720,
+      "endMs": 27436,
+      "text": "Thirty days, fine."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 28136,
+      "endMs": 31898,
+      "text": "I'll send the retainer agreement to Lee by July 29."
+    },
+    {
+      "speaker": "Lee Sanders",
+      "startMs": 32598,
+      "endMs": 37600,
+      "text": "Perfect. One more thing, our warehouse has a new address, I'll mail it."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 38300,
+      "endMs": 40636,
+      "text": "Thanks. How was the holiday?"
+    },
+    {
+      "speaker": "Lee Sanders",
+      "startMs": 41336,
+      "endMs": 43672,
+      "text": "Too short. Always too short."
+    }
+  ]
+}

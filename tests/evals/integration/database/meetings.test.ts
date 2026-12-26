@@ -36,7 +36,7 @@ describe('indexMeetings', () => {
     const index = await indexMeetings(ownerUrl, workspace.id);
 
     expect(index.recordsByMeeting.get('m1')).toEqual([
-      { id: recordId, kind: 'decision', content: 'Launch on Dec 15.' },
+      { id: recordId, kind: 'decision', person: null, content: 'Launch on Dec 15.' },
     ]);
     expect(index.recordEpisodes.get(recordId)).toEqual([episodeId]);
   });

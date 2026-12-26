@@ -17,6 +17,7 @@ function judgeOn(
   return createJudge({
     grader: on(grader, 'judge-answer', 'GRADE PROMPT'),
     matcher: on(matcher, 'judge-recall', 'MATCH PROMPT'),
+    memory: on(matcher, 'judge-memory', 'MEMORY PROMPT'),
   });
 }
 

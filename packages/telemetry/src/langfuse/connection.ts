@@ -3,9 +3,12 @@ import { LangfuseClient } from '@langfuse/client';
 import { LangfuseSpanProcessor } from '@langfuse/otel';
 import { setLangfuseTracerProvider } from '@langfuse/tracing';
 import { BasicTracerProvider, type SpanExporter } from '@opentelemetry/sdk-trace-base';
-import { recordModelCall } from './model-calls.ts';
+import { recordModelCall, recordModelFailure } from './model-calls.ts';
+import { followSave } from './saves.ts';
 import { feedbackScore, type Score, scoresOf } from './scores.ts';
+import { LIVE_MEETING, meetingSession, recordSpokenAnswer } from './spoken.ts';
 import { recordRun } from './traces.ts';
+import { runWithin } from './within.ts';
 
 /** Whether traces carry words (questions, answers, what tools read) or only ids, counts and times. */
 export type TraceContent = 'full' | 'metadata';
@@ -72,6 +75,20 @@ export function connectLangfuse(
         for (const score of scoresOf(run)) sendScore(score);
       },
       recordModelCall,
+      recordModelFailure,
+      followSave: (save, run) => followSave(save, run, sendScore),
+      inMeeting: (meeting, run) =>
+        runWithin(
+          {
+            trace: {
+              tags: [LIVE_MEETING],
+              workspaceId: meeting.workspaceId,
+              ...meetingSession(meeting),
+            },
+          },
+          run,
+        ),
+      recordSpokenAnswer: (answer) => recordSpokenAnswer(answer, sendScore),
       recordFeedback: (feedback) => sendScore(feedbackScore(feedback)),
     },
     score: sendScore,

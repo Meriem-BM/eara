@@ -113,6 +113,9 @@ importers:
       '@eara/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@eara/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       ws:
         specifier: ^8.23.2
         version: 8.23.2

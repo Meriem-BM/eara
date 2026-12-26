@@ -90,7 +90,30 @@ describe('retries and failures', () => {
     expect(failures).toEqual([]);
 
     await expect(run((_, signal) => hang(signal))).rejects.toThrow(PromptError);
-    expect(failures).toEqual([{ task: 'test', model: 'openai:mock-model' }]);
+    expect(failures).toEqual([{ task: 'test', model: 'openai:mock-model', reason: 'timeout' }]);
+  });
+
+  it.each([
+    ['no_credit', 429, { error: { code: 'insufficient_quota' } }],
+    ['rate_limited', 429, { error: { code: 'rate_limit_exceeded' } }],
+    ['provider_down', 503, undefined],
+  ])('says why a call failed: %s', async (reason, statusCode, data) => {
+    const failures: unknown[] = [];
+    const prompts = createPrompts({ log: () => {}, onFailure: (call) => failures.push(call) });
+    const model = scriptedModel(async () => {
+      throw new APICallError({
+        message: 'failed',
+        url: 'https://example.test',
+        statusCode,
+        data,
+        requestBodyValues: {},
+      });
+    });
+    const run = testPrompt(prompts)
+      .on({ model, modelRef: 'openai:mock-model', timeoutMs: 30, retryDelayMs: 1 })
+      .run('USER');
+    await expect(run).rejects.toThrow();
+    expect(failures).toMatchObject([{ reason }]);
   });
 
   it('gives each attempt its own timeout, so one stuck request is retried', async () => {

@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Dana",
+    "displayName": "Dana Reyes",
+    "email": "dana@northlight.test",
+    "role": "owner"
+  },
+  {
+    "name": "Daniel",
+    "displayName": "Daniel Reid",
+    "email": "daniel@northlight.test",
+    "role": "member"
+  },
+  {
+    "name": "Daniela",
+    "displayName": "Daniela Ruiz",
+    "email": "daniela@northlight.test",
+    "role": "member"
+  },
+  {
+    "name": "Sam",
+    "displayName": "Sam Okafor",
+    "email": "sam@northlight.test",
+    "role": "member"
+  },
+  {
+    "name": "Samira",
+    "displayName": "Samira Haddad",
+    "email": "samira@northlight.test",
+    "role": "member"
+  },
+  {
+    "name": "Priya",
+    "displayName": "Priya Nair",
+    "email": "priya@northlight.test",
+    "role": "member"
+  },
+  {
+    "name": "Lee",
+    "displayName": "Lee Sanders",
+    "email": "lee@harborfoods.test",
+    "role": null
+  }
+]

@@ -1,0 +1,82 @@
+{
+  "externalId": "n3",
+  "title": "Office move",
+  "seriesKey": "office-move",
+  "startedAt": "2026-07-08T13:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Priya Nair",
+      "email": "priya@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 4320,
+      "text": "So, the lease. It ends on September 30 and they won't renew."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 5020,
+      "endMs": 12068,
+      "text": "I looked at three places. The one on Kiln Street is the best. Two floors, good light, cheaper than here."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 12768,
+      "endMs": 14422,
+      "text": "Is there parking?"
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 15122,
+      "endMs": 17210,
+      "text": "For bikes. For cars, no."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 17910,
+      "endMs": 23098,
+      "text": "I like Kiln Street. Let's take it. We move to Kiln Street on September 14."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 23798,
+      "endMs": 26878,
+      "text": "I'll book the movers by the end of July."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 27578,
+      "endMs": 31092,
+      "text": "Can we leave the leaking coffee machine behind?"
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 31792,
+      "endMs": 34810,
+      "text": "That's the first thing we leave behind."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 35510,
+      "endMs": 38652,
+      "text": "The landlord wants two months of deposit."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 39352,
+      "endMs": 40696,
+      "text": "That's fine."
+    }
+  ]
+}

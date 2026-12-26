@@ -6,13 +6,23 @@ import { sql } from 'kysely';
 // shown something they shouldn't have, so this deliberately bypasses RLS. The
 // running app never uses the owner role.
 
+export interface MeetingRecord {
+  id: string;
+  kind: string;
+  /** Whose promise or opinion it is. Null when it is the group's, or nobody's. */
+  person: string | null;
+  content: string;
+}
+
 export interface MeetingIndex {
   /** record or episode id → external ids of the meetings it came from */
   sourceMeetings: Map<string, string[]>;
   /** thread id → external id */
   threadMeeting: Map<string, string>;
   /** external id → every record version sourced from that meeting */
-  recordsByMeeting: Map<string, Array<{ id: string; kind: string; content: string }>>;
+  recordsByMeeting: Map<string, MeetingRecord[]>;
+  /** Records still true today: not replaced, not taken back. */
+  current: ReadonlySet<string>;
   /** record id → ids of the episodes it was extracted from */
   recordEpisodes: Map<string, string[]>;
 }
@@ -27,11 +37,15 @@ export async function indexMeetings(adminUrl: string, workspaceId: string): Prom
     const records = await sql<{
       id: string;
       kind: string;
+      person: string | null;
       content: string;
       current: boolean;
       external_id: string;
     }>`
-      SELECT DISTINCT r.id, r.kind::text AS kind, r.content, t.external_id
+      SELECT DISTINCT r.id, r.kind::text AS kind, r.content, t.external_id,
+        r.valid_to IS NULL AND r.retracted_at IS NULL AS current,
+        (SELECT p.display_name FROM people p
+         WHERE p.id = coalesce(r.held_by, r.asserted_by)) AS person
       FROM records r
       JOIN record_sources rs ON rs.record_id = r.id
       JOIN episodes e ON e.id = rs.episode_id
@@ -58,21 +72,19 @@ export async function indexMeetings(adminUrl: string, workspaceId: string): Prom
       ]);
     }
 
-    const recordsByMeeting = new Map<
-      string,
-      Array<{ id: string; kind: string; content: string }>
-    >();
+    const recordsByMeeting = new Map<string, MeetingRecord[]>();
     for (const row of records.rows) {
       add(row.id, row.external_id);
       // Recall counts every version: a fact extracted and later superseded was still found.
       const list = recordsByMeeting.get(row.external_id) ?? [];
-      list.push({ id: row.id, kind: row.kind, content: row.content });
+      list.push({ id: row.id, kind: row.kind, person: row.person, content: row.content });
       recordsByMeeting.set(row.external_id, list);
     }
     return {
       sourceMeetings,
       threadMeeting: new Map(threads.rows.map((row) => [row.id, row.external_id])),
       recordsByMeeting,
+      current: new Set(records.rows.filter((row) => row.current).map((row) => row.id)),
       recordEpisodes,
     };
   });

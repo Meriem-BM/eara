@@ -1,0 +1,114 @@
+{
+  "externalId": "n9",
+  "title": "Studio weekly",
+  "seriesKey": "studio-weekly",
+  "startedAt": "2026-10-14T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Daniela Ruiz",
+      "email": "daniela@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    },
+    {
+      "name": "Samira Haddad",
+      "email": "samira@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 6428,
+      "text": "Samira is on a call, she'll join in a bit. Let's start. Registration for Aurora, who takes it?"
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 7128,
+      "endMs": 10642,
+      "text": "I could, but I have Harbor Foods and the venue."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 11342,
+      "endMs": 15600,
+      "text": "I'll take registration. The page can be live on November 2."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 16300,
+      "endMs": 20620,
+      "text": "Thank you. So Daniela does registration, live on November 2."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 21320,
+      "endMs": 25764,
+      "text": "And I'll ask Halden Hall about the stage lights by October 21."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 26464,
+      "endMs": 29172,
+      "text": "The website is ready for the link."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 29872,
+      "endMs": 33386,
+      "text": "Hi, sorry, that call ran over. What did I miss?"
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 34086,
+      "endMs": 38778,
+      "text": "Not much. We're on sponsors now. We need someone to write to them."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 39478,
+      "endMs": 43736,
+      "text": "I can do that. I'll write the sponsor letter by October 23."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 44436,
+      "endMs": 45532,
+      "text": "Perfect."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 46232,
+      "endMs": 49932,
+      "text": "What about moving the whole thing online? Cheaper."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 50632,
+      "endMs": 51914,
+      "text": "Please, no."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 52614,
+      "endMs": 54764,
+      "text": "No, it stays in the room."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 55464,
+      "endMs": 59846,
+      "text": "How are the badges, you ask? Fine. I'm waiting for the names."
+    }
+  ]
+}

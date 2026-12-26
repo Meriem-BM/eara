@@ -1,0 +1,88 @@
+{
+  "externalId": "n10",
+  "title": "Harbor Foods call",
+  "seriesKey": "harbor-foods",
+  "startedAt": "2026-10-28T10:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "L. Sanders",
+      "email": "lsanders@harborfoods-mail.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 0,
+      "endMs": 2088,
+      "text": "Hi Lee. How is it going?"
+    },
+    {
+      "speaker": "L. Sanders",
+      "startMs": 2788,
+      "endMs": 7294,
+      "text": "Busy season. I'm on my other address today, the mail is a mess."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 7994,
+      "endMs": 11384,
+      "text": "No problem. You wanted to talk about payment?"
+    },
+    {
+      "speaker": "L. Sanders",
+      "startMs": 12084,
+      "endMs": 20000,
+      "text": "Yes. Our finance team changed the rules for every supplier. We can't do thirty days any more, it has to be forty-five."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 20700,
+      "endMs": 26570,
+      "text": "That changes our cash a bit, but we can live with it. Okay, forty-five days from November on."
+    },
+    {
+      "speaker": "L. Sanders",
+      "startMs": 27270,
+      "endMs": 31094,
+      "text": "Thank you. The four thousand a month stays as it is."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 31794,
+      "endMs": 34192,
+      "text": "Good. And the winter tasting?"
+    },
+    {
+      "speaker": "L. Sanders",
+      "startMs": 34892,
+      "endMs": 38406,
+      "text": "December 10, at our place. Around forty guests."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 39106,
+      "endMs": 43178,
+      "text": "December 10 it is. I'll send you the menu by December 4."
+    },
+    {
+      "speaker": "L. Sanders",
+      "startMs": 43878,
+      "endMs": 47826,
+      "text": "And no nuts, please. One of our directors is allergic."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 48526,
+      "endMs": 50118,
+      "text": "No nuts. Got it."
+    }
+  ]
+}

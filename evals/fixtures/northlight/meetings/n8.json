@@ -1,0 +1,76 @@
+{
+  "externalId": "n8",
+  "title": "Office move",
+  "seriesKey": "office-move",
+  "startedAt": "2026-09-30T13:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Priya Nair",
+      "email": "priya@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 3700,
+      "text": "So we're in. How is everybody finding Kiln Street?"
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 4400,
+      "endMs": 8906,
+      "text": "Warm. I like it. The internet was down for a day, that's fixed."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 9606,
+      "endMs": 13430,
+      "text": "The new coffee machine doesn't leak. I nearly cried."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 14130,
+      "endMs": 19628,
+      "text": "I'd like us to eat together once a week, now that we have a kitchen. Thursdays."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 20328,
+      "endMs": 22478,
+      "text": "Thursday team lunch, yes."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 23178,
+      "endMs": 26382,
+      "text": "Then it's a rule. Team lunch on Thursdays."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 27082,
+      "endMs": 29046,
+      "text": "I can cook in October."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 29746,
+      "endMs": 35058,
+      "text": "The old landlord still owes us the deposit. I'll chase them until it's back."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 35758,
+      "endMs": 36978,
+      "text": "Please do."
+    }
+  ]
+}

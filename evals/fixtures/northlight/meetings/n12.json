@@ -1,0 +1,108 @@
+{
+  "externalId": "n12",
+  "title": "Studio weekly",
+  "seriesKey": "studio-weekly",
+  "startedAt": "2026-12-02T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Daniela Ruiz",
+      "email": "daniela@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    },
+    {
+      "name": "Samira Haddad",
+      "email": "samira@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 4692,
+      "text": "Last weekly before the tasting. Daniel, are we ready for the 10th?"
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 5392,
+      "endMs": 8472,
+      "text": "The menu goes to Lee on Friday. No nuts."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 9172,
+      "endMs": 10578,
+      "text": "Good. Badges?"
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 11278,
+      "endMs": 15846,
+      "text": "Printworks needs the order by December 11. I'll send it by then."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 16546,
+      "endMs": 20246,
+      "text": "I'll put the program on the website by December 9."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 20946,
+      "endMs": 25080,
+      "text": "I can have the final program ready for Sam on December 7."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 25780,
+      "endMs": 33510,
+      "text": "So Daniela gives Sam the program on the 7th, Sam publishes it on the 9th, and Samira orders the badges by the 11th."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 34210,
+      "endMs": 35306,
+      "text": "Exactly."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 36006,
+      "endMs": 39334,
+      "text": "Should we do a second keynote? Only an idea."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 40034,
+      "endMs": 42618,
+      "text": "Let's think about it in January."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 43318,
+      "endMs": 45902,
+      "text": "Lunch tomorrow, I'm making soup."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 46602,
+      "endMs": 48938,
+      "text": "Is it the soup from October?"
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 49638,
+      "endMs": 51416,
+      "text": "It's a better soup."
+    }
+  ]
+}

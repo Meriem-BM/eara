@@ -1,5 +1,5 @@
 import { defineActionTool, defineReadTool, type LiveItem, type Tool } from '@eara/agent';
-import type { CalendarDay, CalendarMeeting, CalendarReader } from '@eara/core';
+import { type CalendarDay, type CalendarMeeting, type CalendarReader, EaraError } from '@eara/core';
 import { z } from 'zod';
 import type { Company, PretendData } from '../fixtures/company.ts';
 
@@ -19,8 +19,8 @@ export interface PretendWorld {
   calendar: CalendarReader;
   /** What the calendar returned since the last reset, in order: traces don't keep it. */
   calendarReads(): readonly CalendarDay[];
-  /** Back to the starting issues, before each case. */
-  reset(): void;
+  /** Back to the starting issues, before each case. The tools named are down until the next. */
+  reset(failing: readonly string[]): void;
 }
 
 /** An issue as the model reads it, and may cite: "Closed issue #12 (closed): …". */
@@ -58,12 +58,19 @@ export function createPretendWorld(
   let issues: Issue[] = [];
   let next = first;
   let reads: CalendarDay[] = [];
-  const reset = () => {
+  let down: readonly string[] = [];
+  const reset = (failing: readonly string[]) => {
+    down = failing;
     issues = company.pretend.issues.map((issue) => ({ ...issue }));
     next = first;
     reads = [];
   };
-  reset();
+  reset([]);
+
+  /** Called first by every tool, so a case can have one that is down. */
+  const assertUp = (tool: string) => {
+    if (down.includes(tool)) throw new EaraError('unavailable', `${tool} is not answering`);
+  };
 
   const calendar: CalendarReader = {
     meetingsOn: async (scope, date): Promise<CalendarDay> => {
@@ -90,6 +97,7 @@ export function createPretendWorld(
     }),
     surfaces: ['chat', 'email'],
     run: async (_ctx, input) => {
+      assertUp('list_issues');
       const state = input.state ?? 'open';
       return {
         receipts: issues
@@ -109,6 +117,7 @@ export function createPretendWorld(
     approval: 'none',
     prepare: async (_ctx, change) => ({ description: `Open the issue "${change.title}".`, change }),
     run: async (_ctx, input) => {
+      assertUp('open_issue');
       const issue: Issue = { number: next, title: input.title, state: 'open' };
       next += 1;
       issues.push(issue);
@@ -125,6 +134,7 @@ export function createPretendWorld(
     approval: 'none',
     prepare: async (_ctx, change) => ({ description: `Close issue #${change.number}.`, change }),
     run: async (_ctx, input) => {
+      assertUp('close_issue');
       const issue = issues.find((one) => one.number === input.number);
       if (issue === undefined) return { receipts: [], data: { error: 'no such issue' } };
       if (issue.state === 'closed') return { receipts: [], data: { error: 'already closed' } };
@@ -145,15 +155,18 @@ export function createPretendWorld(
       description: `Book "${change.title}" at ${change.start} for ${change.minutes} minutes.`,
       change,
     }),
-    run: async (_ctx, input) => ({
-      receipts: [
-        {
-          type: 'live',
-          id: `booking:${input.start}`,
-          text: `Booked "${input.title}" at ${input.start} for ${input.minutes} minutes, with ${input.attendees.join(', ')}.`,
-        },
-      ],
-    }),
+    run: async (_ctx, input) => {
+      assertUp('book_meeting');
+      return {
+        receipts: [
+          {
+            type: 'live',
+            id: `booking:${input.start}`,
+            text: `Booked "${input.title}" at ${input.start} for ${input.minutes} minutes, with ${input.attendees.join(', ')}.`,
+          },
+        ],
+      };
+    },
   });
 
   return {

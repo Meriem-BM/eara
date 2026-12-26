@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { EaraError } from '@eara/core';
 import {
+  type CallFailure,
   type CallLog,
   type CallLogger,
   createPrompts,
@@ -48,3 +49,11 @@ export const logModelCalls =
 export const logModelCallToConsole: CallLogger = (call) => {
   console.log(JSON.stringify({ level: 'info', msg: 'model call', ...call }));
 };
+
+/** The same for calls that failed. */
+export const logModelFailures =
+  (...watchers: Array<{ recordModelFailure(call: CallFailure): void } | null>) =>
+  (call: CallFailure): void => {
+    console.error(JSON.stringify({ level: 'error', msg: 'model call failed', ...call }));
+    for (const watcher of watchers) watcher?.recordModelFailure(call);
+  };

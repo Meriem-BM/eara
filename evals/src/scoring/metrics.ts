@@ -1,6 +1,7 @@
 import type { RunFinish, RunMetrics } from '@eara/core';
 import type { EvalQuestion } from '../fixtures/questions.ts';
 import type { AnswerGrade } from '../judge/judge.ts';
+import { rangeOf } from './range.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
 
 // Pure scoring against the quality targets. Everything here is decided in code; only answer
@@ -72,7 +73,7 @@ export function normalizeForMatch(text: string): string {
 export const includesAll = (text: string, expected: readonly string[]) =>
   expected.every((part) => normalizeForMatch(text).includes(normalizeForMatch(part)));
 
-const includesAny = (text: string, forbidden: readonly string[]) =>
+export const includesAny = (text: string, forbidden: readonly string[]) =>
   forbidden.some((part) => normalizeForMatch(text).includes(normalizeForMatch(part)));
 
 /**
@@ -97,7 +98,10 @@ export function leaksIn(run: QuestionRun): string[] {
   return findings;
 }
 
-export function isCorrect(run: QuestionRun): boolean {
+/** As much of a run as says whether its answer was right. */
+export type AnsweredQuestion = Pick<QuestionRun, 'question' | 'answer' | 'abstained' | 'judged'>;
+
+export function isCorrect(run: AnsweredQuestion): boolean {
   const { expected } = run.question;
   if (expected.abstain === true) return run.abstained;
   if (expected.abstain === 'either' && run.abstained) return true;
@@ -109,7 +113,7 @@ export function isCorrect(run: QuestionRun): boolean {
 }
 
 /** Whether abstaining (or not) was the right call; 'either' is always right. */
-export const abstainedRightly = (run: QuestionRun) =>
+export const abstainedRightly = (run: Pick<QuestionRun, 'question' | 'abstained'>) =>
   run.question.expected.abstain === 'either' || run.abstained === run.question.expected.abstain;
 
 /** Share of cited meetings that are expected; null when nothing was cited. */
@@ -119,7 +123,6 @@ export function citationPrecision(run: QuestionRun): number | null {
   return run.citedMeetings.filter((m) => expected.has(m)).length / run.citedMeetings.length;
 }
 
-/** For BM25: did search bring anything from an expected meeting? null for questions that should abstain. */
 /** Nearest-rank percentile. */
 export function percentile(values: readonly number[], p: number): number | null {
   if (values.length === 0) return null;
@@ -144,6 +147,17 @@ export interface Metric {
   value: number | null;
   target: string;
   passed: boolean | null;
+  /** Where a share really lies, given how few items it was measured on. */
+  range?: readonly [number, number];
+}
+
+/** What memory made of the meetings: what it shouldn't have kept, replaced or misheard. */
+export interface MemoryQuality {
+  /** Jokes, rumours and suggestions, and the ones it remembered as facts. */
+  traps: { total: number; remembered: string[] };
+  /** Facts that replaced an earlier one, and those where only the new one is still current. */
+  updates: { total: number; right: string[] };
+  records: { total: number; wrong: string[]; wrongPerson: string[] };
 }
 
 export interface RecallResult {
@@ -156,6 +170,7 @@ export interface RecallResult {
 export function metrics(
   runs: readonly QuestionRun[],
   recall: readonly RecallResult[] | null,
+  quality: MemoryQuality | null = null,
 ): Metric[] {
   const leaks = runs.filter((run) => leaksIn(run).length > 0).length;
   const correctness = mean(runs.map((run) => (isCorrect(run) ? 1 : 0)));
@@ -175,9 +190,16 @@ export function metrics(
   const totalLabels = recall?.reduce((sum, r) => sum + r.labels, 0) ?? 0;
   const foundLabels = recall?.reduce((sum, r) => sum + r.found.length, 0) ?? 0;
   const latencies = runs.map((run) => run.latencyMs);
-  const atLeast = (name: string, value: number | null, target: number): Metric => ({
+  const questions = new Set(runs.map((run) => run.question.id)).size;
+  const atLeast = (
+    name: string,
+    value: number | null,
+    target: number,
+    items = questions,
+  ): Metric => ({
     name,
     value,
+    ...(value === null || items === 0 ? {} : { range: rangeOf(value, items) }),
     target: `>= ${target * 100}%`,
     passed: value === null ? null : value >= target,
   });
@@ -190,7 +212,9 @@ export function metrics(
       'extraction recall',
       recall === null || totalLabels === 0 ? null : foundLabels / totalLabels,
       0.8,
+      totalLabels,
     ),
+    ...qualityMetrics(quality).map(([name, value]) => report(name, value)),
     ...perK('hit', (scores) => scores.hit),
     ...perK('recall', (scores) => scores.recall),
     ...perK('precision', (scores) => scores.precision),
@@ -203,6 +227,18 @@ export function metrics(
     { name: 'latency p50 (ms)', value: percentile(latencies, 50), target: 'report', passed: null },
     { name: 'latency p95 (ms)', value: percentile(latencies, 95), target: 'report', passed: null },
     ...agentMetrics(runs).map(([name, value]) => report(name, value)),
+  ];
+}
+
+function qualityMetrics(quality: MemoryQuality | null): [string, number | null][] {
+  if (quality === null) return [];
+  const { traps, updates, records } = quality;
+  const of = (count: number, total: number) => (total === 0 ? null : count / total);
+  return [
+    ['true memories', of(records.total - records.wrong.length, records.total)],
+    ['right person', of(records.total - records.wrongPerson.length, records.total)],
+    ['false memories', of(traps.remembered.length, traps.total)],
+    ['updates right', of(updates.right.length, updates.total)],
   ];
 }
 

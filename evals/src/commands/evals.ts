@@ -73,7 +73,7 @@ try {
     { ask: suite.calls.ask, judge: [...session.labelJudgeCalls, ...suite.calls.judge] },
   );
   const table = [
-    ...metrics(output.runs, output.recall),
+    ...metrics(output.runs, output.recall, output.quality),
     {
       name: 'consistency',
       value: byItem(outcomes.map((outcome) => ({ id: outcome.item.id, pass: outcome.grade.pass })))

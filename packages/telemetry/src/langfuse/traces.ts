@@ -6,6 +6,7 @@ import {
   startObservation,
 } from '@langfuse/tracing';
 import type { Attributes, SpanContext } from '@opentelemetry/api';
+import { usageOf } from './usage.ts';
 
 // A run as one Langfuse trace: the agent at its root, a generation per model step and a
 // span per tool, each carrying words only when the settings keep them.
@@ -21,24 +22,29 @@ export type Words = <T>(value: T) => T | undefined;
 
 // What the whole trace is about, set on each of its observations. (The SDK's
 // propagateAttributes would need a global context manager to do the same.)
-interface TraceFields {
+export interface TraceFields {
   name: string;
   tags: string[];
+  /** Also a tag, which is what the dashboard can be filtered by. */
+  workspaceId?: string;
   userId?: string;
   sessionId?: string;
   metadata?: Record<string, string>;
 }
 
-export const traceAttributes = (fields: TraceFields): Attributes => ({
+export const traceAttributes = ({ workspaceId, ...fields }: TraceFields): Attributes => ({
   [Key.TRACE_NAME]: fields.name,
-  [Key.TRACE_TAGS]: fields.tags,
+  [Key.TRACE_TAGS]: [
+    ...fields.tags,
+    ...(workspaceId === undefined ? [] : [`company:${workspaceId}`]),
+  ],
   ...(fields.userId === undefined ? {} : { [Key.TRACE_USER_ID]: fields.userId }),
   ...(fields.sessionId === undefined ? {} : { [Key.TRACE_SESSION_ID]: fields.sessionId }),
   ...Object.fromEntries(
-    Object.entries(fields.metadata ?? {}).map(([key, value]) => [
-      `${Key.TRACE_METADATA}.${key}`,
-      value,
-    ]),
+    Object.entries({
+      ...(workspaceId === undefined ? {} : { workspaceId }),
+      ...fields.metadata,
+    }).map(([key, value]) => [`${Key.TRACE_METADATA}.${key}`, value]),
   ),
 });
 
@@ -49,7 +55,8 @@ export function recordRun(run: AgentRunTrace, words: Words): void {
     tags: [run.origin, run.surface, run.outcome ?? run.status],
     userId: run.personId,
     sessionId: run.channelRef ?? `${run.origin}:${run.runId}`,
-    metadata: { workspaceId: run.workspaceId, runId: run.runId },
+    workspaceId: run.workspaceId,
+    metadata: { runId: run.runId },
   });
   const root = startObservation(
     'agent run',
@@ -117,7 +124,7 @@ function recordModelStep(
       model,
       // Which tools it chose is never content; what it wrote into them is.
       output: step.calls.map((call) => ({ tool: call.name, input: words(call.input) })),
-      usageDetails: { input: step.inputTokens, output: step.outputTokens },
+      usageDetails: usageOf(step),
       ...(step.costUsd === null ? {} : { costDetails: { total: step.costUsd } }),
     },
     { asType: 'generation', startTime: step.startedAt, parentSpanContext: under(parent) },
@@ -135,6 +142,7 @@ function recordToolStep(
       input: words(step.input),
       output: words(step.output),
       metadata: {
+        found: step.found,
         receipts: step.receiptIds.length,
         errorCode: step.errorCode,
         cached: step.cached,

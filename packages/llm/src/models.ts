@@ -11,7 +11,7 @@ import type {
   Resolver,
   VoiceAnswerer,
 } from '@eara/core';
-import type { CallLogger, CallName } from '@eara/prompts';
+import type { CallFailure, CallLogger } from '@eara/prompts';
 import { agentModel } from './agent/agent-model.ts';
 import { confirmationReader } from './agent/confirmation-reader.ts';
 import { emailReplyChecker } from './agent/email-needs-reply.ts';
@@ -58,7 +58,7 @@ export interface Models {
 export async function createModels(
   env: LlmEnv,
   log: CallLogger = logModelCallToConsole,
-  onFailure: (call: CallName) => void = () => {},
+  onFailure: (call: CallFailure) => void = () => {},
 ): Promise<Models> {
   const providers = connectProviders(env);
   const prompts = earaPrompts({ log, onFailure });

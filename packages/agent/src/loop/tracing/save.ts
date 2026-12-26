@@ -33,7 +33,7 @@ interface RecordDeps {
   log: AgentLog;
   clock: Clock;
   model: { version: string };
-  telemetry?: Telemetry;
+  telemetry?: Pick<Telemetry, 'recordRun'>;
 }
 
 /**

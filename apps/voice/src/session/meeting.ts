@@ -5,6 +5,7 @@ import type {
   QueryPlanner,
   Speaker,
   SpeechStream,
+  Telemetry,
   VoiceAnswerer,
 } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
@@ -28,12 +29,18 @@ export interface MeetingDeps {
   speaker: Speaker;
   sendChat(botId: string, message: string): Promise<void>;
   log: MeetingLog;
+  telemetry?: Pick<Telemetry, 'inMeeting' | 'recordSpokenAnswer'>;
 }
 
 export function openMeeting(deps: MeetingDeps) {
-  const { botName, log } = deps;
+  const { botName, log, telemetry } = deps;
   let page: PageLink | null = null;
   let botId: string | null = null;
+
+  const { workspaceId } = deps.session;
+  /** Its model calls are counted to this meeting. */
+  const counted = <T>(run: () => T): T =>
+    telemetry === undefined ? run() : telemetry.inMeeting({ workspaceId, botId }, run);
 
   const room = createRoom({
     session: deps.session,
@@ -45,8 +52,11 @@ export function openMeeting(deps: MeetingDeps) {
   });
 
   const answer = createAnswerFlow({
-    search: room.search,
-    answerer: deps.voiceAnswerer,
+    search: (question) => counted(() => room.search(question)),
+    answerer: {
+      version: deps.voiceAnswerer.version,
+      stream: (...input) => counted(() => deps.voiceAnswerer.stream(...input)),
+    },
     voice: throughSpeaker(() => voice),
     page: throughPage(() => page),
     context: () => ({ recent: room.recent(), names: room.keyterms() }),
@@ -55,11 +65,15 @@ export function openMeeting(deps: MeetingDeps) {
       room.addLine({ speaker: botName, text, at: new Date() });
       postSource(found);
     },
+    onEnded: (timing) => telemetry?.recordSpokenAnswer({ ...timing, workspaceId, botId }),
   });
 
   const conversation = createConversation({
     answer,
-    addressChecker: deps.addressChecker,
+    addressChecker: {
+      version: deps.addressChecker.version,
+      check: (input) => counted(() => deps.addressChecker.check(input)),
+    },
     participantNames: room.participantNames(),
     log,
   });

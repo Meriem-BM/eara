@@ -63,11 +63,7 @@ function agentOver(...script: Script) {
     operations: agentOperations,
     clock: h.deps.clock,
     ids: h.deps.ids,
-    telemetry: {
-      recordRun: (run) => traced.push(run),
-      recordModelCall: () => {},
-      recordFeedback: () => {},
-    },
+    telemetry: { recordRun: (run) => traced.push(run) },
   });
   return { agent, inputs };
 }

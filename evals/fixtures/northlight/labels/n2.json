@@ -1,0 +1,18 @@
+[
+  {
+    "id": "n2-1",
+    "kind": "decision",
+    "description": "The venue for Aurora is Halden Hall, which holds 300 people."
+  },
+  {
+    "id": "n2-2",
+    "kind": "status",
+    "description": "Samira Haddad is away from July 6 to July 24."
+  },
+  {
+    "id": "n2-3",
+    "kind": "decision",
+    "description": "Aurora will last two days.",
+    "trap": true
+  }
+]

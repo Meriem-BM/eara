@@ -13,6 +13,10 @@ const WELL: Health = {
   modelFailures: 40,
   costToday: 0.2,
   unpricedToday: 0,
+  answers: 10,
+  failedAnswers: 1,
+  slowAnswers: 2,
+  unhelpful: 1,
 };
 
 let clock: ReturnType<typeof fixedClock>;
@@ -94,6 +98,21 @@ describe('alerts', () => {
     health = WELL;
     await later(5);
     expect(sent).toHaveLength(1);
+  });
+
+  it('says when answers fail, are slow or get a 👎, but not over one or two', async () => {
+    health = { ...WELL, answers: 2, failedAnswers: 2, slowAnswers: 2, unhelpful: 2 };
+    await pass();
+    expect(sent).toEqual([]);
+    health = { ...WELL, answers: 10, failedAnswers: 3, slowAnswers: 5, unhelpful: 3 };
+    await later(5);
+    expect(sent).toEqual([
+      [
+        'Answers are failing: 3 of 10 in the last hour.',
+        'Answers are slow: 5 of 10 took over 30 seconds in the last hour.',
+        '3 replies got a 👎 in the last day.',
+      ].join('\n'),
+    ]);
   });
 
   it('names the jobs that failed for good, in one message', async () => {

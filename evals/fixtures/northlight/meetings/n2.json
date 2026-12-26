@@ -1,0 +1,102 @@
+{
+  "externalId": "n2",
+  "title": "Studio weekly",
+  "seriesKey": "studio-weekly",
+  "startedAt": "2026-06-17T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Daniela Ruiz",
+      "email": "daniela@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    },
+    {
+      "name": "Samira Haddad",
+      "email": "samira@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 2770,
+      "text": "Quick one today. Daniel, the venue?"
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 3470,
+      "endMs": 8286,
+      "text": "Signed on Thursday. It's Halden Hall. It holds three hundred people."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 8986,
+      "endMs": 11818,
+      "text": "Lovely. So the venue is Halden Hall."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 12518,
+      "endMs": 16776,
+      "text": "The speaker list is nearly there, you'll have it on Friday."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 17476,
+      "endMs": 22540,
+      "text": "I'm away from July 6 to July 24. My sister is getting married in Lisbon."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 23240,
+      "endMs": 25700,
+      "text": "Congratulations to her. Noted."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 26400,
+      "endMs": 31216,
+      "text": "If we found a big sponsor, we could make it two days instead of one."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 31916,
+      "endMs": 35182,
+      "text": "If. We don't have one, so it stays one day."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 35882,
+      "endMs": 37350,
+      "text": "Just dreaming."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 38050,
+      "endMs": 40696,
+      "text": "Has anyone seen the good stapler?"
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 41396,
+      "endMs": 43298,
+      "text": "It's on Priya's desk."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 43998,
+      "endMs": 46334,
+      "text": "Okay, that's all. Thank you."
+    }
+  ]
+}

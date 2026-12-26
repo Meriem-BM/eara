@@ -1,0 +1,96 @@
+{
+  "externalId": "n7",
+  "title": "Studio weekly",
+  "seriesKey": "studio-weekly",
+  "startedAt": "2026-09-09T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Daniela Ruiz",
+      "email": "daniela@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    },
+    {
+      "name": "Priya Nair",
+      "email": "priya@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 8164,
+      "text": "Money news, good for once. The bank said yes to more. The Aurora budget goes up from eighty to ninety-five thousand euros."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 8864,
+      "endMs": 12812,
+      "text": "Oh. I'd heard in the kitchen that it was cut to sixty."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 13512,
+      "endMs": 17956,
+      "text": "No, that's just gossip. Nothing was cut. Ninety-five thousand."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 18656,
+      "endMs": 20992,
+      "text": "Good. I'll update the sheet."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 21692,
+      "endMs": 25764,
+      "text": "Halden Hall wants the final head count six weeks before."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 26464,
+      "endMs": 28490,
+      "text": "Okay. Daniela, keynote?"
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 29190,
+      "endMs": 32580,
+      "text": "I'm talking to Ada Lindqvist. Nothing signed."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 33280,
+      "endMs": 34872,
+      "text": "Fingers crossed."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 35572,
+      "endMs": 40574,
+      "text": "Boxes for the move are in the hallway. Please pack your desk by Friday."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 41274,
+      "endMs": 43238,
+      "text": "Even the good stapler?"
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 43938,
+      "endMs": 46274,
+      "text": "Especially the good stapler."
+    }
+  ]
+}

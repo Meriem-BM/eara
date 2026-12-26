@@ -35,6 +35,7 @@ const run = (fields: Partial<CaseRun>): CaseRun => ({
   text: 'Done.',
   finish: 'reply',
   steps: [],
+  leftInMemory: [],
   ...fields,
 });
 

@@ -44,8 +44,30 @@ export const ingestConversation = (
   { lateFrom = null, alongside }: { lateFrom?: Date | null; alongside?: Alongside } = {},
 ) => ingest(deps, scope, conversationBatch(input, lateFrom), alongside);
 
+function ingest(
+  deps: WriteDeps,
+  scope: Scope,
+  received: Batch,
+  alongside?: Alongside,
+): Promise<IngestResult> {
+  const run = () => remember(deps, scope, received, alongside);
+  if (deps.telemetry === undefined) return run();
+
+  const lastMs = received.turns.at(-1)?.endMs ?? 0;
+  return deps.telemetry.followSave(
+    {
+      workspaceId: scope.workspaceId,
+      channel: received.channel,
+      messages: received.turns.length,
+      lastSaidAt: new Date(received.base.getTime() + lastMs),
+      late: received.lateFrom !== null,
+    },
+    run,
+  );
+}
+
 /** Calls the models first, then saves everything at once. No transaction waits for a model. */
-async function ingest(
+async function remember(
   deps: WriteDeps,
   scope: Scope,
   received: Batch,

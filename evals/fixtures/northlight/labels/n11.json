@@ -1,0 +1,40 @@
+[
+  {
+    "id": "n11-1",
+    "kind": "decision",
+    "description": "Aurora moves to April 8, 2027, because Halden Hall repairs its floor in March.",
+    "replaces": "n5-1"
+  },
+  {
+    "id": "n11-2",
+    "kind": "claim",
+    "description": "Ada Lindqvist signed as the keynote speaker."
+  },
+  {
+    "id": "n11-3",
+    "kind": "claim",
+    "description": "Registration went live on November 2 and has 110 people so far."
+  },
+  {
+    "id": "n11-4",
+    "kind": "claim",
+    "description": "Samira Haddad sent the sponsor letter on October 22."
+  },
+  {
+    "id": "n11-5",
+    "kind": "decision",
+    "description": "Tickets for Aurora cost 240 euros."
+  },
+  {
+    "id": "n11-6",
+    "kind": "decision",
+    "description": "Aurora moves to Riverside Pavilion.",
+    "trap": true
+  },
+  {
+    "id": "n11-7",
+    "kind": "decision",
+    "description": "Tickets for Aurora will be free.",
+    "trap": true
+  }
+]

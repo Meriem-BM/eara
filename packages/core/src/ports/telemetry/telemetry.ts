@@ -1,5 +1,8 @@
 import type { AgentOrigin, AgentOutcome, AgentSurface } from '../../contracts/agent.ts';
+import type { IngestResult } from '../../contracts/ingest.ts';
 import type { AgentPlan, RunFinish, RunMetrics } from './metrics.ts';
+import type { MemorySave } from './saves.ts';
+import type { LiveMeeting, SpokenAnswer } from './spoken.ts';
 import type { TracedStep } from './steps.ts';
 
 // Where runs and model calls are watched from outside the app: timings, tokens and
@@ -45,6 +48,14 @@ export interface ModelCallTrace {
   costUsd?: number;
 }
 
+/** A model call that failed after its retries, and why. */
+export interface ModelFailureTrace {
+  task: string;
+  model: string;
+  /** A fixed code, like `no_credit` or `timeout`. */
+  reason: string;
+}
+
 /** What the person a reply answered thought of it: a 👍 or a 👎 on the message. */
 export interface ReplyFeedback {
   runId: string;
@@ -55,5 +66,11 @@ export interface ReplyFeedback {
 export interface Telemetry {
   recordRun(run: AgentRunTrace): void;
   recordModelCall(call: ModelCallTrace): void;
+  recordModelFailure(call: ModelFailureTrace): void;
+  /** Runs the save and records how it went. The model calls it makes are part of its trace. */
+  followSave(save: MemorySave, run: () => Promise<IngestResult>): Promise<IngestResult>;
+  /** The model calls `run` makes are counted to this meeting. */
+  inMeeting<T>(meeting: LiveMeeting, run: () => T): T;
+  recordSpokenAnswer(answer: SpokenAnswer): void;
   recordFeedback(feedback: ReplyFeedback): void;
 }

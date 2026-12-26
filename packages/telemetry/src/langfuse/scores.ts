@@ -17,6 +17,7 @@ export function scoresOf(run: AgentRunTrace): Score[] {
   const traceId = traceIdOf(run.runId);
   const { metrics } = run;
   const numbers: Record<string, number | null> = {
+    cost_usd: run.costUsd,
     plan_adherence: metrics.planAdherence,
     replans: metrics.replans,
     unplanned_lookups: metrics.unplannedLookups,

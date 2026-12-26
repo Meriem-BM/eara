@@ -1,7 +1,13 @@
 import { createAgent, createMayAsk, QUESTIONS_PER_MINUTE } from '@eara/agent';
 import { logError, logInfo } from '@eara/config';
 import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
-import { createModels, logModelCalls, readLlmEnv, requireAgentPrices } from '@eara/llm';
+import {
+  createModels,
+  logModelCalls,
+  logModelFailures,
+  readLlmEnv,
+  requireAgentPrices,
+} from '@eara/llm';
 import { createMemoryEditor, createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createDatabase,
@@ -89,10 +95,11 @@ const owedExports = createPgOwedExports(workerDb, ids);
 // ---- models --------------------------------------------------------------
 
 const usage = createPgModelUsage(db, clock, () => logError('model usage not saved'));
+const watchers = [watch?.telemetry ?? null, usage];
 const models = await createModels(
   llmEnv,
-  logModelCalls(watch?.telemetry ?? null, usage),
-  usage.recordModelFailure,
+  logModelCalls(...watchers),
+  logModelFailures(...watchers),
 );
 const { embedder, extractor, resolver } = models;
 
@@ -126,6 +133,7 @@ const write = createMemoryWriter({
   clock,
   ids,
   messagesPerDay: env.DAILY_MESSAGES_PER_COMPANY,
+  ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 const read = createMemoryReader({ scopedStore, embedder, clock });
 const mayAsk = createMayAsk(createPgQuestionCounter(db), clock, {

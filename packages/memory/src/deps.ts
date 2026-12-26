@@ -1,4 +1,4 @@
-import type { Clock, Embedder, Extractor, Ids, Resolver, ScopedStore } from '@eara/core';
+import type { Clock, Embedder, Extractor, Ids, Resolver, ScopedStore, Telemetry } from '@eara/core';
 import type { SystemStore } from '@eara/core/system-store';
 
 // What each side of memory needs. Reading never gets the system store.
@@ -14,6 +14,8 @@ export interface WriteDeps {
   ids: Ids;
   /** How many messages a company can turn into memory in a day. The rest wait. */
   messagesPerDay?: number;
+  /** Records how each save went. */
+  telemetry?: Pick<Telemetry, 'followSave'>;
 }
 
 /** For correcting and forgetting. */

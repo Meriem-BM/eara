@@ -10,7 +10,10 @@
     "agreement": "tsx --conditions=development src/commands/agreement.ts",
     "email-ask": "tsx --conditions=development --env-file-if-exists=../.env src/commands/email-ask.ts",
     "promptfoo": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo tsx --conditions=development --env-file-if-exists=../.env src/commands/promptfoo.ts",
-    "view": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo promptfoo view --port 15500 --yes"
+    "view": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo promptfoo view --port 15500 --yes",
+    "spoken": "tsx --conditions=development --env-file-if-exists=../.env src/commands/without-agent.ts",
+    "compare": "tsx --conditions=development --env-file-if-exists=../.env src/commands/compare.ts",
+    "from-feedback": "tsx --conditions=development --env-file-if-exists=../.env src/commands/from-feedback.ts"
   },
   "dependencies": {
     "@eara/agent": "workspace:*",

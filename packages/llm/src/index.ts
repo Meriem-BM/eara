@@ -8,5 +8,10 @@ export {
 } from './setup/config.ts';
 export { requireAgentPrices } from './setup/prices.ts';
 export { createPromptedModel, type PromptedModel } from './setup/prompted-model.ts';
-export { loadPrompt, logModelCalls, logModelCallToConsole } from './setup/prompts.ts';
+export {
+  loadPrompt,
+  logModelCalls,
+  logModelCallToConsole,
+  logModelFailures,
+} from './setup/prompts.ts';
 export { createSpeechModels, type SpeechModels } from './speech/models.ts';
