@@ -33,17 +33,21 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell` (also on `evals:promptfoo` and `evals:leak`) asks the second company |
+| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell` or `northlight` (six months of meetings, similar names) asks another company; most commands take it |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
-| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, actions, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:promptfoo` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, red-team, French) through the agent, graded by code and the judges; fails only on a privacy problem |
 | `pnpm evals:email-ask` | Whether the check that decides if an email asks Eara something gets it right, on labelled emails. Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
+| `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
+| `pnpm evals:compare` | The memory questions answered by keyword search and by reading the whole history, beside Eara's last results. Paid |
+| `pnpm evals:from-feedback` | Drafts of new cases from what people gave a 👎, private details taken out; stays on this machine. Free |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
 | `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
 | `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced; a 👍 or 👎 from the person a reply answered (Slack, Telegram, Discord DMs) is its run's `user_feedback` score |
+| `pnpm observe:dashboard` | Create or update the "Eara" dashboard in Langfuse: cost, tokens, speed, memory, answers, live meetings |
 | `pnpm check` | Typecheck, lint and tests, as CI runs them. Free: no model is called |
 
 ---
@@ -149,7 +153,8 @@ eara/
 │   ├── integrations/        What Eara uses to get things done, a folder per provider and plugin:
 │   │                        google/calendar/ (sign-in, a day's meetings, booking). MCP connections go here later
 │   ├── connect/             What channels and integrations share: requests with retries, signed links, time zones
-│   ├── telemetry/           Langfuse: agent runs and model calls as traces, words removed unless set to keep them.
+│   ├── telemetry/           Langfuse: agent runs, model calls, memory saves and spoken answers as traces, words
+│   │                        removed unless set to keep them. dashboard/ is the charts, published by script.
 │   │                        Only apps and evals wire it; everything else reports through core's Telemetry port
 │   └── config/              What every app needs to start: each outside service's settings (services.ts), reading
 │                            them from the environment (env.ts), and the log (log.ts)
@@ -159,9 +164,10 @@ eara/
 │   ├── seed/                Fernway workspace, people, identities
 │   └── common/              env, withOwner (the owner connection)
 ├── evals/                   Everything about evals, apart from their tests
-│   ├── fixtures/<company>/  One folder per company the evals ask in (fernway, tidewell): company.json,
-│   │                        people.json, meetings/, labels/, questions.json, cases/, pretend.json
-│   ├── prompts/             The judge's prompts
+│   ├── fixtures/<company>/  One folder per company the evals ask in (fernway, tidewell, northlight):
+│   │                        company.json, people.json, meetings/, labels/, questions.json, cases/, pretend.json,
+│   │                        spoken.json, briefings.json
+│   ├── prompts/             The judges' prompts, and the one the simple ways answer with
 │   ├── src/                 commands/ (one per `pnpm evals…`), runner/, judge/, scoring/, review/, fixtures/,
 │   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/,
 │   │                        promptfoo/ (the agentic cases: loader, code checks, pretend tools, grading)

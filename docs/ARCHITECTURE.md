@@ -134,4 +134,7 @@ is settled from the operation alone.
 | Change how the agent behaves | `packages/llm/prompts/`, `packages/agent/src/loop/` |
 | Change who can see what | `db/migrations/` (the policies), `packages/memory/src/common/audience.ts` |
 | See why a job failed | the worker's log, then the `jobs` table by id; its tries are in `dbos.workflow_status`, as `<job id>:<try>` |
+| See how Eara is doing | the "Eara" dashboard in Langfuse (`pnpm observe:dashboard`). Filter by the tag `company:<id>` for one company |
+| Get told when it goes wrong | `apps/worker/src/alerts/`: failed, slow and 👎 answers, stuck jobs |
+| Test how well it answers | `evals/`, and the `pnpm evals…` commands in [AGENTS.md](../AGENTS.md#commands) |
 | See what a run did | Langfuse (`pnpm observe:up`), or `agent_runs` and `agent_steps`. The `stopped_by` score says which limit cut it short |

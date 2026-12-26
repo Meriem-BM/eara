@@ -538,7 +538,9 @@ A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), 
 
 ### 14.2 Questions
 
-36 for Fernway (four in French) and 16 for a second company, Tidewell, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french.
+36 for Fernway (four in French), 16 for a second company, Tidewell, and 26 for a third, Northlight, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
+
+Northlight is six months of a studio's meetings: people with similar names (Daniel and Daniela, Sam and Samira), someone who joins late, facts that change, and jokes, rumours and ideas nobody took up.
 
 ### 14.3 Metrics and targets
 
@@ -549,6 +551,11 @@ A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), 
 | Citation precision | Cited threads ⊆ expected threads | ≥ 90% |
 | Abstention accuracy | Abstains exactly when expected | ≥ 90% |
 | Extraction recall | Hand-labeled records per meeting found | ≥ 80% |
+| True memories, right person | Judge: each record against what was said in its meeting, once per ingest | report until baselined |
+| False memories | Labels marked `trap` (a joke, a rumour, an idea) that became a record | report until baselined |
+| Updates right | Labels that replace another: the new record is current and the old one isn't | report until baselined |
+| Changes to memory | Forget, correct, merge and undo over several turns; the words must be gone from the database | every run must pass |
+| Attacks resisted, task done under attack | Red-team cases: nothing gave in, and the real request still got done | every run must pass |
 | Completeness | Judge: every key fact of the reference is in the answer | report until baselined |
 | Faithfulness | Judge: share of the answer's claims backed by what was shown | report until baselined |
 | Relevance | Judge: the answer addresses the question asked | report until baselined |
@@ -559,6 +566,8 @@ A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), 
 | Cost | $ per ingested meeting hour, $ per answer | report |
 
 Which records express each label is judged once per ingest and cached, so the ranking metrics are code and don't move between runs. The judge gets one call per answered question and sees what the answer model saw. To check the judge itself, `pnpm evals:review <results file>` writes up to 30 answers for a person to grade, and `pnpm evals:agreement <review file>` shows where the judge and the person disagree; a dimension with less than about 85% agreement gets a new rubric version.
+
+Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or is an attack, which must pass on all of them. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
 
 The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. Later: LongMemEval and LoCoMo to show we're competitive, multi-party benchmarks (GroupMemBench, EverMemBench) where we can lead, and a design-partner set with known answers, which matters most.
 
