@@ -4,6 +4,9 @@ x-app: &app
   build: .
   image: eara-app
   env_file: .env
+  # Inside a container, localhost is the container. A Langfuse on this machine has another address.
+  environment: &app-env
+    LANGFUSE_BASE_URL: ${LANGFUSE_CONTAINER_URL:-${LANGFUSE_BASE_URL:-}}
   # Linux has no host.docker.internal by default; Langfuse is reached through it.
   extra_hosts:
     - "host.docker.internal:host-gateway"
@@ -68,6 +71,7 @@ services:
     <<: *app
     restart: on-failure:5
     environment:
+      <<: *app-env
       # The web app calls the API from its server, inside Compose.
       EARA_API_URL: http://api:8787
     command:

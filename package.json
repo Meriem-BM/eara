@@ -35,6 +35,7 @@
     "observe:setup": "sh observability/setup.sh",
     "observe:up": "docker compose -f observability/docker-compose.yml up -d",
     "observe:down": "docker compose -f observability/docker-compose.yml down",
+    "observe:dashboard": "node --env-file=.env packages/telemetry/src/dashboard/publish.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "prepare": "husky"
   },
