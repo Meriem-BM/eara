@@ -264,6 +264,8 @@ export type {
 // ---- ports: telemetry ---------------------------------------------------
 
 export type { AgentPlan, RunFinish, RunMetrics } from './ports/telemetry/metrics.ts';
+export type { MemorySave } from './ports/telemetry/saves.ts';
+export type { LiveMeeting, SpokenAnswer } from './ports/telemetry/spoken.ts';
 export type {
   TracedModelStep,
   TracedStateStep,
@@ -273,6 +275,7 @@ export type {
 export type {
   AgentRunTrace,
   ModelCallTrace,
+  ModelFailureTrace,
   ReplyFeedback,
   Telemetry,
 } from './ports/telemetry/telemetry.ts';

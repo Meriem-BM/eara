@@ -10,7 +10,19 @@ export interface PlaybackDeps {
   };
 }
 
-export function createPlayback({ voice, page }: PlaybackDeps) {
+export function createPlayback({
+  voice,
+  page,
+  onSound,
+}: PlaybackDeps & {
+  /** Something reached the people in the meeting. */
+  onSound(): void;
+}) {
+  const play = (pcm: Uint8Array) => {
+    page.audio(pcm);
+    onSound();
+  };
+
   let state: 'off' | 'held' | 'heard' = 'off';
   let held: Uint8Array[] = [];
   let dropping = false;
@@ -26,7 +38,7 @@ export function createPlayback({ voice, page }: PlaybackDeps) {
 
     release: () => {
       state = 'heard';
-      for (const pcm of held) page.audio(pcm);
+      for (const pcm of held) play(pcm);
       held = [];
     },
 
@@ -39,7 +51,7 @@ export function createPlayback({ voice, page }: PlaybackDeps) {
 
     receive: (pcm: Uint8Array) => {
       if (dropping || state === 'off') return;
-      if (state === 'heard') page.audio(pcm);
+      if (state === 'heard') play(pcm);
       else held.push(pcm);
     },
 

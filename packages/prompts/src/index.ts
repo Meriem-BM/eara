@@ -1,5 +1,5 @@
 export { callPrompt, type PromptCall } from './call.ts';
-export { PromptError, type PromptFailure } from './errors.ts';
+export { type FailureReason, PromptError, type PromptFailure } from './errors.ts';
 export { loadPrompt } from './load.ts';
 export { costUsd, type ModelPrice, type PriceTable } from './prices.ts';
 export {
@@ -12,9 +12,9 @@ export {
   type PromptsOptions,
 } from './prompts.ts';
 export {
+  type CallFailure,
   type CallLog,
   type CallLogger,
-  type CallName,
   type CallUsage,
   recordCall,
 } from './record.ts';

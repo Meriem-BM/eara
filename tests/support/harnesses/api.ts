@@ -385,11 +385,7 @@ export function app(
       // Nobody is removed here.
       owedExports: { isOwed: async () => false, sent: async () => {}, queueAgain: async () => {} },
       agentLog: failingReplyRecords(createPgAgentLog(appDb)),
-      telemetry: {
-        recordRun: () => {},
-        recordModelCall: () => {},
-        recordFeedback: (given) => feedback.push(given),
-      },
+      telemetry: { recordFeedback: (given) => feedback.push(given) },
       agent,
       calendar: null,
       assistants,

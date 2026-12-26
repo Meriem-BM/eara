@@ -6,6 +6,7 @@ import { withoutName } from '../hearing/name.ts';
 import { isSmallTalk } from '../hearing/small-talk.ts';
 import { createPlayback, type PlaybackDeps } from './playback.ts';
 import { createSearch, type Found, type Search } from './search.ts';
+import { type AnswerTiming, createStopwatch, type Stopwatch } from './timing.ts';
 
 // One answer at a time, as fast as a person would. It is prepared on the early end of
 // turn, and heard only once the turn is surely over.
@@ -16,6 +17,8 @@ export interface AnswerDeps extends PlaybackDeps {
   context(): Pick<VoiceAnswerInput, 'recent' | 'names'>;
   onAnswered(answer: { question: string; text: string; found: Found }): void;
   onFailed(step: 'answer', error: unknown): void;
+  /** Every question that was asked, however its answer ended. */
+  onEnded(timing: AnswerTiming): void;
 }
 
 interface Answer {
@@ -23,17 +26,18 @@ interface Answer {
   turn: string;
   fromMemory: boolean;
   finished: boolean;
+  watch: Stopwatch;
 }
 
 export type AnswerFlow = ReturnType<typeof createAnswerFlow>;
 
 export function createAnswerFlow(deps: AnswerDeps) {
   const memory = createSearch(deps.search);
-  const playback = createPlayback(deps);
+  const playback = createPlayback({ ...deps, onSound: () => current?.watch.sound() });
   let current: Answer | null = null;
   let timesSlow = 0;
 
-  function start(turn: string, heard: boolean, roomReady?: Promise<void>) {
+  function start(turn: string, watch: Stopwatch, roomReady?: Promise<void>) {
     const question = withoutName(turn);
     if (wordCount(question) < ANSWER.minWords) return;
     cancel();
@@ -42,12 +46,14 @@ export function createAnswerFlow(deps: AnswerDeps) {
       turn,
       fromMemory: !isSmallTalk(question),
       finished: false,
+      watch,
     };
     current = answer;
-    playback.start(heard);
+    playback.start(watch.askedAt() !== null);
     run(answer, question, roomReady).catch((error: unknown) => {
       if (current !== answer) return;
       answer.finished = true;
+      answer.watch.failed();
       deps.onFailed('answer', error);
       playback.burst('answer');
       playback.say(SORRY);
@@ -57,8 +63,9 @@ export function createAnswerFlow(deps: AnswerDeps) {
   async function run(answer: Answer, question: string, roomReady?: Promise<void>) {
     if (roomReady !== undefined) await roomReady.catch(() => {});
     if (current !== answer) return;
-    const found = await lookUp(memory.search(question));
+    const found = await lookUp(memory.search(question), answer.watch);
     if (current !== answer) return;
+    answer.watch.found(answer.fromMemory ? found.text !== '' : null);
 
     let started = false;
     const { text } = await deps.answerer.stream(
@@ -67,19 +74,22 @@ export function createAnswerFlow(deps: AnswerDeps) {
         if (current !== answer) return;
         if (!started) playback.burst('answer');
         started = true;
+        answer.watch.words();
         playback.say(piece);
       },
       answer.abort.signal,
     );
     if (current !== answer) return;
     answer.finished = true;
+    answer.watch.written();
     deps.onAnswered({ question, text, found });
   }
 
-  async function lookUp(search: Search): Promise<Found> {
+  async function lookUp(search: Search, watch: Stopwatch): Promise<Found> {
     if (search.found !== null) return search.found;
     const inTime = await Promise.race([search.done, after(ANSWER.oneSecAfterMs)]);
     if (inTime !== null) return inTime;
+    watch.oneSec();
     playback.burst('filler');
     playback.say(ONE_SEC[timesSlow % ONE_SEC.length] ?? ONE_SEC[0]);
     timesSlow += 1;
@@ -87,6 +97,11 @@ export function createAnswerFlow(deps: AnswerDeps) {
   }
 
   function cancel() {
+    current?.watch.stopped();
+    stop();
+  }
+
+  function stop() {
     if (current === null) return;
     current.abort.abort();
     current = null;
@@ -95,12 +110,16 @@ export function createAnswerFlow(deps: AnswerDeps) {
 
   return {
     turn: (event: TurnEvent, text: string) => {
-      if (event === 'EagerEndOfTurn') start(text, false);
+      if (event === 'EagerEndOfTurn') start(text, createStopwatch(null, deps.onEnded));
       if (event === 'TurnResumed') cancel();
       if (event !== 'EndOfTurn') return;
       const prepared = current !== null && playback.isHeld() && sameWords(current.turn, text);
-      if (prepared) playback.release();
-      else start(text, true);
+      if (!prepared) {
+        start(text, createStopwatch(Date.now(), deps.onEnded));
+        return;
+      }
+      current?.watch.asked();
+      playback.release();
     },
 
     speech: playback.receive,
@@ -109,10 +128,10 @@ export function createAnswerFlow(deps: AnswerDeps) {
     startOver: (roomReady: Promise<void>) => {
       memory.forget();
       if (current === null || !current.fromMemory) return;
-      const { turn, finished } = current;
-      const heard = !playback.isHeld();
-      cancel();
-      if (!finished) start(turn, heard, roomReady);
+      const { turn, finished, watch } = current;
+      stop();
+      // The same question, so the same stopwatch goes on.
+      if (!finished) start(turn, watch, roomReady);
     },
 
     cancel,

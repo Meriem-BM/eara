@@ -60,14 +60,15 @@ export function promptOf<S extends z.ZodType>(task: Task, output: S): BoundPromp
 /** Logs a call made without `promptOf`, and says what it used. */
 export function recordUsage(task: Task, usage: LanguageModelUsage, startedAt: number) {
   const inputTokens = usage.inputTokens ?? 0;
+  const cachedInputTokens = usage.inputTokenDetails.cacheReadTokens ?? 0;
   const outputTokens = usage.outputTokens ?? 0;
   const cost = task.prompts.record({
     task: task.name,
     model: task.modelRef,
     inputTokens,
-    cachedInputTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
+    cachedInputTokens,
     outputTokens,
     startedAt,
   });
-  return { inputTokens, outputTokens, costUsd: cost ?? null };
+  return { inputTokens, cachedInputTokens, outputTokens, costUsd: cost ?? null };
 }

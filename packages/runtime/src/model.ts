@@ -20,7 +20,9 @@ export interface StepInput {
 export interface StepOutput {
   /** At least one, because finishing is a tool too. */
   toolCalls: ToolCall[];
+  /** All of them, the cached ones too. */
   inputTokens: number;
+  cachedInputTokens: number;
   outputTokens: number;
   /** Null when we don't know the model's price. */
   costUsd: number | null;

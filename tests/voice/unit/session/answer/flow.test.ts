@@ -1,6 +1,7 @@
 import type { VoiceAnswerer } from '@eara/core';
 import { createAnswerFlow } from '@voice/session/answer/flow.ts';
 import type { Found } from '@voice/session/answer/search.ts';
+import type { AnswerTiming } from '@voice/session/answer/timing.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FOUND: Found = { text: 'Omar Said owns the billing migration.', source: null };
@@ -12,6 +13,7 @@ function setUp(searchMs: number, failing = false) {
   const heard: Uint8Array[] = [];
   const answered: string[] = [];
   const failed: string[] = [];
+  const ended: AnswerTiming[] = [];
   const answerer: VoiceAnswerer = {
     version: 'voice-answer@test',
     stream: async (input, onPiece) => {
@@ -33,8 +35,9 @@ function setUp(searchMs: number, failing = false) {
     context: () => ({ recent: [], names: [] }),
     onAnswered: () => {},
     onFailed: (step) => failed.push(step),
+    onEnded: (timing) => ended.push(timing),
   });
-  return { flow, searches, said, heard, answered, failed };
+  return { flow, searches, said, heard, answered, failed, ended };
 }
 const settle = () => vi.advanceTimersByTimeAsync(3_000);
 
@@ -134,6 +137,20 @@ describe('answering in a meeting', () => {
     expect(searches).toEqual([]);
     expect(answered).toEqual(['']);
     expect(said).toEqual(['Omar owns it.']);
+  });
+
+  it('times each question once, from its end to the first sound', async () => {
+    const { flow, ended } = setUp(200);
+    flow.turn('EagerEndOfTurn', 'Eara, who owns billing?');
+    flow.turn('TurnResumed', 'Eara, who owns billing');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    // Someone joins, so it starts again for the same question.
+    flow.startOver(Promise.resolve());
+    await vi.advanceTimersByTimeAsync(900);
+    flow.speech(new Uint8Array([1]));
+    expect(ended).toEqual([
+      expect.objectContaining({ outcome: 'answered', firstSoundMs: 900, found: true }),
+    ]);
   });
 
   it('drops late audio after every stop, however close together they are', async () => {

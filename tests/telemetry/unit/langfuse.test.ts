@@ -1,4 +1,4 @@
-import type { AgentRunTrace } from '@eara/core';
+import type { AgentRunTrace, IngestResult, MemorySave } from '@eara/core';
 import { connectLangfuse, type Score, type TraceContent } from '@eara/telemetry';
 import { InMemorySpanExporter, type ReadableSpan } from '@opentelemetry/sdk-trace-base';
 import { describe, expect, it } from 'vitest';
@@ -80,6 +80,7 @@ const run: AgentRunTrace = {
       startedAt: at(0),
       latencyMs: 1000,
       inputTokens: 120,
+      cachedInputTokens: 100,
       outputTokens: 30,
       costUsd: 0.001,
       calls: [{ name: 'search_memory', input: { query: 'SECRET-QUERY launch' } }],
@@ -104,6 +105,7 @@ const run: AgentRunTrace = {
       startedAt: at(2),
       latencyMs: 2000,
       inputTokens: 300,
+      cachedInputTokens: 0,
       outputTokens: 40,
       costUsd: 0.002,
       calls: [{ name: 'answer', input: { answer: 'SECRET-ANSWER January 20.' } }],
@@ -114,9 +116,35 @@ const run: AgentRunTrace = {
   costUsd: 0.003,
 };
 
-async function exported(
-  content: TraceContent,
-): Promise<{ spans: ReadableSpan[]; scores: Score[] }> {
+const extractCall = {
+  task: 'extract',
+  model: 'gpt-test',
+  inputTokens: 900,
+  cachedInputTokens: 0,
+  outputTokens: 80,
+  latencyMs: 1500,
+  costUsd: 0.004,
+};
+
+const save: MemorySave = {
+  workspaceId: 'w-1',
+  channel: 'slack',
+  messages: 4,
+  lastSaidAt: at(0),
+  late: false,
+};
+
+const saved: IngestResult = {
+  threadId: 't-1',
+  episodes: 1,
+  records: { created: 3, duplicates: 0, superseded: 1, contradictions: 0, fulfilled: 0 },
+  extractor: 'extract@test',
+  resolver: 'resolve@test',
+  ms: 20,
+  redacted: 0,
+};
+
+function connected(content: TraceContent = 'metadata') {
   const exporter = new InMemorySpanExporter();
   const scores: Score[] = [];
   const langfuse = connectLangfuse(
@@ -129,16 +157,21 @@ async function exported(
     },
     { exporter, sendScore: (score) => scores.push(score) },
   );
+  const spans = async (): Promise<ReadableSpan[]> => {
+    await langfuse.flush();
+    const sent = exporter.getFinishedSpans();
+    await langfuse.shutdown();
+    return sent;
+  };
+  return { langfuse, spans, scores };
+}
+
+async function exported(
+  content: TraceContent,
+): Promise<{ spans: ReadableSpan[]; scores: Score[] }> {
+  const { langfuse, spans, scores } = connected(content);
   langfuse.telemetry.recordRun(run);
-  langfuse.telemetry.recordModelCall({
-    task: 'extract',
-    model: 'gpt-test',
-    inputTokens: 900,
-    cachedInputTokens: 0,
-    outputTokens: 80,
-    latencyMs: 1500,
-    costUsd: 0.004,
-  });
+  langfuse.telemetry.recordModelCall(extractCall);
   // Already part of its run's trace.
   langfuse.telemetry.recordModelCall({
     task: 'agent',
@@ -148,10 +181,7 @@ async function exported(
     outputTokens: 1,
     latencyMs: 1,
   });
-  await langfuse.flush();
-  const spans = exporter.getFinishedSpans();
-  await langfuse.shutdown();
-  return { spans, scores };
+  return { spans: await spans(), scores };
 }
 
 const attribute = (span: ReadableSpan | undefined, key: string) => span?.attributes[key];
@@ -179,6 +209,10 @@ describe('the Langfuse adapter', () => {
     expect(JSON.stringify(root?.attributes)).toContain('answered');
     expect(attribute(byName('search_memory'), 'langfuse.observation.output')).toContain(
       'SECRET-OUTPUT',
+    );
+    // Cached tokens apart, or Langfuse counts them twice.
+    expect(attribute(byName('model step 1'), 'langfuse.observation.usage_details')).toBe(
+      JSON.stringify({ input: 20, input_cached_tokens: 100, output: 30 }),
     );
     // Each step where it really happened, under the run.
     expect(byName('search_memory')?.startTime).toEqual([Date.UTC(2026, 11, 18, 9, 0, 1) / 1000, 0]);
@@ -232,18 +266,50 @@ describe('the Langfuse adapter', () => {
     );
   });
 
+  it('puts the model calls of a memory save under it, with its name and company', async () => {
+    const { langfuse, spans, scores } = connected();
+    await langfuse.telemetry.followSave(save, async () => {
+      await Promise.resolve();
+      langfuse.telemetry.recordModelCall(extractCall);
+      return saved;
+    });
+
+    const [call, root] = await spans();
+    expect(call?.parentSpanContext?.spanId).toBe(root?.spanContext().spanId);
+    expect(call?.attributes).toMatchObject({
+      'langfuse.trace.name': 'memory: slack',
+      'langfuse.trace.tags': ['memory', 'slack', 'company:w-1'],
+    });
+    expect(scores).toContainEqual(expect.objectContaining({ name: 'records_created', value: 3 }));
+  });
+
+  it('says that a memory save failed, without the words of the error', async () => {
+    const { langfuse, spans, scores } = connected();
+    const failing = langfuse.telemetry.followSave(save, async () => {
+      throw new Error('SECRET what was said');
+    });
+    await expect(failing).rejects.toThrow('SECRET');
+
+    expect(JSON.stringify((await spans()).map((span) => span.attributes))).not.toContain('SECRET');
+    expect(scores).toEqual([expect.objectContaining({ name: 'memory_saved', value: 0 })]);
+  });
+
+  it("counts a live meeting's model calls to that meeting and its company", async () => {
+    const { langfuse, spans } = connected();
+    await langfuse.telemetry.inMeeting({ workspaceId: 'w-1', botId: 'bot-1' }, async () => {
+      await Promise.resolve();
+      langfuse.telemetry.recordModelCall(extractCall);
+    });
+
+    const [call] = await spans();
+    expect(call?.attributes).toMatchObject({
+      'session.id': 'meeting:bot-1',
+      'langfuse.trace.tags': expect.arrayContaining(['company:w-1']),
+    });
+  });
+
   it("puts a reaction on its run's trace as user_feedback, one per run so the latest wins", () => {
-    const scores: Score[] = [];
-    const langfuse = connectLangfuse(
-      {
-        publicKey: 'pk-lf-test',
-        secretKey: 'sk-lf-test',
-        baseUrl: 'http://localhost:3030',
-        environment: 'test',
-        content: 'metadata',
-      },
-      { exporter: new InMemorySpanExporter(), sendScore: (score) => scores.push(score) },
-    );
+    const { langfuse, scores } = connected();
     const traceId = RUN_ID.replaceAll('-', '');
 
     langfuse.telemetry.recordFeedback({ runId: RUN_ID, helpful: true });

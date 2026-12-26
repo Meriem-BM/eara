@@ -76,5 +76,9 @@ export async function callPrompt<S extends z.ZodType>(
       throw error;
     }
   }
-  throw new PromptError('output_invalid', `${call.task}: model output did not match the schema`);
+  throw new PromptError(
+    'output_invalid',
+    `${call.task}: model output did not match the schema`,
+    'bad_output',
+  );
 }

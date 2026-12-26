@@ -36,7 +36,7 @@ export interface AgentDeps {
   /** Stops people who asked too many questions. No limits when left out. */
   mayAsk?: MayAsk;
   /** Receives finished runs, for monitoring. */
-  telemetry?: Telemetry;
+  telemetry?: Pick<Telemetry, 'recordRun'>;
   /** Reads short replies the known phrases don't cover. Without it, only those phrases count. */
   replies?: ConfirmationReader;
   /** Finds hidden orders in any language. Without it, only the patterns are used. */

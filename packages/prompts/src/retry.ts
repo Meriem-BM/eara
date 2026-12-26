@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { APICallError } from 'ai';
-import { PromptError } from './errors.ts';
+import { z } from 'zod';
+import { type FailureReason, PromptError, RequestRefusedError } from './errors.ts';
 
 export const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 1_000;
@@ -50,11 +51,25 @@ function failureOf(error: unknown, options: RetryOptions): unknown {
   const detail = status === undefined ? '' : ` (HTTP ${status})`;
   // A failure that could pass: worth trying again later.
   if (isRetryable(error)) {
-    return new PromptError('unavailable', `The model provider is unavailable${detail}`);
+    const message = `The model provider is unavailable${detail}`;
+    return new PromptError('unavailable', message, reasonFor(error));
   }
   // SDK errors retain prompts and response bodies.
-  if (APICallError.isInstance(error)) return new Error(`Model provider request failed${detail}`);
+  if (APICallError.isInstance(error)) {
+    return new RequestRefusedError(`Model provider request failed${detail}`, reasonFor(error));
+  }
   return error;
+}
+
+/** OpenAI answers 429 both for too many calls and for an account with no credit left. */
+const NoCredit = z.object({ error: z.object({ code: z.literal('insufficient_quota') }) });
+
+function reasonFor(error: unknown): FailureReason {
+  if (!APICallError.isInstance(error)) return 'timeout';
+  if (NoCredit.safeParse(error.data).success) return 'no_credit';
+  if (error.statusCode === 429) return 'rate_limited';
+  if (error.statusCode === 401 || error.statusCode === 403) return 'bad_key';
+  return error.isRetryable ? 'provider_down' : 'refused';
 }
 
 const isRetryable = (error: unknown) =>

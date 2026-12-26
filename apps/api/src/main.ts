@@ -1,7 +1,13 @@
 import { createAgent, createMayAsk, QUESTIONS_PER_MINUTE } from '@eara/agent';
 import { logError, logInfo } from '@eara/config';
 import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
-import { createModels, logModelCalls, readLlmEnv, requireAgentPrices } from '@eara/llm';
+import {
+  createModels,
+  logModelCalls,
+  logModelFailures,
+  readLlmEnv,
+  requireAgentPrices,
+} from '@eara/llm';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
 import {
   createDatabase,
@@ -67,10 +73,11 @@ const jobs = createPgJobQueue(db, ids);
 
 const watch = connectLangfuseFromEnv(env);
 const usage = createPgModelUsage(db, clock, () => logError('model usage not saved'));
+const watchers = [watch?.telemetry ?? null, usage];
 const models = await createModels(
   llmEnv,
-  logModelCalls(watch?.telemetry ?? null, usage),
-  usage.recordModelFailure,
+  logModelCalls(...watchers),
+  logModelFailures(...watchers),
 );
 
 // ---- outside services ----------------------------------------------------
@@ -97,6 +104,7 @@ const write = createMemoryWriter({
   resolver: models.resolver,
   clock,
   ids,
+  ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 
 const agent = createAgent({
