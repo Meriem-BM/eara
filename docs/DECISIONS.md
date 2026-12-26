@@ -6,6 +6,23 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Models are reached through Vercel's AI Gateway
+
+*2026-12-26*
+
+With a gateway key, every model call goes through it, except in live meetings. Without one, Eara
+calls OpenAI directly, as before.
+
+- **Why:** one key and one bill for every provider, so Eara isn't tied to OpenAI. Vercel adds nothing
+  to the models' prices, where OpenRouter and Cloudflare charge about 5% when buying credit.
+- **Privacy:** each call asks for zero data retention, and is refused when no provider offers it.
+- **Live meetings:** they stay on OpenAI directly when its key is set, as an extra stop could slow the
+  first word. The gateway's speed hasn't been measured yet.
+- **What it means:** models keep their names (`openai:<model>`), so prices and saved versions still
+  match. A new provider needs its name in `ModelRef`, its prices, and a passing eval run.
+- **Cost:** one more company handles the data, and an outage or an empty balance there stops Eara
+  until the key is taken out.
+
 ## GitHub is changed through its ordinary API, after a yes
 
 *2026-12-26*

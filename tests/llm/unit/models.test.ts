@@ -38,6 +38,15 @@ describe('readLlmEnv', () => {
   });
 });
 
+describe('the keys to reach the models', () => {
+  const { OPENAI_API_KEY: _, ...noKey } = env;
+
+  it('needs one of the two, and names both when there is none', () => {
+    expect(readLlmEnv({ ...noKey, AI_GATEWAY_API_KEY: 'gw-test' }).OPENAI_API_KEY).toBeUndefined();
+    expect(() => readLlmEnv(noKey)).toThrow(/AI_GATEWAY_API_KEY or OPENAI_API_KEY/);
+  });
+});
+
 describe('readLlmEnv with .env.example values', () => {
   it('treats an empty optional setting as not set, as the example file leaves them', () => {
     const parsed = readLlmEnv({
