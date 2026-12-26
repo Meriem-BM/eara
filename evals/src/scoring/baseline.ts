@@ -1,13 +1,13 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { BASELINES_DIR } from '../config/paths.ts';
 import type { Metric } from './metrics.ts';
 
 // The baseline gate for full runs. Model output varies run to run, so a full run
 // that failed on every dip under a quality target would be red half the time and then
 // ignored. It fails only on a leak, or on a real drop against the committed baseline.
 
-const BASELINE_DIR = join(import.meta.dirname, '../../results/baselines');
 /** A targeted metric may fall this much (in points) under the baseline before failing. */
 const ALLOWED_DROP = 0.1;
 
@@ -108,7 +108,7 @@ function comparisonMarkdown(comparison: Comparison, baselineFile: string | null)
  * run summary when there is one), and gives the exit code: 1 on a leak or a big drop.
  */
 export function gateOnBaseline(table: readonly Metric[], suite: Suite, company: string): number {
-  const baseline = loadBaseline(BASELINE_DIR, suite, company);
+  const baseline = loadBaseline(BASELINES_DIR, suite, company);
   const comparison = compareWithBaseline(table, baseline?.metrics ?? null);
   const markdown = comparisonMarkdown(comparison, baseline?.file ?? null);
   console.log(`\n${markdown}`);

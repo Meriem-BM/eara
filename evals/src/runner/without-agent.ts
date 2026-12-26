@@ -1,5 +1,5 @@
 import type { Scope } from '@eara/core';
-import type { BriefingCase, SpokenCase } from '../fixtures/without-agent.ts';
+import type { BriefingCase, SpokenCase } from '../datasets/without-agent.ts';
 import { includesAll, includesAny } from '../scoring/metrics.ts';
 import type { EvalWiring } from '../wiring.ts';
 import { type EvalWorkspace, scopeIn } from './workspace.ts';

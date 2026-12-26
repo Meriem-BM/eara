@@ -29,15 +29,15 @@ export async function connectJudge(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogge
   // Both run once per ingest, so a stronger model costs little.
   const oncePerIngest = env.MODEL_JUDGE_RECALL ?? env.MODEL_JUDGE ?? env.MODEL_AGENT;
   return createJudge({
-    grader: await model('judge-answer'),
-    matcher: await model('judge-recall', oncePerIngest),
-    memory: await model('judge-memory', oncePerIngest),
+    grader: await model('judges/answer'),
+    matcher: await model('judges/recall', oncePerIngest),
+    memory: await model('judges/memory', oncePerIngest),
   });
 }
 
-/** Answers from notes with one call and no tools: what Eara is compared with. */
-export const connectSimpleAnswerer = (env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) =>
-  promptedModels(env, llmEnv, log)('answer-simply', env.MODEL_AGENT);
+/** Answers from transcript lines with one call and no tools: what Eara is compared with. */
+export const connectTranscriptAnswerer = (env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) =>
+  promptedModels(env, llmEnv, log)('answers/from-transcript', env.MODEL_AGENT);
 
 /** The judges of agent runs: the plan, the task, how the reply fits its place, and questions back. */
 export async function connectAgenticJudge(
@@ -47,10 +47,10 @@ export async function connectAgenticJudge(
 ): Promise<AgenticJudge> {
   const model = promptedModels(env, llmEnv, log);
   const [plan, task, channel, question] = await Promise.all([
-    model('judge-plan'),
-    model('judge-task'),
-    model('judge-channel'),
-    model('judge-question'),
+    model('judges/plan'),
+    model('judges/task'),
+    model('judges/channel'),
+    model('judges/question'),
   ]);
   return createAgenticJudge({ plan, task, channel, question });
 }

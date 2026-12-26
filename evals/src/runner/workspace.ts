@@ -1,8 +1,8 @@
 import type { Scope, TranscriptInput } from '@eara/core';
 import { removeWorkspace, type SeededPerson, seedFernway } from '@eara/db/seed';
 import { restoreWorkspace, snapshotWorkspace } from '../database/snapshot.ts';
-import type { Company } from '../fixtures/company.ts';
-import type { Fixtures } from '../fixtures/load.ts';
+import type { Company } from '../datasets/company.ts';
+import type { Dataset } from '../datasets/load.ts';
 import type { EvalWiring } from '../wiring.ts';
 import { ingestKey, loadSnapshot, saveSnapshot } from './cache.ts';
 
@@ -23,13 +23,13 @@ export interface EvalWorkspace {
 
 export async function prepareWorkspace(
   wiring: EvalWiring,
-  fixtures: Fixtures,
-  company: Company,
+  dataset: Dataset,
+  company: Pick<Company, 'workspace' | 'askDay' | 'people'>,
   freshIngest: boolean,
 ): Promise<EvalWorkspace> {
   const { workspace } = company;
   const { extractor, resolver, embedder } = wiring.versions;
-  const key = ingestKey(fixtures, { extractor, resolver, embedder });
+  const key = ingestKey(dataset, { extractor, resolver, embedder });
   const saved = freshIngest ? null : loadSnapshot(key);
   if (saved === null) {
     await removeWorkspace(wiring.adminUrl, workspace.id);
@@ -40,7 +40,7 @@ export async function prepareWorkspace(
   const { people } = await seedFernway(wiring.adminUrl, workspace, company.people);
   const byDisplayName = new Map(people.map((person) => [person.displayName, person]));
   if (saved === null) {
-    for (const meeting of fixtures.meetings) {
+    for (const meeting of dataset.meetings) {
       wiring.clock.set(endOf(meeting));
       const uploader = uploaderOf(meeting, byDisplayName);
       await wiring.write.ingestTranscript(scopeIn(workspace.id, uploader), meeting);

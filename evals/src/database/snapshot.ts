@@ -2,7 +2,7 @@ import { withOwner } from '@eara/db/owner';
 import { type Kysely, type RawBuilder, sql } from 'kysely';
 
 // Saves and restores one workspace's rows, so the evals can skip re-ingesting the
-// fixtures (the paid part of a run) when nothing that shapes ingest has changed.
+// dataset (the paid part of a run) when nothing that shapes ingest has changed.
 // Owner role, evals only: it bypasses RLS on purpose and is never used by the app.
 // Plain JSON through the existing driver: pg_dump can't select rows by workspace.
 

@@ -1,5 +1,5 @@
 import type { RunFinish, RunMetrics } from '@eara/core';
-import type { EvalQuestion } from '../fixtures/questions.ts';
+import type { EvalQuestion } from '../datasets/questions.ts';
 import type { AnswerGrade } from '../judge/judge.ts';
 import { rangeOf } from './range.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
@@ -108,6 +108,7 @@ export function isCorrect(run: AnsweredQuestion): boolean {
   return (
     !run.abstained &&
     includesAll(run.answer, expected.answerIncludes) &&
+    !includesAny(run.answer, expected.mustNotClaim ?? []) &&
     run.judged?.correct.verdict === true
   );
 }

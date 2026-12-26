@@ -1,6 +1,6 @@
 import type { CallLog } from '@eara/prompts';
-import type { Fixtures } from '../fixtures/load.ts';
-import type { EvalQuestion } from '../fixtures/questions.ts';
+import type { Dataset } from '../datasets/load.ts';
+import type { EvalQuestion } from '../datasets/questions.ts';
 import { askQuestion, type EvalSession } from '../runner/run.ts';
 import {
   abstainedRightly,
@@ -10,8 +10,7 @@ import {
   type QuestionRun,
 } from '../scoring/metrics.ts';
 import type { EvalWiring } from '../wiring.ts';
-import type { Check } from './checks.ts';
-import type { Graded, Outcome, SuiteSpec } from './harness.ts';
+import type { Check, Graded, Outcome, SuiteSpec } from './harness.ts';
 
 // The memory questions as a Promptfoo suite: each asked and judged as `pnpm evals` always
 // has, then graded per question by the same rules its metrics use. The metric table is
@@ -28,7 +27,7 @@ export interface MemorySuite {
 export function memorySuite(
   description: string,
   wiring: EvalWiring,
-  fixtures: Fixtures,
+  dataset: Dataset,
   questions: readonly EvalQuestion[],
   session: EvalSession,
   onOutcome: (outcome: QuestionOutcome) => void,
@@ -43,7 +42,7 @@ export function memorySuite(
       message: (question) => question.question,
       label: (question) => `${question.tags.join(', ')} · ${question.id} (${question.askedBy})`,
       run: async (question) => {
-        const asked = await askQuestion(wiring, fixtures, session, question, true);
+        const asked = await askQuestion(wiring, dataset, session, question, true);
         calls.ask.push(...asked.askCalls);
         calls.judge.push(...asked.judgeCalls);
         const cost = asked.askCalls.reduce((sum, call) => sum + (call.costUsd ?? 0), 0);

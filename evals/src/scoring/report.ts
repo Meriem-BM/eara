@@ -1,6 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { CallLog } from '@eara/prompts';
 import type { RunOutput } from '../runner/run.ts';
 import { resultsPrefix } from './baseline.ts';
@@ -12,8 +10,9 @@ import {
   type QuestionRun,
   scoresOf,
 } from './metrics.ts';
+import { stampNow, writeResults } from './results-file.ts';
 
-// The fixtures are invented, so printing answers and retrieved items here is fine:
+// The dataset is invented, so printing answers and retrieved items here is fine:
 // it's what makes a failing question debuggable. Never point this at real data.
 
 export interface Usage {
@@ -43,6 +42,13 @@ export function usageByTask(calls: readonly CallLog[]): Record<string, Usage> {
   return Object.fromEntries(
     tasks.map((task) => [task, usageOf(calls.filter((call) => call.task === task))]),
   );
+}
+
+/** What each task cost, in one line each. */
+export function printCosts(calls: readonly CallLog[]): void {
+  for (const [task, usage] of Object.entries(usageByTask(calls))) {
+    console.log(`${task.padEnd(14)} ${usage.calls} calls, $${usage.costUsd.toFixed(4)}`);
+  }
 }
 
 const formatValue = (metric: Metric) => {
@@ -155,10 +161,6 @@ export function saveResults(
   table: readonly Metric[],
   versions: Record<string, string>,
 ): string {
-  const dir = join(import.meta.dirname, '../../results');
-  mkdirSync(dir, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const file = join(dir, `${resultsPrefix('memory', company)}${stamp}-${commitSha()}.json`);
   const usage = Object.fromEntries(
     Object.entries(output.modelCalls).map(([phase, calls]) => [phase, usageOf(calls)]),
   );
@@ -170,7 +172,7 @@ export function saveResults(
     retrieval: scoresOf(run),
   }));
   const byTask = usageByTask(Object.values(output.modelCalls).flat());
-  const body = {
+  return writeResults(`${resultsPrefix('memory', company)}${stampNow()}-${commitSha()}`, {
     versions,
     metrics: table,
     usage,
@@ -178,7 +180,5 @@ export function saveResults(
     recall: output.recall,
     quality: output.quality,
     runs,
-  };
-  writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
-  return file;
+  });
 }

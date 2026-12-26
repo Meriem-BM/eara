@@ -3,11 +3,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative } from 'node:path';
 import { z } from 'zod';
 import type { WorkspaceSnapshot } from '../database/snapshot.ts';
-import type { Fixtures } from '../fixtures/load.ts';
+import type { Dataset } from '../datasets/load.ts';
 import type { RecordCheck } from '../judge/judge.ts';
 
-// Ingesting the fixtures is two thirds of a run's cost, and its result only changes
-// when something that shapes ingest changes. The key covers all of it: fixtures,
+// Ingesting the dataset is two thirds of a run's cost, and its result only changes
+// when something that shapes ingest changes. The key covers all of it: dataset,
 // model and prompt versions, and the code and schema that write the records.
 
 const ROOT = join(import.meta.dirname, '../../..');
@@ -44,9 +44,9 @@ export interface IngestVersions {
   embedder: string;
 }
 
-export function ingestKey(fixtures: Fixtures, versions: IngestVersions): string {
+export function ingestKey(dataset: Dataset, versions: IngestVersions): string {
   const hash = createHash('sha256');
-  hash.update(JSON.stringify({ meetings: fixtures.meetings, versions }));
+  hash.update(JSON.stringify({ meetings: dataset.meetings, versions }));
   for (const file of INGEST_SOURCES.flatMap((dir) => sourceFiles(join(ROOT, dir)))) {
     hash.update(relative(ROOT, file));
     hash.update(readFileSync(file));
@@ -87,7 +87,7 @@ export type EvidenceMap = Map<string, string[]>;
 export function evidenceKey(
   ingestKey: string,
   judgeVersion: string,
-  labels: Fixtures['labels'],
+  labels: Dataset['labels'],
 ): string {
   return createHash('sha256')
     .update(JSON.stringify({ ingestKey, judgeVersion, labels: [...labels] }))
