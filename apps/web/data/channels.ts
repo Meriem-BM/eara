@@ -1,14 +1,6 @@
 import { cache } from 'react';
 import { z } from 'zod';
-import {
-  CalendarStatus,
-  ChannelSetup,
-  DiscordLink,
-  GithubStatus,
-  MyChannels,
-  SlackStatus,
-  TelegramLink,
-} from '@eara/core';
+import { ChannelSetup, DiscordLink, MyChannels, SlackStatus, TelegramLink } from '@eara/core';
 import { chatConnections } from '@web/common/utils/channels.ts';
 import { api } from '@web/lib/api.ts';
 import { orNull } from '@web/lib/errors.ts';
@@ -34,14 +26,6 @@ export const getChatConnections = cache(async (workspaceId: string) => {
 /** Where the owner adds Eara to the company's Slack. */
 export const newSlackInstall = (workspaceId: string): Promise<{ url: string }> =>
   api(SlackInstall, '/slack/start', { method: 'POST', workspaceId });
-
-/** The member's own calendar. Null when this server has no Google set up. */
-export const getCalendar = (workspaceId: string): Promise<CalendarStatus | null> =>
-  orNull(api(CalendarStatus, '/calendar', { workspaceId }));
-
-/** The member's own GitHub. Null when this server has no GitHub set up. */
-export const getGithub = (workspaceId: string): Promise<GithubStatus | null> =>
-  orNull(api(GithubStatus, '/github', { workspaceId }));
 
 /** A new 15-minute link to the bot, or null when this server has no bot. */
 export const newTelegramLink = (workspaceId: string): Promise<TelegramLink | null> =>

@@ -1,5 +1,5 @@
 import type { CalendarStatus } from '@eara/core';
-import { connectCalendar, disconnectCalendar } from '@web/app/home/channels/actions.ts';
+import { connectCalendar, disconnectCalendar } from '@web/app/home/integrations/actions.ts';
 import { OwnAccount } from './own-account.tsx';
 
 type Google = CalendarStatus['google'];

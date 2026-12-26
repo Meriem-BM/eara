@@ -75,7 +75,7 @@ export const fr: Wording = {
       `Réserver ${meeting}, dans votre Google Agenda. Les participants reçoivent une invitation.`,
     booked: (meeting) => `C'est réservé : ${meeting}.`,
     notSetUp: 'Les agendas ne sont pas configurés.',
-    connect: "Connectez d'abord votre Google Agenda, depuis la page Channels.",
+    connect: "Connectez d'abord votre Google Agenda, depuis la page Integrations.",
     reconnect: 'Reconnectez votre agenda pour que je puisse y ajouter des événements.',
     unknownPerson: (name) =>
       `Qui est ${name} ? Je ne peux inviter que des membres de l'équipe, par leur nom.`,
@@ -96,7 +96,7 @@ export const fr: Wording = {
     created: (title, url) => `Le ticket « ${title} » est ouvert : ${url}`,
     commented: (url) => `Le commentaire est ajouté : ${url}`,
     closed: (url) => `Le ticket est fermé : ${url}`,
-    connect: "Connectez d'abord votre GitHub, depuis la page Channels.",
+    connect: "Connectez d'abord votre GitHub, depuis la page Integrations.",
     missing:
       'Je ne trouve pas cela sur GitHub, ou vous ne pouvez pas le voir avec les dépôts que vous avez choisis.',
     notAnIssue: "C'est une pull request, et je ne ferme que des tickets.",

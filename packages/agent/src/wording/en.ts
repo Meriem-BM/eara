@@ -77,7 +77,7 @@ export const en = {
       `Book ${meeting}, on your Google Calendar; they get an invitation.`,
     booked: (meeting: string) => `Booked ${meeting}.`,
     notSetUp: "Calendars aren't set up.",
-    connect: 'Connect your Google Calendar first, from the Channels page.',
+    connect: 'Connect your Google Calendar first, from the Integrations page.',
     reconnect: 'Reconnect your calendar so I can add events to it.',
     unknownPerson: (name: string) =>
       `Who is ${name}? I can only invite members of the team, by name.`,
@@ -98,7 +98,7 @@ export const en = {
     created: (title: string, url: string) => `Opened the issue “${title}”: ${url}`,
     commented: (url: string) => `Added the comment: ${url}`,
     closed: (url: string) => `Closed the issue: ${url}`,
-    connect: 'Connect your GitHub first, from the Channels page.',
+    connect: 'Connect your GitHub first, from the Integrations page.',
     missing: "I can't find that on GitHub, or you can't see it with the repositories you chose.",
     notAnIssue: 'That is a pull request, and I only close issues.',
     alreadyClosed: 'That issue is closed already.',

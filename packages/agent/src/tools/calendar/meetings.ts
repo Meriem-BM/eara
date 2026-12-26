@@ -30,11 +30,11 @@ export const listMeetingsTool = defineReadTool({
 /** A free day or a missing calendar is an item too, so the model can cite it. */
 function itemsOf(day: CalendarDay): OutsideItem[] {
   if (day.status === 'not_connected') {
-    return [item('status', 'No calendar is connected. The asker can connect one in Channels.')];
+    return [item('status', 'No calendar is connected. The asker can connect one in Integrations.')];
   }
   if (day.status === 'revoked') {
     return [
-      item('status', 'The calendar was disconnected. The asker can reconnect it in Channels.'),
+      item('status', 'The calendar was disconnected. The asker can reconnect it in Integrations.'),
     ];
   }
 

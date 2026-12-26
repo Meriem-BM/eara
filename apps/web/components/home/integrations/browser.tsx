@@ -44,7 +44,7 @@ export function IntegrationsBrowser({ plugins, skills }: BrowserProps) {
           />
         </label>
       </div>
-      <p className="mt-3 text-[13px] text-faint">Adding {tab} is coming soon.</p>
+      <p className="mt-3 text-[13px] text-faint">More {tab} are coming soon.</p>
 
       {groups.length === 0 ? (
         <p className="mt-10 text-muted">Nothing matches "{query}".</p>

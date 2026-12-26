@@ -1,6 +1,6 @@
 import { Hint } from '@web/components/ui/status.tsx';
 
-/** A channel this server can't offer yet. */
+/** A channel or an integration this server can't offer yet. */
 export function NotSetUp() {
   return <Hint>Not set up on this server</Hint>;
 }

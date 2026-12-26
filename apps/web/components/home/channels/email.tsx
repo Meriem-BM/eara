@@ -1,8 +1,8 @@
 import { Mail } from 'lucide-react';
 import { CopyButton } from '@web/components/ui/copy.tsx';
+import { detailFor, NotSetUp } from '@web/components/ui/not-set-up.tsx';
 import { Row } from '@web/components/ui/row.tsx';
 import { Code } from '@web/components/ui/status.tsx';
-import { detailFor, NotSetUp } from './not-set-up.tsx';
 
 interface EmailProps {
   assistantName: string;

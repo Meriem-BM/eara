@@ -32,6 +32,14 @@ export async function companyOf(form: FormData): Promise<Membership | null> {
   return isShownFor(form, membership.workspaceId) ? membership : null;
 }
 
+/** The same, but when another one was opened since, the page is shown again, for that one. */
+export async function shownCompany(
+  form: FormData,
+  page: '/home/channels' | '/home/integrations',
+): Promise<Membership> {
+  return (await companyOf(form)) ?? redirect(page);
+}
+
 /** Opens this company from now on. Only a choice: the API checks they belong to it. */
 export async function openCompany(workspaceId: string): Promise<void> {
   const jar = await cookies();

@@ -1,5 +1,5 @@
 import type { GithubStatus } from '@eara/core';
-import { connectGithub, disconnectGithub } from '@web/app/home/channels/actions.ts';
+import { connectGithub, disconnectGithub } from '@web/app/home/integrations/actions.ts';
 import { ExternalButton } from '@web/components/ui/button.tsx';
 import { OwnAccount } from './own-account.tsx';
 

@@ -86,10 +86,10 @@ function outputOf(answer: GithubAnswer, none = 'Nothing here.'): ToolOutput {
 
 function itemsOf(answer: GithubAnswer, none: string): OutsideItem[] {
   if (answer.status === 'not_connected') {
-    return [status('No GitHub is connected. The asker can connect theirs in Channels.')];
+    return [status('No GitHub is connected. The asker can connect theirs in Integrations.')];
   }
   if (answer.status === 'revoked') {
-    return [status('GitHub was disconnected. The asker can reconnect it in Channels.')];
+    return [status('GitHub was disconnected. The asker can reconnect it in Integrations.')];
   }
   if (answer.items.length === 0) return [status(none)];
   return answer.items.map(({ id, text }) => ({ type: 'github', id, text }));

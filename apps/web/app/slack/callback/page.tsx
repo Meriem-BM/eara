@@ -1,4 +1,4 @@
-import { SignInReturn } from '@web/components/home/channels/sign-in-return.tsx';
+import { SignInReturn } from '@web/components/home/sign-in-return.tsx';
 
 /** Where Slack sends the browser back after the owner adds Eara. */
 export default function SlackCallbackPage({ searchParams }: PageProps<'/slack/callback'>) {

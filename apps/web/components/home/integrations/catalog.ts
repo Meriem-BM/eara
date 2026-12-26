@@ -1,5 +1,4 @@
-// What the Integrations page offers. Nothing here can be added yet: the page shows
-// where each will go.
+// The plugins and skills still to come. What works already has its own row above them.
 
 export interface CatalogItem {
   /** A file in public/logos, or null for a skill (drawn with a generic mark). */
@@ -19,7 +18,6 @@ export const PLUGIN_GROUPS: readonly CatalogGroup[] = [
     items: [
       { logo: 'notion', name: 'Notion', detail: 'Search docs and wikis' },
       { logo: 'linear', name: 'Linear', detail: 'Issues, projects and cycles' },
-      { logo: 'github', name: 'GitHub', detail: 'Pull requests, issues and releases' },
       { logo: 'hubspot', name: 'HubSpot', detail: 'Contacts, deals and notes' },
     ],
   },

@@ -32,7 +32,7 @@ export function briefingText(briefing: Briefing): string {
 function calendarProblem(calendar: Briefing['calendar']): string | null {
   if (calendar === 'failed') return "I couldn't read your calendar, so your meetings aren't here.";
   if (calendar.status === 'revoked') {
-    return 'Your calendar is disconnected. Connect it again in Channels to see your meetings here.';
+    return 'Your calendar is disconnected. Connect it again in Integrations to see your meetings here.';
   }
   return null;
 }

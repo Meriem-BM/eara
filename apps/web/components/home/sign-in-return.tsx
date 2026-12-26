@@ -16,7 +16,7 @@ interface SignInReturnProps {
   /** Where the API finishes the sign-in. */
   connectPath: string;
   /** Where to go once it's connected. */
-  next: '/home/channels' | '/slack/added';
+  next: '/home/integrations' | '/slack/added';
   /** What to say when the API refuses. */
   refused: string;
   /** What to say when another company has this account already. */
@@ -47,8 +47,7 @@ export async function SignInReturn(props: SignInReturnProps) {
   }
 }
 
-const TOO_LATE =
-  'This took too long or was started by someone else. Try again from the Channels page.';
+const TOO_LATE = 'This took too long or was started by someone else. Connect it again.';
 
 /** A sign-in to another service came back without access. */
 function NotConnected({ title, why }: { title: string; why: string }) {
