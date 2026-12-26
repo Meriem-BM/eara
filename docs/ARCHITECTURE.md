@@ -26,7 +26,7 @@ flowchart LR
 - **`packages/memory`** writes conversations into memory and reads them back.
   **`packages/agent`** decides what to look up, what to do and what to say.
 - **`packages/storage`, `llm`, `channels` and `integrations`** are the adapters: Postgres, models,
-  the places people talk to Eara, and the tools it uses (Google Calendar, web search). Memory and the agent see only the interfaces in `packages/core/src/ports`.
+  the places people talk to Eara, and the tools it uses (Google Calendar, GitHub, web search). Memory and the agent see only the interfaces in `packages/core/src/ports`.
   In storage, `memory/reading/` runs as one person, so Postgres hides what they may not see, and
   `memory/writing/` runs for a whole workspace. The interfaces in `ports/memory/` have the same files.
 

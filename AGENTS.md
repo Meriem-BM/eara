@@ -139,7 +139,7 @@ eara/
 │   │                        checkpoints), steps/ (a model step, what it reads, tool calls, their results
 │   │                        and failures), evaluate/ (is the request answered), actions/ (the gate and
 │   │                        approvals), intent/ (a yes, a no or "try again"), guardrails/ (secrets and instructions in, the last check
-│   │                        out), answer/ (citations), tracing/ (trace, metrics). tools/ (memory/, calendar/, company/, web/,
+│   │                        out), answer/ (citations), tracing/ (trace, metrics). tools/ (memory/, calendar/, company/, github/, web/,
 │   │                        run/: a file per subject), utils/ (dates), wording/ (what it says in
 │   │                        fixed words, a file per language), agent.ts (a question or message → the agent), limits.ts
 │   ├── llm/                 Every model Eara uses, on the Vercel AI SDK. models.ts builds them all. memory/ (extract,
@@ -154,8 +154,8 @@ eara/
 │   │                        recall/ (meeting bots), onboarding/ (sign-up, joining, the founder's interview, the
 │   │                        welcome), common/ (formatters, signatures, and replies: may everyone read it?)
 │   ├── integrations/        What Eara uses to get things done, a folder per provider and plugin:
-│   │                        google/calendar/ (sign-in, a day's meetings, booking), tavily/ (web search and page
-│   │                        reading). MCP connections go here later
+│   │                        google/calendar/ (sign-in, a day's meetings, booking), github/ (sign-in, reading),
+│   │                        tavily/ (web search and page reading), mcp/ (calls a tool on another company's server)
 │   ├── connect/             What channels and integrations share: requests with retries, signed links, time zones
 │   ├── telemetry/           Langfuse: agent runs, model calls, memory saves and spoken answers as traces, words
 │   │                        removed unless set to keep them. dashboard/ is the charts, published by script.
@@ -218,7 +218,7 @@ memory, agent and llm) and `prompts` (model calls on the AI SDK: used by llm).
 | `prompts` | `ai`, `zod`, Node built-ins | anything internal, provider SDKs |
 | `llm` | `core`, `config`, `guard`, `prompts`, `runtime`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
 | `channels` | `core`, `connect`, `zod`, `mailparser`, `ical.js`, `email-reply-parser`, `email-forward-parser` | `integrations`, `memory`, `storage`, `llm`, apps |
-| `integrations` | `core`, `connect`, `zod` | `channels`, `memory`, `agent`, `storage`, `llm`, apps |
+| `integrations` | `core`, `connect`, `zod`, `@ai-sdk/mcp` | `channels`, `memory`, `agent`, `storage`, `llm`, apps |
 | `connect` | `core`, `zod`, Node built-ins | anything else internal |
 | `config` | `zod` | anything internal |
 | `telemetry` | `core`, `@langfuse/*`, `@opentelemetry/*` | anything else internal; imported only by apps and evals |
@@ -231,7 +231,7 @@ memory, agent and llm) and `prompts` (model calls on the AI SDK: used by llm).
   - **an agent tool**: in the file of its subject under `packages/agent/src/tools/<area>/` (`memory/records.ts`), with its input schema, or a new file for a new subject. Register it in `tools/registry.ts` and test which surfaces may use it.
   - **a job**: its data in `JOBS` (`packages/core/src/contracts/jobs.ts`), its queue in `laneOf` below it, a handler in `apps/worker/src/jobs/handlers/`, and a line in `jobs/handlers.ts`;
   - **an outside service**: its settings in `packages/config/src/services.ts`, named in the `config/env.ts` of each app that uses it, and a file in that app's `services/`;
-  - **an integration** (a tool Eara uses, an MCP connection later): a folder in `packages/integrations/src/<provider>/<plugin>/`, behind a port in `core`. A place where people talk to Eara is a channel instead;
+  - **an integration** (a tool Eara uses): a folder in `packages/integrations/src/<provider>/<plugin>/`, behind a port in `core`. A place where people talk to Eara is a channel instead;
   - **a route**: a file in `apps/api/src/routes/<area>/` and a line in `mount.ts`.
 - `withSystemScope` may only be called from `packages/memory/src/ingestion/` and `packages/memory/src/consolidation/`.
 - `packages/storage/src/generated/` is only imported inside `storage`.

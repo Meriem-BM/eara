@@ -10,7 +10,7 @@ after adding any. All are free to start.
 characters (`openssl rand -base64 32`).
 
 **A public address.** Telegram, Slack, Resend and Recall call the API, so it needs an https
-address. Discord and Google Calendar don't. Locally, use a free Cloudflare quick tunnel (no
+address. Discord, Google Calendar and GitHub don't. Locally, use a free Cloudflare quick tunnel (no
 account): `cloudflared tunnel --url http://localhost:8787`. Below, `<api>` is the address it
 prints. It changes each run, so update the webhooks when it does.
 
@@ -69,6 +69,24 @@ In Google Cloud Console, enable the Google Calendar API and make an OAuth client
 application* with the redirect `http://localhost:3000/calendar/google/callback`
 (`GOOGLE_REDIRECT_URL`). It gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `CALENDAR_TOKEN_KEY` is
 `openssl rand -base64 32`. Members connect theirs from Channels.
+
+## GitHub
+
+On GitHub, under *Settings → Developer settings → GitHub Apps*, make a new app:
+
+- **Callback URL:** `http://localhost:3000/github/callback` (`GITHUB_REDIRECT_URL`).
+- **Expire user authorization tokens:** on. Eara renews them, and can't connect without it.
+- **Webhook:** off.
+- **Repository permissions:** *Issues*, *Pull requests* and *Contents*, each read-only. *Metadata* is
+  added for you.
+- **Where it can be installed:** *Any account*, if a company's repositories belong to an organization.
+
+`GITHUB_APP_NAME` is the last part of the app's public link, `github.com/apps/<name>`. Its page gives
+`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `GITHUB_TOKEN_KEY` is `openssl rand -base64 32`. The API
+and the worker need all five.
+
+Members connect theirs from Channels, then press *Choose repositories*. Until the app is installed on
+an account, Eara sees only public repositories. An organization's owner may have to approve it.
 
 ## Web search
 

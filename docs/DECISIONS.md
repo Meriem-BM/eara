@@ -6,6 +6,26 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## GitHub is read through its own MCP server, with our own tools
+
+*2026-12-26*
+
+A member connects their GitHub, and Eara reads issues, pull requests and code for them in a private
+chat. The calls go to GitHub's official MCP server through `@ai-sdk/mcp`.
+
+- **Why MCP:** Linear, Notion and others offer it too, so the next tool reuses the client in
+  `packages/integrations/src/mcp`.
+- **Why our own tools:** the usual way gives the model whatever tools a server lists, in the server's
+  words. A server could then change what Eara is told. Ours are three, written here with their own
+  checks, and the server only answers them. We also ask it for read-only, and for those calls alone.
+- **Why each person connects:** Eara then sees only what they can see. In a group others may not have
+  that access, so it isn't offered there.
+- **Kept like a calendar:** nothing read is saved, in memory, in a run's steps or in telemetry.
+- **One renewal at a time:** GitHub's refresh token works once. The row stays locked while it is used,
+  so two questions at once can't end the connection.
+- **Cost:** each lookup opens its own connection to the server, a few requests more than one. GitHub
+  sees what Eara searches for, and a search may use words from memory.
+
 ## Web search goes through Tavily, and code checks what leaves
 
 *2026-12-26*

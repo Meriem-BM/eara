@@ -16,7 +16,7 @@ datasets/<company>/     a made-up company: who works there, what they said, what
   labels/               what should be remembered from each meeting, and what shouldn't (trap)
   questions.json        questions about memory
   cases/<category>.json    requests to the agent, one file per category
-  mock-tools.json          the issues, calendar and web pages its tools work on
+  mock-tools.json          the issues, calendar, web pages and GitHub its tools work on
   spoken.json           questions asked aloud in a meeting
   briefings.json        what a morning briefing must and mustn't say
 datasets/checks/        labelled examples for the yes-or-no checks, and for the judges
