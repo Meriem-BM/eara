@@ -19,6 +19,7 @@ const by = (...fields: string[]) => fields.map((field) => ({ field }));
 const RUNS = only('name', 'agent run');
 const SAVES = only('name', 'save memory');
 const CALLS = only('type', 'GENERATION');
+const TOOLS = only('type', 'TOOL');
 
 const COUNT: Metric = { measure: 'count', agg: 'count' };
 const COST: Metric = { measure: 'totalCost', agg: 'sum' };
@@ -107,8 +108,85 @@ const FINISHES: Chart[] = [
     view: 'observations',
     dimensions: by('name'),
     metrics: [COUNT],
-    filters: [only('type', 'TOOL'), only('level', 'WARNING', 'ERROR')],
+    filters: [TOOLS, only('level', 'WARNING', 'ERROR')],
     chartType: 'HORIZONTAL_BAR',
+  },
+];
+
+const LOOP: Chart[] = [
+  {
+    name: 'Loop: tools used',
+    description: 'How often each one is called.',
+    view: 'observations',
+    dimensions: by('name'),
+    metrics: [COUNT],
+    filters: [TOOLS],
+    chartType: 'HORIZONTAL_BAR',
+  },
+  {
+    name: 'Loop: time per tool',
+    description: 'In milliseconds: typical and slowest 5%.',
+    view: 'observations',
+    dimensions: by('name'),
+    metrics: TIMES,
+    filters: [TOOLS],
+    chartType: 'PIVOT_TABLE',
+  },
+  {
+    name: 'Loop: calls that went wrong',
+    description: 'Refused, failed, made twice, or not in the plan.',
+    view: 'scores-numeric',
+    dimensions: by('name'),
+    metrics: [SUM],
+    filters: [
+      only('name', 'refused_calls', 'tool_errors', 'repeated_lookups', 'unplanned_lookups'),
+    ],
+    chartType: 'LINE_TIME_SERIES',
+  },
+  {
+    name: 'Loop: steps per answer',
+    description: 'Model steps and lookups: typical and highest 5%.',
+    view: 'scores-numeric',
+    dimensions: by('name'),
+    metrics: VALUES,
+    filters: [only('name', 'model_steps', 'lookups')],
+    chartType: 'PIVOT_TABLE',
+  },
+  {
+    name: 'Loop: runs with a plan',
+    description: 'Share by channel. Only requests in several parts, and changes, need one.',
+    view: 'scores-boolean',
+    dimensions: by('traceName'),
+    metrics: [SHARE],
+    filters: [only('name', 'planned')],
+    chartType: 'HORIZONTAL_BAR',
+  },
+  {
+    name: 'Loop: how much of the plan was done',
+    description: 'Of the lookups it planned, the share it made. 1 is all of them.',
+    view: 'scores-numeric',
+    dimensions: [],
+    metrics: [SHARE],
+    filters: [only('name', 'plan_adherence')],
+    chartType: 'NUMBER',
+  },
+  {
+    name: 'Loop: questions back',
+    description: 'Share of answers where it asked what the person meant, by channel.',
+    view: 'scores-boolean',
+    dimensions: by('traceName'),
+    metrics: [SHARE],
+    filters: [only('name', 'clarified')],
+    chartType: 'HORIZONTAL_BAR',
+  },
+  {
+    name: 'Loop: getting unstuck',
+    description: 'Answers fixed, new plans, reads tried again, and times it found nothing new.',
+    view: 'scores-numeric',
+    dimensions: by('name'),
+    metrics: [SUM],
+    filters: [only('name', 'repairs', 'replans', 'retries', 'stalls')],
+    chartType: 'LINE_TIME_SERIES',
   },
 ];
 
@@ -238,7 +316,13 @@ const COST_AND_SPEED: Chart[] = [
   },
 ];
 
-export const CHARTS: readonly Chart[] = [...RIGHT, ...FINISHES, ...MEMORY, ...COST_AND_SPEED];
+export const CHARTS: readonly Chart[] = [
+  ...RIGHT,
+  ...FINISHES,
+  ...LOOP,
+  ...MEMORY,
+  ...COST_AND_SPEED,
+];
 
 /** Evals send their runs to the same project. They aren't live. */
 export const LIVE_ONLY: Filter = {
