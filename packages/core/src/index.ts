@@ -206,12 +206,21 @@ export type { SlackDirectory, SlackInstall, SlackInstallStore } from './ports/ch
 // ---- ports: tools -------------------------------------------------------
 
 export type { ToolAccess, ToolConnection, ToolConnectionStore } from './ports/tools/connections.ts';
-export type {
-  GithubAnswer,
-  GithubItem,
-  GithubPart,
-  GithubReader,
-  GithubSearch,
+export {
+  AddComment,
+  CloseIssue,
+  CreateIssue,
+  type GithubAnswer,
+  GithubChange,
+  type GithubChanged,
+  type GithubIssue,
+  type GithubItem,
+  type GithubPart,
+  type GithubPlace,
+  type GithubReader,
+  GithubRepo,
+  type GithubSearch,
+  type GithubWriter,
 } from './ports/tools/github.ts';
 
 // ---- ports: calendar ----------------------------------------------------
