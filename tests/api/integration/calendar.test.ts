@@ -1,5 +1,5 @@
 import { signState } from '@eara/connect';
-import { GoogleStart } from '@eara/core';
+import { SignInStart } from '@eara/core';
 import {
   type Api,
   admin,
@@ -36,7 +36,7 @@ const call = async (method: string, path: string, personId: string, body?: unkno
 async function startAs(personId: string): Promise<string> {
   const response = await call('POST', '/calendar/google/start', personId);
   expect(response.status).toBe(200);
-  const { url } = GoogleStart.parse(await response.json());
+  const { url } = SignInStart.parse(await response.json());
   return new URL(url).searchParams.get('state') ?? '';
 }
 

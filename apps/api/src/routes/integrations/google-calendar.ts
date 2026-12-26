@@ -3,10 +3,10 @@ import { signState } from '@eara/connect';
 import {
   type CalendarAccount,
   type CalendarStatus,
-  GoogleConnect,
   type GoogleConnected,
-  type GoogleStart,
   isEaraError,
+  SignInReturn,
+  type SignInStart,
 } from '@eara/core';
 import { Hono } from 'hono';
 import type { CalendarDeps } from '../../common/types/app.ts';
@@ -26,11 +26,11 @@ export function calendarRoutes(deps: CalendarDeps): Hono<ScopeEnv> {
     })
     .post('/calendar/google/start', (c) => {
       const state = signState(c.get('scope'), deps.stateKey, deps.clock.now());
-      const start: GoogleStart = { url: deps.google.authUrl(state) };
+      const start: SignInStart = { url: deps.google.authUrl(state) };
       return c.json(start);
     })
     .post('/calendar/google/connect', async (c) => {
-      const body = await parseJsonBody(c, GoogleConnect);
+      const body = await parseJsonBody(c, SignInReturn);
       const scope = c.get('scope');
       requireOwnState(body.state, scope, deps.stateKey, deps.clock.now());
       const account = await deps.google.exchange(body.code);

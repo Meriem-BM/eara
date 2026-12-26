@@ -64,9 +64,7 @@ export {
 } from './contracts/ask.ts';
 export {
   CalendarStatus,
-  GoogleConnect,
   GoogleConnected,
-  GoogleStart,
 } from './contracts/calendar.ts';
 export {
   ChatRef,
@@ -79,6 +77,7 @@ export {
   type MessageRef,
 } from './contracts/conversation.ts';
 export type { ExportedWords, PersonalExport } from './contracts/export.ts';
+export { GithubConnected, GithubStatus } from './contracts/github.ts';
 export { IngestResult, TranscriptInput } from './contracts/ingest.ts';
 export {
   type DiscordMessageJob,
@@ -113,6 +112,7 @@ export {
   RecordView,
   type SourceView,
 } from './contracts/records.ts';
+export { SignInReturn, SignInStart } from './contracts/sign-in.ts';
 export {
   CHANNEL_NAMES,
   type ChannelName,
@@ -202,6 +202,17 @@ export type {
 } from './ports/channels/connections.ts';
 export type { EmailSender, OutgoingEmail } from './ports/channels/email.ts';
 export type { SlackDirectory, SlackInstall, SlackInstallStore } from './ports/channels/slack.ts';
+
+// ---- ports: tools -------------------------------------------------------
+
+export type { ToolAccess, ToolConnection, ToolConnectionStore } from './ports/tools/connections.ts';
+export type {
+  GithubAnswer,
+  GithubItem,
+  GithubPart,
+  GithubReader,
+  GithubSearch,
+} from './ports/tools/github.ts';
 
 // ---- ports: calendar ----------------------------------------------------
 
