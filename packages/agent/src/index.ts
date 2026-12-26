@@ -12,7 +12,6 @@ export {
 export {
   createMayAsk,
   createMayLookUp,
-  LIMITS,
   type MayAsk,
   type MayLookUp,
   QUESTIONS_PER_MINUTE,

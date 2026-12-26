@@ -13,7 +13,6 @@
 export {
   type Assistant,
   type AssistantIdentity,
-  AssistantProfile,
   AssistantUpdate,
   DEFAULT_ASSISTANT,
   type InterviewState,
@@ -25,7 +24,6 @@ export {
   ChannelKind,
   Episode,
   EpisodeMeta,
-  EpisodeTurn,
   Thread,
 } from './domain/conversation/threads.ts';
 export { EdgeKind, RecordEdge } from './domain/memory/edges.ts';
@@ -321,7 +319,6 @@ export type {
 
 export {
   EaraError,
-  ERROR_CODES,
   type ErrorCode,
   isEaraError,
   LimitReached,

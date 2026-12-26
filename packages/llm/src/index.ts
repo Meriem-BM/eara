@@ -11,7 +11,6 @@ export { createPromptedModel, type PromptedModel } from './setup/prompted-model.
 export {
   loadPrompt,
   logModelCalls,
-  logModelCallToConsole,
   logModelFailures,
 } from './setup/prompts.ts';
 export { createSpeechModels, type SpeechModels } from './speech/models.ts';

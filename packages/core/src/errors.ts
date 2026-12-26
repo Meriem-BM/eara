@@ -1,5 +1,5 @@
 /** Fixed codes for expected failures. The API maps each code to an HTTP status. */
-export const ERROR_CODES = [
+const ERROR_CODES = [
   'invalid_input',
   'not_found',
   'unauthenticated',
