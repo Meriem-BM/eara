@@ -1,6 +1,6 @@
 import type {
-  Citation,
   Episode,
+  MemoryCitation,
   Receipt,
   RetrievedItem,
   Scope,
@@ -27,7 +27,7 @@ export async function cite(
   deps: Pick<ReadDeps, 'scopedStore'>,
   scope: Scope,
   cited: readonly { receipt: Receipt; quote: string }[],
-): Promise<Citation[]> {
+): Promise<MemoryCitation[]> {
   if (cited.length === 0) return [];
   const idsOf = (type: Receipt['type']) => {
     const receipts = cited.map(({ receipt }) => receipt).filter((receipt) => receipt.type === type);
@@ -54,7 +54,7 @@ export async function cite(
 export function verifyCitations(
   cited: readonly { item: RetrievedItem; quote: string }[],
   evidence: CitationEvidence,
-): Citation[] {
+): MemoryCitation[] {
   const once = new Map(
     cited.map((citation) => [`${citation.item.id}|${citation.quote}`, citation]),
   );
@@ -71,7 +71,7 @@ function recordCitation(
   { id, text }: RetrievedItem,
   quote: string,
   evidence: CitationEvidence,
-): Citation | null {
+): MemoryCitation | null {
   const sources = evidence.sources.filter(({ recordId }) => recordId === id);
   const isThere = [text, ...sources.map((source) => source.quote)].some((words) =>
     words?.includes(quote),
@@ -93,7 +93,7 @@ function episodeCitation(
   id: string,
   quote: string,
   { episodes, threads }: CitationEvidence,
-): Citation | null {
+): MemoryCitation | null {
   const episode = episodes.find((candidate) => candidate.id === id);
   const offset = episode && quoteOffset(episode, quote);
   if (episode === undefined || offset === undefined || offset === null) return null;

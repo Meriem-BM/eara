@@ -57,8 +57,10 @@ export {
   Citation,
   CitationSource,
   type Findings,
+  MemoryCitation,
   Receipt,
   type RetrievedItem,
+  WebCitation,
 } from './contracts/ask.ts';
 export {
   CalendarStatus,
@@ -224,6 +226,7 @@ export type {
 
 // ---- ports: worker ------------------------------------------------------
 
+export type { WebLookupCounter, WebPage, WebSearch } from './ports/web/search.ts';
 export type { AgentRunExpiry, ExpiryDirectory, OwedExports } from './ports/worker/expiry.ts';
 export type { FailedJobs, Health, HealthStore } from './ports/worker/health.ts';
 export type { JobQueue, JobStore, NewJob, OpenJob } from './ports/worker/jobs.ts';

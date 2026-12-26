@@ -1,4 +1,4 @@
-import type { Citation, Receipt } from '@eara/core';
+import type { Citation, MemoryCitation, Receipt, WebCitation } from '@eara/core';
 import { type CitableItem, isFromMemory } from '../../tools/citable.ts';
 import type { AnswerInput } from '../../tools/run/finish.ts';
 import type { Wording } from '../../wording/wording.ts';
@@ -7,7 +7,7 @@ import type { Evidence } from './evidence.ts';
 // Checks that an answer is backed by something this run really found.
 
 /** Asks memory to confirm quotes, using the asker's own access. Returns the ones that pass. */
-export type Cite = (cited: { receipt: Receipt; quote: string }[]) => Promise<Citation[]>;
+export type Cite = (cited: { receipt: Receipt; quote: string }[]) => Promise<MemoryCitation[]>;
 
 /** A fact in the answer, and whether a valid citation supports it. */
 interface Claim {
@@ -31,8 +31,9 @@ export interface CheckedReply {
 type Cited = AnswerInput['citations'][number] & { item: CitableItem | undefined };
 
 /**
- * Checks every citation the model gave. Calendar and live items can support an answer, but
- * are never shown as sources. If nothing valid is left, the answer becomes "I don't know".
+ * Checks every citation the model gave. Web pages are shown as sources, by their link. Calendar
+ * and live items can support an answer, but are never shown. If nothing valid is left, the
+ * answer becomes "I don't know".
  */
 export async function checkCitations(
   evidence: Evidence,
@@ -50,14 +51,18 @@ export async function checkCitations(
   const remembered = cited.flatMap(({ item, quote }) =>
     isFromMemory(item) ? [{ receipt: item, quote }] : [],
   );
-  const citations = remembered.length === 0 ? [] : await cite(remembered);
-  const live = cited.filter(quotesLiveItem).length;
+  const confirmed = remembered.length === 0 ? [] : await cite(remembered);
+  const live = cited.filter(quotesLiveItem);
 
-  const rejected = Math.max(0, cited.length - citations.length - live);
-  const claims = claimsOf(cited, citations);
-  if (citations.length === 0 && live === 0) return { ...unknown, rejected, claims };
+  const rejected = Math.max(0, cited.length - confirmed.length - live.length);
+  const claims = claimsOf(cited, confirmed);
+  if (confirmed.length === 0 && live.length === 0) return { ...unknown, rejected, claims };
+  const citations: Citation[] = [...confirmed, ...live.flatMap(webCitation)];
   return { answer: output.answer, abstained: false, citations, rejected, claims };
 }
+
+const webCitation = ({ item, quote }: Cited): WebCitation[] =>
+  item?.type === 'web' ? [{ type: 'web', url: item.id, quote }] : [];
 
 /** We read these during this run, so we check the quote against what the tool returned. */
 const quotesLiveItem = ({ item, quote }: Cited): boolean =>
@@ -67,7 +72,7 @@ const quotesLiveItem = ({ item, quote }: Cited): boolean =>
  * Lists the answer's claims in the order they were cited. One valid citation is enough to
  * support a claim. A citation without a claim counts as its own claim.
  */
-function claimsOf(cited: readonly Cited[], confirmed: readonly Citation[]): Claim[] {
+function claimsOf(cited: readonly Cited[], confirmed: readonly MemoryCitation[]): Claim[] {
   const claims = new Map<string, boolean>();
   for (const citation of cited) {
     const { ref, quote, item } = citation;

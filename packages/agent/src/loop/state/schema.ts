@@ -75,11 +75,11 @@ const Machine = z.discriminatedUnion('phase', [
 
 // ---- What it found
 
-const LiveItem = z.object({ type: z.literal('live'), id: z.string(), text: z.string() });
+const OutsideItem = z.object({ type: z.enum(['live', 'web']), id: z.string(), text: z.string() });
 
 const SavedEntry = z.object({
   ref: z.string(),
-  item: z.union([Receipt, LiveItem]).nullable(),
+  item: z.union([Receipt, OutsideItem]).nullable(),
 }) satisfies z.ZodType<EvidenceItem>;
 
 // ---- What it did and spent

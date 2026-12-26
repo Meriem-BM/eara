@@ -13,14 +13,25 @@ export const CitationSource = z.object({
 });
 export type CitationSource = z.infer<typeof CitationSource>;
 
-/** A receipt as returned to the asker. */
-export const Citation = z.object({
+/** A receipt from memory, as returned to the asker. */
+export const MemoryCitation = z.object({
   type: z.enum(['record', 'episode']),
   id: z.uuid(),
   quote: z.string().min(1),
   /** Null when the conversation it came from has been erased: the memory outlived it. */
   source: CitationSource.nullable(),
 });
+export type MemoryCitation = z.infer<typeof MemoryCitation>;
+
+/** A public page the answer rests on. */
+export const WebCitation = z.object({
+  type: z.literal('web'),
+  url: z.url({ protocol: /^https?$/ }),
+  quote: z.string().min(1),
+});
+export type WebCitation = z.infer<typeof WebCitation>;
+
+export const Citation = z.discriminatedUnion('type', [MemoryCitation, WebCitation]);
 export type Citation = z.infer<typeof Citation>;
 
 export const Answer = z.object({

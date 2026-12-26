@@ -116,13 +116,15 @@ export async function askQuestion(
   const askCalls = wiring.takeModelCalls();
 
   const reference = question.expected.reference;
+  // These questions are asked without the web, so every source is a meeting.
+  const cited = answer.citations.filter((citation) => citation.type !== 'web');
   const judged =
     grade && !answer.abstained && reference !== undefined
       ? await wiring.judge.gradeAnswer({
           question: question.question,
           reference,
           answer: answer.answer,
-          citations: answer.citations.map((citation, position) => ({
+          citations: cited.map((citation, position) => ({
             index: position,
             itemId: citation.id,
             quote: citation.quote,
@@ -143,7 +145,7 @@ export async function askQuestion(
       meetings: index.sourceMeetings.get(item.id) ?? [],
       firstLine: item.text.split('\n')[0] ?? '',
     })),
-    citedMeetings: answer.citations.map(
+    citedMeetings: cited.map(
       ({ source }) => (source && index.threadMeeting.get(source.threadId)) ?? 'unknown',
     ),
     latencyMs,

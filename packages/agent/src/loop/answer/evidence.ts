@@ -50,6 +50,9 @@ export function restoreEvidence(saved: readonly EvidenceItem[]): Evidence {
   };
 }
 
-/** What makes two items the same. A live item gets a new ref when its text changes. */
+/**
+ * What makes two items the same. A live item gets a new ref when its text changes, and so does
+ * a web page, because a search shows only part of it.
+ */
 const keyOf = ({ type, id, text }: CitableItem): string =>
-  type === 'live' ? `${type}:${id}:${text}` : `${type}:${id}`;
+  type === 'live' || type === 'web' ? `${type}:${id}:${text}` : `${type}:${id}`;

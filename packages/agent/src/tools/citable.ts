@@ -22,7 +22,14 @@ export interface LiveItem {
   text: string;
 }
 
-export type CitableItem = Receipt | CalendarItem | LiveItem;
+/** A public web page. The id is its link, which we show as a source. */
+export interface WebItem {
+  type: 'web';
+  id: string;
+  text: string;
+}
+
+export type CitableItem = Receipt | CalendarItem | LiveItem | WebItem;
 
 /** Only memory items have ids we can keep, and can be shown as sources. */
 export const isFromMemory = (item: CitableItem | undefined): item is Receipt =>
