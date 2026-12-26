@@ -1,0 +1,12 @@
+{
+  "name": "Brackwater",
+  "askDay": "2026-12-31T23:50:00Z",
+  "channels": {
+    "slack": "#tidepool",
+    "discord": "#general"
+  },
+  "groupReaders": ["Yusuf", "Theo", "SamC"],
+  "calendarOwner": "Ines",
+  "tracker": "Tidepool, the berth booking app",
+  "heldOut": true
+}

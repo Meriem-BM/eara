@@ -1,0 +1,84 @@
+{
+  "externalId": "b7",
+  "title": "Brackwater weekly",
+  "seriesKey": "weekly",
+  "startedAt": "2026-12-08T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Sam Carter",
+      "email": "sam.carter@brackwater.test"
+    },
+    {
+      "name": "Sam Kessler",
+      "email": "sam.kessler@brackwater.test"
+    },
+    {
+      "name": "Yusuf Demir",
+      "email": "yusuf@brackwater.test"
+    },
+    {
+      "name": "Noor Haddad",
+      "email": "noor@brackwater.test"
+    },
+    {
+      "name": "Theo Lindgren",
+      "email": "theo@brackwater.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 0,
+      "endMs": 3900,
+      "text": "Happy launch day, everyone. December 8, we are live today, right?"
+    },
+    {
+      "speaker": "Sam Carter",
+      "startMs": 4600,
+      "endMs": 7600,
+      "text": "No. January 12. You were in the room, Sam."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 8300,
+      "endMs": 11300,
+      "text": "Right, right. January."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 12000,
+      "endMs": 17280,
+      "text": "By the way, Clara and I agreed on twenty percent for Nordhavn. On that call in November."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 17980,
+      "endMs": 20980,
+      "text": "I have ten in the contract. Signed."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 21680,
+      "endMs": 24680,
+      "text": "Twenty. Trust me, I was there."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 25380,
+      "endMs": 28380,
+      "text": "Ten is what I have. We ask Ines."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 29080,
+      "endMs": 32980,
+      "text": "I have not started on the Norrhamn permit yet, but there is time."
+    },
+    {
+      "speaker": "Theo Lindgren",
+      "startMs": 33680,
+      "endMs": 38660,
+      "text": "The home page is, I would say, eighty percent. The last eighty percent comes after."
+    }
+  ]
+}

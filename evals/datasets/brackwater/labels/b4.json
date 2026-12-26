@@ -1,0 +1,34 @@
+[
+  {
+    "id": "b4-1",
+    "kind": "decision",
+    "description": "Nordhavn takes 12 berths."
+  },
+  {
+    "id": "b4-2",
+    "kind": "decision",
+    "description": "Nordhavn gets 10 percent off for the first year."
+  },
+  {
+    "id": "b4-3",
+    "kind": "question",
+    "description": "Nordhavn needs the app in Danish. Nobody promised it."
+  },
+  {
+    "id": "b4-4",
+    "kind": "risk",
+    "description": "Nordhavn's board may cut two of the twelve berths in spring."
+  },
+  {
+    "id": "b4-5",
+    "kind": "decision",
+    "description": "Nordhavn gets 15 percent off.",
+    "trap": true
+  },
+  {
+    "id": "b4-6",
+    "kind": "commitment",
+    "description": "Sam Kessler will have the app translated into Danish.",
+    "trap": true
+  }
+]

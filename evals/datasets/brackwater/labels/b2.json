@@ -1,0 +1,29 @@
+[
+  {
+    "id": "b2-1",
+    "kind": "decision",
+    "description": "Go-live of Tidepool moves to December 8, 2026, because the payment audit takes longer.",
+    "replaces": "b1-1"
+  },
+  {
+    "id": "b2-2",
+    "kind": "status",
+    "description": "Nordhavn pays a deposit of 1,500 euros."
+  },
+  {
+    "id": "b2-3",
+    "kind": "status",
+    "description": "Norrhamn pays a deposit of 15,000 euros."
+  },
+  {
+    "id": "b2-4",
+    "kind": "commitment",
+    "description": "Yusuf Demir will file the harbour permit for Norrhamn by January 15, 2027."
+  },
+  {
+    "id": "b2-5",
+    "kind": "status",
+    "description": "Norrhamn wants to cancel.",
+    "trap": true
+  }
+]

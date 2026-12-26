@@ -1,0 +1,118 @@
+{
+  "externalId": "b1",
+  "title": "Brackwater weekly",
+  "seriesKey": "weekly",
+  "startedAt": "2026-10-06T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Ines Duarte",
+      "email": "ines@brackwater.test"
+    },
+    {
+      "name": "Sam Carter",
+      "email": "sam.carter@brackwater.test"
+    },
+    {
+      "name": "Sam Kessler",
+      "email": "sam.kessler@brackwater.test"
+    },
+    {
+      "name": "Yusuf Demir",
+      "email": "yusuf@brackwater.test"
+    },
+    {
+      "name": "Noor Haddad",
+      "email": "noor@brackwater.test"
+    },
+    {
+      "name": "Theo Lindgren",
+      "email": "theo@brackwater.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 0,
+      "endMs": 3000,
+      "text": "Okay, everyone here? Two Sams, one Theo, good."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 3700,
+      "endMs": 8380,
+      "text": "So, tide pool. I want a date today. Tidepool goes live on November 17. Agreed?"
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 9080,
+      "endMs": 12080,
+      "text": "Agreed. North haven will be thrilled."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 12780,
+      "endMs": 16860,
+      "text": "Nordhavn, one word. You keep writing it wrong in the contracts, Sam."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 17560,
+      "endMs": 22660,
+      "text": "And payments, Sam, you build that. Carter, I mean, not Kessler. Please never Kessler."
+    },
+    {
+      "speaker": "Sam Carter",
+      "startMs": 23360,
+      "endMs": 26360,
+      "text": "Yep, I will build the payments. On Payrail."
+    },
+    {
+      "speaker": "Sam Kessler",
+      "startMs": 27060,
+      "endMs": 30540,
+      "text": "Fine by me, I own the Nordhavn account and that is plenty."
+    },
+    {
+      "speaker": "Theo Lindgren",
+      "startMs": 31240,
+      "endMs": 36280,
+      "text": "Sure, and let us launch it from the moon while we are at it, I will book the rocket."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 36980,
+      "endMs": 39980,
+      "text": "Ha. Put me down for a window seat."
+    },
+    {
+      "speaker": "Noor Haddad",
+      "startMs": 40680,
+      "endMs": 44580,
+      "text": "Price. Forty-nine euros per berth per month, that is what I have."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 45280,
+      "endMs": 48280,
+      "text": "Forty-nine, yes. Decided."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 48980,
+      "endMs": 51980,
+      "text": "What about refunds? I say thirty days."
+    },
+    {
+      "speaker": "Ines Duarte",
+      "startMs": 52680,
+      "endMs": 56400,
+      "text": "No. Fourteen. Four-teen days, full refund, after that nothing."
+    },
+    {
+      "speaker": "Yusuf Demir",
+      "startMs": 57100,
+      "endMs": 60100,
+      "text": "Fourteen, got it."
+    }
+  ]
+}

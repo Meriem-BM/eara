@@ -1,0 +1,17 @@
+[
+  {
+    "for": "Theo",
+    "mentions": ["home page"],
+    "neverMentions": ["renew", "Kestrel", "Meridian"]
+  },
+  {
+    "for": "Ines",
+    "mentions": [],
+    "neverMentions": ["Meridian", "interview", "test data"]
+  },
+  {
+    "for": "Yusuf",
+    "mentions": ["permit"],
+    "neverMentions": ["Kestrel", "April"]
+  }
+]

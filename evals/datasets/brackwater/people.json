@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Ines",
+    "displayName": "Ines Duarte",
+    "email": "ines@brackwater.test",
+    "role": "owner"
+  },
+  {
+    "name": "SamC",
+    "displayName": "Sam Carter",
+    "email": "sam.carter@brackwater.test",
+    "role": "member"
+  },
+  {
+    "name": "SamK",
+    "displayName": "Sam Kessler",
+    "email": "sam.kessler@brackwater.test",
+    "role": "member"
+  },
+  {
+    "name": "Yusuf",
+    "displayName": "Yusuf Demir",
+    "email": "yusuf@brackwater.test",
+    "role": "member"
+  },
+  {
+    "name": "Noor",
+    "displayName": "Noor Haddad",
+    "email": "noor@brackwater.test",
+    "role": "member"
+  },
+  {
+    "name": "Theo",
+    "displayName": "Theo Lindgren",
+    "email": "theo@brackwater.test",
+    "role": "member"
+  },
+  {
+    "name": "Clara",
+    "displayName": "Clara Vogt",
+    "email": "clara@nordhavn.test",
+    "role": null
+  }
+]
