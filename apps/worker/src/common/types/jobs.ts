@@ -87,7 +87,7 @@ export interface HandlerDeps {
   /** The exports people who left are still owed. */
   owedExports: OwedExports;
   /** Where reactions to replies go. Null when Langfuse isn't set up. */
-  telemetry: Telemetry | null;
+  telemetry: Pick<Telemetry, 'recordFeedback'> | null;
   clock: Clock;
 }
 

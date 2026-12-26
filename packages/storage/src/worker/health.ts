@@ -14,6 +14,10 @@ export function createPgHealthStore(workerDb: Database): HealthStore {
         model_failures: number;
         cost_today: number;
         unpriced_today: number;
+        answers: number;
+        failed_answers: number;
+        slow_answers: number;
+        unhelpful: number;
       }>`SELECT * FROM app_health(${now})`.execute(workerDb);
       const [row] = rows;
       if (row === undefined) throw new Error('app_health returned no row');
@@ -23,6 +27,10 @@ export function createPgHealthStore(workerDb: Database): HealthStore {
         modelFailures: row.model_failures,
         costToday: row.cost_today,
         unpricedToday: row.unpriced_today,
+        answers: row.answers,
+        failedAnswers: row.failed_answers,
+        slowAnswers: row.slow_answers,
+        unhelpful: row.unhelpful,
       };
     },
 
