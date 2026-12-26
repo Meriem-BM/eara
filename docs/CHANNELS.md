@@ -70,6 +70,12 @@ application* with the redirect `http://localhost:3000/calendar/google/callback`
 (`GOOGLE_REDIRECT_URL`). It gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `CALENDAR_TOKEN_KEY` is
 `openssl rand -base64 32`. Members connect theirs from Channels.
 
+## Web search
+
+Make a free account at [tavily.com](https://tavily.com) and put its API key in `TAVILY_API_KEY`. The API
+and the worker both read it. `DAILY_WEB_LOOKUPS_PER_COMPANY` limits each company, because all of them
+share the 1,000 free credits a month. A search costs one, and so do five pages.
+
 ## Google Meet, Zoom and Teams
 
 At recall.ai, *API Keys* gives `RECALL_API_KEY`, and `RECALL_REGION` is the region in the dashboard's

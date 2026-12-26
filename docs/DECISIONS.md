@@ -6,6 +6,22 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Web search goes through Tavily, and code checks what leaves
+
+*2026-12-26*
+
+Eara can search the public web and read a page. Tavily does both, with 1,000 free credits a month.
+
+- **Why not a browser:** searching and reading cover most questions. A browser is slower, costs more
+  and has far more ways to go wrong.
+- **Why checks in code:** a hidden order in a page or a message could ask Eara to search for
+  something private. A search that repeats 30 characters in a row of what the run read is refused,
+  and only a link the asker wrote or a search returned can be opened.
+- **What it means:** web pages are shown as sources by their link, and never become memory
+  themselves. Without a key, the tools aren't offered.
+- **Cost:** a private fact put in other words isn't caught by the code. Only the prompt covers that.
+  Tavily sees every search and every link opened.
+
 ## The owner merges duplicates, and a merge is only a link
 
 *2026-12-25*

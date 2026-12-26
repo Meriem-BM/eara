@@ -139,7 +139,7 @@ eara/
 │   │                        checkpoints), steps/ (a model step, what it reads, tool calls, their results
 │   │                        and failures), evaluate/ (is the request answered), actions/ (the gate and
 │   │                        approvals), intent/ (a yes, a no or "try again"), guardrails/ (secrets and instructions in, the last check
-│   │                        out), answer/ (citations), tracing/ (trace, metrics). tools/ (memory/, calendar/, company/,
+│   │                        out), answer/ (citations), tracing/ (trace, metrics). tools/ (memory/, calendar/, company/, web/,
 │   │                        run/: a file per subject), utils/ (dates), wording/ (what it says in
 │   │                        fixed words, a file per language), agent.ts (a question or message → the agent), limits.ts
 │   ├── llm/                 Every model Eara uses, on the Vercel AI SDK. models.ts builds them all. memory/ (extract,
@@ -154,7 +154,8 @@ eara/
 │   │                        recall/ (meeting bots), onboarding/ (sign-up, joining, the founder's interview, the
 │   │                        welcome), common/ (formatters, signatures, and replies: may everyone read it?)
 │   ├── integrations/        What Eara uses to get things done, a folder per provider and plugin:
-│   │                        google/calendar/ (sign-in, a day's meetings, booking). MCP connections go here later
+│   │                        google/calendar/ (sign-in, a day's meetings, booking), tavily/ (web search and page
+│   │                        reading). MCP connections go here later
 │   ├── connect/             What channels and integrations share: requests with retries, signed links, time zones
 │   ├── telemetry/           Langfuse: agent runs, model calls, memory saves and spoken answers as traces, words
 │   │                        removed unless set to keep them. dashboard/ is the charts, published by script.

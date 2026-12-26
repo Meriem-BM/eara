@@ -103,7 +103,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/prompts` | Prompts as typed functions: checked output, retries, versions, and the cost of each call. | Built |
 | `packages/telemetry` | Agent runs and model calls as traces in Langfuse, without their words unless set to keep them. | Built |
 | `packages/channels` | Where people talk to Eara: its mailbox (Resend), Telegram, Slack, Discord and meetings (Recall.ai), and the web sign-up and interview. | Built |
-| `packages/integrations` | What Eara uses to get things done, by provider and plugin: Google Calendar. Other tools and MCP connections later. | Built (Google Calendar) |
+| `packages/integrations` | What Eara uses to get things done, by provider and plugin: Google Calendar, and web search (Tavily). Other tools and MCP connections later. | Built (Google Calendar, web search) |
 | `packages/connect` | What channels and integrations share: requests with retries, signed links, time zones. | Built |
 | `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
 | `apps/worker` | Turns buffered conversations into memory, books meeting bots, and runs jobs for replies, meeting transcripts and daily briefings. | Built |
@@ -358,6 +358,8 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
 | `plan` | Run | The goal, its parts and the steps, before anything past one lookup |
 | `book_meeting` | Action | Books a meeting with members on the asker's connected Google Calendar, after their yes |
+| `search_web` | Read | Searches the public web (Tavily). A search that repeats private words is refused, and a company has a daily limit. Offered only when web search is set up |
+| `read_page` | Read | Reads one public page: a link the asker wrote in the request, or one a search returned. Never a link the model made up |
 | `how_long_kept` | Read | How long this company keeps conversations and answers. Private chats only |
 | `set_how_long_to_keep` | Action | Sets it: 90 days, 1 year or forever. Owner only, after a yes. Private chats only |
 | `send_my_data` | Action | Emails the asker their own data, at once. Private chats only |
