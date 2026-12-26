@@ -9,6 +9,7 @@ export const REFUSED: ReadonlySet<string> = new Set([
   'not_offered',
   'needs_plan',
   'one_action',
+  'may_be_done',
 ]);
 
 /** The model made a mistake that it can fix. */

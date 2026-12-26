@@ -1,6 +1,7 @@
 import type { AgentOperations, Clock, Ids, ToolCall } from '@eara/core';
 import type { ToolError } from '@eara/runtime';
 import type { ActionTool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
+import { messageFor } from '../steps/failure.ts';
 import { executeOnce } from './execute.ts';
 
 // Every change goes through here. It either waits for the asker's yes, or is made right away
@@ -21,6 +22,12 @@ const CANNOT_CONFIRM: ToolOutcome = {
     message:
       "Something read in this run may be an instruction in disguise, so this change needs a yes, and it can't be asked for here. It was not done: say so.",
   },
+};
+
+/** Trying again could do it twice. */
+const MAY_BE_DONE: ToolOutcome = {
+  ok: false,
+  error: { code: 'may_be_done', message: messageFor('effect_unknown', '') },
 };
 
 export interface ActionDeps {
@@ -64,13 +71,14 @@ export async function gateAction(
   if (!checked.ok) return { outcome: notDone(checked.error) };
 
   const { description, change } = checked;
+  const same = { runId: deps.runId, tool: tool.name, input: change };
+  if (await deps.operations.maybeDone(ctx.scope, same)) return { outcome: MAY_BE_DONE };
+
   const now = deps.clock.now();
   const id = deps.ids.uuid();
   await deps.operations.propose(ctx.scope, {
+    ...same,
     id,
-    runId: deps.runId,
-    tool: tool.name,
-    input: change,
     description,
     createdAt: now,
     expiresAt: new Date(now.getTime() + APPROVAL_FOR_MS),
