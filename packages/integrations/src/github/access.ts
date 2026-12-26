@@ -28,7 +28,7 @@ export type WithAccess<T> =
 export async function withAccess<T>(
   { connections, signIn, clock }: GithubAccessDeps,
   scope: Scope,
-  call: (accessToken: string) => Promise<T>,
+  call: (accessToken: string, account: string) => Promise<T>,
 ): Promise<WithAccess<T>> {
   const connection = await connections.get(scope);
   if (connection === null) return { status: 'not_connected' };
@@ -45,7 +45,7 @@ export async function withAccess<T>(
   if (access === null) return { status: 'revoked' };
 
   try {
-    return { status: 'connected', value: await call(access.accessToken) };
+    return { status: 'connected', value: await call(access.accessToken, connection.account) };
   } catch (error) {
     if (!isEaraError(error) || error.code !== 'forbidden') throw error;
     const left = await connections.renew(scope, async (current) =>
