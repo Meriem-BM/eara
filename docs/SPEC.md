@@ -103,7 +103,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/prompts` | Prompts as typed functions: checked output, retries, versions, and the cost of each call. | Built |
 | `packages/telemetry` | Agent runs and model calls as traces in Langfuse, without their words unless set to keep them. | Built |
 | `packages/channels` | Where people talk to Eara: its mailbox (Resend), Telegram, Slack, Discord and meetings (Recall.ai), and the web sign-up and interview. | Built |
-| `packages/integrations` | What Eara uses to get things done, by provider and plugin: Google Calendar, GitHub (read-only, through MCP), and web search (Tavily). Other tools later. | Built (Google Calendar, GitHub, web search) |
+| `packages/integrations` | What Eara uses to get things done, by provider and plugin: Google Calendar, GitHub (read through MCP, changed after a yes), and web search (Tavily). Other tools later. | Built (Google Calendar, GitHub, web search) |
 | `packages/connect` | What channels and integrations share: requests with retries, signed links, time zones. | Built |
 | `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
 | `apps/worker` | Turns buffered conversations into memory, books meeting bots, and runs jobs for replies, meeting transcripts and daily briefings. | Built |
@@ -290,7 +290,7 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 | Meetings (Meet, Zoom, Teams) | A Recall.ai bot, sent by meeting URL or by an invitation (next row) | Meeting participants | Built |
 | Meeting invitations | A member invites Eara's address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
 | Google Calendar | A member connects their own calendar (OAuth, `calendar.events`; the refresh token stored sealed). Read live for that member's briefing and private questions, without the meetings they declined, never stored, never in memory. Written to only to book a meeting they said yes to; one connected earlier as read-only must be reconnected for that | Only that member | Built |
-| GitHub | A member connects their own GitHub (a GitHub App; both tokens stored sealed). Read live for their private questions, never stored, never in memory. Eara sees only repositories both they and the app may see, and changes nothing | Only that member | Built |
+| GitHub | A member connects their own GitHub (a GitHub App; both tokens stored sealed). Read live for their private questions, never stored, never in memory. Eara sees only repositories both they and the app may see, and changes issues only after a yes | Only that member | Built |
 | Outlook calendar | Microsoft Graph | Only that member | Later |
 | Assistant mailbox | A verified member emails, copies or forwards to Eara's one address (`eara@<Eara's domain>`). It's filed with the sender's company, remembered, and answered only when asked | Everyone on the thread who's in the workspace, and the member who sent it. Thread replies use shared memory; private answers go to the asker alone | Built |
 | Telegram | Eara bot, 1:1 or in a group | 1:1: just you. Group: the members seen in it (the bot can't list members), and whoever linked it | Built |
@@ -364,6 +364,9 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `search_github` | Read | Searches the asker's connected GitHub: issues, pull requests or code. Offered only in a private chat, when GitHub is set up |
 | `read_github` | Read | One part of an issue or a pull request: description, comments, reviews or changes. As above |
 | `read_github_file` | Read | A file in a repository, or what a folder holds. As above |
+| `create_github_issue` | Action | Opens an issue as the asker, after they see the exact words, and whether the repository is public, and say yes. Private chats only |
+| `comment_on_github` | Action | Comments on an issue or a pull request. As above |
+| `close_github_issue` | Action | Closes an issue, never a pull request. As above |
 | `how_long_kept` | Read | How long this company keeps conversations and answers. Private chats only |
 | `set_how_long_to_keep` | Action | Sets it: 90 days, 1 year or forever. Owner only, after a yes. Private chats only |
 | `send_my_data` | Action | Emails the asker their own data, at once. Private chats only |
@@ -457,7 +460,7 @@ Later: SSO and SCIM for Enterprise (Clerk or WorkOS).
 | Voice in meetings | Answers when asked (§12.1) | Built |
 | Voice in meetings, unprompted | Speaks up on contradictions (§12.1) | Later |
 | MCP server | Read tools (`search_memory`, `get_record_history`, `list_commitments`) from Claude, ChatGPT, Cursor; OAuth per user, runs with their permissions | Later |
-| MCP client | GitHub, read-only, with the user's own token and allowlisted tools. Linear, Notion, Jira, HubSpot and confirmed writes are later | Built (GitHub, read-only) |
+| MCP client | GitHub, for reading, with the user's own token and allowlisted tools. Linear, Notion, Jira and HubSpot are later | Built (GitHub) |
 | Phone support line | Answers a workspace's customers from published KB docs only (§12.2) | Later |
 
 ---

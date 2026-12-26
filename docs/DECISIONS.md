@@ -6,6 +6,23 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## GitHub is changed through its ordinary API, after a yes
+
+*2026-12-26*
+
+Eara can open an issue, comment, and close an issue, as the person who asks. She can't merge, change
+code or delete anything.
+
+- **Why not MCP:** its tools answer in text, where a refusal and a lost connection look alike. The
+  API's status code says for certain whether something was posted. The MCP connection stays read-only.
+- **What the yes covers:** the exact words, the repository, and whether it is public. Nothing else is
+  posted.
+- **Cut off halfway:** it isn't tried again. The worker looks on GitHub for the same words from the
+  same person since the yes, and records what it finds.
+- **What is kept:** the proposal, with the issue's title, stays with the approval, as a booking does.
+- **Cost:** GitHub keeps no key of ours. If the person posts the very same words themselves in those
+  minutes, theirs is taken for Eara's.
+
 ## GitHub is read through its own MCP server, with our own tools
 
 *2026-12-26*

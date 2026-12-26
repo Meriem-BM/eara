@@ -154,7 +154,7 @@ eara/
 │   │                        recall/ (meeting bots), onboarding/ (sign-up, joining, the founder's interview, the
 │   │                        welcome), common/ (formatters, signatures, and replies: may everyone read it?)
 │   ├── integrations/        What Eara uses to get things done, a folder per provider and plugin:
-│   │                        google/calendar/ (sign-in, a day's meetings, booking), github/ (sign-in, reading),
+│   │                        google/calendar/ (sign-in, a day's meetings, booking), github/ (sign-in, reading, changes),
 │   │                        tavily/ (web search and page reading), mcp/ (calls a tool on another company's server)
 │   ├── connect/             What channels and integrations share: requests with retries, signed links, time zones
 │   ├── telemetry/           Langfuse: agent runs, model calls, memory saves and spoken answers as traces, words

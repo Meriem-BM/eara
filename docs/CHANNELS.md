@@ -77,8 +77,8 @@ On GitHub, under *Settings → Developer settings → GitHub Apps*, make a new a
 - **Callback URL:** `http://localhost:3000/github/callback` (`GITHUB_REDIRECT_URL`).
 - **Expire user authorization tokens:** on. Eara renews them, and can't connect without it.
 - **Webhook:** off.
-- **Repository permissions:** *Issues*, *Pull requests* and *Contents*, each read-only. *Metadata* is
-  added for you.
+- **Repository permissions:** *Issues* read and write, *Pull requests* and *Contents* read-only.
+  *Metadata* is added for you. To comment on pull requests, make that one read and write too.
 - **Where it can be installed:** *Any account*, if a company's repositories belong to an organization.
 
 `GITHUB_APP_NAME` is the last part of the app's public link, `github.com/apps/<name>`. Its page gives
@@ -86,7 +86,8 @@ On GitHub, under *Settings → Developer settings → GitHub Apps*, make a new a
 and the worker need all five.
 
 Members connect theirs from Channels, then press *Choose repositories*. Until the app is installed on
-an account, Eara sees only public repositories. An organization's owner may have to approve it.
+an account, Eara sees only public repositories. An organization's owner may have to approve it,
+and again when the app's permissions change.
 
 ## Web search
 
