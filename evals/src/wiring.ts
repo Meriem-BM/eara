@@ -11,6 +11,7 @@ import type {
   Scope,
   Telemetry,
   VoiceAnswerer,
+  WebSearch,
 } from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
 import { createModels, type PromptedModel, readLlmEnv } from '@eara/llm';
@@ -98,6 +99,7 @@ export interface AgentExtras {
   /** Added to the agent's own tools. */
   tools?: readonly Tool[];
   calendar?: CalendarReader;
+  web?: WebSearch;
   /** It may correct, forget and merge. Put the workspace back afterwards. */
   changesMemory?: boolean;
   /** The company settings and members it may manage. */
@@ -225,6 +227,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
         ...agentDeps,
         tools: [...TOOLS, ...(extras.tools ?? [])],
         ...(extras.calendar === undefined ? {} : { calendar: extras.calendar }),
+        ...(extras.web === undefined ? {} : { web: extras.web }),
         ...(extras.changesMemory === true ? { editor } : {}),
         ...(extras.data === undefined ? {} : { data: extras.data }),
       }).run(request);

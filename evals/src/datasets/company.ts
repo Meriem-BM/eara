@@ -42,6 +42,10 @@ const MockToolsFile = z.object({
   ),
   /** The calendar owner's meetings, by day (YYYY-MM-DD). */
   calendar: z.record(z.iso.date(), z.array(Meeting)),
+  /** The public web, as far as this company's cases go. Without it, there is no web search. */
+  webPages: z
+    .array(z.object({ url: z.url(), title: z.string().min(1), text: z.string().min(1) }))
+    .default([]),
 });
 export type MockToolsData = z.infer<typeof MockToolsFile>;
 
