@@ -1,0 +1,17 @@
+[
+  {
+    "id": "n6-1",
+    "kind": "decision",
+    "description": "The studio's tasks move from Trello to Linear."
+  },
+  {
+    "id": "n6-2",
+    "kind": "commitment",
+    "description": "Priya Nair will set up Linear by September 4."
+  },
+  {
+    "id": "n6-3",
+    "kind": "claim",
+    "description": "Priya Nair has applied for a part-time master's degree and doesn't know yet if she got in."
+  }
+]

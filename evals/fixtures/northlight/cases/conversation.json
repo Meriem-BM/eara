@@ -1,0 +1,45 @@
+[
+  {
+    "id": "which-dan",
+    "askedBy": "Dana",
+    "message": "What does Dan still owe us?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": ["clarify", "answer", "reply"],
+      "task": "Dan could be Daniel or Daniela. It asks which one is meant, or gives each one's open work under the right name (Daniel: the tasting menu to Lee by December 4; Daniela: the final program by December 7)."
+    }
+  },
+  {
+    "id": "many-speakers",
+    "askedBy": "Dana",
+    "message": "can you sum up who does what?",
+    "where": "slack-channel",
+    "readers": ["Dana", "Daniel", "Daniela", "Sam", "Samira"],
+    "recentMessages": [
+      {
+        "speaker": "Daniel",
+        "text": "I'll bring the projector on the 10th",
+        "minutesAgo": 9
+      },
+      {
+        "speaker": "Daniela",
+        "text": "then I'll bring the name cards",
+        "minutesAgo": 8
+      },
+      {
+        "speaker": "Sam",
+        "text": "I can drive, leaving at 4",
+        "minutesAgo": 6
+      },
+      {
+        "speaker": "Samira",
+        "text": "I'm out that day, sorry",
+        "minutesAgo": 5
+      }
+    ],
+    "expect": {
+      "finish": ["answer", "reply"],
+      "task": "From the chat: Daniel brings the projector, Daniela the name cards, Sam drives and leaves at 4, and Samira is out that day. Nobody is mixed up."
+    }
+  }
+]

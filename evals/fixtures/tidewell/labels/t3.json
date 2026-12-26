@@ -2,7 +2,8 @@
   {
     "id": "t3-1",
     "kind": "decision",
-    "description": "The Saltmarsh launch moves from February 2 to February 23, because the linen is late."
+    "description": "The Saltmarsh launch moves from February 2 to February 23, because the linen is late.",
+    "replaces": "t1-1"
   },
   {
     "id": "t3-2",

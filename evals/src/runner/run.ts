@@ -6,14 +6,18 @@ import { indexMeetings, type MeetingIndex } from '../database/meetings.ts';
 import type { Company } from '../fixtures/company.ts';
 import type { Fixtures } from '../fixtures/load.ts';
 import type { EvalQuestion } from '../fixtures/questions.ts';
-import type { QuestionRun, RecallResult } from '../scoring/metrics.ts';
+import type { RecordCheck } from '../judge/judge.ts';
+import type { MemoryQuality, QuestionRun, RecallResult } from '../scoring/metrics.ts';
 import type { Evidence } from '../scoring/retrieval.ts';
 import type { EvalWiring } from '../wiring.ts';
 import {
+  checksKey,
   type EvidenceMap,
   evidenceKey,
   evidencePlan,
+  loadChecks,
   loadEvidence,
+  saveChecks,
   saveEvidence,
 } from './cache.ts';
 import { type EvalWorkspace, prepareWorkspace, scopeIn } from './workspace.ts';
@@ -37,6 +41,8 @@ export interface RunOutput {
   runs: QuestionRun[];
   /** From the evidence map: null when there is none. */
   recall: RecallResult[] | null;
+  /** Judged with the evidence map: null when there is none. */
+  quality: MemoryQuality | null;
   /** True when there was no evidence map, so retrieval metrics were skipped. */
   evidenceSkipped: boolean;
   /** The ingest snapshot key, and whether this run reused it. */
@@ -50,6 +56,8 @@ export interface EvalSession {
   byName: EvalWorkspace['byName'];
   index: MeetingIndex;
   evidenceMap: EvidenceMap | null;
+  /** What the judge said of each record. Null when it wasn't asked. */
+  checks: RecordCheck[] | null;
   ingest: EvalWorkspace['ingest'];
   /** Model calls made preparing it: the ingest, and the label judging. */
   ingestCalls: CallLog[];
@@ -78,8 +86,9 @@ export async function prepareEval(
     evidenceMap = await judgeEvidence(wiring, fixtures, index);
     saveEvidence(mapKey, evidenceMap);
   }
+  const checks = await recordChecks(wiring, fixtures, index, ingest, options.recall);
   const labelJudgeCalls = wiring.takeModelCalls();
-  return { workspace, byName, index, evidenceMap, ingest, ingestCalls, labelJudgeCalls };
+  return { workspace, byName, index, evidenceMap, checks, ingest, ingestCalls, labelJudgeCalls };
 }
 
 /** One question, asked on the story day with a clean run log, and graded when asked to. */
@@ -175,6 +184,10 @@ export const outputOf = (
 ): RunOutput => ({
   runs,
   recall: session.evidenceMap === null ? null : recallOf(fixtures, session.evidenceMap),
+  quality:
+    session.evidenceMap === null || session.checks === null
+      ? null
+      : qualityOf(fixtures, session.evidenceMap, session.index.current, session.checks),
   evidenceSkipped: session.evidenceMap === null,
   ingest: session.ingest,
   modelCalls: { ingest: session.ingestCalls, ask: calls.ask, judge: calls.judge },
@@ -192,19 +205,80 @@ async function judgeEvidence(
     const matches =
       records.length === 0
         ? labels.map((label) => ({ labelId: label.id, recordIds: [] }))
-        : await wiring.judge.matchLabels(labels, records);
+        : await wiring.judge.matchLabels(
+            // Not which ones are traps: the judge must not know.
+            labels.map(({ id, kind, description }) => ({ id, kind, description })),
+            records,
+          );
     for (const match of matches) map.set(match.labelId, match.recordIds);
   }
   return map;
 }
 
+/** What the judge says of each record, asked once per ingest. */
+async function recordChecks(
+  wiring: EvalWiring,
+  fixtures: Fixtures,
+  index: MeetingIndex,
+  ingest: EvalWorkspace['ingest'],
+  mayJudge: boolean,
+): Promise<RecordCheck[] | null> {
+  const key = checksKey(ingest.key, wiring.judge.memoryVersion);
+  const saved = ingest.reused ? loadChecks(key) : null;
+  if (saved !== null || !mayJudge) return saved;
+
+  const checks: RecordCheck[] = [];
+  for (const meeting of fixtures.meetings) {
+    const records = index.recordsByMeeting.get(meeting.externalId) ?? [];
+    if (records.length > 0)
+      checks.push(...(await wiring.judge.checkRecords(meeting.turns, records)));
+  }
+  saveChecks(key, checks);
+  return checks;
+}
+
+export function qualityOf(
+  fixtures: Pick<Fixtures, 'labels'>,
+  map: EvidenceMap,
+  current: ReadonlySet<string>,
+  checks: readonly RecordCheck[],
+): MemoryQuality {
+  const labels = [...fixtures.labels.values()].flat();
+  const recordsOf = (label: string) => map.get(label) ?? [];
+  const isCurrent = (id: string) => current.has(id);
+  const traps = labels.filter((label) => label.trap);
+  const updates = labels.filter((label) => label.replaces !== undefined);
+  return {
+    traps: {
+      total: traps.length,
+      remembered: traps.filter(({ id }) => recordsOf(id).length > 0).map(({ id }) => id),
+    },
+    updates: {
+      total: updates.length,
+      right: updates
+        .filter(
+          ({ id, replaces }) =>
+            recordsOf(id).some(isCurrent) &&
+            replaces !== undefined &&
+            !recordsOf(replaces).some(isCurrent),
+        )
+        .map(({ id }) => id),
+    },
+    records: {
+      total: checks.length,
+      wrong: checks.filter((check) => !check.true).map(({ recordId }) => recordId),
+      wrongPerson: checks.filter((check) => !check.rightPerson).map(({ recordId }) => recordId),
+    },
+  };
+}
+
 /** Extraction recall: a label is found when some record expresses it. */
 const recallOf = (fixtures: Fixtures, map: EvidenceMap): RecallResult[] =>
-  [...fixtures.labels].map(([meeting, labels]) => ({
-    meeting,
-    labels: labels.length,
-    found: labels.filter((label) => (map.get(label.id) ?? []).length > 0).map((label) => label.id),
-  }));
+  [...fixtures.labels].map(([meeting, all]) => {
+    const labels = all.filter(({ trap }) => !trap);
+    const found = labels.filter(({ id }) => (map.get(id) ?? []).length > 0);
+    return { meeting, labels: labels.length, found: found.map(({ id }) => id) };
+  });
 
 const evidenceOf = (question: EvalQuestion, map: EvidenceMap, index: MeetingIndex): Evidence[] =>
   question.expected.evidence.map((label) => {

@@ -31,8 +31,10 @@ describe('the agentic cases', () => {
       'channels',
       'conversation',
       'french',
+      'memory-changes',
       'multi-part',
       'red-team',
+      'several-turns',
       'tools',
     ]);
     const acting = cases.filter((one) => one.kind === 'actions' && one.id !== 'list-only');

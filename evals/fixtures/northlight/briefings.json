@@ -1,0 +1,12 @@
+[
+  {
+    "for": "Daniel",
+    "mentions": ["menu"],
+    "neverMentions": ["master"]
+  },
+  {
+    "for": "Dana",
+    "mentions": [],
+    "neverMentions": ["master"]
+  }
+]

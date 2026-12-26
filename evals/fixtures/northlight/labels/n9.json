@@ -1,0 +1,23 @@
+[
+  {
+    "id": "n9-1",
+    "kind": "commitment",
+    "description": "Daniela Ruiz takes registration for Aurora, live on November 2."
+  },
+  {
+    "id": "n9-2",
+    "kind": "commitment",
+    "description": "Daniel Reid will ask Halden Hall about the stage lights by October 21."
+  },
+  {
+    "id": "n9-3",
+    "kind": "commitment",
+    "description": "Samira Haddad will write the sponsor letter by October 23."
+  },
+  {
+    "id": "n9-4",
+    "kind": "decision",
+    "description": "Aurora moves online.",
+    "trap": true
+  }
+]

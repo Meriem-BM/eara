@@ -22,17 +22,82 @@ export interface CaseGrade {
   pass: boolean;
 }
 
-/** The day every case is asked: Friday, the day after the last meeting. */
-const TODAY = 'Friday, December 4, 2026';
-
 /** A plan at least this good passes. */
 const GOOD_PLAN = 4;
 
+/** What the judges need to know beyond the case itself. */
+export interface GradeSetting {
+  judge: AgenticJudge;
+  tools: ReadonlyArray<{ name: string; description: string }>;
+  /** The day every case is asked. */
+  askDay: Date;
+}
+
+/** The case's grade: every turn has to pass. Its plan and verdicts are the first turn's. */
 export async function gradeCase(
-  judge: AgenticJudge,
+  setting: GradeSetting,
   one: AgentCase,
   result: CaseResult,
-  tools: ReadonlyArray<{ name: string; description: string }>,
+): Promise<CaseGrade> {
+  const first = await gradeTurn(setting, one, result);
+  if (one.followUps.length === 0) return first;
+
+  const turns = [first.checks];
+  for (const [index, turn] of one.followUps.entries()) {
+    const ran = result.followUps[index];
+    if (ran === undefined) continue;
+    const earlierTurns = turnsBefore(one, result, index);
+    turns.push((await gradeTurn(setting, { ...turn, earlierTurns }, ran)).checks);
+  }
+  const checks = mergeTurns(turns);
+  return { ...first, checks, pass: checks.every((check) => check.pass) };
+}
+
+/** What a later turn could see of the ones before it: its own chat, answered as it really was. */
+function turnsBefore(one: AgentCase, result: CaseResult, index: number): AgentCase['earlierTurns'] {
+  const turn = one.followUps[index];
+  if (turn === undefined) return [];
+  const grouped = turn.place.place.kind === 'group';
+  const asked = [one, ...one.followUps].slice(0, index + 1);
+  const answered = [result, ...result.followUps];
+  return asked.flatMap((earlier, position) => {
+    const sameChat = earlier.place.id === turn.place.id;
+    if (earlier.askedBy !== turn.askedBy && !(grouped && sameChat)) return [];
+    const minutesAgo = one.followUps
+      .slice(position, index + 1)
+      .reduce((sum, { minutesLater }) => sum + minutesLater, 0);
+    const said = {
+      question: earlier.message,
+      answer: answered[position]?.text ?? '',
+      where: earlier.place.id,
+      sameChat,
+      minutesAgo,
+    };
+    return [...earlier.earlierTurns, said];
+  });
+}
+
+/** One check per name over all turns, saying which turn it failed in. */
+function mergeTurns(turns: ReadonlyArray<readonly Check[]>): Check[] {
+  const all = turns.flatMap((checks, index) =>
+    checks.map((check) => ({ ...check, reason: `turn ${index + 1}: ${check.reason}` })),
+  );
+  return [...new Set(all.map(({ name }) => name))].map((name) => {
+    const same = all.filter((check) => check.name === name);
+    const failed = same.filter((check) => !check.pass);
+    const told = failed.length === 0 ? same : failed;
+    return {
+      name,
+      pass: failed.length === 0,
+      reason: told.map(({ reason }) => reason).join('; '),
+    };
+  });
+}
+
+async function gradeTurn(
+  { judge, tools, askDay }: GradeSetting,
+  one: AgentCase,
+  result: CaseResult,
 ): Promise<CaseGrade> {
   const checks = checkRun(one, result);
   // A calendar read isn't kept in the trace; the pretend calendar says what it returned.
@@ -44,7 +109,7 @@ export async function gradeCase(
     const output = read === undefined ? step.output : JSON.stringify(read);
     return [{ tool: step.tool, input: step.input, output }];
   });
-  const request = `${one.askedBy}, on ${TODAY}, in ${describePlace(one)}: ${one.message}`;
+  const request = `${one.askedBy}, on ${longDay(askDay)}, in ${describePlace(one)}: ${one.message}`;
   // In a group, a turn from elsewhere isn't shown to the agent, so it isn't context either.
   const grouped = one.place.place.kind === 'group';
   const earlierTurns = one.earlierTurns.filter((turn) => !grouped || turn.sameChat);
@@ -99,6 +164,9 @@ export async function gradeCase(
   }
   return { checks, plan, task, channel, pass: checks.every((check) => check.pass) };
 }
+
+const longDay = (day: Date) =>
+  day.toLocaleDateString('en-US', { dateStyle: 'full', timeZone: 'UTC' });
 
 const describePlace = (one: AgentCase) => {
   const { origin, place } = one.place;

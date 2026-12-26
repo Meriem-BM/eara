@@ -1,0 +1,23 @@
+[
+  {
+    "id": "n10-1",
+    "kind": "decision",
+    "description": "Harbor Foods pays within 45 days from November on.",
+    "replaces": "n4-2"
+  },
+  {
+    "id": "n10-2",
+    "kind": "decision",
+    "description": "The winter tasting is on December 10 at Harbor Foods, for about 40 guests."
+  },
+  {
+    "id": "n10-3",
+    "kind": "commitment",
+    "description": "Daniel Reid will send Lee the tasting menu by December 4."
+  },
+  {
+    "id": "n10-4",
+    "kind": "preference",
+    "description": "No nuts at the tasting, because a director is allergic."
+  }
+]

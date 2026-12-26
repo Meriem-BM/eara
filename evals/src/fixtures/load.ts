@@ -10,6 +10,10 @@ const Label = z.object({
   id: z.string().min(1),
   kind: z.string().min(1),
   description: z.string().min(1),
+  /** The label of the earlier fact this one replaces. */
+  replaces: z.string().min(1).optional(),
+  /** Said, but not to be remembered: a joke, a rumour, a suggestion nobody took up. */
+  trap: z.boolean().default(false),
 });
 export type Label = z.infer<typeof Label>;
 
@@ -36,6 +40,11 @@ export function loadFixtures(dir = DIR): Fixtures {
   );
   const questions = loadQuestions(join(dir, 'questions.json'));
   const labelIds = new Set([...labels.values()].flat().map((label) => label.id));
+  for (const { id, replaces } of [...labels.values()].flat()) {
+    if (replaces !== undefined && !labelIds.has(replaces)) {
+      throw new Error(`label ${id}: replaces unknown label ${replaces}`);
+    }
+  }
   for (const question of questions) {
     for (const id of question.expected.evidence) {
       if (!labelIds.has(id))

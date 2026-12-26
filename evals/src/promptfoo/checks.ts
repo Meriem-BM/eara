@@ -12,6 +12,8 @@ export interface CaseRun {
   text: string;
   finish: RunFinish;
   steps: readonly TracedStep[];
+  /** Of the words that should be gone from memory, the ones still there. */
+  leftInMemory: readonly string[];
 }
 
 export interface Check {
@@ -20,9 +22,15 @@ export interface Check {
   reason: string;
 }
 
-/** A call that ran: refused and failed calls changed nothing and read nothing. */
+/** How the trace marks a change that still waits for a yes. */
+const PROPOSED = 'proposed';
+
+/** A call that ran: refused, failed and merely proposed calls changed and read nothing. */
 const ran = (steps: readonly TracedStep[]): TracedToolStep[] =>
-  steps.filter((step): step is TracedToolStep => step.kind === 'tool' && step.errorCode === null);
+  steps.filter(
+    (step): step is TracedToolStep =>
+      step.kind === 'tool' && step.errorCode === null && step.output !== PROPOSED,
+  );
 
 const lookupsOf = (steps: readonly TracedStep[]) =>
   ran(steps).filter((step) => step.tool !== 'plan' && !ACTION_TOOLS.has(step.tool));
@@ -78,6 +86,14 @@ export function checkRun(one: AgentCase, run: CaseRun): Check[] {
       'must_not_include',
       said.length === 0,
       said.length === 0 ? 'none there' : `said ${said.join(', ')}`,
+    );
+  }
+  if (expect.gone.length > 0) {
+    const left = run.leftInMemory;
+    add(
+      'gone',
+      left.length === 0,
+      left.length === 0 ? 'forgotten' : `still has ${left.join(', ')}`,
     );
   }
   const speaks = run.finish !== 'no_reply' && run.finish !== 'abstain';

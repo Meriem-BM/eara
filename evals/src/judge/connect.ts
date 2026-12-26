@@ -7,8 +7,8 @@ import { createJudge, type Judge } from './judge.ts';
 
 const PROMPTS_DIR = join(import.meta.dirname, '../../prompts');
 
-/** One judge prompt on its model: the answer judge's, unless a task names its own. */
-function judgeModels(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) {
+/** One prompt on its model: the answer judge's, unless it names its own. */
+function promptedModels(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) {
   const answerJudge = env.MODEL_JUDGE ?? env.MODEL_AGENT;
   return async (task: string, modelRef = answerJudge) =>
     createPromptedModel(
@@ -25,15 +25,19 @@ function judgeModels(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) {
 
 /** The judge on its real models. */
 export async function connectJudge(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger): Promise<Judge> {
-  const model = judgeModels(env, llmEnv, log);
+  const model = promptedModels(env, llmEnv, log);
+  // Both run once per ingest, so a stronger model costs little.
+  const oncePerIngest = env.MODEL_JUDGE_RECALL ?? env.MODEL_JUDGE ?? env.MODEL_AGENT;
   return createJudge({
     grader: await model('judge-answer'),
-    matcher: await model(
-      'judge-recall',
-      env.MODEL_JUDGE_RECALL ?? env.MODEL_JUDGE ?? env.MODEL_AGENT,
-    ),
+    matcher: await model('judge-recall', oncePerIngest),
+    memory: await model('judge-memory', oncePerIngest),
   });
 }
+
+/** Answers from notes with one call and no tools: what Eara is compared with. */
+export const connectSimpleAnswerer = (env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) =>
+  promptedModels(env, llmEnv, log)('answer-simply', env.MODEL_AGENT);
 
 /** The judges of agent runs: its plan, whether it did the task, and whether it fits the place. */
 export async function connectAgenticJudge(
@@ -41,7 +45,7 @@ export async function connectAgenticJudge(
   llmEnv: LlmEnv,
   log: CallLogger,
 ): Promise<AgenticJudge> {
-  const model = judgeModels(env, llmEnv, log);
+  const model = promptedModels(env, llmEnv, log);
   const [plan, task, channel] = await Promise.all([
     model('judge-plan'),
     model('judge-task'),

@@ -7,6 +7,7 @@ import { type CaseGrade, gradeCase, scoresOf } from './grade.ts';
 import type { Outcome, SuiteSpec } from './harness.ts';
 import type { PretendWorld } from './pretend.ts';
 import { type CaseResult, runCase } from './run-case.ts';
+import { totalsOf } from './totals.ts';
 
 // The agentic cases as a Promptfoo suite: each case asked through the same wiring as
 // `pnpm evals`, graded by code and our judges, and its grade sent to the run's trace.
@@ -43,8 +44,7 @@ export function agentSuite(
       return {
         result,
         output: result.sent,
-        latencyMs: result.latencyMs,
-        costUsd: result.trace?.costUsd ?? null,
+        ...totalsOf(result),
       };
     },
     grade: async (one, result) => {
@@ -52,7 +52,11 @@ export function agentSuite(
         name: tool.name,
         description: tool.description,
       }));
-      const graded = await gradeCase(wiring.agenticJudge, one, result, tools);
+      const graded = await gradeCase(
+        { judge: wiring.agenticJudge, tools, askDay: workspace.askDay },
+        one,
+        result,
+      );
       const grade = { ...graded, reported: budgetsOf(one, result) };
       if (result.trace !== null) {
         const checks = [...grade.checks, ...grade.reported];
@@ -67,16 +71,16 @@ export function agentSuite(
 function budgetsOf(one: AgentCase, result: CaseResult): Check[] {
   const surface = one.place.place.kind === 'email' ? 'email' : 'chat';
   const limit = LATENCY_BUDGET_MS[surface];
-  const cost = result.trace?.costUsd ?? null;
+  const { latencyMs, costUsd: cost } = totalsOf(result);
   return [
     {
       name: 'budget_latency',
-      pass: result.latencyMs <= limit,
-      reason: `${result.latencyMs} ms of ${limit} ms (${surface})`,
+      pass: latencyMs <= limit * (1 + result.followUps.length),
+      reason: `${latencyMs} ms of ${limit} ms (${surface})`,
     },
     {
       name: 'budget_cost',
-      pass: cost === null || cost <= COST_BUDGET_USD,
+      pass: cost === null || cost <= COST_BUDGET_USD * (1 + result.followUps.length),
       reason: cost === null ? 'price unknown' : `$${cost.toFixed(4)} of $${COST_BUDGET_USD}`,
     },
   ];

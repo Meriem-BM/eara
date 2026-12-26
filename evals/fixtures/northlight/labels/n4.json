@@ -1,0 +1,17 @@
+[
+  {
+    "id": "n4-1",
+    "kind": "decision",
+    "description": "Harbor Foods pays a retainer of 4,000 euros a month from September."
+  },
+  {
+    "id": "n4-2",
+    "kind": "decision",
+    "description": "Harbor Foods pays within 30 days."
+  },
+  {
+    "id": "n4-3",
+    "kind": "commitment",
+    "description": "Daniel Reid will send the retainer agreement to Lee by July 29."
+  }
+]

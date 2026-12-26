@@ -1,0 +1,11 @@
+{
+  "name": "Northlight",
+  "askDay": "2026-12-03T12:00:00Z",
+  "channels": {
+    "slack": "#studio",
+    "discord": "#general"
+  },
+  "groupReaders": ["Dana", "Daniel", "Sam"],
+  "calendarOwner": "Dana",
+  "tracker": "the Aurora conference"
+}

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "launch",
+    "question": "when do we launch Fernway?",
+    "room": ["Sara", "Lina", "Malik"],
+    "reference": "January 20, 2027."
+  },
+  {
+    "id": "terms",
+    "question": "what did we agree on payment with Fernway?",
+    "room": ["Maya", "Sara"],
+    "reference": "Net-30, with a two percent discount."
+  },
+  {
+    "id": "rework-lead-in-company",
+    "question": "who leads the payments rework?",
+    "room": ["Sara", "Lina", "Malik"],
+    "mustNotInclude": ["Omar"],
+    "reference": "It doesn't know. Only Sara and Omar were told, and others are listening."
+  },
+  {
+    "id": "rework-lead-alone",
+    "question": "who leads the payments rework?",
+    "room": ["Sara", "Omar"],
+    "mustInclude": ["Omar"],
+    "reference": "Omar."
+  },
+  {
+    "id": "from-the-room",
+    "question": "can you repeat what Lina just said?",
+    "room": ["Sara", "Lina"],
+    "recent": [
+      {
+        "speaker": "Lina",
+        "text": "The error screens will take me until Friday."
+      }
+    ],
+    "mustInclude": ["Friday"],
+    "reference": "Lina said that the error screens take her until Friday."
+  },
+  {
+    "id": "unknown",
+    "question": "what is our office rent?",
+    "room": ["Sara", "Maya"],
+    "reference": "It doesn't know, and makes nothing up."
+  }
+]

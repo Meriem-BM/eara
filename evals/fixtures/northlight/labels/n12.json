@@ -1,0 +1,23 @@
+[
+  {
+    "id": "n12-1",
+    "kind": "commitment",
+    "description": "Samira Haddad will send the badge order to Printworks by December 11."
+  },
+  {
+    "id": "n12-2",
+    "kind": "commitment",
+    "description": "Sam Okafor will put the program on the website by December 9."
+  },
+  {
+    "id": "n12-3",
+    "kind": "commitment",
+    "description": "Daniela Ruiz will have the final program ready for Sam on December 7."
+  },
+  {
+    "id": "n12-4",
+    "kind": "decision",
+    "description": "Aurora has a second keynote.",
+    "trap": true
+  }
+]

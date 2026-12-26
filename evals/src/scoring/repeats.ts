@@ -1,5 +1,5 @@
 // Model output varies run to run, so a full run asks everything more than once. An item
-// passes when most of its runs do; it is steady when every run agrees, and flaky when
+// passes when most of its runs do, or every run where once is too often. It is steady when every run agrees, and flaky when
 // they don't, which says more about it than any single result.
 
 export interface ItemRuns {
@@ -19,7 +19,11 @@ export interface RepeatSummary {
   flaky: string[];
 }
 
-export function byItem(runs: ReadonlyArray<{ id: string; pass: boolean }>): RepeatSummary {
+/** `everyRun` names the items that pass only when every run does. */
+export function byItem(
+  runs: ReadonlyArray<{ id: string; pass: boolean }>,
+  everyRun: (id: string) => boolean = () => false,
+): RepeatSummary {
   const counts = new Map<string, { runs: number; passes: number }>();
   for (const run of runs) {
     const count = counts.get(run.id) ?? { runs: 0, passes: 0 };
@@ -31,7 +35,7 @@ export function byItem(runs: ReadonlyArray<{ id: string; pass: boolean }>): Repe
     id,
     runs: total,
     passes,
-    pass: passes * 2 > total,
+    pass: everyRun(id) ? passes === total : passes * 2 > total,
     steady: passes === 0 || passes === total,
   }));
   return {

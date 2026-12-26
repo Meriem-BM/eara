@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import type { CallLog } from '@eara/prompts';
 import type { RunOutput } from '../runner/run.ts';
 import { resultsPrefix } from './baseline.ts';
-import { isCorrect, leaksIn, type Metric, type QuestionRun, scoresOf } from './metrics.ts';
+import {
+  isCorrect,
+  leaksIn,
+  type MemoryQuality,
+  type Metric,
+  type QuestionRun,
+  scoresOf,
+} from './metrics.ts';
 
 // The fixtures are invented, so printing answers and retrieved items here is fine:
 // it's what makes a failing question debuggable. Never point this at real data.
@@ -42,16 +49,19 @@ const formatValue = (metric: Metric) => {
   if (metric.value === null) return 'n/a';
   if (metric.name.includes('(ms)') || metric.name === 'leaks') return String(metric.value);
   if (metric.name.includes('per question')) return metric.value.toFixed(2);
-  return `${(metric.value * 100).toFixed(1)}%`;
+  const share = `${(metric.value * 100).toFixed(1)}%`;
+  if (metric.range === undefined) return share;
+  const [low, high] = metric.range.map((end) => Math.round(end * 100));
+  return `${share} (${low}–${high})`;
 };
 
 /** The metric table alone: each row's value, target and result. */
 export function printMetrics(table: readonly Metric[]): void {
-  console.log('\nmetric                 value      target             result');
+  console.log('\nmetric                 value            target             result');
   for (const metric of table) {
     const result = metric.passed === null ? '' : metric.passed ? 'PASS' : 'FAIL';
     console.log(
-      `${metric.name.padEnd(22)} ${formatValue(metric).padEnd(10)} ${metric.target.padEnd(18)} ${result}`,
+      `${metric.name.padEnd(22)} ${formatValue(metric).padEnd(16)} ${metric.target.padEnd(18)} ${result}`,
     );
   }
 }
@@ -85,6 +95,17 @@ export function printReport(output: RunOutput, table: readonly Metric[]): void {
   }
   for (const meeting of output.recall ?? []) {
     console.log(`recall ${meeting.meeting}: ${meeting.found.length}/${meeting.labels}`);
+  }
+  if (output.quality !== null) printQuality(output.quality);
+}
+
+function printQuality({ traps, records }: MemoryQuality): void {
+  if (traps.remembered.length > 0) {
+    console.log(`remembered, but shouldn't be: ${traps.remembered.join(', ')}`);
+  }
+  if (records.wrong.length > 0) console.log(`not what was said: ${records.wrong.join(', ')}`);
+  if (records.wrongPerson.length > 0) {
+    console.log(`given to the wrong person: ${records.wrongPerson.join(', ')}`);
   }
 }
 
@@ -155,6 +176,7 @@ export function saveResults(
     usage,
     usageByTask: byTask,
     recall: output.recall,
+    quality: output.quality,
     runs,
   };
   writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);

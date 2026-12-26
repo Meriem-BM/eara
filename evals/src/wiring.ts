@@ -6,14 +6,16 @@ import type {
   AgentRunTrace,
   Answer,
   CalendarReader,
-  ModelCallTrace,
+  QueryPlanner,
   RetrievedItem,
   Scope,
   Telemetry,
+  VoiceAnswerer,
 } from '@eara/core';
 import { readDbEnv } from '@eara/db/env';
-import { createModels, readLlmEnv } from '@eara/llm';
+import { createModels, type PromptedModel, readLlmEnv } from '@eara/llm';
 import {
+  createMemoryEditor,
   createMemoryReader,
   createMemoryWriter,
   type MemoryReader,
@@ -30,7 +32,7 @@ import { createPgSystemStore } from '@eara/storage/system';
 import { connectLangfuseFromEnv, type LangfuseConnection, type Score } from '@eara/telemetry';
 import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
 import type { AgenticJudge } from './judge/agentic.ts';
-import { connectAgenticJudge, connectJudge } from './judge/connect.ts';
+import { connectAgenticJudge, connectJudge, connectSimpleAnswerer } from './judge/connect.ts';
 import type { Judge } from './judge/judge.ts';
 import { outcomeOf } from './runner/agent-outcome.ts';
 import { recordShown } from './runner/shown.ts';
@@ -79,6 +81,10 @@ export interface EvalWiring {
   takeAgentRun(): AgentOutcome | null;
   /** The judges of agent runs: plan, task, channel. */
   agenticJudge: AgenticJudge;
+  /** What a live meeting uses instead of the agent: a search, then a spoken answer. */
+  voice: { planner: QueryPlanner; answerer: VoiceAnswerer };
+  /** One model call with notes and no tools, to compare Eara with. */
+  simpleAnswerer: PromptedModel;
   /** One agent run, with tools and a calendar of its own if given, and its whole trace. */
   runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
   /** An earlier turn in the run log, as if the agent had answered it then. */
@@ -92,6 +98,8 @@ export interface AgentExtras {
   /** Added to the agent's own tools. */
   tools?: readonly Tool[];
   calendar?: CalendarReader;
+  /** It may correct, forget and merge. Put the workspace back afterwards. */
+  changesMemory?: boolean;
 }
 
 export interface TracedReply {
@@ -118,10 +126,11 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     watch?.telemetry.recordModelCall(entry);
   };
   const judgeEnv = readJudgeEnv(env);
-  const [models, judge, agenticJudge] = await Promise.all([
+  const [models, judge, agenticJudge, simpleAnswerer] = await Promise.all([
     createModels(llmEnv, logCall),
     connectJudge(judgeEnv, llmEnv, logCall),
     connectAgenticJudge(judgeEnv, llmEnv, logCall),
+    connectSimpleAnswerer(judgeEnv, llmEnv, logCall),
   ]);
 
   let current = new Date();
@@ -164,23 +173,22 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
         lastTrace = run;
         watched?.recordRun(run);
       },
-      recordModelCall: (call: ModelCallTrace) => watched?.recordModelCall(call),
-      // No one reacts to an eval's replies.
-      recordFeedback: () => {},
     },
   };
   const agent = createAgent(agentDeps);
+  const writeDeps = {
+    scopedStore,
+    systemStore: createPgSystemStore(workerDb),
+    embedder: models.embedder,
+    extractor: models.extractor,
+    resolver: models.resolver,
+    clock,
+    ids,
+  };
+  const editor = createMemoryEditor(writeDeps);
 
   return {
-    write: createMemoryWriter({
-      scopedStore,
-      systemStore: createPgSystemStore(workerDb),
-      embedder: models.embedder,
-      extractor: models.extractor,
-      resolver: models.resolver,
-      clock,
-      ids,
-    }),
+    write: createMemoryWriter(writeDeps),
     read,
     ask: (scope, asked) =>
       agent.run({
@@ -207,12 +215,15 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
       return taken;
     },
     agenticJudge,
+    voice: { planner: models.voicePlanner, answerer: models.voiceAnswerer },
+    simpleAnswerer,
     runAgent: async (request, extras = {}) => {
       lastTrace = null;
       const reply = await createAgent({
         ...agentDeps,
         tools: [...TOOLS, ...(extras.tools ?? [])],
         ...(extras.calendar === undefined ? {} : { calendar: extras.calendar }),
+        ...(extras.changesMemory === true ? { editor } : {}),
       }).run(request);
       return { reply, trace: lastTrace };
     },

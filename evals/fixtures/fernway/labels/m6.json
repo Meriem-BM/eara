@@ -18,5 +18,11 @@
     "id": "m6-4",
     "kind": "claim",
     "description": "Two early leads: a gym chain in Lyon and a climbing hall in Ghent."
+  },
+  {
+    "id": "m6-5",
+    "kind": "decision",
+    "description": "It is agreed that Fernway pays Net-60.",
+    "trap": true
   }
 ]

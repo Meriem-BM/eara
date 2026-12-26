@@ -1,0 +1,72 @@
+{
+  "externalId": "n6",
+  "title": "Priya + Samira",
+  "seriesKey": "priya-samira",
+  "startedAt": "2026-08-26T14:00:00Z",
+  "attendees": [
+    {
+      "name": "Priya Nair",
+      "email": "priya@northlight.test"
+    },
+    {
+      "name": "Samira Haddad",
+      "email": "samira@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Priya Nair",
+      "startMs": 0,
+      "endMs": 6490,
+      "text": "I wanted to ask you before I tell the others. I'd like to move our tasks from Trello to Linear."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 7190,
+      "endMs": 10518,
+      "text": "Please. I can never find anything in Trello."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 11218,
+      "endMs": 17212,
+      "text": "Then we do it. We move the studio's tasks to Linear, and I'll set it up by September 4."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 17912,
+      "endMs": 20000,
+      "text": "Great. Do you need help?"
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 20700,
+      "endMs": 28678,
+      "text": "Maybe with the labels. Also, between us, I've applied for a part-time master's degree. I don't know yet if I'll get in."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 29378,
+      "endMs": 32334,
+      "text": "That's exciting. I won't say anything."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 33034,
+      "endMs": 35990,
+      "text": "Thank you. I'll tell Dana when I know."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 36690,
+      "endMs": 38344,
+      "text": "Of course. Lunch?"
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 39044,
+      "endMs": 40016,
+      "text": "Lunch."
+    }
+  ]
+}

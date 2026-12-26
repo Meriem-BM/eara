@@ -1,0 +1,124 @@
+{
+  "externalId": "n1",
+  "title": "Studio weekly",
+  "seriesKey": "studio-weekly",
+  "startedAt": "2026-06-03T09:00:00Z",
+  "attendees": [
+    {
+      "name": "Dana Reyes",
+      "email": "dana@northlight.test"
+    },
+    {
+      "name": "Daniel Reid",
+      "email": "daniel@northlight.test"
+    },
+    {
+      "name": "Daniela Ruiz",
+      "email": "daniela@northlight.test"
+    },
+    {
+      "name": "Sam Okafor",
+      "email": "sam@northlight.test"
+    },
+    {
+      "name": "Samira Haddad",
+      "email": "samira@northlight.test"
+    },
+    {
+      "name": "Priya Nair",
+      "email": "priya@northlight.test"
+    }
+  ],
+  "turns": [
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 0,
+      "endMs": 6304,
+      "text": "Morning, all six of us for once. Main thing today is Aurora, our own conference next spring."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 7004,
+      "endMs": 11324,
+      "text": "Finally. I've been telling my mother about it since January."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 12024,
+      "endMs": 20498,
+      "text": "Let's fix the money first. The budget for Aurora is eighty thousand euros. That's agreed with the bank, so please plan with it."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 21198,
+      "endMs": 24588,
+      "text": "Eighty thousand, all in? Including the venue?"
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 25288,
+      "endMs": 27314,
+      "text": "All in, venue included."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 28014,
+      "endMs": 32458,
+      "text": "I'll take the venue contract. I can have it signed by June 12."
+    },
+    {
+      "speaker": "Daniela Ruiz",
+      "startMs": 33158,
+      "endMs": 37168,
+      "text": "And I'll do the speaker list. First version by June 19."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 37868,
+      "endMs": 45908,
+      "text": "So Daniel has the venue contract, Daniela has the speaker list. Different people, please don't mix them up in the notes."
+    },
+    {
+      "speaker": "Daniel Reid",
+      "startMs": 46608,
+      "endMs": 48386,
+      "text": "Happens every week."
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 49086,
+      "endMs": 54150,
+      "text": "Or we skip the venue and hold it on a boat. In January. With no heating."
+    },
+    {
+      "speaker": "Samira Haddad",
+      "startMs": 54850,
+      "endMs": 56318,
+      "text": "Ha. You first."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 57018,
+      "endMs": 60904,
+      "text": "Very funny, no boats. Sam, can you look after badges?"
+    },
+    {
+      "speaker": "Sam Okafor",
+      "startMs": 61604,
+      "endMs": 65738,
+      "text": "Yes, badges are mine. I'll use Printworks like last time."
+    },
+    {
+      "speaker": "Priya Nair",
+      "startMs": 66438,
+      "endMs": 70014,
+      "text": "The coffee machine is leaking again, by the way."
+    },
+    {
+      "speaker": "Dana Reyes",
+      "startMs": 70714,
+      "endMs": 73484,
+      "text": "I'll call someone. Thanks everyone."
+    }
+  ]
+}

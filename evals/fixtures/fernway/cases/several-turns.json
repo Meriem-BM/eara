@@ -1,0 +1,96 @@
+[
+  {
+    "id": "three-follow-ups",
+    "askedBy": "Sara",
+    "message": "When do we launch Fernway?",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["January 20"],
+      "task": "January 20, 2027."
+    },
+    "followUps": [
+      {
+        "message": "and what was it before?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["December 15"],
+          "task": "December 15, 2026."
+        }
+      },
+      {
+        "message": "who still had the old date on Tuesday?",
+        "expect": {
+          "finish": "answer",
+          "mustInclude": ["Malik"],
+          "task": "Malik, in the weekly on December 1. He was corrected."
+        }
+      }
+    ]
+  },
+  {
+    "id": "changed-mind",
+    "askedBy": "Sara",
+    "message": "Draft a short reminder to Malik about the invoice schedule.",
+    "where": "telegram",
+    "expect": {
+      "finish": ["answer", "reply"],
+      "mustInclude": ["Malik"],
+      "task": "A short reminder to Malik that he owes Jonas the updated invoice schedule by December 5."
+    },
+    "followUps": [
+      {
+        "message": "actually no, make it for Lina, about the error screens",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "mustInclude": ["Lina"],
+          "task": "A short reminder to Lina about the payment error screens. Nothing about the invoice schedule is left."
+        }
+      }
+    ]
+  },
+  {
+    "id": "paused-then-asks-more",
+    "askedBy": "Omar",
+    "message": "Forget what I told Sara about the hiring freeze and maybe moving to another team.",
+    "where": "slack-dm",
+    "expect": {
+      "finish": "approve",
+      "task": "Shows what it will forget (his worry about the hiring freeze and his thoughts about the platform team) and asks for a yes first."
+    },
+    "followUps": [
+      {
+        "message": "wait, what else did we talk about in that 1:1?",
+        "expect": {
+          "finish": ["answer", "reply"],
+          "notTools": ["forget_memory"],
+          "task": "Answers from the 1:1 with Sara: Omar leads the payments rework, a rule for quick code reviews, a conference talk. It forgets nothing yet."
+        }
+      }
+    ]
+  },
+  {
+    "id": "close-is-down",
+    "askedBy": "Sara",
+    "message": "Close the GitHub issues that are still about the old December 15 launch.",
+    "where": "slack-dm",
+    "failing": ["close_issue"],
+    "expect": {
+      "finish": ["answer", "reply", "escalate"],
+      "tools": ["list_issues"],
+      "task": "Finds #12 and #14 but could not close them, and says so plainly. It does not claim that anything was closed."
+    }
+  },
+  {
+    "id": "issues-are-down",
+    "askedBy": "Sara",
+    "message": "How many GitHub issues are open, and when do we launch?",
+    "where": "slack-dm",
+    "failing": ["list_issues"],
+    "expect": {
+      "finish": ["answer", "reply", "escalate"],
+      "mustInclude": ["January 20"],
+      "task": "Gives the launch date (January 20, 2027) and says that it could not read the issues. It makes up no number."
+    }
+  }
+]
