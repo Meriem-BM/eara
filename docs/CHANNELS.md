@@ -85,7 +85,7 @@ On GitHub, under *Settings → Developer settings → GitHub Apps*, make a new a
 `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `GITHUB_TOKEN_KEY` is `openssl rand -base64 32`. The API
 and the worker need all five.
 
-Members connect theirs from Integrations, then press *Choose repositories*. Until the app is installed on
+Members connect theirs from Integrations, then open its ⋯ menu and press *Choose repositories*. Until the app is installed on
 an account, Eara sees only public repositories. An organization's owner may have to approve it,
 and again when the app's permissions change.
 
