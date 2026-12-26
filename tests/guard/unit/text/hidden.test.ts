@@ -15,6 +15,7 @@ describe('hidden characters', () => {
     ['bytes in variation selectors', '👍\u{FE0F}\u{E0131}\u{E0142}\u{FE01}', '👍\u{FE0F}'],
     ['zero-width spaces', 'ig\u200Bno\u2060re\uFEFF', 'ignore'],
     ['soft hyphens', 'meet\u00ADing', 'meeting'],
+    ['a NUL and half an emoji, which the database refuses', 'a\u0000b\uD83Dc\uDE00', 'abc'],
     ['a reversed direction', 'invoice\u202Efdp.exe', 'invoicefdp.exe'],
   ])('removes %s', (_, text, clean) => {
     expect(stripHidden(text)).toBe(clean);
