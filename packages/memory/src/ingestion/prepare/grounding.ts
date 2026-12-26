@@ -8,10 +8,7 @@ import { type EpisodeChunk, turnAt } from './chunks.ts';
 const MIN_CONFIDENCE = 0.5;
 
 export type DropReason =
-  | 'quote_not_in_episode'
-  | 'low_confidence'
-  | 'unknown_speaker'
-  | 'unknown_holder';
+  'quote_not_in_episode' | 'low_confidence' | 'unknown_speaker' | 'unknown_holder';
 
 export interface CheckedRecord {
   extracted: ExtractedRecord;

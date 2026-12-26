@@ -6,26 +6,12 @@
 import type { ColumnType } from 'kysely';
 
 export type ChannelKind =
-  | 'discord'
-  | 'email'
-  | 'meeting'
-  | 'phone'
-  | 'slack'
-  | 'telegram'
-  | 'upload'
-  | 'web'
-  | 'whatsapp';
+  'discord' | 'email' | 'meeting' | 'phone' | 'slack' | 'telegram' | 'upload' | 'web' | 'whatsapp';
 
 export type CommitmentState = 'done' | 'dropped' | 'open' | 'overdue';
 
 export type EdgeKind =
-  | 'answers'
-  | 'contradicts'
-  | 'depends_on'
-  | 'duplicates'
-  | 'fulfills'
-  | 'refines'
-  | 'supersedes';
+  'answers' | 'contradicts' | 'depends_on' | 'duplicates' | 'fulfills' | 'refines' | 'supersedes';
 
 export type EntityKind = 'client' | 'document' | 'place' | 'product' | 'project' | 'team' | 'topic';
 
@@ -35,14 +21,7 @@ export type Generated<T> =
     : ColumnType<T, T | undefined, T>;
 
 export type IdentityKind =
-  | 'discord'
-  | 'email'
-  | 'meeting_name'
-  | 'phone'
-  | 'slack'
-  | 'telegram'
-  | 'voiceprint'
-  | 'whatsapp';
+  'discord' | 'email' | 'meeting_name' | 'phone' | 'slack' | 'telegram' | 'voiceprint' | 'whatsapp';
 
 export type Json = JsonValue;
 
@@ -59,13 +38,7 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type RecordKind =
-  | 'claim'
-  | 'commitment'
-  | 'decision'
-  | 'preference'
-  | 'question'
-  | 'risk'
-  | 'status';
+  'claim' | 'commitment' | 'decision' | 'preference' | 'question' | 'risk' | 'status';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 

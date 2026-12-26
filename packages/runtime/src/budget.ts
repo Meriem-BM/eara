@@ -50,8 +50,7 @@ export type BudgetReason = (typeof BUDGET_REASONS)[number];
 
 /** Whether the run can go on, may only finish, or can't even do that. */
 export type BudgetCheck =
-  | { verdict: 'open' }
-  | { verdict: 'finish_only' | 'exhausted'; reason: BudgetReason };
+  { verdict: 'open' } | { verdict: 'finish_only' | 'exhausted'; reason: BudgetReason };
 
 export function checkBudget(limits: Limits, spent: Spent, deadline: Date, now: Date): BudgetCheck {
   const timeLeft = deadline.getTime() - now.getTime();

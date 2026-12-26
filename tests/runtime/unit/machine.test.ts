@@ -2,9 +2,7 @@ import { createMachine } from '@eara/runtime';
 import { describe, expect, it } from 'vitest';
 
 type Finish =
-  | { kind: 'done'; text: string }
-  | { kind: 'gave_up' }
-  | { kind: 'ask'; question: string };
+  { kind: 'done'; text: string } | { kind: 'gave_up' } | { kind: 'ask'; question: string };
 
 const machine = createMachine<Finish, 'ok', 'question'>({
   outOfBudget: { kind: 'gave_up' },

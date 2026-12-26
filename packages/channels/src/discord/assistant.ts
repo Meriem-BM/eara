@@ -61,12 +61,7 @@ export interface DiscordAssistantDeps {
 }
 
 export type DiscordOutcome =
-  | 'linked'
-  | 'bad_code'
-  | 'not_linked'
-  | 'ignored'
-  | 'remembered'
-  | 'answered';
+  'linked' | 'bad_code' | 'not_linked' | 'ignored' | 'remembered' | 'answered';
 
 export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
   /** Links, or keeps the message and answers it when asked. `save` marks it kept. */

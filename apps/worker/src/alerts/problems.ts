@@ -13,13 +13,7 @@ const TOO_MANY_FAIL = 0.2;
 const TOO_MANY_SLOW = 0.5;
 
 export type ProblemKind =
-  | 'jobs'
-  | 'messages'
-  | 'models'
-  | 'cost'
-  | 'failing'
-  | 'slow'
-  | 'unhelpful';
+  'jobs' | 'messages' | 'models' | 'cost' | 'failing' | 'slow' | 'unhelpful';
 
 export interface Problem {
   kind: ProblemKind;

@@ -16,8 +16,7 @@ import type { CalendarBookingDeps, GoogleEvent } from './types.ts';
 const eventIdOf = (key: string): string => key.replaceAll('-', '');
 
 type Access =
-  | { status: 'not_connected' | 'revoked' }
-  | { status: 'active'; account: CalendarAccount };
+  { status: 'not_connected' | 'revoked' } | { status: 'active'; account: CalendarAccount };
 
 export function createCalendarBooking(deps: CalendarBookingDeps): CalendarBooking {
   const access = async (scope: Scope): Promise<Access> => {
