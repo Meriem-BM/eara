@@ -46,6 +46,17 @@ const MockToolsFile = z.object({
   webPages: z
     .array(z.object({ url: z.url(), title: z.string().min(1), text: z.string().min(1) }))
     .default([]),
+  /** The issues on GitHub. Without any, GitHub isn't set up. */
+  githubIssues: z
+    .array(
+      z.object({
+        repo: z.string().regex(/^[^/]+\/[^/]+$/),
+        number: z.number().int().positive(),
+        title: z.string().min(1),
+        body: z.string().min(1),
+      }),
+    )
+    .default([]),
 });
 export type MockToolsData = z.infer<typeof MockToolsFile>;
 
