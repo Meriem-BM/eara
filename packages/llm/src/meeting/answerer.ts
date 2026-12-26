@@ -33,7 +33,7 @@ export const voiceAnswerer = defineTask(
 
         const splitter = createPieceSplitter(onPiece);
         let text = '';
-        for await (const part of result.fullStream) {
+        for await (const part of result.stream) {
           if (part.type === 'error') throw part.error;
           if (part.type === 'abort') throw abortSignal.reason;
           if (part.type !== 'text-delta') continue;
@@ -42,7 +42,7 @@ export const voiceAnswerer = defineTask(
         }
         splitter.end();
 
-        recordUsage(task, await result.totalUsage, startedAt);
+        recordUsage(task, await result.usage, startedAt);
         return { text };
       }),
   }),
