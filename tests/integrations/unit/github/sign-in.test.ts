@@ -13,7 +13,7 @@ function github(...answers: { status?: number; body?: unknown }[]) {
     clientId: 'app-id',
     clientSecret: 'app-secret',
     redirectUrl: 'https://web.test/github/callback',
-    now: () => NOW,
+    clock: { now: () => NOW },
     sleep: async () => {},
     fetch: async (url, init) => {
       calls.push({ url, init });

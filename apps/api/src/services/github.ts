@@ -1,10 +1,11 @@
+import type { Clock } from '@eara/core';
 import { createGithubSignIn } from '@eara/integrations';
 import { createPgToolConnections, type Database } from '@eara/storage';
 import { stateKeyFrom } from '../common/utils/connect-state.ts';
 import type { ApiEnv } from '../config/env.ts';
 
 /** Members' GitHub. Null until the GitHub App and the sealing key are set. */
-export function connectGithub(env: ApiEnv, db: Database) {
+export function connectGithub(env: ApiEnv, db: Database, clock: Clock) {
   const {
     GITHUB_APP_NAME: appName,
     GITHUB_CLIENT_ID: clientId,
@@ -14,11 +15,12 @@ export function connectGithub(env: ApiEnv, db: Database) {
   } = env;
   if (!appName || !clientId || !clientSecret || !redirectUrl || !tokenKey) return null;
   const key = Buffer.from(tokenKey, 'base64');
-  const now = () => new Date();
   return {
     connections: createPgToolConnections(db, key, 'github'),
-    signIn: createGithubSignIn({ clientId, clientSecret, redirectUrl, fetch, now }),
+    signIn: createGithubSignIn({ clientId, clientSecret, redirectUrl, fetch, clock }),
     stateKey: stateKeyFrom(key, 'eara github sign-in state'),
     repositoriesUrl: `https://github.com/apps/${appName}/installations/new`,
+    clock,
+    fetch,
   };
 }

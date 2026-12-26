@@ -4,8 +4,11 @@ import type { Scope } from '../../domain/conversation/people.ts';
 // The asker's own GitHub, read live, and changed only after their yes. Nothing read there is
 // stored or becomes memory.
 
-/** `owner/name`. */
-export const GithubRepo = z.string().regex(/^[\w.-]+\/[\w.-]+$/);
+/** `owner/name`. It becomes part of an address, where `..` would lead somewhere else. */
+export const GithubRepo = z
+  .string()
+  .regex(/^[\w.-]+\/[\w.-]+$/)
+  .refine((repo) => !repo.split('/').some((part) => part === '.' || part === '..'));
 export type GithubRepo = z.infer<typeof GithubRepo>;
 
 export type GithubSearch = 'issues' | 'pull_requests' | 'code';

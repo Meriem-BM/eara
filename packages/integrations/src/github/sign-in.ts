@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
 import { type HttpOptions, isFinal, jsonOf, request, send } from '@eara/connect';
-import { EaraError, type ToolAccess } from '@eara/core';
+import { type Clock, EaraError, type ToolAccess } from '@eara/core';
 import { z } from 'zod';
+import { GITHUB_API, githubHeaders } from './access.ts';
 
 // Signing a member in to our GitHub App. No error here carries a token, a code or what
 // GitHub answered.
 
 const AUTH_URL = 'https://github.com/login/oauth/authorize';
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
-const API = 'https://api.github.com';
 
 /** GitHub refuses with a 200 and an `error`, so what was granted decides. */
 const Granted = z.object({
@@ -24,7 +24,7 @@ export interface GithubSignInOptions extends HttpOptions {
   clientSecret: string;
   /** Where GitHub sends the browser back: the web app's callback page. */
   redirectUrl: string;
-  now(): Date;
+  clock: Clock;
 }
 
 export interface GithubSignIn {
@@ -38,7 +38,7 @@ export interface GithubSignIn {
 }
 
 export function createGithubSignIn(options: GithubSignInOptions): GithubSignIn {
-  const { clientId, clientSecret, redirectUrl, now } = options;
+  const { clientId, clientSecret, redirectUrl, clock } = options;
 
   /** Sent once, because a code and a refresh token each work only once. */
   async function tokens(fields: Record<string, string>): Promise<ToolAccess | null> {
@@ -61,7 +61,7 @@ export function createGithubSignIn(options: GithubSignInOptions): GithubSignIn {
       const { access_token, expires_in, refresh_token } = granted.data;
       return {
         accessToken: access_token,
-        expiresAt: new Date(now().getTime() + expires_in * 1000),
+        expiresAt: new Date(clock.now().getTime() + expires_in * 1000),
         refreshToken: refresh_token,
       };
     }
@@ -87,11 +87,8 @@ export function createGithubSignIn(options: GithubSignInOptions): GithubSignIn {
     exchange: async (code, verifier) => {
       const access = await tokens({ code, redirect_uri: redirectUrl, code_verifier: verifier });
       if (access === null) throw new EaraError('invalid_input', 'GitHub refused the sign-in');
-      const response = await request(options, `${API}/user`, {
-        headers: {
-          accept: 'application/vnd.github+json',
-          authorization: `Bearer ${access.accessToken}`,
-        },
+      const response = await request(options, `${GITHUB_API}/user`, {
+        headers: githubHeaders(`Bearer ${access.accessToken}`),
       });
       const user = User.safeParse(response === null ? null : await jsonOf(response));
       if (!user.success) throw unavailable();
@@ -102,13 +99,9 @@ export function createGithubSignIn(options: GithubSignInOptions): GithubSignIn {
 
     revoke: async (accessToken) => {
       const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-      const response = await request(options, `${API}/applications/${clientId}/grant`, {
+      const response = await request(options, `${GITHUB_API}/applications/${clientId}/grant`, {
         method: 'DELETE',
-        headers: {
-          accept: 'application/vnd.github+json',
-          authorization: `Basic ${basic}`,
-          'content-type': 'application/json',
-        },
+        headers: { ...githubHeaders(`Basic ${basic}`), 'content-type': 'application/json' },
         body: JSON.stringify({ access_token: accessToken }),
       });
       if (!isFinal(response) || !response.ok) throw unavailable();

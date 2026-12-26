@@ -95,18 +95,12 @@ const recall = connectRecall(env);
 const calendar = connectCalendar(env, db);
 const slack = connectSlack(env, db);
 const web = connectWeb(env);
-const github = connectGithub(env, db);
+const github = connectGithub(env, db, clock);
 
 /** The asker's calendar for the agent: read, and booked on. */
 function calendarFor(google: NonNullable<typeof calendar>) {
   const deps = { ...google, assistants, clock, team, assistantAddress: emailAddress };
   return { calendar: createCalendarReader(deps), booking: createCalendarBooking(deps) };
-}
-
-/** The asker's GitHub for the agent: read, and changed after a yes. */
-function githubFor(account: NonNullable<typeof github>) {
-  const deps = { ...account, clock, fetch };
-  return { github: createGithubReader(deps), githubChanges: createGithubWriter(deps) };
 }
 
 // ---- memory and the agent ------------------------------------------------
@@ -145,7 +139,9 @@ const agent = createAgent({
     env.DAILY_WEB_LOOKUPS_PER_COMPANY,
   ),
   ...(web === null ? {} : { web }),
-  ...(github === null ? {} : githubFor(github)),
+  ...(github === null
+    ? {}
+    : { github: createGithubReader(github), githubChanges: createGithubWriter(github) }),
   ...(calendar === null ? {} : calendarFor(calendar)),
 });
 
@@ -178,7 +174,7 @@ const app = createApp({
     emailAddress,
   },
   calendar: calendar && { ...calendar, clock },
-  github: github && { ...github, clock },
+  github,
   slack: slack && { ...slack, assistants, jobs, clock },
   missingSettings: missingSettings(process.env),
 });

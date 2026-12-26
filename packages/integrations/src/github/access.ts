@@ -6,17 +6,24 @@ import {
   type ToolAccess,
   type ToolConnectionStore,
 } from '@eara/core';
-import type { GithubSignIn } from './sign-in.ts';
 
 // Calling GitHub as one member. Their access lasts eight hours, and is renewed when they next
 // ask something.
+
+export const GITHUB_API = 'https://api.github.com';
+
+export const githubHeaders = (authorization: string) => ({
+  accept: 'application/vnd.github+json',
+  authorization,
+});
 
 /** Renewed this long before it ends, so it can't end halfway through a request. */
 const MARGIN_MS = 5 * 60_000;
 
 export interface GithubAccessDeps {
   connections: ToolConnectionStore;
-  signIn: Pick<GithubSignIn, 'renew'>;
+  /** Gives null when GitHub refuses the refresh token. */
+  signIn: { renew(refreshToken: string): Promise<ToolAccess | null> };
   clock: Clock;
 }
 

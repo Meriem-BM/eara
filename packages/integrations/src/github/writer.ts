@@ -1,18 +1,12 @@
 import { type HttpOptions, isFinal, jsonOf, request, send } from '@eara/connect';
-import {
-  EaraError,
-  type GithubChange,
-  type GithubIssue,
-  type GithubWriter,
-  type Scope,
-} from '@eara/core';
+import { EaraError, type GithubChange, type GithubIssue, type GithubWriter } from '@eara/core';
 import { z } from 'zod';
-import { type GithubAccessDeps, withAccess } from './access.ts';
+import { GITHUB_API, type GithubAccessDeps, githubHeaders, withAccess } from './access.ts';
 
 // Changes GitHub through its own API, not its MCP server: here a status code says for certain
 // whether something was posted. No error carries what GitHub answered.
 
-const API = 'https://api.github.com/repos';
+const REPOS = `${GITHUB_API}/repos`;
 
 const Repository = z.object({ private: z.boolean() });
 const Issue = z.object({
@@ -20,12 +14,14 @@ const Issue = z.object({
   body: z.string().nullable(),
   state: z.string(),
   html_url: z.url(),
+  created_at: z.coerce.date(),
   /** Only on a pull request, which GitHub also counts as an issue. */
   pull_request: z.unknown().optional(),
 });
 const Comment = z.object({
   body: z.string(),
   html_url: z.url(),
+  created_at: z.coerce.date(),
   user: z.object({ login: z.string() }).nullable(),
 });
 const Made = z.object({ html_url: z.url() });
@@ -34,7 +30,9 @@ export function createGithubWriter(deps: GithubAccessDeps & HttpOptions): Github
   /** What GitHub has there, or null when there is nothing they can see. Any other refusal, like a
    * rate limit, says nothing about that. */
   async function read<T>(token: string, path: string, schema: z.ZodType<T>): Promise<T | null> {
-    const response = await request(deps, `${API}/${path}`, { headers: headersFor(token) });
+    const response = await request(deps, `${REPOS}/${path}`, {
+      headers: githubHeaders(`Bearer ${token}`),
+    });
     if (!isFinal(response)) throw unavailable();
     if (response.status === 401) throw refusedAccess();
     if (response.status === 404 || response.status === 410) return null;
@@ -60,10 +58,12 @@ export function createGithubWriter(deps: GithubAccessDeps & HttpOptions): Github
     make: async (scope, change) => {
       const { method, path, body } = requestFor(change);
       const made = await withAccess(deps, scope, async (token) => {
-        const response = await send(deps, `${API}/${path}`, {
+        const response = await send(deps, `${REPOS}/${path}`, {
           method,
-          headers: { ...headersFor(token), 'content-type': 'application/json' },
+          headers: { ...githubHeaders(`Bearer ${token}`), 'content-type': 'application/json' },
           body: JSON.stringify(body),
+          // A renamed repository redirects, and following that would read instead of post.
+          redirect: 'manual',
         });
         if (!isFinal(response)) throw unavailable();
         if (response.status === 401) throw refusedAccess();
@@ -76,7 +76,7 @@ export function createGithubWriter(deps: GithubAccessDeps & HttpOptions): Github
       return made.value === null ? { status: 'refused' } : { status: 'done', url: made.value };
     },
 
-    find: async (scope: Scope, change, since) => {
+    find: async (scope, change, since) => {
       const found = await withAccess(deps, scope, (token, account) =>
         findChange((path, schema) => read(token, path, schema), change, account, since),
       );
@@ -96,13 +96,15 @@ async function findChange(
   since: Date,
 ): Promise<string | null> {
   const { repo } = change;
+  // GitHub's own `since` goes by the last update, so when it was made is checked too.
   const from = `since=${since.toISOString()}&per_page=100`;
   switch (change.kind) {
     case 'create_issue': {
       const query = `creator=${encodeURIComponent(account)}&state=all&${from}`;
       const issues = await read(`${repo}/issues?${query}`, z.array(Issue));
       const same = issues?.find(
-        ({ title, body }) => title === change.title && (body ?? '') === change.body,
+        ({ title, body, created_at }) =>
+          created_at >= since && title === change.title && (body ?? '') === change.body,
       );
       return same?.html_url ?? null;
     }
@@ -112,7 +114,8 @@ async function findChange(
         z.array(Comment),
       );
       const same = comments?.find(
-        ({ user, body }) => user?.login === account && body === change.body,
+        ({ user, body, created_at }) =>
+          created_at >= since && user?.login === account && body === change.body,
       );
       return same?.html_url ?? null;
     }
@@ -147,11 +150,6 @@ const issueOf = ({ title, state, pull_request }: z.infer<typeof Issue>): GithubI
   title,
   isOpen: state === 'open',
   isPullRequest: pull_request !== undefined,
-});
-
-const headersFor = (token: string) => ({
-  accept: 'application/vnd.github+json',
-  authorization: `Bearer ${token}`,
 });
 
 const unavailable = () => new EaraError('unavailable', 'GitHub is unavailable');
