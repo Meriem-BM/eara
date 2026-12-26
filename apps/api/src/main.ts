@@ -1,4 +1,4 @@
-import { createAgent, createMayAsk, QUESTIONS_PER_MINUTE } from '@eara/agent';
+import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
 import { logError, logInfo } from '@eara/config';
 import { createCalendarBooking, createCalendarReader } from '@eara/integrations';
 import {
@@ -22,6 +22,7 @@ import {
   createPgQuestionCounter,
   createPgScopedStore,
   createPgTeamStore,
+  createPgWebLookupCounter,
   createPgWorkspaceDirectory,
   pingDatabase,
 } from '@eara/storage';
@@ -37,6 +38,7 @@ import { connectChannels } from './services/channels.ts';
 import { connectRecall } from './services/recall.ts';
 import { missingSettings } from './services/setup.ts';
 import { connectSlack } from './services/slack.ts';
+import { connectWeb } from './services/web.ts';
 import { finishRequests } from './shutdown.ts';
 
 // Composition root: everything the app runs on is built and wired together here. An
@@ -86,6 +88,7 @@ const channels = connectChannels(env);
 const recall = connectRecall(env);
 const calendar = connectCalendar(env, db);
 const slack = connectSlack(env, db);
+const web = connectWeb(env);
 
 /** The asker's calendar for the agent: read, and booked on. */
 function calendarFor(google: NonNullable<typeof calendar>) {
@@ -123,6 +126,12 @@ const agent = createAgent({
   clock,
   ids,
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
+  mayLookUp: createMayLookUp(
+    createPgWebLookupCounter(db),
+    clock,
+    env.DAILY_WEB_LOOKUPS_PER_COMPANY,
+  ),
+  ...(web === null ? {} : { web }),
   ...(calendar === null ? {} : calendarFor(calendar)),
 });
 
