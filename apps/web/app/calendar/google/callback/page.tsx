@@ -1,9 +1,7 @@
-import { SignInReturn } from '@web/components/home/sign-in-return.tsx';
+import { type ReturnPageProps, SignInReturn } from '@web/components/home/sign-in-return.tsx';
 
 /** Where Google sends the browser back after sign-in. */
-export default function GoogleCallbackPage({
-  searchParams,
-}: PageProps<'/calendar/google/callback'>) {
+export default function GoogleCallbackPage({ searchParams }: ReturnPageProps) {
   return (
     <SignInReturn
       searchParams={searchParams}

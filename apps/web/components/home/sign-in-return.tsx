@@ -7,8 +7,11 @@ import { requireMembership } from '@web/data/membership.ts';
 import { apiNoContent } from '@web/lib/api.ts';
 import { refusalOf } from '@web/lib/errors.ts';
 
-interface SignInReturnProps {
+export interface ReturnPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+interface SignInReturnProps extends ReturnPageProps {
   /** The service's own name. */
   service: string;
   /** The heading when it didn't work. */
