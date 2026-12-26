@@ -53,16 +53,24 @@ describe('the tool registry', () => {
     ).toContain('plan');
   });
 
-  it.each(['list_meetings', 'search_github', 'read_github', 'read_github_file'])(
-    '%s is offered only in a private chat',
-    (name) => {
-      const offered = (surface: 'chat' | 'email', isPrivate: boolean) =>
-        toolsetFor(surface, { allowNoReply: false, private: isPrivate, usesGithub: true }).some(
-          (tool) => tool.name === name,
-        );
-      expect(offered('chat', true)).toBe(true);
-      expect(offered('chat', false)).toBe(false);
-      expect(offered('email', true)).toBe(false);
-    },
-  );
+  it.each([
+    'list_meetings',
+    'search_github',
+    'read_github',
+    'read_github_file',
+    'create_github_issue',
+    'comment_on_github',
+    'close_github_issue',
+  ])('%s is offered only in a private chat', (name) => {
+    const offered = (surface: 'chat' | 'email', isPrivate: boolean) =>
+      toolsetFor(surface, {
+        allowNoReply: false,
+        private: isPrivate,
+        usesGithub: true,
+        changesGithub: true,
+      }).some((tool) => tool.name === name);
+    expect(offered('chat', true)).toBe(true);
+    expect(offered('chat', false)).toBe(false);
+    expect(offered('email', true)).toBe(false);
+  });
 });

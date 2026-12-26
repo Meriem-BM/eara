@@ -88,6 +88,25 @@ export const en = {
     notAsAsked: 'Something was added, but not as asked: check your calendar.',
   },
 
+  github: {
+    createIssue: ({ repo, title, body, isPublic }: IssueWords) =>
+      `Open this issue in ${repo}, in your name:\n\n“${title}”\n\n${body}${isPublic ? '\n\nThat repository is public: anyone can read it.' : ''}`,
+    comment: ({ where, title, body, isPublic }: CommentWords) =>
+      `Comment on ${where} (“${title}”), in your name:\n\n${body}${isPublic ? '\n\nThat repository is public: anyone can read it.' : ''}`,
+    closeIssue: (where: string, title: string, reason: 'completed' | 'not_planned') =>
+      `Close ${where} (“${title}”) as ${reason === 'completed' ? 'completed' : 'not planned'}.`,
+    created: (title: string, url: string) => `Opened the issue “${title}”: ${url}`,
+    commented: (url: string) => `Added the comment: ${url}`,
+    closed: (url: string) => `Closed the issue: ${url}`,
+    notSetUp: "GitHub isn't set up.",
+    connect: 'Connect your GitHub first, from the Channels page.',
+    missing: "I can't find that on GitHub, or you can't see it with the repositories you chose.",
+    notAnIssue: 'That is a pull request, and I only close issues.',
+    alreadyClosed: 'That issue is closed already.',
+    refused:
+      "GitHub said no, so nothing was changed. You or Eara's GitHub App may not be allowed to change issues there.",
+  },
+
   data: {
     periods: { 90: '90 days', 365: '1 year' },
     keptForGood: 'Conversations and answers are kept for good.',
@@ -108,6 +127,21 @@ export const en = {
 
 /** The lines every language must have. */
 export type Wording = typeof en;
+
+export interface IssueWords {
+  repo: string;
+  title: string;
+  body: string;
+  isPublic: boolean;
+}
+
+export interface CommentWords {
+  /** For example: acme/shop#12 */
+  where: string;
+  title: string;
+  body: string;
+  isPublic: boolean;
+}
 
 export interface MeetingWords {
   title: string;

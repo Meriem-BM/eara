@@ -86,6 +86,26 @@ export const fr: Wording = {
     notAsAsked: 'Quelque chose a été ajouté, mais pas comme demandé : vérifiez votre agenda.',
   },
 
+  github: {
+    createIssue: ({ repo, title, body, isPublic }) =>
+      `Ouvrir ce ticket dans ${repo}, en votre nom :\n\n« ${title} »\n\n${body}${isPublic ? '\n\nCe dépôt est public : tout le monde peut le lire.' : ''}`,
+    comment: ({ where, title, body, isPublic }) =>
+      `Commenter ${where} (« ${title} »), en votre nom :\n\n${body}${isPublic ? '\n\nCe dépôt est public : tout le monde peut le lire.' : ''}`,
+    closeIssue: (where, title, reason) =>
+      `Fermer ${where} (« ${title} ») comme ${reason === 'completed' ? 'terminé' : 'non prévu'}.`,
+    created: (title, url) => `Le ticket « ${title} » est ouvert : ${url}`,
+    commented: (url) => `Le commentaire est ajouté : ${url}`,
+    closed: (url) => `Le ticket est fermé : ${url}`,
+    notSetUp: "GitHub n'est pas configuré.",
+    connect: "Connectez d'abord votre GitHub, depuis la page Channels.",
+    missing:
+      'Je ne trouve pas cela sur GitHub, ou vous ne pouvez pas le voir avec les dépôts que vous avez choisis.',
+    notAnIssue: "C'est une pull request, et je ne ferme que des tickets.",
+    alreadyClosed: 'Ce ticket est déjà fermé.',
+    refused:
+      "GitHub a refusé, donc rien n'a changé. Vous ou l'application GitHub d'Eara n'avez peut-être pas le droit de modifier les tickets de ce dépôt.",
+  },
+
   data: {
     periods: { 90: '90 jours', 365: '1 an' },
     keptForGood: 'Les conversations et les réponses sont gardées sans limite de durée.',

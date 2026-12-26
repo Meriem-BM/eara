@@ -55,6 +55,7 @@ export function contextFor(
         ? null
         : { service: deps.web, mayLookUp: deps.mayLookUp ?? (async () => {}), words, found },
     github: deps.github ?? null,
+    githubChanges: deps.githubChanges ?? null,
     changes: memoryChanges(deps, request, words),
     askedIn: askedIn(request),
     wording: wordingFor(assistantOf(request).languages),
@@ -91,6 +92,7 @@ export function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
       managesData: deps.data !== undefined,
       usesWeb: deps.web !== undefined,
       usesGithub: deps.github !== undefined,
+      changesGithub: deps.githubChanges !== undefined,
     },
     deps.tools ?? TOOLS,
   );

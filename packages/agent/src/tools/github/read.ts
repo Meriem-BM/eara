@@ -1,4 +1,10 @@
-import { EaraError, type GithubAnswer, type GithubPart, type GithubReader } from '@eara/core';
+import {
+  EaraError,
+  type GithubAnswer,
+  type GithubPart,
+  type GithubReader,
+  GithubRepo,
+} from '@eara/core';
 import { z } from 'zod';
 import type { GithubText } from '../citable.ts';
 import { defineReadTool, type ToolContext, type ToolOutput } from '../definition.ts';
@@ -6,10 +12,7 @@ import { defineReadTool, type ToolContext, type ToolOutput } from '../definition
 // Reads the asker's own GitHub. Only offered in a private chat, because others in a group may
 // not have access to the same repositories.
 
-const Repo = z
-  .string()
-  .regex(/^[\w.-]+\/[\w.-]+$/)
-  .describe('The repository, as owner/name.');
+const Repo = GithubRepo.describe('The repository, as owner/name.');
 
 export const searchGithubTool = defineReadTool({
   name: 'search_github',

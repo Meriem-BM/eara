@@ -7,6 +7,7 @@ import type {
   Clock,
   ConfirmationReader,
   GithubReader,
+  GithubWriter,
   Ids,
   InjectionCheck,
   Telemetry,
@@ -37,6 +38,8 @@ export interface AgentDeps {
   mayLookUp?: MayLookUp;
   /** Reads members' GitHub. Left out when it isn't set up. */
   github?: GithubReader;
+  /** Changes members' GitHub after their yes. Left out where it can't be changed. */
+  githubChanges?: GithubWriter;
   log: AgentLog;
   /** Keeps track of every change, from proposal to result. */
   operations: AgentOperations;
