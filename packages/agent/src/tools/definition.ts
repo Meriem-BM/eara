@@ -5,6 +5,7 @@ import {
   type ChatRef,
   type ConversationChannel,
   EaraError,
+  type GithubReader,
   isEaraError,
   type Person,
   type PrivacyControls,
@@ -77,6 +78,8 @@ export interface ToolContext {
   data: DataAccess | null;
   /** Null when web search isn't set up. */
   web: WebAccess | null;
+  /** Null when GitHub isn't set up. */
+  github: GithubReader | null;
   /** The asker's private chat, for news that comes later. Null in a group. */
   askedIn: ChatRef | null;
   /** What to say in fixed words, in the company's language. */
@@ -104,6 +107,8 @@ interface Offered {
   readonly managesData?: true;
   /** Only when web search is set up. */
   readonly usesWeb?: true;
+  /** Only when GitHub is set up. */
+  readonly usesGithub?: true;
 }
 
 export interface ReadTool extends RuntimeReadTool<ToolContext, ToolOutput>, Offered {}
@@ -129,12 +134,14 @@ const offered = ({
   changesMemory,
   managesData,
   usesWeb,
+  usesGithub,
 }: Offered): Offered => ({
   surfaces,
   ...(privateOnly === undefined ? {} : { privateOnly }),
   ...(changesMemory === undefined ? {} : { changesMemory }),
   ...(managesData === undefined ? {} : { managesData }),
   ...(usesWeb === undefined ? {} : { usesWeb }),
+  ...(usesGithub === undefined ? {} : { usesGithub }),
 });
 
 export const defineReadTool = <Input extends z.ZodObject>(

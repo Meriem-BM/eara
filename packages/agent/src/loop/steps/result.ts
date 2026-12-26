@@ -1,6 +1,6 @@
 import type { ToolCall, ToolResult } from '@eara/core';
 import { boundItems } from '@eara/runtime';
-import { type CitableItem, isFromMemory } from '../../tools/citable.ts';
+import { type CitableItem, isFromMemory, isUnkept } from '../../tools/citable.ts';
 import type { ToolOutcome } from '../../tools/definition.ts';
 import type { Evidence } from '../answer/evidence.ts';
 import { checkInput } from '../guardrails/input.ts';
@@ -58,15 +58,15 @@ export function resultFor(
   const { shown, full, omitted } = addToEvidence(run, outcome.output.receipts, resultChars);
   const output = toolOutputText(outcome.output, shown, omitted);
 
-  // Keep nothing from a calendar, not even which meetings were read.
+  // Keep nothing from a calendar or GitHub, not even what was read.
+  const unkept = full.some(isUnkept);
+  if (unkept) run.unkeptCalls.add(call.id);
   const meetings = full.filter(({ type }) => type === 'calendar');
-  const fromCalendar = meetings.length > 0;
-  if (fromCalendar) run.unkeptCalls.add(call.id);
   // The asker may share their own booking, but a group reply must not repeat other meetings.
   if (effect === 'read') run.calendarReads.push(...meetings.map(({ text }) => text));
 
   recordToolStep(run.trace, call, {
-    output: fromCalendar ? null : output,
+    output: unkept ? null : output,
     found: full.length,
     receiptIds: full.filter(isFromMemory).map(({ id }) => id),
     errorCode: null,

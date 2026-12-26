@@ -4,6 +4,7 @@ import { listMeetingsTool } from './calendar/meetings.ts';
 import { howLongKeptTool, sendMyDataTool, setHowLongToKeepTool } from './company/data.ts';
 import { removeMemberTool } from './company/members.ts';
 import type { Tool } from './definition.ts';
+import { readGithubFileTool, readGithubTool, searchGithubTool } from './github/read.ts';
 import { correctMemoryTool } from './memory/correct.ts';
 import { forgetConversationTool, forgetMemoryTool } from './memory/forget.ts';
 import { mergeDuplicatesTool, splitDuplicatesTool } from './memory/merge.ts';
@@ -39,6 +40,10 @@ export const TOOLS: readonly Tool[] = [
   searchWebTool,
   readPageTool,
 
+  searchGithubTool,
+  readGithubTool,
+  readGithubFileTool,
+
   howLongKeptTool,
   setHowLongToKeepTool,
   sendMyDataTool,
@@ -65,6 +70,8 @@ export function toolsetFor(
     managesData?: boolean;
     /** Web search is set up. */
     usesWeb?: boolean;
+    /** GitHub is set up. */
+    usesGithub?: boolean;
   },
   tools: readonly Tool[] = TOOLS,
 ): Tool[] {
@@ -78,7 +85,8 @@ export function toolsetFor(
       (tool.changesMemory === undefined ||
         (options.changesMemory === true && options.askBack !== false)) &&
       (tool.managesData === undefined || options.managesData === true) &&
-      (tool.usesWeb === undefined || options.usesWeb === true),
+      (tool.usesWeb === undefined || options.usesWeb === true) &&
+      (tool.usesGithub === undefined || options.usesGithub === true),
   );
 }
 

@@ -6,6 +6,7 @@ import type {
   ChatModel,
   Clock,
   ConfirmationReader,
+  GithubReader,
   Ids,
   InjectionCheck,
   Telemetry,
@@ -34,6 +35,8 @@ export interface AgentDeps {
   web?: WebSearch;
   /** Stops a company that used the web too often today. No limit when left out. */
   mayLookUp?: MayLookUp;
+  /** Reads members' GitHub. Left out when it isn't set up. */
+  github?: GithubReader;
   log: AgentLog;
   /** Keeps track of every change, from proposal to result. */
   operations: AgentOperations;

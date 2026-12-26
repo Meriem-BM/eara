@@ -188,7 +188,7 @@ function traceMove(run: Run, from: MachineState, to: MachineState, reason: strin
 async function save(run: Run): Promise<void> {
   if (!run.saving) return;
   const { deps, request, state } = run;
-  // What the model wrote may quote the calendar, so we save none of it. A retry starts over.
+  // What the model wrote may quote the calendar or GitHub, so we save none of it. A retry starts over.
   if (state.unkeptCalls.size > 0) {
     run.saving = false;
     await deps.log.dropCheckpoint(request.scope, state.runId);

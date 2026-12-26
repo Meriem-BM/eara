@@ -3,13 +3,13 @@ import { restoreEvidence } from '../answer/evidence.ts';
 import { CHECKPOINT_VERSION, SavedState } from './schema.ts';
 import type { RunState } from './types.ts';
 
-// Saves a run's state and restores it, so the run can continue later. Calendar content is
-// never saved.
+// Saves a run's state and restores it, so the run can continue later. What was read
+// from a calendar or GitHub is never saved.
 
 const KEPT_FOR_MS = 24 * 60 * 60_000;
 
-const CALENDAR_NOT_KEPT =
-  '{"note":"A calendar was read here. It is not kept; read it again if you need it."}';
+const NOT_KEPT =
+  '{"note":"A calendar or GitHub was read here. It is not kept; read it again if you need it."}';
 
 export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
   return {
@@ -20,7 +20,7 @@ export function toCheckpoint(state: RunState, now: Date): AgentCheckpoint {
       version: CHECKPOINT_VERSION,
       startedAt: state.startedAt.toISOString(),
       machine: state.machine,
-      messages: withoutCalendar(state.messages, state.unkeptCalls),
+      messages: withoutUnkept(state.messages, state.unkeptCalls),
       ledger: state.evidence.entries(),
       trace: { ...state.trace, steps: state.trace.steps.map(savedStep) },
       spent: state.spent,
@@ -44,21 +44,21 @@ export function fromCheckpoint(runId: string, state: unknown): RunState | null {
     ...saved,
     runId,
     evidence: restoreEvidence(ledger),
-    // Calendar content was never saved, so there is none to track.
+    // It was never saved, so there is none to track.
     unkeptCalls: new Set(),
     calendarReads: [],
   };
 }
 
-/** Replaces each calendar result with a note, and drops its short version too. */
-function withoutCalendar(
+/** Replaces each result we don't keep with a note, and drops its short version too. */
+function withoutUnkept(
   messages: readonly ChatMessage[],
-  calendarCalls: ReadonlySet<string>,
+  unkeptCalls: ReadonlySet<string>,
 ): ChatMessage[] {
   const cleaned = (result: ToolResult): ToolResult => {
-    if (!calendarCalls.has(result.callId)) return result;
+    if (!unkeptCalls.has(result.callId)) return result;
     const { brief: _, ...rest } = result;
-    return { ...rest, output: CALENDAR_NOT_KEPT };
+    return { ...rest, output: NOT_KEPT };
   };
   return messages.map((message) =>
     message.role === 'tool' ? { ...message, results: message.results.map(cleaned) } : message,

@@ -37,6 +37,7 @@ async function contextFor(h: ReadHarness, personId: string) {
     calendar: null,
     booking: null,
     web: null,
+    github: null,
     data: null,
     askedIn: null,
     wording: en,
