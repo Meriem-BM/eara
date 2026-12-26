@@ -8,7 +8,7 @@ const AddressWire = z.object({ reason: z.string(), addressed: z.boolean() });
 /** Says if a line was for Eara, when her name was misheard. One try, or the moment has passed. */
 export const addressChecker = defineTask(
   {
-    name: 'address',
+    name: 'addressee-detection',
     // Any longer and the person has already repeated themselves.
     timeoutMs: 1_500,
     retries: 0,

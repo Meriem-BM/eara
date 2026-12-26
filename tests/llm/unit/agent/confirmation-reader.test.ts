@@ -15,7 +15,7 @@ describe('reply reader', () => {
   it('reads what the model decided, under a traceable version', async () => {
     const replies = reader(replyingJson({ reason: 'a plain yes in Spanish', means: 'yes' }));
     expect(await replies.read({ reply: 'sí', expecting: 'decision' })).toBe('yes');
-    expect(replies.version).toMatch(/^reply@v1-[0-9a-f]+\/openai:mock-model$/);
+    expect(replies.version).toMatch(/^confirmation@v1-[0-9a-f]+\/openai:mock-model$/);
   });
 
   it('reads anything but a go-on as other when asked whether to go on', async () => {

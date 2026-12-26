@@ -54,7 +54,7 @@ describe('queryPlanner', () => {
     expect(JSON.stringify(system)).not.toContain('When do we launch');
     expect(JSON.stringify(user)).toContain('<question>');
     expect(JSON.stringify(user)).toContain('Now: 2026-12-08T10:00:00.000Z');
-    expect(planner.version).toMatch(/^plan@v1-[0-9a-f]{6}\/openai:mock-model$/);
+    expect(planner.version).toMatch(/^query-planning@v1-[0-9a-f]{6}\/openai:mock-model$/);
     expect(JSON.stringify(logs.entries)).not.toContain('launch');
   });
 

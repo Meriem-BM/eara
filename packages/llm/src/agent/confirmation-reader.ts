@@ -17,7 +17,7 @@ const ANSWERS: Record<ConfirmationInput['expecting'], readonly Confirmation[]> =
 /** Reads a short reply in any language. One try, because someone is waiting in a chat. */
 export const confirmationReader = defineTask(
   {
-    name: 'reply',
+    name: 'confirmation',
     // After this the reply is read as an ordinary message.
     timeoutMs: 3_000,
     retries: 0,

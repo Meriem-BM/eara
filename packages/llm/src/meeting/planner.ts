@@ -23,7 +23,7 @@ const IsoDateTime = QueryPlan.shape.timeRef.shape.from;
 /** Turns a spoken question into what to search for. One try, because a late plan is no use. */
 export const queryPlanner = defineTask(
   {
-    name: 'plan',
+    name: 'query-planning',
     // Someone is waiting in silence.
     timeoutMs: 3_000,
     retries: 0,

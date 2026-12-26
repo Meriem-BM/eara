@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 it("adds what a run's side calls cost to what it spent, before it opened and after", async () => {
   const { deps, countOn } = countSideCosts<Pick<AgentDeps, 'replies' | 'instructions'>>({
     replies: {
-      version: 'reply@fake',
+      version: 'confirmation@fake',
       read: async (_, onCost) => {
         onCost?.(0.01);
         return 'other';
