@@ -57,6 +57,15 @@ export interface BriefingFacts {
   conflicts: { a: RecordView; b: RecordView }[];
 }
 
+/** What came out of one meeting, as the person reading can see it now. */
+export interface MeetingRecap {
+  /** Without those that replaced something, which are in `changes`. */
+  decisions: RecordView[];
+  /** Promises still open. */
+  promises: RecordView[];
+  changes: { before: RecordView; after: RecordView }[];
+}
+
 /** A project as it stands for the asker: what's current, what's promised, what conflicts. */
 export interface ProjectState {
   project: string;
