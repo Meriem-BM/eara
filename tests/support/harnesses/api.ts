@@ -513,6 +513,7 @@ export function app(
     write,
     read,
     agent,
+    agentLog: createPgAgentLog(appDb),
     assistants,
     channels: {
       connections,

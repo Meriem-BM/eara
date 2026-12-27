@@ -397,6 +397,7 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 |---|---|---|---|---|
 | GET | `/health` | | `{ ok, db }` | Built |
 | POST | `/ask` | `{ question, asOf? }` | `Answer` | Built |
+| GET | `/conversations` | Any member | The asker's last five answered questions in 30 days: `{ question, answer, origin, at }`, never a teammate's | Built |
 | GET | `/records` | `?kind=&entity=&includeHistory=` | visible records | Built |
 | GET | `/records/counts` | `?today=YYYY-MM-DD` | `{ current, openCommitments, lateCommitments }`, of what the asker can see | Built |
 | GET | `/records/:id/history` | | the chain, oldest → newest, with sources | Built |

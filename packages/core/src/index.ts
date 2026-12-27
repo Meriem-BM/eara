@@ -49,6 +49,7 @@ export {
   type ChatContext,
   type ChatLine,
   type ConversationPlace,
+  RecentConversations,
 } from './contracts/agent.ts';
 export {
   Answer,

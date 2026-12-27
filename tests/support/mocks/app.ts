@@ -20,6 +20,7 @@ export const stubApp = (parts: Partial<AppDeps> = {}) =>
     write: unreached('write'),
     read: unreached('read'),
     agent: unreached('agent'),
+    agentLog: unreached('agentLog'),
     assistants: unreached('assistants'),
     channels: null,
     meetings: null,

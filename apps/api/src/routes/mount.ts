@@ -13,6 +13,7 @@ import { githubRoutes } from './integrations/github.ts';
 import { calendarRoutes } from './integrations/google-calendar.ts';
 import { meetingRoutes } from './meetings/join.ts';
 import { askRoutes } from './memory/ask.ts';
+import { conversationRoutes } from './memory/conversations.ts';
 import { recordRoutes } from './memory/records.ts';
 import { threadRoutes } from './memory/threads.ts';
 import { meetingWebhook } from './webhooks/recall.ts';
@@ -82,6 +83,7 @@ export function mountScopedRoutes(app: Hono, deps: AppDeps) {
   const scoped = new Hono().use(requireScope(auth));
   scoped.route('/', threadRoutes(write));
   scoped.route('/', askRoutes({ agent, assistants }));
+  scoped.route('/', conversationRoutes(deps));
   scoped.route('/', recordRoutes(read));
   scoped.route('/', assistantRoutes(assistants, onboarding.emailAddress));
   scoped.route('/', inviteRoutes(onboarding));

@@ -1,6 +1,7 @@
 import type { Agent } from '@eara/agent';
 import type { RecallClient, SlackSignIn, VoiceConfig } from '@eara/channels';
 import type {
+  AgentLog,
   AssistantStore,
   CalendarAccountStore,
   ChannelSetup,
@@ -25,6 +26,8 @@ export interface AppDeps extends HealthDeps {
   read: MemoryReader;
   /** Answers questions. */
   agent: Agent;
+  /** What each person asked, and what they were told. */
+  agentLog: Pick<AgentLog, 'recentTurns'>;
   /** The hired assistant: who the agent speaks as, and GET/PUT /assistant. */
   assistants: AssistantStore;
   /** Telegram and the assistant's mail, when configured. */
