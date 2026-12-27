@@ -12,6 +12,10 @@ describe('addressing', () => {
     }
   });
 
+  it('hears it alone, before the question', () => {
+    expect(isAddressed('Era', true)).toBe(true);
+  });
+
   it('does not take a common word or a participant for the name', () => {
     expect(isAddressed('Era of cheap models is over.', true)).toBe(false);
     expect(isAddressed('Area code first.', true)).toBe(false);

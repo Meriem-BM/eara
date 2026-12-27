@@ -78,6 +78,23 @@ describe('a conversation with Eara', () => {
     expect(answered).toEqual(['What terms did we agree with Fernway']);
   });
 
+  it('takes both halves of a question that went on before Eara was heard', () => {
+    const { conversation, say, answered } = setUp();
+    say('sara', 'Eara, what did we agree on with');
+    conversation.speech('sara', true);
+    conversation.turn({ event: 'StartOfTurn', transcript: 'with Fernway' });
+    say('sara', 'with Fernway about payments?');
+    conversation.playback(true);
+    conversation.playback(false);
+    say('sara', 'And the launch?');
+    expect(answered.slice(1)).toEqual([
+      '<cancel>',
+      'Eara, what did we agree on with with Fernway',
+      'Eara, what did we agree on with with Fernway about payments?',
+      'And the launch?',
+    ]);
+  });
+
   it('waits for the question when only the name was called', () => {
     const { say, answered } = setUp();
     say('sara', 'I will finish it by Thursday.');

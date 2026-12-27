@@ -35,7 +35,7 @@ export function isAddressed(text: string, final: boolean, options: AddressOption
   if (first !== undefined && soundsLikeName(first, options)) {
     if (greeted || pausesAfter(text, at) || ASKS.has(words[at + 1] ?? '')) return true;
   }
-  return final && words.length > 1 && endsWithName(text, words, options);
+  return final && (isOnlyTheName(text, options) || endsWithName(text, words, options));
 }
 
 /** "Eara?", and nothing else */
