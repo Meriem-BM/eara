@@ -5,6 +5,7 @@ import { readWorkerEnv } from '@worker/config/env.ts';
 import { describe, expect, it } from 'vitest';
 
 const base = {
+  APP_URL: 'https://app.eara.test',
   DATABASE_URL: 'postgres://app@localhost/eara',
   DATABASE_WORKER_URL: 'postgres://worker@localhost/eara',
   AUTH_JWKS_URL: 'https://auth.example.test/.well-known/jwks.json',

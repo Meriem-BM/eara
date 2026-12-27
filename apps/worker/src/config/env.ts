@@ -4,6 +4,8 @@ import { z } from 'zod';
 const positive = z.coerce.number().int().positive();
 
 const Core = z.object({
+  /** Where the web app is. Google, GitHub and Slack send people back there. */
+  APP_URL: z.url({ protocol: /^https?$/ }),
   DATABASE_URL: z.url(),
   DATABASE_WORKER_URL: z.url(),
   // A chat is processed once it has been quiet this long, or this many messages wait.

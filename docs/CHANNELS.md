@@ -14,6 +14,8 @@ address. Discord, Google Calendar and GitHub don't. Locally, use a free Cloudfla
 account): `cloudflared tunnel --url http://localhost:8787`. Below, `<api>` is the address it
 prints. It changes each run, so update the webhooks when it does.
 
+**The web app's address.** Below, `<app>` is `APP_URL`: `http://localhost:3000` on your machine.
+
 ## Discord
 
 At discord.com/developers/applications, *New Application*. Its *Application ID* is
@@ -46,8 +48,7 @@ SELECT external_ref FROM connections WHERE channel = 'telegram' AND status = 'ac
 
 At api.slack.com/apps, *Create New App* → *From scratch*.
 
-- *OAuth & Permissions*: add the redirect `http://localhost:3000/slack/callback`
-  (`SLACK_REDIRECT_URL`) and these bot scopes: `channels:history`, `channels:read`,
+- *OAuth & Permissions*: add the redirect `<app>/slack/callback` and these bot scopes: `channels:history`, `channels:read`,
   `groups:history`, `groups:read`, `im:history`, `im:write`, `mpim:history`, `mpim:read`,
   `chat:write`, `users:read`, `users:read.email`, `reactions:read`.
 - *Event Subscriptions*: on, request URL `<api>/channels/slack/events`, bot events
@@ -66,15 +67,14 @@ its signing secret is `RESEND_WEBHOOK_SECRET`.
 ## Google Calendar
 
 In Google Cloud Console, enable the Google Calendar API and make an OAuth client of type *Web
-application* with the redirect `http://localhost:3000/calendar/google/callback`
-(`GOOGLE_REDIRECT_URL`). It gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `CALENDAR_TOKEN_KEY` is
+application* with the redirect `<app>/calendar/google/callback`. It gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `CALENDAR_TOKEN_KEY` is
 `openssl rand -base64 32`. Members connect theirs from Integrations.
 
 ## GitHub
 
 On GitHub, under *Settings → Developer settings → GitHub Apps*, make a new app:
 
-- **Callback URL:** `http://localhost:3000/github/callback` (`GITHUB_REDIRECT_URL`).
+- **Callback URL:** `<app>/github/callback`.
 - **Expire user authorization tokens:** on. Eara renews them, and can't connect without it.
 - **Webhook:** off.
 - **Repository permissions:** *Issues* read and write, *Pull requests* and *Contents* read-only.
@@ -83,7 +83,7 @@ On GitHub, under *Settings → Developer settings → GitHub Apps*, make a new a
 
 `GITHUB_APP_NAME` is the last part of the app's public link, `github.com/apps/<name>`. Its page gives
 `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `GITHUB_TOKEN_KEY` is `openssl rand -base64 32`. The API
-and the worker need all five.
+and the worker need all four.
 
 Members connect theirs from Integrations, then open its ⋯ menu and press *Choose repositories*. Until the app is installed on
 an account, Eara sees only public repositories. An organization's owner may have to approve it,

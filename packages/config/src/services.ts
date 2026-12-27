@@ -63,7 +63,6 @@ export const VoicePage = z.object({
 export const GoogleCalendar = z.object({
   GOOGLE_CLIENT_ID: text,
   GOOGLE_CLIENT_SECRET: text,
-  GOOGLE_REDIRECT_URL: z.url({ protocol: /^https?$/ }),
   CALENDAR_TOKEN_KEY: sealingKey,
 });
 
@@ -73,7 +72,6 @@ export const Github = z.object({
   GITHUB_APP_NAME: z.string().regex(/^[a-z0-9-]+$/),
   GITHUB_CLIENT_ID: text,
   GITHUB_CLIENT_SECRET: text,
-  GITHUB_REDIRECT_URL: z.url({ protocol: /^https?$/ }),
   GITHUB_TOKEN_KEY: sealingKey,
 });
 
@@ -88,7 +86,6 @@ export const SlackApp = z.object({
   SLACK_CLIENT_ID: text,
   SLACK_CLIENT_SECRET: text,
   SLACK_SIGNING_SECRET: text,
-  SLACK_REDIRECT_URL: z.url({ protocol: /^https?$/ }),
   SLACK_TOKEN_KEY: sealingKey,
 });
 

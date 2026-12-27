@@ -18,7 +18,7 @@ export async function getInvite(workspaceId: string): Promise<InviteLink> {
   const invite =
     (await orNull(api(InviteView, '/invite', { workspaceId }))) ?? (await newInvite(workspaceId));
   return {
-    url: new URL(`/join/${invite.code}`, env.NEXT_PUBLIC_APP_URL).toString(),
+    url: new URL(`/join/${invite.code}`, env.APP_URL).toString(),
     expiresAt: new Date(invite.expiresAt),
   };
 }
