@@ -522,6 +522,7 @@ export function app(
       jobs: createPgJobQueue(appDb, ids),
       telegram: {
         botUsername: channels.botUsername,
+        channelsUrl: 'https://app.eara.test/home/channels',
         webhookSecret: channels.telegramSecret,
       },
       discord: { applicationId: discord.applicationId },

@@ -14,5 +14,6 @@ export function connectChannels(env: ApiEnv) {
 
 function telegram(env: ApiEnv): TelegramConfig | null {
   const { TELEGRAM_BOT_USERNAME: botUsername, TELEGRAM_WEBHOOK_SECRET: webhookSecret } = env;
-  return botUsername && webhookSecret ? { botUsername, webhookSecret } : null;
+  const channelsUrl = new URL('/home/channels', env.APP_URL).href;
+  return botUsername && webhookSecret ? { botUsername, webhookSecret, channelsUrl } : null;
 }

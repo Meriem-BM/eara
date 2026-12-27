@@ -4,7 +4,7 @@ import { INTERVIEW } from '../onboarding/questions.ts';
 import { welcome } from '../onboarding/welcome.ts';
 import type { TelegramCommand } from './events.ts';
 import { pauseInterview, runInterview } from './interview.ts';
-import { ownerScope, REPLIES, reply } from './replies.ts';
+import { connectReplies, ownerScope, REPLIES, reply } from './replies.ts';
 import type { TelegramBotDeps } from './types.ts';
 
 export async function answerCommand(
@@ -13,10 +13,12 @@ export async function answerCommand(
 ): Promise<TelegramReplyJob> {
   switch (command.name) {
     case 'help':
-      return reply(command.chat, REPLIES.help);
+      return reply(command.chat, connectReplies(deps.channelsUrl).help);
     case 'start':
       // Telegram sends a bare /start when someone opens the bot without a link.
-      return command.arg === '' ? reply(command.chat, REPLIES.help) : linkChat(deps, command);
+      return command.arg === ''
+        ? reply(command.chat, connectReplies(deps.channelsUrl).help)
+        : linkChat(deps, command);
     case 'link':
       return linkChat(deps, command);
     case 'onboard':
@@ -34,7 +36,8 @@ async function linkChat(
 ): Promise<TelegramReplyJob> {
   const scope = verifyLinkCode(arg, deps.linkSecret, deps.clock.now());
   const handle = from.handles[0];
-  if (scope === null || handle === undefined) return reply(chat, REPLIES.badCode);
+  if (scope === null || handle === undefined)
+    return reply(chat, connectReplies(deps.channelsUrl).badCode);
   try {
     await deps.link(scope, {
       channel: 'telegram',
@@ -62,6 +65,6 @@ async function ask(
   if (!chat.private) return reply(chat, REPLIES.askPrivately);
   if (arg === '') return reply(chat, REPLIES.askHow);
   const connection = await deps.connections.findConnection('telegram', chat.id);
-  if (connection === null) return reply(chat, REPLIES.notLinked);
+  if (connection === null) return reply(chat, connectReplies(deps.channelsUrl).notLinked);
   return { chatId: chat.id, ask: { scope: ownerScope(connection), text: arg, command: true } };
 }

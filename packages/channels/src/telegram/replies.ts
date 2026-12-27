@@ -4,14 +4,18 @@ import type { TelegramChat } from './events.ts';
 export const REPLIES = {
   linkedGroup:
     'Linked this group to Eara. I only see commands and messages that mention me, unless you make me an admin.',
-  badCode: 'That link has expired or is not valid. Get a new one from Eara.',
   takenAccount: "This link can't be used with this Telegram account.",
-  notLinked: 'This chat is not linked to Eara yet. Open the link from Eara to connect it.',
   askPrivately: 'Ask me in a private chat, so the answer stays yours.',
   askHow: 'Ask like this: /ask when is the offsite?',
   interviewPrivately: 'Let us do the interview in a private chat.',
-  help: 'To connect, open the Telegram link on the Channels page in Eara. Once linked, just write to me here. Whoever hired me can introduce the company with /onboard.',
 } as const;
+
+/** What sends someone to the Channels page: only the link there says whose chat this is. */
+export const connectReplies = (channelsUrl: string) => ({
+  badCode: `That link has expired or isn't valid. Get a new one here: ${channelsUrl}`,
+  notLinked: `I don't know whose chat this is yet. Connect Telegram here, and we can talk: ${channelsUrl}`,
+  help: `Hi, I'm Eara! To connect this chat, open ${channelsUrl} and choose Telegram. Then just write to me here. Whoever hired me can introduce the company with /onboard.`,
+});
 
 export const reply = (chat: TelegramChat, text: string): TelegramReplyJob => ({
   chatId: chat.id,

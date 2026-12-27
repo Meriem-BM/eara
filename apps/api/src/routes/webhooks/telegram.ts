@@ -29,6 +29,7 @@ export function telegramWebhook(
 ): Hono {
   const bot = createTelegramBot({
     botUsername: telegram.botUsername,
+    channelsUrl: telegram.channelsUrl,
     linkSecret: deps.linkSecret,
     clock: deps.clock,
     connections: deps.connections,

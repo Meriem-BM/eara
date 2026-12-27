@@ -128,6 +128,19 @@ describe('telegram', () => {
     expect(channels.sent.at(-1)?.text).toMatch(/expired/i);
   });
 
+  it('tells someone who found the bot by name where to connect, and keeps nothing', async () => {
+    for (const text of ['/start', 'hello', '/onboard']) {
+      channels.sent.length = 0;
+      await send({ chat: DM, from: SARA_TG, text });
+      expect(channels.sent.map((sent) => sent.text)).toEqual([
+        expect.stringContaining('https://app.eara.test/home/channels'),
+      ]);
+    }
+    await send({ chat: GROUP, from: SARA_TG, text: 'hello' });
+    expect(channels.sent).toHaveLength(1);
+    expect(await buffered()).toEqual([]);
+  });
+
   it('buffers notes in a linked 1:1 chat, once each, for its owner only', async () => {
     await linkSaraDm();
     const note = { chat: DM, from: SARA_TG, text: 'I owe Ana the deck by Friday.' };
