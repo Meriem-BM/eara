@@ -84,6 +84,23 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     END
     $$;
 
+    -- The invite with this code, for someone who isn't signed in: whose it is, and how many
+    -- invitations their company was emailed in the last day. No row once it expired.
+    CREATE FUNCTION app_invite_by_code(p_code text, p_now timestamptz)
+      RETURNS TABLE (workspace_id uuid, owner_id uuid, expires_at timestamptz, emailed int)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public
+    AS $$
+      SELECT w.id, p.id, w.invite_expires_at, (
+        SELECT count(*)::int FROM jobs j
+        WHERE j.kind = 'team_invitation' AND j.workspace_id = w.id
+          AND j.created_at > p_now - interval '1 day'
+      )
+      FROM workspaces w
+      JOIN people p ON p.workspace_id = w.id AND p.user_id = w.owner_id AND p.merged_into IS NULL
+      WHERE w.invite_code = p_code AND w.invite_expires_at > p_now
+    $$;
+
     -- A new invite for the scope's workspace; the old code stops working.
     CREATE FUNCTION app_reset_invite(p_code text, p_now timestamptz)
       RETURNS TABLE (code text, expires_at timestamptz)
@@ -171,11 +188,13 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     REVOKE ALL ON FUNCTION app_create_company(text, text, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_workspaces_for(text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_invite(timestamptz) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION app_invite_by_code(text, timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_reset_invite(text, timestamptz) FROM PUBLIC;
     REVOKE ALL ON FUNCTION app_join_workspace(text, text, text, timestamptz) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION app_create_company(text, text, text) TO app_user;
     GRANT EXECUTE ON FUNCTION app_workspaces_for(text) TO app_user;
     GRANT EXECUTE ON FUNCTION app_invite(timestamptz) TO app_user;
+    GRANT EXECUTE ON FUNCTION app_invite_by_code(text, timestamptz) TO app_user;
     GRANT EXECUTE ON FUNCTION app_reset_invite(text, timestamptz) TO app_user;
     GRANT EXECUTE ON FUNCTION app_join_workspace(text, text, text, timestamptz) TO app_user;
 
@@ -529,7 +548,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
       app_slack_install(text), app_meeting_invites_to_book(timestamptz),
       app_meeting_inviters(text), app_sender_companies(text, text, text),
       app_join_workspace(text, text, text, timestamptz), app_reset_invite(text, timestamptz),
-      app_invite(timestamptz), app_workspaces_for(text), app_create_company(text, text, text);
+      app_invite_by_code(text, timestamptz), app_invite(timestamptz), app_workspaces_for(text), app_create_company(text, text, text);
     DROP TABLE slack_installs, tool_connections, calendar_accounts, meeting_bots, meeting_invites;
   `.execute(db);
 }
