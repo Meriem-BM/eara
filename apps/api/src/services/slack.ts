@@ -9,14 +9,18 @@ export function connectSlack(env: ApiEnv, db: Database) {
     SLACK_CLIENT_ID: clientId,
     SLACK_CLIENT_SECRET: clientSecret,
     SLACK_SIGNING_SECRET: signingSecret,
-    SLACK_REDIRECT_URL: redirectUrl,
     SLACK_TOKEN_KEY: tokenKey,
   } = env;
-  if (!clientId || !clientSecret || !signingSecret || !redirectUrl || !tokenKey) return null;
+  if (!clientId || !clientSecret || !signingSecret || !tokenKey) return null;
   const key = Buffer.from(tokenKey, 'base64');
   return {
     installs: createPgSlackInstalls(db, key),
-    signIn: createSlackSignIn({ clientId, clientSecret, redirectUrl, fetch }),
+    signIn: createSlackSignIn({
+      clientId,
+      clientSecret,
+      redirectUrl: new URL('/slack/callback', env.APP_URL).href,
+      fetch,
+    }),
     signingSecret,
     stateKey: stateKeyFrom(key, 'eara slack install state'),
   };

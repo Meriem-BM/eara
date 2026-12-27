@@ -99,7 +99,7 @@ jobs:
       - run: pnpm build
         env:
           EARA_API_URL: http://localhost:8787
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          APP_URL: http://localhost:3000
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
 
   # A known flaw in a dependency, or a secret in any commit. Accepted finds are in
@@ -150,6 +150,7 @@ jobs:
           AUTH_JWKS_URL=https://example.clerk.accounts.dev/.well-known/jwks.json
           AUTH_ISSUER=https://example.clerk.accounts.dev
           AUTH_AUDIENCE=eara-api
+          APP_URL=http://localhost:3000
           OPENAI_API_KEY=placeholder
           MODEL_EXTRACT=openai:placeholder
           MODEL_RESOLVE=openai:gpt-6-luna

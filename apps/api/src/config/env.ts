@@ -6,6 +6,8 @@ const text = z.string().min(1);
 const Core = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(8787),
+  /** Where the web app is. Google, GitHub and Slack send people back there. */
+  APP_URL: z.url({ protocol: /^https?$/ }),
   DATABASE_URL: z.url(),
   DATABASE_WORKER_URL: z.url(),
   AUTH_JWKS_URL: z.url(),

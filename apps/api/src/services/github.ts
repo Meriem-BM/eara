@@ -10,14 +10,19 @@ export function connectGithub(env: ApiEnv, db: Database, clock: Clock) {
     GITHUB_APP_NAME: appName,
     GITHUB_CLIENT_ID: clientId,
     GITHUB_CLIENT_SECRET: clientSecret,
-    GITHUB_REDIRECT_URL: redirectUrl,
     GITHUB_TOKEN_KEY: tokenKey,
   } = env;
-  if (!appName || !clientId || !clientSecret || !redirectUrl || !tokenKey) return null;
+  if (!appName || !clientId || !clientSecret || !tokenKey) return null;
   const key = Buffer.from(tokenKey, 'base64');
   return {
     connections: createPgToolConnections(db, key, 'github'),
-    signIn: createGithubSignIn({ clientId, clientSecret, redirectUrl, fetch, clock }),
+    signIn: createGithubSignIn({
+      clientId,
+      clientSecret,
+      redirectUrl: new URL('/github/callback', env.APP_URL).href,
+      fetch,
+      clock,
+    }),
     stateKey: stateKeyFrom(key, 'eara github sign-in state'),
     repositoriesUrl: `https://github.com/apps/${appName}/installations/new`,
     clock,

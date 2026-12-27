@@ -1,0 +1,28 @@
+# One image for the API, the worker, the web app and the migrations, for a real server.
+# Each service only differs by its command and its settings: docs/DEPLOY.md.
+FROM node:24-slim AS build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH HUSKY=0 CI=true NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
+WORKDIR /eara
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch
+COPY . .
+RUN pnpm install --offline --frozen-lockfile
+
+# Goes into the pages people load, so it has to be known now. The addresses are read again
+# when the app starts, so these are only there for the build to pass.
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+RUN NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY \
+  EARA_API_URL=http://localhost APP_URL=http://localhost pnpm build
+
+# What runs needs no compiler, test or linter.
+RUN pnpm install --prod --offline --frozen-lockfile --ignore-scripts \
+  && rm -rf .turbo apps/web/.next/cache tests evals
+
+FROM node:24-slim
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+WORKDIR /eara
+COPY --from=build --chown=node:node /eara .
+USER node
+CMD ["node", "apps/api/dist/main.js"]

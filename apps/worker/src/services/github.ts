@@ -8,13 +8,18 @@ export function connectGithub(env: WorkerEnv, db: Database, clock: Clock) {
   const {
     GITHUB_CLIENT_ID: clientId,
     GITHUB_CLIENT_SECRET: clientSecret,
-    GITHUB_REDIRECT_URL: redirectUrl,
     GITHUB_TOKEN_KEY: tokenKey,
   } = env;
-  if (!clientId || !clientSecret || !redirectUrl || !tokenKey) return null;
+  if (!clientId || !clientSecret || !tokenKey) return null;
   return {
     connections: createPgToolConnections(db, Buffer.from(tokenKey, 'base64'), 'github'),
-    signIn: createGithubSignIn({ clientId, clientSecret, redirectUrl, fetch, clock }),
+    signIn: createGithubSignIn({
+      clientId,
+      clientSecret,
+      redirectUrl: new URL('/github/callback', env.APP_URL).href,
+      fetch,
+      clock,
+    }),
     clock,
     fetch,
   };

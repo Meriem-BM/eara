@@ -8,14 +8,18 @@ export function connectCalendar(env: ApiEnv, db: Database) {
   const {
     GOOGLE_CLIENT_ID: clientId,
     GOOGLE_CLIENT_SECRET: clientSecret,
-    GOOGLE_REDIRECT_URL: redirectUrl,
     CALENDAR_TOKEN_KEY: tokenKey,
   } = env;
-  if (!clientId || !clientSecret || !redirectUrl || !tokenKey) return null;
+  if (!clientId || !clientSecret || !tokenKey) return null;
   const key = Buffer.from(tokenKey, 'base64');
   return {
     accounts: createPgCalendarAccounts(db, key),
-    google: createGoogleClient({ clientId, clientSecret, redirectUrl, fetch }),
+    google: createGoogleClient({
+      clientId,
+      clientSecret,
+      redirectUrl: new URL('/calendar/google/callback', env.APP_URL).href,
+      fetch,
+    }),
     stateKey: stateKeyFrom(key, 'eara google sign-in state'),
   };
 }

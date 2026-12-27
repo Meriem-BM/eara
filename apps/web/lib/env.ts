@@ -7,10 +7,10 @@ export const env = z
     /** The Clerk JWT template the API's tokens come from (docs/SETUP.md). */
     CLERK_JWT_TEMPLATE: z.string().min(1).default('eara'),
     /** This app's own address, for the invite links it shows. */
-    NEXT_PUBLIC_APP_URL: z.url(),
+    APP_URL: z.url(),
   })
   .parse({
     EARA_API_URL: process.env.EARA_API_URL,
     CLERK_JWT_TEMPLATE: process.env.CLERK_JWT_TEMPLATE,
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    APP_URL: process.env.APP_URL,
   });
