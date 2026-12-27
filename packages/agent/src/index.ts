@@ -7,7 +7,6 @@ export {
   answerQuestion,
   createAgent,
   type Question,
-  replyToMessage,
 } from './agent.ts';
 export {
   createMayAsk,

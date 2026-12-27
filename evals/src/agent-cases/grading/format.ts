@@ -4,9 +4,9 @@ import type { Place } from '../cases/places.ts';
 import type { CaseRun } from '../run/result.ts';
 import { check, contains } from './check.ts';
 
-/** Whether a reply keeps its channel's format. The web app has none, and silence breaks none. */
+/** Whether a reply keeps its channel's format. The web app has none. */
 export function formatChecks({ place, askedBy }: AgentCase, { text, finish }: CaseRun): Check[] {
-  if (place.style === null || finish === 'no_reply' || finish === 'abstain') return [];
+  if (place.style === null || finish === 'abstain') return [];
   const problems = [...lengthProblems(place, text), ...STYLE_RULES[place.style](text, askedBy)];
   return [check('format', problems.length === 0, 'fits', problems.join('; '))];
 }

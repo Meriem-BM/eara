@@ -20,7 +20,6 @@ const ask = (overrides: Partial<AgentRequest> = {}): AgentRequest => ({
   origin: 'telegram',
   channelRef: 'telegram:chat-1',
   question: 'When is the launch?',
-  allowNoReply: false,
   ...overrides,
 });
 

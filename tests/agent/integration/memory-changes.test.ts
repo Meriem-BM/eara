@@ -47,7 +47,6 @@ const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequ
   origin: 'telegram',
   channelRef: 'sara-dm',
   question,
-  allowNoReply: false,
   message: { channel: 'telegram', externalId: 'sara-dm:9' },
   ...overrides,
 });

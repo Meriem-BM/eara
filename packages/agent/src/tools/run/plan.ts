@@ -4,7 +4,7 @@ import { defineReadTool } from '../definition.ts';
 export const PlanInput = z.object({
   goal: z.string().min(1).max(300).describe('What the person wants, in a few words.'),
   finish: z
-    .enum(['answer', 'reply', 'introduce', 'no_reply'])
+    .enum(['answer', 'reply', 'introduce'])
     .describe('The finishing tool you expect to end with.'),
   steps: z
     .array(

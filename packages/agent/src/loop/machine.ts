@@ -15,7 +15,6 @@ export type Finish =
   /** We keep the call's id, so we can send the answer back to be fixed. */
   | { kind: 'answer'; input: AnswerInput; callId: string }
   | { kind: 'reply'; text: string }
-  | { kind: 'no_reply' }
   | { kind: 'introduce' }
   | { kind: 'out_of_budget' }
   /** Asks one question. We keep the call's id, so the asker's reply can become its result. */

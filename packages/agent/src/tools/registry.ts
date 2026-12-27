@@ -17,7 +17,7 @@ import {
   listCommitmentsTool,
 } from './memory/records.ts';
 import { searchMemoryTool } from './memory/search.ts';
-import { answerTool, clarifyTool, introduceTool, noReplyTool, replyTool } from './run/finish.ts';
+import { answerTool, clarifyTool, introduceTool, replyTool } from './run/finish.ts';
 import { planTool } from './run/plan.ts';
 import { readPageTool, searchWebTool } from './web/search.ts';
 
@@ -59,14 +59,12 @@ export const TOOLS: readonly Tool[] = [
   replyTool,
   introduceTool,
   clarifyTool,
-  noReplyTool,
 ];
 
 /** Picks the tools a run may use. */
 export function toolsetFor(
   surface: AgentSurface,
   options: {
-    allowNoReply: boolean;
     private: boolean;
     /** False when the asker's answer would arrive in a different chat, so we can't ask them. */
     askBack?: boolean;
@@ -80,7 +78,6 @@ export function toolsetFor(
   return tools.filter(
     (tool) =>
       tool.surfaces.includes(surface) &&
-      (tool.name !== noReplyTool.name || options.allowNoReply) &&
       // These need an answer from the asker, so we must be able to ask.
       ((tool.name !== clarifyTool.name && !asksFirst(tool)) || options.askBack !== false) &&
       (tool.privateOnly !== true || options.private) &&

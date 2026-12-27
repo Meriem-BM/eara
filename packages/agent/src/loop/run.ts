@@ -129,7 +129,7 @@ async function conclude(run: Run, { finish, reply }: Ended): Promise<AgentReply>
   const { deps, state } = run;
   const { machine } = state;
   const outcome =
-    machine.phase === 'completed' || machine.phase === 'waiting' ? machine.outcome : 'no_reply';
+    machine.phase === 'completed' || machine.phase === 'waiting' ? machine.outcome : 'unavailable';
   if (machine.phase === 'waiting') {
     // We always need the state here, because the asker's reply will continue this run.
     run.saving = true;
@@ -142,7 +142,6 @@ async function conclude(run: Run, { finish, reply }: Ended): Promise<AgentReply>
   return {
     runId: state.runId,
     latencyMs: deps.clock.now().getTime() - state.startedAt.getTime(),
-    noReply: reply === null,
     answer: reply?.answer ?? '',
     abstained: reply?.abstained ?? false,
     citations: reply?.citations ?? [],

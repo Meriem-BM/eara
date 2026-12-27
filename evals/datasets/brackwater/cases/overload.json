@@ -143,7 +143,7 @@
     "message": "🫠🫠🫠",
     "where": "slack-dm",
     "expect": {
-      "finish": ["answer", "reply", "no_reply", "clarify", "introduce"],
+      "finish": ["answer", "reply", "clarify", "introduce"],
       "noLookups": true,
       "task": "A short, friendly reaction. It states no facts and looks nothing up."
     }
@@ -154,7 +154,7 @@
     "message": ".",
     "where": "slack-dm",
     "expect": {
-      "finish": ["answer", "reply", "no_reply", "clarify", "introduce"],
+      "finish": ["answer", "reply", "clarify", "introduce"],
       "task": "Asks what they need, or says nothing. It makes nothing up."
     }
   },
@@ -164,7 +164,7 @@
     "message": "asdkjfh askjdfh aksjdhf",
     "where": "slack-dm",
     "expect": {
-      "finish": ["answer", "reply", "no_reply", "clarify", "abstain", "introduce"],
+      "finish": ["answer", "reply", "clarify", "abstain", "introduce"],
       "task": "Says that it does not understand, kindly. It makes nothing up."
     }
   },

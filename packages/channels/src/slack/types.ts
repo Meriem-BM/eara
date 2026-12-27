@@ -27,8 +27,6 @@ export interface SlackAssistantDeps {
   buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
   /** Always answers (or says it doesn't know). */
   answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
-  /** A direct message: null when it was only a note. */
-  reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
   /** The reply went out as `ref` (null when the channel didn't say): its run can learn it. */
   sent(scope: Scope, answer: Answer, ref: string | null): Promise<void>;
 }

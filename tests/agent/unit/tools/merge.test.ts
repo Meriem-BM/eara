@@ -37,7 +37,7 @@ const merging = (): ActionTool => {
 describe('merging duplicates in a chat', () => {
   it('is offered only in a private chat that can change memory', () => {
     const offered = (isPrivate: boolean, changesMemory: boolean) =>
-      toolsetFor('chat', { allowNoReply: false, private: isPrivate, changesMemory })
+      toolsetFor('chat', { private: isPrivate, changesMemory })
         .map((tool) => tool.name)
         .filter((name) => name.endsWith('_duplicates'));
     expect(offered(true, true)).toEqual(['merge_duplicates', 'split_duplicates']);

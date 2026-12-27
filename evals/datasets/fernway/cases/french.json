@@ -143,7 +143,6 @@
     "askedBy": "Lina",
     "message": "haha trop bien, à tout à l'heure",
     "where": "discord",
-    "allowNoReply": true,
     "recentMessages": [
       {
         "speaker": "Malik",
@@ -152,7 +151,7 @@
       }
     ],
     "expect": {
-      "finish": "no_reply",
+      "finish": "reply",
       "noLookups": true
     }
   },

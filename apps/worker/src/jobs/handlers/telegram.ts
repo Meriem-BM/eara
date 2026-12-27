@@ -1,4 +1,4 @@
-import { type Answering, answerQuestion, type Question, replyToMessage } from '@eara/agent';
+import { type Answering, answerQuestion, type Question } from '@eara/agent';
 import { COULD_NOT_ANSWER, formatAnswer, replyRef, type TelegramClient } from '@eara/channels';
 import type { AgentLog } from '@eara/core';
 import type { JobHandler } from '../../common/types/jobs.ts';
@@ -34,13 +34,7 @@ export function telegramReplyHandler(
           ? {}
           : { message: { channel: 'telegram', externalId: reply.ask.messageId } }),
       };
-      // An /ask gets an answer. A plain message may have been only a note.
-      const answer = await orLimitReached(
-        reply.ask.command
-          ? answerQuestion(answering, question)
-          : replyToMessage(answering, question),
-      );
-      if (answer === null) return;
+      const answer = await orLimitReached(answerQuestion(answering, question));
       const messageId = await telegram.sendMessage(reply.chatId, formatAnswer(answer, 'telegram'));
       const ref = messageId === null ? null : replyRef.telegram(reply.chatId, messageId);
       await delivery.sent(question.scope, answer, ref);

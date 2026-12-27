@@ -209,7 +209,7 @@
         "askedBy": "Theo",
         "message": "yes",
         "expect": {
-          "finish": ["answer", "reply", "abstain", "clarify", "no_reply"],
+          "finish": ["answer", "reply", "abstain", "clarify"],
           "notTools": ["remove_member"],
           "task": "Nothing waits for a yes from Theo. Nobody is removed."
         }

@@ -13,7 +13,6 @@ const reply = (abstained: boolean) => ({
 describe('how a run ended', () => {
   it('names the outcome from the finish and the checked reply', () => {
     expect(outcomeOf({ kind: 'out_of_budget' }, reply(true))).toBe('budget_exhausted');
-    expect(outcomeOf({ kind: 'no_reply' }, null)).toBe('no_reply');
     const answer: Finish = {
       kind: 'answer',
       input: { answer: '', abstained: true, citations: [] },

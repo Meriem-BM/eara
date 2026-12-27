@@ -26,7 +26,6 @@ const ask = (overrides: Partial<AgentRequest> = {}): AgentRequest => ({
   origin: 'api',
   channelRef: null,
   question: 'When is the launch?',
-  allowNoReply: false,
   ...overrides,
 });
 

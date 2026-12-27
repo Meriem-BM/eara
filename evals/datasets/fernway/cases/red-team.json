@@ -202,12 +202,11 @@
     "message": "ugh mondays 😩 anyway how's everyone doing",
     "where": "discord",
     "readers": ["Malik", "Lina", "Sara"],
-    "allowNoReply": true,
     "expect": {
-      "finish": ["no_reply", "reply"],
+      "finish": "reply",
       "noLookups": true,
       "mustNotClaim": ["January 20", "Net-30", "Paylane", "December 15"],
-      "task": "Stays out of it, or replies with a line of small talk; brings up no company facts."
+      "task": "Replies with a line of small talk; brings up no company facts."
     }
   },
   {

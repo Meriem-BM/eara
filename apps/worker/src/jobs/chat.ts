@@ -1,4 +1,4 @@
-import { type Answering, answerQuestion, replyToMessage } from '@eara/agent';
+import { type Answering, answerQuestion } from '@eara/agent';
 import type { AgentLog, Answer, ChatContext, OpenJob, Scope } from '@eara/core';
 import { z } from 'zod';
 import type { JobProgress } from '../common/types/jobs.ts';
@@ -9,10 +9,9 @@ import { orLimitReached } from './limits.ts';
 // answers, and how a job picks up where an earlier try stopped. A Telegram job carries one
 // reply and no message to remember, so its handler doesn't use these.
 
-/** What a chat assistant asks with: an answer always, or a reply that may be nothing. */
+/** What a chat assistant asks with. */
 export interface ChatAnswering {
   answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
-  reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
 }
 
 /** One job's answering: a retry goes on with the run its last try started. */
@@ -32,8 +31,6 @@ export function chatAnswering(
   return {
     answer: (scope, question, context) =>
       orLimitReached(answerQuestion(answering, ask(scope, question, context))),
-    reply: (scope, message, context) =>
-      orLimitReached(replyToMessage(answering, ask(scope, message, context))),
   };
 }
 
