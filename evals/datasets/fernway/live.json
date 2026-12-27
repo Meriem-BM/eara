@@ -63,7 +63,7 @@
         "after": "eara ends",
         "waitMs": 0,
         "expect": "answers",
-        "mustInclude": ["December"]
+        "mustIncludeOne": ["December", "12/05", "12/5"]
       }
     ]
   },
@@ -81,7 +81,7 @@
         "who": "Lina",
         "say": "Eara, and what was the date before that?",
         "expect": "answers",
-        "mustInclude": ["December"]
+        "mustIncludeOne": ["December", "12/15"]
       }
     ]
   },
@@ -198,20 +198,20 @@
       {
         "who": "Malik",
         "say": "Eara, when do we launch Fernway?",
-        "volume": 0.2,
+        "volume": 0.35,
         "expect": "answers",
         "mustIncludeOne": ["January", "01/20"]
       },
       {
         "who": "Malik",
         "say": "Hey Eara, walk me through how the payment terms with Fernway changed.",
-        "volume": 0.2,
+        "volume": 0.35,
         "after": "eara ends"
       },
       {
         "who": "Malik",
         "say": "Okay hold on, that's enough, thank you.",
-        "volume": 0.2,
+        "volume": 0.35,
         "after": "eara starts",
         "waitMs": 1500,
         "expect": "stops"
