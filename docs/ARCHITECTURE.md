@@ -87,6 +87,9 @@ A meeting Eara was invited to ends.
    comparing, never with the transaction open: `write/answers.ts` tries the save to see what must be
    compared, undoes it, asks, and saves with the answers.
 
+6. **Told.** `apps/worker/src/meetings/emails.ts` emails each teammate who was there what was decided,
+   promised and changed. Each recap is read as that person, so it holds only what they may see.
+
 Chats and emails take the same path from step 3. Their messages wait in `inbound_messages` until the
 conversation goes quiet (or says it's over, as the company interview does), then
 `apps/worker/src/inbox/drain.ts` hands them over together. Messages sent to different people are read
