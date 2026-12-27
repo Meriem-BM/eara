@@ -1,5 +1,6 @@
+import { namesIn } from '@eara/memory';
 import { ROOM } from '../../common/constants/limits.ts';
-import { NAME, NAME_IN_TEXT } from '../../common/constants/words.ts';
+import { NAME } from '../../common/constants/words.ts';
 
 // Names the transcriber should expect. Speech to text misspells unusual names, and a
 // misheard project name turns a question memory can answer into "I don't have that".
@@ -16,7 +17,7 @@ export function keytermsFor(sources: NameSources): string[] {
     sources.participants.flatMap((name) => name.toLowerCase().split(/\s+/)),
   );
   const fromRecords = sources.records
-    .flatMap((content) => content.match(NAME_IN_TEXT) ?? [])
+    .flatMap((content) => namesIn(content))
     .filter((word) => !nameWords.has(word.toLowerCase()));
   const seen = new Set<string>();
   const result: string[] = [];

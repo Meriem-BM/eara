@@ -1,11 +1,12 @@
 import type { Scope } from '@eara/core';
+import { planFromWords } from '@eara/memory';
 import type { BriefingCase, SpokenCase } from '../datasets/without-agent.ts';
 import { includesAll, includesAny } from '../scoring/metrics.ts';
 import type { EvalWiring } from '../wiring.ts';
 import { type EvalWorkspace, scopeIn } from './workspace.ts';
 
 // Asks what Eara says without its agent. A spoken answer takes the steps a live meeting takes,
-// from the words on: plan a search, look it up for everyone in the room, answer aloud.
+// from the words on: search for everyone in the room, then answer aloud.
 
 export interface WithoutAgentResult {
   id: string;
@@ -37,18 +38,18 @@ export async function askAloud(
 ): Promise<SpokenResult> {
   wiring.clock.set(workspace.askDay);
   const room = one.room.map((name) => memberOf(workspace, name));
-  const { planner, answerer } = wiring.voice;
 
   const started = performance.now();
   let firstWordsMs: number | null = null;
-  const plan = await planner.plan(one.question, wiring.clock.now());
+  const names = room.map(({ displayName }) => displayName);
+  const plan = planFromWords(one.question, names);
   const { items } = await wiring.read.find(roomScope(workspace, one), plan);
-  const { text } = await answerer.stream(
+  const { text } = await wiring.voiceAnswerer.stream(
     {
       question: one.question,
       recent: one.recent,
       found: items.map((item) => item.text).join('\n\n'),
-      names: room.map(({ displayName }) => displayName),
+      names,
     },
     () => {
       firstWordsMs ??= Math.round(performance.now() - started);

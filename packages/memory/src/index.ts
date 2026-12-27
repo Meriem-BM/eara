@@ -11,6 +11,7 @@ export type { ShareResult } from './consolidation/sharing.ts';
 export type { EditDeps, ReadDeps, WriteDeps } from './deps.ts';
 export type { LinkRequest } from './ingestion/inbox/link.ts';
 export type { RecordListFilter } from './retrieval/records.ts';
+export { namesIn, planFromWords } from './retrieval/search/spoken.ts';
 export {
   createMemoryEditor,
   createMemoryReader,

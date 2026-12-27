@@ -255,6 +255,7 @@ export type { JobQueue, JobStore, NewJob, OpenJob } from './ports/worker/jobs.ts
 
 // ---- ports: models ------------------------------------------------------
 
+export { QueryPlan } from './ports/memory/reading/query-plan.ts';
 export type {
   Confirmation,
   ConfirmationInput,
@@ -268,7 +269,6 @@ export type {
   ContradictionChecker,
   ContradictionCheckInput,
 } from './ports/models/meeting/contradictions.ts';
-export { QueryPlan, type QueryPlanner } from './ports/models/meeting/planner.ts';
 export { EMBEDDING_DIMS, type Embedder } from './ports/models/memory/embedder.ts';
 export {
   ConversationLine,

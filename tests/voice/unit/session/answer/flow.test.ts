@@ -33,6 +33,7 @@ function setUp(searchMs: number, failing = false) {
     voice: { say: (text) => said.push(text), flush: () => {}, clear: () => said.push('<clear>') },
     page: { audio: (pcm) => heard.push(pcm), burst: () => {}, stop: () => {} },
     context: () => ({ recent: [], names: [] }),
+    onAsked: () => {},
     onAnswered: () => {},
     onFailed: (step) => failed.push(step),
     onEnded: (timing) => ended.push(timing),
@@ -50,6 +51,17 @@ describe('answering in a meeting', () => {
     flow.turn('EagerEndOfTurn', 'Eara, who owns the billing migration?');
     flow.turn('EndOfTurn', 'Eara, who owns the billing migration?');
     await settle();
+    expect(searches).toEqual(['who owns the billing migration?']);
+    expect(answered).toEqual([FOUND.text]);
+  });
+
+  it('starts to search while the person is still talking', async () => {
+    const { flow, searches, answered } = setUp(200);
+    flow.turn('Update', 'Eara, who owns');
+    flow.turn('Update', 'Eara, who owns the billing migration?');
+    await vi.advanceTimersByTimeAsync(200);
+    flow.turn('EndOfTurn', 'Eara, who owns the billing migration?');
+    await vi.advanceTimersByTimeAsync(0);
     expect(searches).toEqual(['who owns the billing migration?']);
     expect(answered).toEqual([FOUND.text]);
   });

@@ -65,7 +65,6 @@ const recall = createRecallClient({
 const meeting = {
   botName: NAME,
   reader,
-  planner: models.voicePlanner,
   addressChecker: models.addressChecker,
   voiceAnswerer: models.voiceAnswerer,
   transcriber,

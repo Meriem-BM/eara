@@ -22,8 +22,3 @@ export const QueryPlan = z.object({
   wantsWording: z.boolean(),
 });
 export type QueryPlan = z.infer<typeof QueryPlan>;
-
-export interface QueryPlanner {
-  readonly version: string;
-  plan(question: string, now: Date): Promise<QueryPlan>;
-}

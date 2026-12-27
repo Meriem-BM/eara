@@ -7,7 +7,6 @@ import type {
   Embedder,
   Extractor,
   InjectionCheck,
-  QueryPlanner,
   Resolver,
   VoiceAnswerer,
 } from '@eara/core';
@@ -19,7 +18,6 @@ import { injectionCheck } from './agent/injection-check.ts';
 import { addressChecker } from './meeting/address.ts';
 import { voiceAnswerer } from './meeting/answerer.ts';
 import { contradictionChecker } from './meeting/contradictions.ts';
-import { queryPlanner } from './meeting/planner.ts';
 import { createEmbedder } from './memory/embedder.ts';
 import { extractor } from './memory/extractor.ts';
 import { resolver } from './memory/resolver.ts';
@@ -50,8 +48,6 @@ export interface Models {
   /** Was a line said to Eara, when her name was misheard? */
   addressChecker: AddressChecker;
   voiceAnswerer: VoiceAnswerer;
-  /** What to search memory for. */
-  voicePlanner: QueryPlanner;
 }
 
 /** Every model Eara uses. It reads the prompts too, so a missing one stops startup. */
@@ -98,6 +94,5 @@ export async function createModels(
     checker: await run(contradictionChecker, small),
     addressChecker: await run(addressChecker, voice),
     voiceAnswerer: await run(voiceAnswerer, voice, env.VOICE_TIMEOUT_MS),
-    voicePlanner: await run(queryPlanner, voice),
   };
 }

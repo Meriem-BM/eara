@@ -83,7 +83,6 @@ describe('loadPrompt', () => {
   it('loads the shipped prompts', async () => {
     expect(await loadPrompt('extract')).toContain('exact');
     expect(await loadPrompt('resolve')).toContain('supersedes');
-    expect(await loadPrompt('query-planning')).toContain('wantsWording');
   });
 
   it('fails for a missing or empty prompt', async () => {
@@ -102,13 +101,11 @@ describe('createModels', () => {
       embedder: models.embedder.version,
       extractor: models.extractor.version,
       resolver: models.resolver.version,
-      planner: models.voicePlanner.version,
       agent: models.agent.version,
     }).toEqual({
       embedder: 'embed/openai:embed-c@768',
       extractor: expect.stringMatching(/^extract@v1-[0-9a-f]{6}\/openai:model-a$/),
       resolver: expect.stringMatching(/^resolve@v1-[0-9a-f]{6}\/openai:model-b$/),
-      planner: expect.stringMatching(/^query-planning@v1-[0-9a-f]{6}\/openai:model-b$/),
       agent: expect.stringMatching(/^agent@v1-[0-9a-f]{6}\/openai:model-e$/),
     });
   });

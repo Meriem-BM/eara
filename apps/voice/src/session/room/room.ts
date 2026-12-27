@@ -1,11 +1,12 @@
 import type { MeetingSession } from '@eara/channels';
-import type { MeetingRecord, QueryPlanner, Scope } from '@eara/core';
-import type { MemoryReader } from '@eara/memory';
+import type { MeetingRecord, Scope } from '@eara/core';
+import { type MemoryReader, planFromWords } from '@eara/memory';
 import { ROOM } from '../../common/constants/limits.ts';
 import type { MeetingLog } from '../../common/log.ts';
 import type { Found } from '../answer/search.ts';
 import { keytermsFor } from './keyterms.ts';
 import { createParticipants, type Participant, roomScope } from './participants.ts';
+import { createTopic } from './topic.ts';
 
 // Who is listening, and what Eara may say to all of them. When someone comes, everything
 // kept for the room is dropped at once, so nothing they may not see is said while we find
@@ -14,8 +15,6 @@ import { createParticipants, type Participant, roomScope } from './participants.
 export interface RoomDeps {
   session: MeetingSession;
   reader: MemoryReader;
-  /** Turns a question into what to search memory for. */
-  planner: QueryPlanner;
   onNamesChanged(keyterms: string[]): void;
   log: MeetingLog;
 }
@@ -30,6 +29,7 @@ export function createRoom(deps: RoomDeps) {
   const { session } = deps;
   const joinerScope: Scope = { workspaceId: session.workspaceId, personId: session.joinerId };
   const participants = createParticipants();
+  const topic = createTopic();
 
   /** We weren't listening from the start, so there may be people we never heard of. */
   let joinedMidway = false;
@@ -63,6 +63,7 @@ export function createRoom(deps: RoomDeps) {
     guestIsHere = false;
     records = [];
     lines = [];
+    topic.forget();
     deps.onNamesChanged(keyterms());
   }
 
@@ -139,6 +140,7 @@ export function createRoom(deps: RoomDeps) {
     },
 
     keyterms,
+    asked: topic.asked,
 
     search: async (question: string): Promise<Found> => {
       const listeners = scope;
@@ -147,7 +149,7 @@ export function createRoom(deps: RoomDeps) {
         deps.log('memory off', { reason });
         return { text: '', source: null, memoryOff: guestIsHere ? 'guest' : 'unsure' };
       }
-      const plan = await deps.planner.plan(question, new Date());
+      const plan = planFromWords(topic.inFull(question), [...participants.names()]);
       const findings = await deps.reader.find(listeners, plan);
       return {
         text: findings.items.map((item) => item.text).join('\n\n'),

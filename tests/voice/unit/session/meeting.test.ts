@@ -1,5 +1,4 @@
 import type { MemoryReader } from '@eara/memory';
-import { plan } from '@support/mocks/models.ts';
 import { openMeeting } from '@voice/session/meeting.ts';
 import { expect, it } from 'vitest';
 
@@ -21,7 +20,6 @@ it('keeps the meeting going, with memory off, when the room cannot be looked up'
     },
     botName: 'Eara',
     reader: failing as MemoryReader,
-    planner: { version: 'p', plan: async (question) => plan(question) },
     addressChecker: { version: 'a', check: async () => false },
     voiceAnswerer: { version: 'v', stream: async () => ({ text: '' }) },
     transcriber: { open: () => quiet },
