@@ -55,7 +55,8 @@ export async function callPrompt<S extends z.ZodType>(
         model: call.model,
         system: call.system,
         prompt: call.userMessage,
-        output: Output.object({ schema: call.schema, name: call.task }),
+        // Providers refuse a slash in a name, which a prompt in a folder has.
+        output: Output.object({ schema: call.schema, name: call.task.replaceAll('/', '_') }),
         ...(call.temperature === undefined ? {} : { temperature: call.temperature }),
         ...(call.reasoningEffort === undefined
           ? {}
