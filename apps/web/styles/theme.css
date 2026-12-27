@@ -1,7 +1,8 @@
 /* Deep slate only: near-black is too heavy, white too bright, mid-grey washed out. Keep shapes in
    step with the landing page by hand: the repos share no code. */
 @theme {
-  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-funnel), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 
   --color-canvas: #1d2027;
   --color-surface: #262a32;

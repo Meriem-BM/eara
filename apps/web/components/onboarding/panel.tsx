@@ -1,8 +1,8 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { MailIcon, MeetingIcon } from '@web/components/icon-components/icons.tsx';
 import { Logo } from '@web/components/icon-components/logo.tsx';
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
+import { Character } from '@web/components/ui/character.tsx';
 import type { Side } from './sides.ts';
 
 const CHANNELS = [
@@ -40,10 +40,10 @@ export function SidePanel({ tone, character, thought, promise, rest }: Side) {
       </Link>
       <div>
         <div className="mb-8 flex items-start gap-1.5">
-          <Image src={`/jobs/${character}.png`} alt="" width={76} height={76} className="mt-5" />
+          <Character name={character} size={76} className="mt-5" />
           <Thought key={thought} text={thought} />
         </div>
-        <p className="max-w-117.5 text-[36px] leading-[1.12] font-semibold tracking-[-0.03em] text-balance">
+        <p className="max-w-117.5 font-display text-[41px] leading-[1.08] font-medium tracking-[-0.03em] text-balance">
           {promise}
           <span className="block text-ink/45">{rest}</span>
         </p>
@@ -86,7 +86,7 @@ export function SideStrip({ tone, character, thought }: Side) {
       className="flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-[14px] lg:hidden"
       style={{ background: glow(tone) }}
     >
-      <Image src={`/jobs/${character}.png`} alt="" width={30} height={30} />
+      <Character name={character} size={30} />
       <span className="min-w-0 wrap-anywhere">{thought}</span>
     </div>
   );

@@ -1,8 +1,8 @@
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 import type { AssistantView, RecordCounts } from '@eara/core';
 import { hourLabel } from '@web/common/utils/time.ts';
 import { LinkButton } from '@web/components/ui/button.tsx';
+import { Character, type CharacterName } from '@web/components/ui/character.tsx';
 import { Group, Row } from '@web/components/ui/row.tsx';
 import { Hint } from '@web/components/ui/status.tsx';
 
@@ -70,8 +70,7 @@ function OpenPromises({ open, late }: { open: number; late: number }) {
 }
 
 interface JobProps {
-  /** Its character, from public/jobs. */
-  icon: 'memory' | 'meetings' | 'follow-ups' | 'briefing';
+  icon: CharacterName;
   title: string;
   detail: string;
   children?: ReactNode;
@@ -79,11 +78,9 @@ interface JobProps {
 
 function Job({ icon, title, detail, children }: JobProps) {
   const character = (
-    <Image
-      src={`/jobs/${icon}.png`}
-      alt=""
-      width={28}
-      height={28}
+    <Character
+      name={icon}
+      size={28}
       className="transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:-rotate-6 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
     />
   );

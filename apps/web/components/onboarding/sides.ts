@@ -1,10 +1,11 @@
 import type { InterviewStatus, Members } from '@eara/core';
+import type { CharacterName } from '@web/components/ui/character.tsx';
 
 // What the left side says at each step: a promise in big letters, and a character with a thought.
 
 export interface Side {
   tone: 'violet' | 'green' | 'amber' | 'blue';
-  character: 'memory' | 'follow-ups' | 'meetings' | 'briefing';
+  character: CharacterName;
   thought: string;
   promise: string;
   /** The rest of the promise, in a softer colour. */
