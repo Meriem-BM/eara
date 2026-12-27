@@ -1,0 +1,23 @@
+import type { AssistantStore, Clock, MeetingJoiner } from '@eara/core';
+import { meetingLink } from '../calendar/meeting-link.ts';
+import { meetingBot, type VoiceConfig } from './bot.ts';
+import type { RecallClient } from './client.ts';
+
+export interface JoinerDeps extends VoiceConfig {
+  recall: Pick<RecallClient, 'createBot' | 'findBot'>;
+  assistants: Pick<AssistantStore, 'get'>;
+  clock: Clock;
+}
+
+/** Sends Eara to a meeting now, in the name of the member who asked. */
+export function createMeetingJoiner(deps: JoinerDeps): MeetingJoiner {
+  return {
+    linkIn: meetingLink,
+    join: async (scope, { link, title, key }) => {
+      const { name } = await deps.assistants.get(scope);
+      const meeting = { scope, meetingUrl: link, botName: name, title, bookingRef: key };
+      await deps.recall.createBot(meetingBot(deps, meeting, deps.clock.now()));
+    },
+    joined: async (key) => (await deps.recall.findBot(key)) !== null,
+  };
+}
