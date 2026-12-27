@@ -1,4 +1,5 @@
 import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
+import { createMeetingJoiner } from '@eara/channels';
 import { logError, logInfo } from '@eara/config';
 import {
   createCalendarBooking,
@@ -51,7 +52,7 @@ import { readWorkerEnv } from './config/env.ts';
 import { createHandlers } from './jobs/handlers.ts';
 import { retryWait } from './jobs/retry.ts';
 import { startJobs } from './jobs/start.ts';
-import { calendarFinder, githubFinders, ownFinders } from './schedule/operations.ts';
+import { calendarFinder, githubFinders, joinFinder, ownFinders } from './schedule/operations.ts';
 import { repeat } from './schedule/repeat.ts';
 import { scheduledLoops } from './schedule/schedule.ts';
 import { connectAlerts } from './services/alerts.ts';
@@ -134,6 +135,8 @@ const calendarDeps = google && {
 const calendar = calendarDeps && createCalendarReader(calendarDeps);
 const calendarBooking = calendarDeps && createCalendarBooking(calendarDeps);
 
+const meetings = recall && voice && createMeetingJoiner({ ...voice, recall, assistants, clock });
+
 // ---- memory and the agent ------------------------------------------------
 
 const write = createMemoryWriter({
@@ -180,6 +183,7 @@ const agent = createAgent({
   ...(githubChanges === null ? {} : { githubChanges }),
   ...(calendar === null ? {} : { calendar }),
   ...(calendarBooking === null ? {} : { booking: calendarBooking }),
+  ...(meetings === null ? {} : { meetings }),
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 
@@ -191,6 +195,8 @@ const handlers = createHandlers({
   signUps: connectClerk(env),
   appUrl: env.APP_URL,
   recall,
+  joinsMeetings: meetings !== null,
+  team,
   slack,
   discord,
   calendar,
@@ -252,6 +258,7 @@ const schedule: ScheduleDeps = {
     finders: {
       ...ownFinders,
       ...(calendarBooking === null ? {} : { book_meeting: calendarFinder(calendarBooking) }),
+      ...(meetings === null ? {} : { join_meeting: joinFinder(meetings) }),
       ...(githubChanges === null ? {} : githubFinders(operations, githubChanges)),
     },
     clock,

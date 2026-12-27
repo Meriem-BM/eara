@@ -105,6 +105,7 @@ export {
 } from './contracts/onboarding.ts';
 export {
   type BriefingFacts,
+  type MeetingRecap,
   type ProjectState,
   RecordCounts,
   type RecordHistory,
@@ -242,6 +243,7 @@ export type {
   MeetingInviteStore,
   SavedInvitation,
 } from './ports/calendar/invitations.ts';
+export type { MeetingJoiner } from './ports/calendar/joining.ts';
 
 // ---- ports: worker ------------------------------------------------------
 

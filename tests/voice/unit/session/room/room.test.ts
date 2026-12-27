@@ -30,11 +30,9 @@ function setUp() {
     },
     reader: reader as MemoryReader,
     planner: { version: 'p', plan: async (question) => plan(question) },
-    botName: 'Eara',
     onNamesChanged: () => {},
     log: () => {},
   });
-  void room.joined({ id: '9', name: 'Eara', email: null });
   return { room, lookups, searchedAs };
 }
 
@@ -67,7 +65,7 @@ describe('the room', () => {
     expect(searchedAs).toEqual([everyone]);
   });
 
-  it('knows who is here now, without counting Eara', async () => {
+  it('knows who is here now', async () => {
     const { room, lookups } = setUp();
     const names = room.participantNames();
     void room.joined(SARA);

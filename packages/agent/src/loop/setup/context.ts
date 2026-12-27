@@ -49,6 +49,7 @@ export function contextFor(
     reader: deps.reader,
     calendar: deps.calendar ?? null,
     booking: deps.booking ?? null,
+    meetings: deps.meetings === undefined ? null : { service: deps.meetings, words },
     data: deps.data ?? null,
     web:
       deps.web === undefined

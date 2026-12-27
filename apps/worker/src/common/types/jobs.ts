@@ -26,6 +26,7 @@ import type {
   OpenJob,
   OwedExports,
   SlackDirectory,
+  TeamStore,
   Telemetry,
 } from '@eara/core';
 import type { MemoryReader, MemoryWriter } from '@eara/memory';
@@ -80,6 +81,10 @@ export interface HandlerDeps {
   /** Where the web app is, for the links and pictures in emails. */
   appUrl: string;
   recall: RecallClient | null;
+  /** Whether Eara can be sent to meetings: Recall and the voice page are both set up. */
+  joinsMeetings: boolean;
+  /** Members' addresses, for what is emailed after a meeting. */
+  team: Pick<TeamStore, 'memberAddresses'>;
   /** Companies' Slacks: what Eara says there, and which company each is. */
   slack: { api: SlackApi; installs: SlackDirectory } | null;
   /** The Discord bot, and the secret members' link codes are signed with. */
@@ -109,6 +114,8 @@ export type MailboxDeps = Pick<
   | 'emailCheck'
   | 'invites'
   | 'inviters'
+  | 'joinsMeetings'
+  | 'clock'
 >;
 
 /** What a chat channel's messages need: linking accounts and keeping what is said. */

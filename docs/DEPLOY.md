@@ -7,11 +7,13 @@ The landing page is on Vercel. Everything else is one Railway project, `eara`, b
 | `web` | `node apps/web/node_modules/next/dist/bin/next start apps/web` | `app.<domain>` |
 | `api` | `node apps/api/dist/main.js` | `api.<domain>`, health check on `/health` |
 | `worker` | `node apps/worker/dist/main.js` | none |
+| `voice` | `node apps/voice/dist/main.js` | Railway's own, port 8790 |
 | `migrate` | `node db/migrate/index.ts`, runs once and stops | none |
+| `backup` | none: its own image, every night | none |
 | `Postgres` | Railway's own, which includes pgvector | private |
 
-Each service sets `RAILWAY_DOCKERFILE_PATH=Dockerfile.production`. `.env.example` describes every setting.
-Only `migrate` has the database owner's address (`DATABASE_ADMIN_URL`). `web` calls the API over Railway's private network.
+Each service but `backup` sets `RAILWAY_DOCKERFILE_PATH=Dockerfile.production`. `.env.example` describes every setting.
+Only `migrate` and `backup` have the database owner's address (`DATABASE_ADMIN_URL`). `web` calls the API over Railway's private network.
 
 ## A new version
 
@@ -20,6 +22,7 @@ railway up --service migrate   # first, and wait for "migrations up to date"
 railway up --service api
 railway up --service worker
 railway up --service web
+railway up --service voice     # cuts off any meeting Eara is in
 ```
 
 `railway logs --service api` shows what a service says, and `railway redeploy --service api` restarts it.
@@ -47,8 +50,24 @@ They go in `DATABASE_URL` and `DATABASE_WORKER_URL`.
 
 ## Backups
 
-Railway only schedules backups on its Pro plan, so **there are none yet**. Set them up and try a restore
-before anyone relies on Eara.
+The `backup` service copies the database to the private bucket `eara-backups` every night at 03:00 UTC, and
+deletes copies older than `KEEP_DAYS`. `railway logs --service backup` shows the last one. Until it is
+deleted, a copy still holds what people asked Eara to forget.
+
+It is built from `docker/backup/Dockerfile` (`RAILWAY_DOCKERFILE_PATH`) and runs on a cron schedule. Its
+settings are `DATABASE_ADMIN_URL`, `BUCKET`, `KEEP_DAYS`, and rclone's for the bucket
+(`RCLONE_CONFIG_STORE_TYPE`, `_PROVIDER`, `_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`,
+`_NO_CHECK_BUCKET`).
+
+To restore a copy, download it from the bucket, then into an empty database, as the owner:
+
+```bash
+psql "$NEW_DATABASE_URL" -c 'CREATE ROLE app_user' -c 'CREATE ROLE memory_worker'
+pg_restore --no-owner --exit-on-error --dbname "$NEW_DATABASE_URL" eara-<date>.dump
+```
+
+Then give the two roles their passwords, as for a new database, and forget again what people asked
+Eara to forget since that copy.
 
 ## Moving to another domain
 

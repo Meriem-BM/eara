@@ -8,6 +8,7 @@ import type {
   MeetingContext,
   MeetingContextInput,
   MeetingParticipant,
+  MeetingRecap,
   MemoryCitation,
   MessageRef,
   Person,
@@ -60,7 +61,7 @@ import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
 import { type BriefingQuery, briefingFacts } from './retrieval/briefings.ts';
 import { cite } from './retrieval/citations.ts';
 import { personalExport } from './retrieval/export.ts';
-import { meetingContext } from './retrieval/meetings.ts';
+import { meetingContext, meetingRecap } from './retrieval/meetings.ts';
 import { projectState } from './retrieval/projects.ts';
 import {
   listRecords,
@@ -129,6 +130,8 @@ export interface MemoryReader {
   recordHistory(scope: Scope, recordId: string): Promise<RecordHistory>;
   /** What a meeting is likely to be about, read when the bot joins. Use a room scope. */
   meetingContext(scope: Scope, input: MeetingContextInput): Promise<MeetingContext>;
+  /** What came out of a meeting: its decisions, promises and changes. */
+  meetingRecap(scope: Scope, threadId: string): Promise<MeetingRecap>;
   /** Who each person in a meeting is, or null when we can't tell. */
   matchParticipants(
     scope: Scope,
@@ -192,6 +195,7 @@ export function createMemoryReader(deps: ReadDeps): MemoryReader {
     recordCounts: (scope, today) => recordCounts(deps, scope, today),
     recordHistory: (scope, recordId) => recordHistory(deps, scope, recordId),
     meetingContext: (scope, input) => meetingContext(deps, scope, input),
+    meetingRecap: (scope, threadId) => meetingRecap(deps, scope, threadId),
     matchParticipants: (scope, participants) =>
       deps.scopedStore.withScope(scope, (tx) => tx.matchParticipants(participants)),
     findPeopleByEmail: (scope, emails) =>

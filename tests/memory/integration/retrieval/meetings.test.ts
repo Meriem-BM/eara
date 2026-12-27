@@ -1,5 +1,5 @@
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
-import { meetingContext } from '@memory/retrieval/meetings.ts';
+import { meetingContext, meetingRecap } from '@memory/retrieval/meetings.ts';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import { SARA } from '@support/fixtures/people.ts';
 import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
@@ -58,5 +58,30 @@ describe('meetingContext', () => {
 
     expect(await found('Weekly Blue Harbor sync')).toEqual([lease]);
     expect(await found('Pricing: next steps')).toEqual([prices]);
+  });
+});
+
+describe('meetingRecap', () => {
+  it('holds what came out of that meeting, as far as each person can see', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const thread = (await h.read()).threads.find((each) => each.externalId === 'pricing-11-19');
+    const recap = async (personId: string) => {
+      const { decisions, changes } = await meetingRecap(
+        h.readDeps,
+        scopeOf(personId),
+        thread?.id ?? '',
+      );
+      return {
+        decided: decisions.map(({ content }) => content),
+        changed: changes.map(({ before, after }) => [before.content, after.content]),
+      };
+    };
+    const [before, after] = ['We launch on December 15.', 'We moved the launch to January 20.'];
+
+    expect(await recap(people.sara)).toEqual({ decided: [], changed: [[before, after]] });
+    // Omar never heard the first date, and Lina wasn't at this meeting.
+    expect(await recap(people.omar)).toEqual({ decided: [after], changed: [] });
+    expect(await recap(people.lina)).toEqual({ decided: [], changed: [] });
   });
 });

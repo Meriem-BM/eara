@@ -27,6 +27,11 @@ export const ANSWER = {
 };
 
 export const ROOM = {
+  /**
+   * Recall connects within a second of starting to record. When a connection fails it waits
+   * three seconds to try again, so a later one may have missed who came before it.
+   */
+  connectedWithinMs: 2_500,
   recentMs: 5 * 60_000,
   /** The transcriber takes more, but each extra name weakens the others. */
   maxKeyterms: 100,

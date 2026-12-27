@@ -102,7 +102,8 @@ share the 1,000 free credits a month. A search costs one, and so do five pages.
 ## Google Meet, Zoom and Teams
 
 At recall.ai, *API Keys* gives `RECALL_API_KEY`, and `RECALL_REGION` is the region in the dashboard's
-address (e.g. `us-west-2`). Add a webhook `<api>/meetings/recall/webhook`; its secret is
+address (e.g. `us-west-2`). Add a webhook `<api>/meetings/recall/webhook` for `transcript.done`,
+`bot.call_ended` and `bot.fatal` (the last two say when Eara couldn't get in). Its secret is
 `RECALL_WEBHOOK_SECRET`.
 
 The bot opens a page that `pnpm voice` serves on :8790, so that needs a public address of its own,

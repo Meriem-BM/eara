@@ -244,7 +244,7 @@ Who may change what, checked by code under the write lock:
 - The duplicate stays and points to the real one (`merged_into`), so no memory is rewritten.
 - **Later:** Eara notices likely duplicates and asks the owner once.
 
-Something the asker can't see is "not found", as if it didn't exist. Database backups keep what was forgotten until they expire.
+Something the asker can't see is "not found", as if it didn't exist. Database backups keep what was forgotten until they expire, after 14 days.
 
 Conversations also expire when the owner sets a limit (§11.2): a record outlives its source, can still be cited, and says the source was deleted instead of quoting it.
 
@@ -287,8 +287,8 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 | Channel | How it connects | Who can see the memory | Status |
 |---|---|---|---|
 | Meeting transcripts (JSON) | API | The attendees | Built |
-| Meetings (Meet, Zoom, Teams) | A Recall.ai bot, sent by meeting URL or by an invitation (next row) | Meeting participants | Built |
-| Meeting invitations | A member invites Eara's address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
+| Meetings (Meet, Zoom, Teams) | A Recall.ai bot, sent by meeting URL (in the web app or a chat) or by an invitation (next row) | Meeting participants | Built |
+| Meeting invitations | A member invites Eara's address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. Eara answers the first one with when it will be there. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
 | Google Calendar | A member connects their own calendar (OAuth, `calendar.events`; the refresh token stored sealed). Read live for that member's briefing and private questions, without the meetings they declined, never stored, never in memory. Written to only to book a meeting they said yes to; one connected earlier as read-only must be reconnected for that | Only that member | Built |
 | GitHub | A member connects their own GitHub (a GitHub App; both tokens stored sealed). Read live for their private questions, never stored, never in memory. Eara sees only repositories both they and the app may see, and changes issues only after a yes | Only that member | Built |
 | Outlook calendar | Microsoft Graph | Only that member | Later |
@@ -302,7 +302,7 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 
 Rules per channel:
 
-- **Meetings:** the bot announces itself and shows as "Eara (recording)"; the host can remove it any time. Transcript chunks keep start and end times. Audio is not stored (§11.2).
+- **Meetings:** Eara says what it is in the meeting chat when it comes in, and the message is pinned; the host can remove it any time. Transcript chunks keep start and end times. Audio is not stored (§11.2).
 - **Email:** one address, Eara's, for every company. An email goes to the sender's company; for someone in several, to the one that already has the thread, else the one named in brackets in the subject (`[Acme] …`), else Eara asks them which and keeps nothing. Sender and everyone in To/CC are matched to people; personal mail is never touched because only threads the assistant is on come in. Quoted history is stripped; re-delivered messages are stored once (by Message-ID). Mail is kept only when the receiving server found the sender's domain passing DMARC, and the sender is a member. A forwarded email keeps the forwarder's note and the original, the original's sender unverified.
 - A member links Telegram with a 15-minute code. In a private chat, `/ask <question>` uses that member's memory. Ordinary private messages may also get a reply, when they ask for one. Groups collect messages without answering questions from personal memory.
 - The first time someone links a private chat, or adds Slack, Eara greets them there. After a finished interview it suggests a first question it can answer from it; before that it sends the owner to the interview. Sign-up ends by adding Eara to a meeting or sending people to a channel that works on the server, never to a demo in the web app.
@@ -359,6 +359,7 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
 | `plan` | Run | The goal, its parts and the steps, before anything past one lookup |
 | `book_meeting` | Action | Books a meeting with members on the asker's connected Google Calendar, after their yes |
+| `join_meeting` | Action | Sends Eara to a meeting now, by a link in the asker's own message. Done without a yes |
 | `search_web` | Read | Searches the public web (Tavily). A search that repeats private words is refused, and a company has a daily limit. Offered only when web search is set up |
 | `read_page` | Read | Reads one public page: a link the asker wrote in the request, or one a search returned. Never a link the model made up |
 | `search_github` | Read | Searches the asker's connected GitHub: issues, pull requests or code. Offered only in a private chat, when GitHub is set up |
@@ -502,13 +503,13 @@ GDPR (DPA, subprocessor list, EU hosting option, export and delete), Morocco Law
 
 ### 12.1 Voice agent in meetings
 
-Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, and what was said becomes memory from the final transcript, after the meeting. Speaking up (4) and the recap (5) are **Later**. The design:
+Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
 
 1. The calendar connection sees a meeting; the Recall.ai bot joins as "Eara" and says it's taking notes.
 2. The live transcript is saved as episodes (memory always runs, voice or not).
 3. **When asked** ("Eara, what did we decide about pricing?"): the speech model calls the backend, which runs the agent loop with the attendees' shared audience (§7.1), speaks a short answer and posts the source in the meeting chat.
 4. **Speaking up:** a light checker compares claims about dates, owners or decisions with current records. It interrupts only if the conflict is clear and confident, everyone in the room can see the source, and it hasn't spoken in the last few minutes; otherwise it posts quietly in the chat.
-5. After the meeting: extraction runs and a short recap goes out.
+5. After the meeting: extraction runs and a short recap (decided, promised, changed) is emailed to each teammate who was there and whoever sent Eara, looked up in their own scope. If Eara never got in, whoever sent it is told why.
 
 Latency: load the meeting's snapshots and open contradictions into memory when the bot joins, instead of searching during the call. Politeness: short ("Quick heads-up: on Nov 12 we moved the launch to Jan 20."), never reveals what someone in the room can't see, can be muted or removed by the host. Voice is a Business plan feature.
 

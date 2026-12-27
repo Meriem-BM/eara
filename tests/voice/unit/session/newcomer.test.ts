@@ -1,15 +1,19 @@
 import type { MemoryReader } from '@eara/memory';
 import { plan } from '@support/mocks/models.ts';
+import { MEMORY_OFF } from '@voice/common/constants/phrases.ts';
 import { openMeeting } from '@voice/session/meeting.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const QUESTION = 'Eara, what is the hiring plan?';
 
-/** Memory holds one thing, and only Sara may see it. Recall announces Eara too. */
-function setUp(searchMs: number, announced = true) {
+const RECORDING_STARTED = new Date('2026-12-12T10:00:00Z').getTime();
+
+/** Memory holds one thing, and only Sara may see it. Recall connects just after it starts recording. */
+function setUp(searchMs: number, connectedAfterMs = 700) {
   const answeredFrom: string[] = [];
   const toldBefore: string[][] = [];
   const heard: string[] = [];
+  const posted: string[] = [];
   let finishAnswer: () => void = () => {};
   let hear: (transcript: string) => void = () => {};
   let speak: (pcm: Uint8Array) => void = () => {};
@@ -60,9 +64,10 @@ function setUp(searchMs: number, announced = true) {
         return { say: () => {}, flush: () => {}, clear: () => {}, close: () => {} };
       },
     },
-    sendChat: async () => {},
+    sendChat: async (_botId, message) => void posted.push(message),
     log: () => {},
   });
+  meeting.recallConnected(new Date(RECORDING_STARTED + connectedAfterMs));
   meeting.page({
     audio: (pcm) => heard.push(`audio ${pcm[0]}`),
     send: (message) => heard.push(message.kind),
@@ -71,14 +76,14 @@ function setUp(searchMs: number, announced = true) {
     meeting.recall({
       event: `participant_events.${kind}`,
       data: {
+        bot: { id: 'bot-1' },
         data: {
           participant: { id, name, email: null },
-          timestamp: { absolute: '2026-12-12T10:00:00Z' },
+          timestamp: { absolute: '2026-12-12T10:01:00Z', relative: 60 },
         },
       },
     });
   const join = (id: number, name: string) => event('join', id, name);
-  if (announced) join(0, 'Eara');
   return {
     meeting,
     join,
@@ -89,6 +94,7 @@ function setUp(searchMs: number, announced = true) {
     answeredFrom,
     toldBefore,
     heard,
+    posted,
   };
 }
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -158,7 +164,7 @@ describe('when someone joins who may not see what Eara found', () => {
     expect(toldBefore).toEqual([[], []]);
   });
 
-  it('counts a second Eara as a person', async () => {
+  it('counts someone called Eara as a person', async () => {
     const { meeting, join, ask, answeredFrom } = setUp(0);
     join(1, 'Sara');
     join(2, 'Eara');
@@ -185,7 +191,7 @@ describe('when Eara cannot be sure who is there', () => {
   };
 
   it('uses no memory in a meeting she picked up midway', async () => {
-    expect(await answerWith(setUp(0, false), () => {})).toEqual(['']);
+    expect(await answerWith(setUp(0, 3_000), () => {})).toEqual(['']);
   });
 
   it('uses no memory once the connection that says who joins was lost', async () => {
@@ -196,6 +202,22 @@ describe('when Eara cannot be sure who is there', () => {
     const heard = ({ startTalking }: ReturnType<typeof setUp>) => startTalking(5, 'Omar');
     expect(await answerWith(setUp(0), heard)).toEqual(['']);
   });
+});
+
+it('says once in the chat why it uses no memory, and only when asked something', async () => {
+  const { meeting, join, ask, finishAnswer, posted } = setUp(0);
+  join(1, 'Sara');
+  await wait(10);
+  meeting.recallLost();
+  expect(posted).toEqual([]);
+  for (const question of [QUESTION, 'Eara, who owns billing?']) {
+    ask(question);
+    await wait(1_000);
+    finishAnswer();
+    await wait(1_000);
+  }
+  meeting.close();
+  expect(posted).toEqual([MEMORY_OFF.unsure]);
 });
 
 it('keeps talking to the new page when the old one closes late', async () => {

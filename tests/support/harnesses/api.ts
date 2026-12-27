@@ -436,6 +436,8 @@ export function app(
       },
       appUrl: 'https://app.eara.test',
       recall,
+      joinsMeetings: true,
+      team: createPgTeamStore(appDb),
       discord: {
         client: {
           send: async (channelId, text) => {

@@ -64,6 +64,14 @@ export const JOBS = {
     seriesKey: z.string().nullable(),
   }),
 
+  /** A meeting Eara was sent to and never got into. */
+  meeting_missed: z.object({
+    botId: z.string().min(1),
+    scope: Scope,
+    title: z.string().min(1),
+    reason: z.enum(['not_let_in', 'could_not_join']),
+  }),
+
   /** The founder's briefing for one local day. */
   briefing: z.object({ scope: Scope, chatId: z.string().min(1), localDate: z.iso.date() }),
 
@@ -158,6 +166,7 @@ export function laneOf(job: JobContent): JobLane {
     case 'reply_reaction':
     case 'assistant_email':
     case 'meeting_transcript':
+    case 'meeting_missed':
     case 'briefing':
     case 'personal_export':
     case 'team_invitation':

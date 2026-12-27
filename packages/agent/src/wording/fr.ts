@@ -86,6 +86,13 @@ export const fr: Wording = {
     notAsAsked: 'Quelque chose a été ajouté, mais pas comme demandé : vérifiez votre agenda.',
   },
 
+  meetings: {
+    join: (link) => `Rejoindre ${link} maintenant.`,
+    onMyWay: "J'arrive. Acceptez-moi quand je demande à entrer.",
+    sendLink: 'Envoyez-moi le lien de la réunion et je la rejoins.',
+    untitled: 'votre réunion',
+  },
+
   github: {
     createIssue: ({ repo, title, body, isPublic }) =>
       `Ouvrir ce ticket dans ${repo}, en votre nom :\n\n« ${title} »\n\n${body}${isPublic ? '\n\nCe dépôt est public : tout le monde peut le lire.' : ''}`,

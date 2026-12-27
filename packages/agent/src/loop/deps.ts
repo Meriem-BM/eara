@@ -10,6 +10,7 @@ import type {
   GithubWriter,
   Ids,
   InjectionCheck,
+  MeetingJoiner,
   Telemetry,
   WebSearch,
 } from '@eara/core';
@@ -32,6 +33,8 @@ export interface AgentDeps {
   calendar?: CalendarReader;
   /** Books meetings. Left out when calendars aren't set up. */
   booking?: CalendarBooking;
+  /** Joins a meeting from its link. Left out when meetings aren't set up. */
+  meetings?: MeetingJoiner;
   /** Searches the web and reads pages. Left out when it isn't set up. */
   web?: WebSearch;
   /** Stops a company that used the web too often today. No limit when left out. */

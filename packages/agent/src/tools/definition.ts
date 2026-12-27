@@ -8,6 +8,7 @@ import {
   type GithubReader,
   type GithubWriter,
   isEaraError,
+  type MeetingJoiner,
   type Person,
   type PrivacyControls,
   type Scope,
@@ -59,6 +60,13 @@ export interface WebAccess {
   found(): readonly CitableItem[];
 }
 
+/** Lets a tool send Eara to a meeting. */
+export interface MeetingAccess {
+  service: MeetingJoiner;
+  /** What the asker wrote in this request. The link must come from here. */
+  words: readonly string[];
+}
+
 /** What every tool gets. It never gives more access than the asker has. */
 export interface ToolContext {
   scope: Scope;
@@ -73,6 +81,8 @@ export interface ToolContext {
   calendar: CalendarReader | null;
   /** Null when calendars aren't set up. */
   booking: CalendarBooking | null;
+  /** Null when meetings aren't set up. */
+  meetings: MeetingAccess | null;
   /** Null where memory can't be changed. */
   changes: MemoryChanges | null;
   /** Null where the company's data can't be managed. */
@@ -92,7 +102,7 @@ export interface ToolContext {
 }
 
 /** What a server may not have set up. A tool that needs one is only offered where it is. */
-export const SERVICES = ['data', 'web', 'github', 'githubChanges'] as const;
+export const SERVICES = ['data', 'meetings', 'web', 'github', 'githubChanges'] as const;
 export type Service = (typeof SERVICES)[number];
 
 /** The service a tool needs. */

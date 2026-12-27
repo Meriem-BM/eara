@@ -88,6 +88,13 @@ export const en = {
     notAsAsked: 'Something was added, but not as asked: check your calendar.',
   },
 
+  meetings: {
+    join: (link: string) => `Join ${link} now.`,
+    onMyWay: "I'm on my way. Please let me in when I ask to join.",
+    sendLink: "Send me the meeting's link and I'll join.",
+    untitled: 'your meeting',
+  },
+
   github: {
     createIssue: ({ repo, title, body, isPublic }: IssueWords) =>
       `Open this issue in ${repo}, in your name:\n\n“${title}”\n\n${body}${isPublic ? '\n\nThat repository is public: anyone can read it.' : ''}`,

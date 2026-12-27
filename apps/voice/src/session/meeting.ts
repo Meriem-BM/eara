@@ -9,7 +9,8 @@ import type {
   VoiceAnswerer,
 } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { sourceLine } from '../common/constants/phrases.ts';
+import { ROOM } from '../common/constants/limits.ts';
+import { MEMORY_OFF, sourceLine } from '../common/constants/phrases.ts';
 import { errorKind, type MeetingLog } from '../common/log.ts';
 import type { PageLink, PageMessage } from '../common/messages.ts';
 import { createAnswerFlow } from './answer/flow.ts';
@@ -36,6 +37,8 @@ export function openMeeting(deps: MeetingDeps) {
   const { botName, log, telemetry } = deps;
   let page: PageLink | null = null;
   let botId: string | null = null;
+  let connectedAt: Date | null = null;
+  let saidMemoryIsOff = false;
 
   const { workspaceId } = deps.session;
   /** Its model calls are counted to this meeting. */
@@ -46,7 +49,6 @@ export function openMeeting(deps: MeetingDeps) {
     session: deps.session,
     reader: deps.reader,
     planner: deps.planner,
-    botName,
     onNamesChanged: (names) => transcription.setKeyterms(names),
     log,
   });
@@ -86,6 +88,7 @@ export function openMeeting(deps: MeetingDeps) {
     const event = parseRecallEvent(json);
     switch (event?.kind) {
       case 'joined':
+        if (!heardFromStart(event.recordingStartedAt)) room.missedTheStart();
         startOver(room.joined(event.participant));
         break;
       case 'left':
@@ -104,6 +107,10 @@ export function openMeeting(deps: MeetingDeps) {
         break;
     }
   }
+
+  const heardFromStart = (recordingStartedAt: Date) =>
+    connectedAt !== null &&
+    connectedAt.getTime() - recordingStartedAt.getTime() < ROOM.connectedWithinMs;
 
   function onPage(message: PageMessage) {
     if (message.kind === 'playback') conversation.playback(message.event === 'started');
@@ -124,9 +131,17 @@ export function openMeeting(deps: MeetingDeps) {
     reload.catch(() => log('room lookup failed'));
   }
 
-  function postSource({ source }: Found) {
-    if (botId === null || source === null) return;
-    deps.sendChat(botId, sourceLine(source)).catch(() => log('chat post failed'));
+  function postSource({ source, memoryOff }: Found) {
+    if (memoryOff !== undefined && !saidMemoryIsOff) {
+      saidMemoryIsOff = true;
+      post(MEMORY_OFF[memoryOff]);
+    }
+    if (source !== null) post(sourceLine(source));
+  }
+
+  function post(message: string) {
+    if (botId === null) return;
+    deps.sendChat(botId, message).catch(() => log('chat post failed'));
   }
 
   return {
@@ -141,6 +156,10 @@ export function openMeeting(deps: MeetingDeps) {
           if (page === link) page = null;
         },
       };
+    },
+
+    recallConnected: (at: Date) => {
+      connectedAt ??= at;
     },
 
     recall: onRecall,

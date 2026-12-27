@@ -29,17 +29,17 @@ it('keeps the meeting going, with memory off, when the room cannot be looked up'
     sendChat: async () => {},
     log: (event) => logged.push(event),
   });
+  meeting.recallConnected(new Date('2026-12-12T10:00:00Z'));
   const join = (id: number, name: string) =>
     meeting.recall({
       event: 'participant_events.join',
       data: {
         data: {
           participant: { id, name, email: null },
-          timestamp: { absolute: '2026-12-12T10:00:00Z' },
+          timestamp: { absolute: '2026-12-12T10:00:00Z', relative: 0 },
         },
       },
     });
-  join(1, 'Eara');
   join(7, 'Sara');
   await new Promise((resolve) => setTimeout(resolve, 10));
   meeting.close();

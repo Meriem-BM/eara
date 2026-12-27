@@ -1,5 +1,6 @@
 import type { Scope } from '@eara/core';
 import { mergeInvitation } from '../calendar/merge.ts';
+import { occurrencesBetween } from '../calendar/occurrences.ts';
 import { organizerOf, readInvitation } from '../calendar/read.ts';
 import { privateReply } from './compose.ts';
 import type { EaraMailboxDeps, MailOutcome, MemberEmail, OutsiderEmail } from './types.ts';
@@ -9,8 +10,8 @@ export const NO_MEETING_LINK =
 
 /**
  * Saves a member's meeting invitation, every update merged into what was stored for its
- * UID. One that is new and has no video link gets a reply instead. Null when the email
- * carries no invitation it can read: then it's an ordinary email.
+ * UID. A new one is answered with when Eara will be there, or that it has no video link.
+ * Null when the email carries no invitation it can read: then it's an ordinary email.
  */
 export async function saveInvitation(
   deps: EaraMailboxDeps,
@@ -21,8 +22,10 @@ export async function saveInvitation(
 
   const cantJoin = invitation.method === 'REQUEST' && invitation.link === null;
   let refused = false;
+  let isNew = false;
   const saved = await update(deps, scope, invitation.uid, email.calendar, (stored) => {
-    refused = stored === null && cantJoin;
+    isNew = stored === null;
+    refused = isNew && cantJoin;
     return !refused;
   });
   if (refused) {
@@ -32,7 +35,44 @@ export async function saveInvitation(
     });
     return 'invite_without_link';
   }
-  return saved ? 'invited' : 'invite_unchanged';
+  if (!saved) return 'invite_unchanged';
+  if (isNew) await confirm(deps, { email, scope, eara }, email.calendar);
+  return 'invited';
+}
+
+const YEAR_MS = 365 * 24 * 60 * 60_000;
+
+/** Says when Eara will be there. Nothing for a meeting that is over, or was cancelled. */
+async function confirm(
+  { meetings, clock, sender }: EaraMailboxDeps,
+  { email, scope, eara }: Omit<MemberEmail, 'from'>,
+  calendar: string,
+): Promise<void> {
+  if (meetings === null) return;
+  const now = clock.now();
+  const inAYear = new Date(now.getTime() + YEAR_MS);
+  const [next, ...later] = occurrencesBetween(calendar, now, inAYear);
+  if (next === undefined) return;
+
+  const when = whenText(next.start, await meetings.timezone(scope));
+  const again = later.length === 0 ? '' : ', and every time after that';
+  const text = `I'll be there on ${when}${again}. Please let me in when I ask to join.`;
+  await sender.send({
+    ...privateReply(email, eara, text),
+    idempotencyKey: `joining:${email.messageId}`,
+  });
+}
+
+/** "Thursday, January 21 at 09:00 (UTC)". */
+function whenText(at: Date, timeZone: string): string {
+  const day = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
+  return `${day.format(at)} at ${time.format(at)} (${timeZone})`;
 }
 
 /**

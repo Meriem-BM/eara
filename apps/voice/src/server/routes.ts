@@ -15,6 +15,7 @@ export interface MeetingHandle {
     message(message: PageMessage): void;
     closed(): void;
   };
+  recallConnected(at: Date): void;
   recall(json: unknown): void;
   recallLost(): void;
   close(): void;
@@ -119,6 +120,7 @@ export async function startVoiceServer(options: VoiceServerOptions) {
   }
 
   function attachRecall(ws: WebSocket, meeting: MeetingHandle) {
+    meeting.recallConnected(options.now());
     ws.on('message', (data) => meeting.recall(parseJson(toBytes(data))));
     ws.on('close', () => meeting.recallLost());
   }

@@ -16,8 +16,6 @@ export interface RoomDeps {
   reader: MemoryReader;
   /** Turns a question into what to search memory for. */
   planner: QueryPlanner;
-  /** Recall lists the bot itself as a participant. */
-  botName: string;
   onNamesChanged(keyterms: string[]): void;
   log: MeetingLog;
 }
@@ -28,20 +26,19 @@ export interface Line {
   at: Date;
 }
 
-const NOTHING: Found = { text: '', source: null };
-
 export function createRoom(deps: RoomDeps) {
-  const { session, botName } = deps;
+  const { session } = deps;
   const joinerScope: Scope = { workspaceId: session.workspaceId, personId: session.joinerId };
   const participants = createParticipants();
 
-  /** Eara's own id in the call. Not announced means we came in midway and missed who is here. */
-  let ownId: string | null = null;
+  /** We weren't listening from the start, so there may be people we never heard of. */
+  let joinedMidway = false;
   let connectionLost = false;
   /** People heard talking whom Recall never announced. */
   const unannounced = new Set<string>();
 
   let scope: Scope | null = null;
+  let guestIsHere = false;
   let records: readonly MeetingRecord[] = [];
   let lines: Line[] = [];
   let loads = 0;
@@ -56,13 +53,14 @@ export function createRoom(deps: RoomDeps) {
   /** Why we can't tell who is listening, or null when we can. */
   function doubt(): string | null {
     if (connectionLost) return 'connection lost';
-    if (ownId === null) return 'joined midway';
+    if (joinedMidway) return 'joined midway';
     return unannounced.size > 0 ? 'unannounced speaker' : null;
   }
 
   function startFresh() {
     loads += 1;
     scope = null;
+    guestIsHere = false;
     records = [];
     lines = [];
     deps.onNamesChanged(keyterms());
@@ -75,6 +73,7 @@ export function createRoom(deps: RoomDeps) {
     const matched = await deps.reader.matchParticipants(joinerScope, participants.list());
     if (load !== loads) return;
     scope = roomScope(session.workspaceId, session.joinerId, matched);
+    guestIsHere = scope === null;
     if (scope === null) return;
 
     const context = await deps.reader.meetingContext(scope, {
@@ -87,16 +86,9 @@ export function createRoom(deps: RoomDeps) {
     deps.onNamesChanged(keyterms());
   }
 
-  /** Only the first one without an email. Anyone else called Eara is a person. */
-  const isEara = ({ id, name, email }: Participant) =>
-    id === ownId || (ownId === null && name === botName && email === null);
-
   return {
+    /** Recall never announces Eara, so anyone who joins under that name is a person. */
     joined: (participant: Participant): Promise<void> => {
-      if (isEara(participant)) {
-        ownId = participant.id;
-        return reload();
-      }
       unannounced.delete(participant.id);
       participants.add(participant);
       startFresh();
@@ -104,11 +96,6 @@ export function createRoom(deps: RoomDeps) {
     },
 
     left: (participantId: string): Promise<void> => {
-      if (participantId === ownId) {
-        ownId = null;
-        startFresh();
-        return Promise.resolve();
-      }
       const wasUnannounced = unannounced.delete(participantId);
       const wasHere = participants.remove(participantId);
       return wasHere || wasUnannounced ? reload() : Promise.resolve();
@@ -119,11 +106,17 @@ export function createRoom(deps: RoomDeps) {
      * they are announced or leave.
      */
     heardStranger: (participantId: string): boolean => {
-      if (participantId === ownId || participants.has(participantId)) return false;
+      if (participants.has(participantId)) return false;
       if (unannounced.has(participantId)) return false;
       unannounced.add(participantId);
       startFresh();
       return true;
+    },
+
+    /** Memory is off for the rest of the meeting. */
+    missedTheStart: () => {
+      joinedMidway = true;
+      startFresh();
     },
 
     /** People may come without us hearing of it: memory is off for the rest of the meeting. */
@@ -150,8 +143,9 @@ export function createRoom(deps: RoomDeps) {
     search: async (question: string): Promise<Found> => {
       const listeners = scope;
       if (listeners === null) {
-        deps.log('memory off', { reason: doubt() ?? 'someone we do not know' });
-        return NOTHING;
+        const reason = doubt() ?? (guestIsHere ? 'someone we do not know' : 'room not known yet');
+        deps.log('memory off', { reason });
+        return { text: '', source: null, memoryOff: guestIsHere ? 'guest' : 'unsure' };
       }
       const plan = await deps.planner.plan(question, new Date());
       const findings = await deps.reader.find(listeners, plan);

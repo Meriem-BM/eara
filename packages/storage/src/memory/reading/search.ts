@@ -97,7 +97,8 @@ export function searchMethods(trx: Tx, workspaceId: string): SearchReading {
     },
 
     listRecords: async (query) => {
-      const { kind, entityName, includeHistory, heldBy, dueBy, commitmentState, limit } = query;
+      const { kind, entityName, includeHistory, heldBy, dueBy, commitmentState, threadId, limit } =
+        query;
       const asOf = query.asOf ?? null;
       let named = includeHistory
         ? liveRecords(trx, workspaceId)
@@ -109,6 +110,7 @@ export function searchMethods(trx: Tx, workspaceId: string): SearchReading {
       if (commitmentState !== undefined) {
         named = named.where('r.commitment_state', '=', commitmentState);
       }
+      if (threadId !== undefined) named = named.where((eb) => saidInThread(eb, threadId));
       if (dueBy !== undefined) {
         // The dates compare as text. A record without one is left out.
         named = named.where(
@@ -230,6 +232,16 @@ const peopleMeant = (eb: RecordsExpression, { names, personIds }: PeopleRef) =>
         ...(personIds.length === 0 ? [] : [inner('named.id', 'in', [...personIds])]),
       ]),
     );
+
+const saidInThread = (eb: RecordsExpression, threadId: string) =>
+  eb.exists(
+    eb
+      .selectFrom('record_sources as rs')
+      .innerJoin('episodes as e', 'e.id', 'rs.episode_id')
+      .select('rs.record_id')
+      .whereRef('rs.record_id', '=', 'r.id')
+      .where('e.thread_id', '=', threadId),
+  );
 
 /** From a conversation with one of these phrases in its title. */
 const fromThreadTitled = (eb: RecordsExpression, titles: readonly string[]) =>

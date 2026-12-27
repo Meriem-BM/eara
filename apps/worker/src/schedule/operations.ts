@@ -4,6 +4,7 @@ import {
   GithubChange,
   type GithubWriter,
   isEaraError,
+  type MeetingJoiner,
   type Scope,
 } from '@eara/core';
 import type { FindByKey, ReconcileDeps } from '../common/types/schedule.ts';
@@ -19,6 +20,15 @@ export function calendarFinder(booking: Pick<CalendarBooking, 'findByKey'>): Fin
     if (event === null) return null;
     const text = 'The meeting was booked on the calendar.';
     return { receipt: { receipts: [{ type: 'calendar', id: event.id, text }] } };
+  };
+}
+
+/** A meeting Eara was sent to from a chat. */
+export function joinFinder(meetings: Pick<MeetingJoiner, 'joined'>): FindByKey {
+  return async (_scope, key) => {
+    if (!(await meetings.joined(key))) return null;
+    const text = 'Eara was sent to the meeting.';
+    return { receipt: { receipts: [{ type: 'live', id: key, text }] } };
   };
 }
 

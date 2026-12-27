@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
   admin,
@@ -6,7 +7,9 @@ import {
   channels,
   closeDatabases,
   headers,
+  mail,
   meetings,
+  models,
   people,
   seedWorkspace,
   W,
@@ -64,6 +67,16 @@ const transcriptDone = (botId: string) =>
     },
   });
 
+/** The bot left before it was ever in the meeting, or for some other reason. */
+const botLeft = (event: string, sub_code: string) =>
+  JSON.stringify({
+    event,
+    data: {
+      data: { code: event.replace('bot.', ''), sub_code },
+      bot: { id: meetings.botId, metadata: meetings.created.at(-1)?.metadata },
+    },
+  });
+
 const threads = () =>
   admin.selectFrom('threads').select('external_id').where('workspace_id', '=', W).execute();
 
@@ -107,5 +120,41 @@ describe('meetings', () => {
     expect((await webhook(transcriptDone(botId), 'whsec_d3Jvbmctc2VjcmV0')).status).toBe(401);
     await channels.settle();
     expect(await threads()).toEqual([]);
+  });
+
+  it('emails what was decided to the teammates who were there, once', async () => {
+    models.extracted = [said({ quote: 'Launch moves.', speaker: 'Sara Lindqvist' })];
+    const botId = await join();
+    await webhook(transcriptDone(botId));
+    await channels.settle();
+    expect(mail.outbox.map(({ to, subject }) => [to, subject])).toEqual([
+      [['api-sara@example.test'], 'Notes from Launch sync'],
+    ]);
+    expect(mail.outbox[0]?.text).toContain('Decided\n• Launch moves');
+  });
+
+  it('sends no notes when there is nothing to say', async () => {
+    await webhook(transcriptDone(await join()));
+    await channels.settle();
+    expect(mail.outbox).toEqual([]);
+  });
+
+  it('tells who asked for it when it never got in, once however many ways Recall says so', async () => {
+    await join();
+    await webhook(botLeft('bot.call_ended', 'timeout_exceeded_waiting_room'));
+    await webhook(botLeft('bot.fatal', 'google_meet_knocking_disabled'));
+    await channels.settle();
+    expect(mail.outbox.map(({ to, subject }) => [to, subject])).toEqual([
+      [['api-sara@example.test'], "I couldn't get into Launch sync"],
+    ]);
+    expect(mail.outbox[0]?.text).toContain('Nobody let me in');
+  });
+
+  it('says nothing when it was in the meeting and left', async () => {
+    await join();
+    await webhook(botLeft('bot.call_ended', 'timeout_exceeded_everyone_left'));
+    await webhook(botLeft('bot.fatal', 'bot_errored'));
+    await channels.settle();
+    expect(mail.outbox).toEqual([]);
   });
 });

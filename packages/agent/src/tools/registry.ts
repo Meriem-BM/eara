@@ -1,5 +1,6 @@
 import type { AgentSurface } from '@eara/core';
 import { bookMeetingTool } from './calendar/booking.ts';
+import { joinMeetingTool } from './calendar/join.ts';
 import { listMeetingsTool } from './calendar/meetings.ts';
 import { howLongKeptTool, sendMyDataTool, setHowLongToKeepTool } from './company/data.ts';
 import { removeMemberTool } from './company/members.ts';
@@ -37,6 +38,7 @@ export const TOOLS: readonly Tool[] = [
 
   listMeetingsTool,
   bookMeetingTool,
+  joinMeetingTool,
 
   searchWebTool,
   readPageTool,
