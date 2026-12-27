@@ -152,6 +152,7 @@ describe('assistants', () => {
         channel: 'telegram',
         owner_id: sara,
         external_ref: 'chat-sara-6100',
+        created_at: new Date('2026-12-13T09:00:00Z'),
       })
       .execute();
     const mine = async () =>
@@ -164,6 +165,7 @@ describe('assistants', () => {
       briefingHour: 8,
       lastBriefingOn: null,
       telegramChatId: 'chat-sara-6100',
+      telegramLinkedAt: new Date('2026-12-13T09:00:00Z'),
     });
     await directory.markBriefed(W, '2026-12-14');
     expect((await mine())?.lastBriefingOn).toBe('2026-12-14');

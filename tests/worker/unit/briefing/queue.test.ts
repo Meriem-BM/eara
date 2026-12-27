@@ -9,6 +9,7 @@ const candidate = (overrides: Partial<BriefingCandidate> = {}): BriefingCandidat
   briefingHour: 8,
   lastBriefingOn: null,
   telegramChatId: '1001',
+  telegramLinkedAt: new Date('2026-12-01T00:00:00Z'),
   ...overrides,
 });
 
@@ -20,5 +21,15 @@ describe('dayOwed', () => {
     expect(dayOwed(candidate(), now)).toBe('2026-12-14');
     expect(dayOwed(candidate({ lastBriefingOn: '2026-12-14' }), now)).toBeNull();
     expect(dayOwed(candidate({ lastBriefingOn: '2026-12-13' }), now)).toBe('2026-12-14');
+  });
+
+  it('starts the next morning for someone who linked after the hour', () => {
+    // 20:48 in Tokyo on the 14th, then 07:59 the same day.
+    const evening = candidate({ telegramLinkedAt: new Date('2026-12-14T11:48:00Z') });
+    const early = candidate({ telegramLinkedAt: new Date('2026-12-13T22:59:00Z') });
+    const thatEvening = new Date('2026-12-14T11:49:00Z');
+    expect(dayOwed(evening, thatEvening)).toBeNull();
+    expect(dayOwed(evening, new Date('2026-12-14T23:00:00Z'))).toBe('2026-12-15');
+    expect(dayOwed(early, thatEvening)).toBe('2026-12-14');
   });
 });

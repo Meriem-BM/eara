@@ -78,9 +78,10 @@ export function createPgAssistantDirectory(db: Database): AssistantDirectory {
         briefing_hour: number;
         last_briefing_on: string | null;
         telegram_chat_id: string | null;
+        telegram_linked_at: Date | null;
       }>`
         SELECT workspace_id, founder_id, timezone, briefing_hour,
-               last_briefing_on::text AS last_briefing_on, telegram_chat_id
+               last_briefing_on::text AS last_briefing_on, telegram_chat_id, telegram_linked_at
         FROM app_briefing_candidates()
       `.execute(db);
       return rows.map((row) => ({
@@ -90,6 +91,7 @@ export function createPgAssistantDirectory(db: Database): AssistantDirectory {
         briefingHour: row.briefing_hour,
         lastBriefingOn: row.last_briefing_on,
         telegramChatId: row.telegram_chat_id,
+        telegramLinkedAt: row.telegram_linked_at,
       }));
     },
 
