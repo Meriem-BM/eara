@@ -84,7 +84,7 @@ export function mountScopedRoutes(app: Hono, deps: AppDeps) {
   scoped.route('/', askRoutes({ agent, assistants }));
   scoped.route('/', recordRoutes(read));
   scoped.route('/', assistantRoutes(assistants, onboarding.emailAddress));
-  scoped.route('/', inviteRoutes(onboarding.invites, onboarding.clock));
+  scoped.route('/', inviteRoutes(onboarding));
   scoped.route('/', teamRoutes(onboarding.team));
   scoped.route('/', interviewRoutes(interview));
   scoped.route('/', channelSetupRoutes(deps.missingSettings, assistants));

@@ -64,6 +64,10 @@ At resend.com, add and verify the domain of `EMAIL_ADDRESS` for sending and rece
 gives `RESEND_API_KEY`. Under *Webhooks*, add `<api>/channels/resend/webhook` for `email.received`;
 its signing secret is `RESEND_WEBHOOK_SECRET`.
 
+Optional: `CONTACT_ADDRESS` is an address on the same domain for questions about Eara, and
+`CONTACT_FORWARD_TO` is the inbox they go to. Resend receives all of the domain's mail, so without these an
+email to that address reaches nobody. Eara passes on the text, not the attachments, and keeps neither.
+
 ## Google Calendar
 
 In Google Cloud Console, enable the Google Calendar API and make an OAuth client of type *Web

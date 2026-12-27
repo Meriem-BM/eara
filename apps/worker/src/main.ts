@@ -56,6 +56,7 @@ import { repeat } from './schedule/repeat.ts';
 import { scheduledLoops } from './schedule/schedule.ts';
 import { connectAlerts } from './services/alerts.ts';
 import { connectCalendar } from './services/calendar.ts';
+import { connectClerk } from './services/clerk.ts';
 import { connectDiscord, listenToDiscord } from './services/discord.ts';
 import { connectGithub } from './services/github.ts';
 import { connectRecall, voiceConfig } from './services/recall.ts';
@@ -187,6 +188,8 @@ const agent = createAgent({
 const handlers = createHandlers({
   telegram,
   email: resend,
+  signUps: connectClerk(env),
+  appUrl: env.APP_URL,
   recall,
   slack,
   discord,

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
+    "invite": "tsx --conditions=development --env-file-if-exists=../../.env src/invite.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },

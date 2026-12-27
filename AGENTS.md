@@ -22,6 +22,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm dev` | Run the API in watch mode |
 | `pnpm web` | Run the web app (sign-up and onboarding) on :3000; needs the API running |
 | `pnpm worker` | Run the worker: turns buffered chat and email into memory, runs queued work (replies, email, meetings, briefings) |
+| `pnpm invite <email>` | Eara emails someone an invitation to set up their company. On the live version: `railway run --service worker pnpm invite <email>` |
 | `pnpm voice` | Run Eara in live meetings (on :8790); needs the voice and Recall settings |
 | `pnpm build` | Build every package (Turborepo) |
 | `pnpm test` | Unit + integration tests (Vitest; integration needs Docker) |

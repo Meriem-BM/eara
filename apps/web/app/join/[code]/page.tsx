@@ -1,22 +1,30 @@
 import { auth } from '@clerk/nextjs/server';
-import { redirect } from 'next/navigation';
+import { signUpPath } from '@web/common/utils/invitation.ts';
 import { JoinForm } from '@web/components/join/form.tsx';
+import { Welcome } from '@web/components/join/welcome.tsx';
 import { Screen } from '@web/components/onboarding/screen.tsx';
 import { joinSide } from '@web/components/onboarding/sides.ts';
 import { signedInName } from '@web/data/user.ts';
 
-export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
+interface JoinPageProps {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function JoinPage({ params, searchParams }: JoinPageProps) {
   const { code } = await params;
   const { userId } = await auth();
-  // Sign up (or in) first, then back here.
-  if (userId === null) redirect(`/sign-up?redirect_url=${encodeURIComponent(`/join/${code}`)}`);
   return (
     <Screen
       side={joinSide}
       title="Your team is on Eara"
-      lead="Eara remembers what you decide together, and shows where each answer came from."
+      lead="Eara is the AI teammate that remembers what you decide together, and shows where each answer came from."
     >
-      <JoinForm code={code} yourName={await signedInName()} />
+      {userId === null ? (
+        <Welcome href={signUpPath(code, await searchParams)} />
+      ) : (
+        <JoinForm code={code} yourName={await signedInName()} />
+      )}
     </Screen>
   );
 }

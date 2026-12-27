@@ -70,6 +70,10 @@ export type Memberships = z.infer<typeof Memberships>;
 export const InviteView = z.object({ code: z.string().min(1), expiresAt: z.iso.datetime() });
 export type InviteView = z.infer<typeof InviteView>;
 
+/** Body of POST /invite/email: who gets the invite link. */
+export const InviteByEmail = z.object({ email: z.email().max(254).toLowerCase() });
+export type InviteByEmail = z.infer<typeof InviteByEmail>;
+
 export const JoinBody = z.object({ yourName: Name }).strict();
 export type JoinBody = z.infer<typeof JoinBody>;
 

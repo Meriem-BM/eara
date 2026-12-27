@@ -104,6 +104,15 @@ export const JOBS = {
     askedIn: ChatRef.nullable(),
   }),
 
+  /** The owner invited someone to their company, by email. */
+  team_invitation: z.object({
+    scope: Scope,
+    email: z.email(),
+    /** The company's invite link: its code, and when that stops working. */
+    code: z.string().min(1),
+    expiresAt: z.iso.datetime(),
+  }),
+
   /** Someone joined: company knowledge written before they did is shared with them. */
   share_company_knowledge: z.object({ workspaceId: z.uuid(), personId: z.uuid() }),
 };
@@ -151,6 +160,7 @@ export function laneOf(job: JobContent): JobLane {
     case 'meeting_transcript':
     case 'briefing':
     case 'personal_export':
+    case 'team_invitation':
     case 'share_company_knowledge':
       return { queue: 'background', conversation: null };
   }

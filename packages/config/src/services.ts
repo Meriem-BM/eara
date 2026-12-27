@@ -40,6 +40,15 @@ export const AssistantEmail = z.object({ EMAIL_ADDRESS: z.email().toLowerCase() 
 /** Reads and sends the assistant's own mail. */
 export const Resend = z.object({ RESEND_API_KEY: z.string().startsWith('re_') });
 
+/** Where people write to whoever runs Eara, and the inbox those emails are passed on to. */
+export const Contact = z.object({
+  CONTACT_ADDRESS: z.email().toLowerCase(),
+  CONTACT_FORWARD_TO: z.email().toLowerCase(),
+});
+
+/** Lets invited people sign up when sign-up is closed to everyone else. */
+export const Clerk = z.object({ CLERK_SECRET_KEY: text });
+
 /** Hears that mail arrived for the assistant. */
 export const ResendWebhook = z.object({ RESEND_WEBHOOK_SECRET: webhookSecret });
 
