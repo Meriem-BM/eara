@@ -36,14 +36,14 @@ export const stubApp = (parts: Partial<AppDeps> = {}) =>
     calendar: null,
     github: null,
     slack: null,
-    missingSettings: {
-      telegram: [],
-      slack: [],
-      discord: [],
-      email: [],
-      meetings: [],
-      calendar: [],
-      github: [],
+    offeredChannels: {
+      telegram: true,
+      slack: true,
+      discord: true,
+      email: true,
+      meetings: true,
+      calendar: true,
+      github: true,
     },
     ...parts,
   });

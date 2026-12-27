@@ -1,4 +1,4 @@
-import type { CalendarStatus, ChannelSetup, GithubStatus } from '@eara/core';
+import type { CalendarStatus, GithubStatus } from '@eara/core';
 
 /** The plugins that work today. */
 export type PluginId = 'calendar' | 'github';
@@ -13,17 +13,16 @@ export interface Plugin {
 }
 
 interface Accounts {
-  setup: Pick<ChannelSetup, PluginId>;
   /** Null when this server isn't set up for it. */
   calendar: CalendarStatus | null;
   github: GithubStatus | null;
 }
 
 /** Each plugin as this member has it. */
-export function pluginsOf({ setup, calendar, github }: Accounts): Record<PluginId, Plugin> {
+export function pluginsOf({ calendar, github }: Accounts): Record<PluginId, Plugin> {
   return {
-    calendar: calendar === null ? notSetUp(setup.calendar) : calendarPlugin(calendar),
-    github: github === null ? notSetUp(setup.github) : githubPlugin(github),
+    calendar: calendar === null ? NOT_SET_UP : calendarPlugin(calendar),
+    github: github === null ? NOT_SET_UP : githubPlugin(github),
   };
 }
 
@@ -50,11 +49,6 @@ function githubPlugin({ github, repositoriesUrl }: GithubStatus): Plugin {
   };
 }
 
+const NOT_SET_UP: Plugin = { status: 'not_set_up', detail: null };
 const AVAILABLE: Plugin = { status: 'available', detail: null };
 const DISCONNECTED: Plugin = { status: 'broken', detail: 'Disconnected. Add it again.' };
-
-/** The owner of the server also sees which settings to add. */
-const notSetUp = ({ missing }: ChannelSetup[PluginId]): Plugin => ({
-  status: 'not_set_up',
-  detail: missing.length === 0 ? null : `Add to .env: ${missing.join(', ')}`,
-});

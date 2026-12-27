@@ -11,7 +11,7 @@ export const getMyChannels = cache(
   (workspaceId: string): Promise<MyChannels> => api(MyChannels, '/me/channels', { workspaceId }),
 );
 
-/** Which channels this server offers. The owner also sees the settings each still needs. */
+/** Which channels this server offers. */
 export const getChannelSetup = (workspaceId: string): Promise<ChannelSetup> =>
   api(ChannelSetup, '/channels/setup', { workspaceId });
 

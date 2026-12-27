@@ -43,7 +43,7 @@ import { connectCalendar } from './services/calendar.ts';
 import { connectChannels } from './services/channels.ts';
 import { connectGithub } from './services/github.ts';
 import { connectRecall } from './services/recall.ts';
-import { missingSettings } from './services/setup.ts';
+import { offeredChannels } from './services/setup.ts';
 import { connectSlack } from './services/slack.ts';
 import { connectWeb } from './services/web.ts';
 import { finishRequests } from './shutdown.ts';
@@ -178,7 +178,7 @@ const app = createApp({
   calendar: calendar && { ...calendar, clock },
   github,
   slack: slack && { ...slack, assistants, jobs, clock },
-  missingSettings: missingSettings(process.env),
+  offeredChannels: offeredChannels(process.env),
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

@@ -76,13 +76,8 @@ describe('/me/channels', () => {
     expect(await get('/me/channels', people.lina)).toEqual({ telegram: false, discord: false });
   });
 
-  it('says which channels this server has, and only the owner hears what is missing', async () => {
-    const setup = await get('/channels/setup', people.sara);
-    expect(setup.meetings).toEqual({ ready: false, missing: ['RECALL_API_KEY'] });
-    expect(setup.slack).toEqual({ ready: true, missing: [] });
-    expect((await get('/channels/setup', people.lina)).meetings).toEqual({
-      ready: false,
-      missing: [],
-    });
+  it('says which channels this server has', async () => {
+    const setup = await get('/channels/setup', people.lina);
+    expect(setup).toMatchObject({ slack: true, meetings: false });
   });
 });

@@ -22,7 +22,7 @@ export function firstChannels(
 ): FirstChannel[] {
   // Only the owner adds Slack. A teammate has nothing to do there before that.
   const open = (chat: FirstChannel) => chat !== 'slack' || isOwner || slackAdded;
-  return CHATS.filter((chat) => setup[chat].ready && open(chat));
+  return CHATS.filter((chat) => setup[chat] && open(chat));
 }
 
 /** The company's Slack in the browser, where Eara is under Apps. */

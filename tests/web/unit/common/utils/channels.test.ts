@@ -15,7 +15,7 @@ it('combines workspace Slack status with the current member’s own chat links',
 });
 
 const setup = (...ready: Array<keyof ChannelSetup>): ChannelSetup => {
-  const state = (name: keyof ChannelSetup) => ({ ready: ready.includes(name), missing: [] });
+  const state = (name: keyof ChannelSetup) => ready.includes(name);
   return {
     telegram: state('telegram'),
     slack: state('slack'),

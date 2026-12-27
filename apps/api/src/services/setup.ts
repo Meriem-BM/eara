@@ -1,26 +1,26 @@
 import { type EnvSource, services } from '@eara/config';
-import { CHANNEL_NAMES, type ChannelName } from '@eara/core';
+import { CHANNEL_NAMES, type ChannelName, type ChannelSetup } from '@eara/core';
 
-// What each channel needs, across the API and the worker (they read the same
-// settings). Only names: a value is never read here.
+// What the API needs to offer each channel. The keys that send replies are the worker's
+// alone, so they aren't looked for here. Only names: a value is never read.
 
 const keys = (...schemas: Array<{ shape: object }>) => schemas.flatMap((s) => Object.keys(s.shape));
 const LINK = 'CHANNEL_LINK_SECRET';
 
 const NEEDS: Record<ChannelName, string[]> = {
-  telegram: [...keys(services.TelegramWebhook, services.TelegramBot), LINK],
+  telegram: [...keys(services.TelegramWebhook), LINK],
   slack: keys(services.SlackApp),
-  discord: [...keys(services.DiscordApp, services.DiscordBot), LINK],
-  email: [...keys(services.AssistantEmail, services.ResendWebhook, services.Resend), LINK],
+  discord: [...keys(services.DiscordApp), LINK],
+  email: [...keys(services.AssistantEmail, services.ResendWebhook), LINK],
   meetings: keys(services.Recall, services.RecallWebhook, services.VoicePage),
   calendar: keys(services.GoogleCalendar),
   github: keys(services.Github),
 };
 
-/** Per channel, the settings that are empty or missing. */
-export function missingSettings(source: EnvSource): Record<ChannelName, string[]> {
-  const set = (name: string) => (source[name] ?? '') !== '';
+/** The channels whose settings are all there. */
+export function offeredChannels(source: EnvSource): ChannelSetup {
+  const isSet = (name: string) => (source[name] ?? '') !== '';
   return Object.fromEntries(
-    CHANNEL_NAMES.map((channel) => [channel, NEEDS[channel].filter((name) => !set(name))]),
-  ) as Record<ChannelName, string[]>;
+    CHANNEL_NAMES.map((channel) => [channel, NEEDS[channel].every(isSet)]),
+  ) as ChannelSetup;
 }

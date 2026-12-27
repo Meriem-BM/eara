@@ -1,9 +1,7 @@
 'use client';
 
 import {
-  Activity,
   Blocks,
-  Bot,
   LayoutDashboard,
   type LucideIcon,
   MessageCircle,
@@ -17,7 +15,6 @@ interface Item {
   href: string;
   label: string;
   icon: LucideIcon;
-  soon?: boolean;
 }
 
 /** A number shown beside an item, by its href. */
@@ -26,16 +23,12 @@ export type MenuCounts = Partial<Record<string, number>>;
 const GROUPS: readonly { label: string | null; items: readonly Item[] }[] = [
   {
     label: null,
-    items: [
-      { href: '/home', label: 'Overview', icon: LayoutDashboard },
-      { href: '/home/activity', label: 'Activity', icon: Activity },
-    ],
+    items: [{ href: '/home', label: 'Overview', icon: LayoutDashboard }],
   },
   {
     label: 'Connect',
     items: [
       { href: '/home/channels', label: 'Channels', icon: MessageCircle },
-      { href: '/home/agents', label: 'Personal agents', icon: Bot, soon: true },
       { href: '/home/integrations', label: 'Integrations', icon: Blocks },
       { href: '/home/team', label: 'Team', icon: Users },
     ],
@@ -81,7 +74,7 @@ function MenuLink({
   current: boolean;
   count?: number | undefined;
 }) {
-  const { href, label, icon: Icon, soon } = item;
+  const { href, label, icon: Icon } = item;
   return (
     <Link
       href={href}
@@ -99,11 +92,6 @@ function MenuLink({
       {count !== undefined && (
         <span className="ml-auto hidden text-[13px] font-medium text-faint tabular-nums lg:inline">
           {count}
-        </span>
-      )}
-      {soon && (
-        <span className="ml-auto hidden rounded-full bg-sky-ink/12 px-1.5 py-0.5 text-[10.5px] font-bold text-sky-ink lg:inline">
-          SOON
         </span>
       )}
     </Link>

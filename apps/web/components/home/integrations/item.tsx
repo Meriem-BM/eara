@@ -1,4 +1,4 @@
-import { Check, Plus, Settings2, Sparkles, Unplug } from 'lucide-react';
+import { Check, Plus, Settings2, Unplug } from 'lucide-react';
 import {
   connectCalendar,
   connectGithub,
@@ -18,23 +18,18 @@ const ACTIONS = {
 
 interface ItemProps {
   item: CatalogItem;
-  /** Undefined for what isn't built yet. */
-  plugin: Plugin | undefined;
+  plugin: Plugin;
   workspaceId: string;
 }
 
-/** A plugin or a skill. Its button works once it's built. */
+/** A plugin, and the button that adds it. */
 export function Item({ item, plugin, workspaceId }: ItemProps) {
   const { id, logo, name } = item;
-  const detail = plugin?.detail ?? item.detail;
+  const detail = plugin.detail ?? item.detail;
   return (
     <li className="flex items-center gap-3 py-2.5">
       <span className="grid size-9.5 shrink-0 place-items-center rounded-[10px] bg-surface shadow-[0_0_0_1px_var(--color-line)]">
-        {logo === null ? (
-          <Sparkles className="size-4.5 text-sky-ink" aria-hidden />
-        ) : (
-          <ServiceLogo name={logo} size={19} />
-        )}
+        <ServiceLogo name={logo} size={19} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-semibold">{name}</p>
@@ -42,8 +37,8 @@ export function Item({ item, plugin, workspaceId }: ItemProps) {
           {detail}
         </p>
       </div>
-      {id === undefined || plugin === undefined || plugin.status === 'not_set_up' ? (
-        <AddButton name={name} why={plugin ? 'Not set up on this server' : 'Coming soon'} />
+      {plugin.status === 'not_set_up' ? (
+        <AddButton name={name} why="Not available yet" />
       ) : (
         <Controls id={id} name={name} plugin={plugin} workspaceId={workspaceId} />
       )}

@@ -404,7 +404,7 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 | POST | `/channels/telegram/webhook` | Telegram Update; secret-token header | `{ ok }` | Built |
 | POST | `/channels/telegram/link` | | `{ url, groupUrl }` with a 15-minute code | Built |
 | POST | `/channels/discord/link` | | `{ code, addUrl }`: a 15-minute code, and the link that adds the bot to a server | Built |
-| GET | `/channels/setup` | Any member | Per channel `{ ready, missing }`; `missing` names settings, for the owner only | Built |
+| GET | `/channels/setup` | Any member | Per channel, whether this server offers it | Built |
 | POST | `/channels/slack/events` | Slack Events API; signed | `{ ok }`, or the URL check's challenge | Built |
 | GET | `/slack` | Any member | `{ teamId, teamName }`, null before it's added | Built |
 | POST | `/slack/start` | Owner only | `{ url }`: Slack's consent screen | Built |

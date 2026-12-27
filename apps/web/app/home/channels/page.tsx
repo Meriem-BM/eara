@@ -34,30 +34,10 @@ export default async function ChannelsPage() {
     <Page title="Channels" lead={`Where you talk to ${name}, and where it learns from.`}>
       <Anywhere assistantName={name} connections={connections} />
       <Group title={`Talk to ${name}`}>
-        <Slack
-          workspaceId={workspaceId}
-          assistantName={name}
-          slack={slack}
-          isOwner={isOwner}
-          missing={setup.slack.missing}
-        />
-        <Discord
-          assistantName={name}
-          connected={member.discord}
-          link={discordLink}
-          missing={setup.discord.missing}
-        />
-        <Telegram
-          connected={member.telegram}
-          url={telegramLink?.url ?? null}
-          missing={setup.telegram.missing}
-          isOwner={isOwner}
-        />
-        <Email
-          assistantName={name}
-          address={setup.email.ready ? emailAddress : null}
-          missing={setup.email.missing}
-        />
+        <Slack workspaceId={workspaceId} assistantName={name} slack={slack} isOwner={isOwner} />
+        <Discord assistantName={name} connected={member.discord} link={discordLink} />
+        <Telegram connected={member.telegram} url={telegramLink?.url ?? null} isOwner={isOwner} />
+        <Email assistantName={name} address={setup.email ? emailAddress : null} />
         <WhatsApp />
       </Group>
       <Group title="Meetings">
@@ -65,8 +45,7 @@ export default async function ChannelsPage() {
           workspaceId={workspaceId}
           assistantName={name}
           emailAddress={emailAddress}
-          ready={setup.meetings.ready}
-          missing={setup.meetings.missing}
+          ready={setup.meetings}
         />
       </Group>
     </Page>

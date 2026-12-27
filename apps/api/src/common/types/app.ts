@@ -3,7 +3,7 @@ import type { RecallClient, SlackSignIn, VoiceConfig } from '@eara/channels';
 import type {
   AssistantStore,
   CalendarAccountStore,
-  ChannelName,
+  ChannelSetup,
   Clock,
   ConnectionDirectory,
   Ids,
@@ -39,8 +39,8 @@ export interface AppDeps extends HealthDeps {
   github: GithubDeps | null;
   /** The company's Slack, when the Slack app is configured. */
   slack: SlackDeps | null;
-  /** Per channel, the settings this server still needs (names only). */
-  missingSettings: Record<ChannelName, string[]>;
+  /** Which channels this server has the settings for. */
+  offeredChannels: ChannelSetup;
 }
 
 export interface OnboardingDeps {

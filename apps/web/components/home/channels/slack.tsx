@@ -4,7 +4,7 @@ import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 import { Button } from '@web/components/ui/button.tsx';
 import { CompanyField } from '@web/components/ui/company-field.tsx';
 import { MenuItem, MoreMenu } from '@web/components/ui/more-menu.tsx';
-import { detailFor, NotSetUp } from '@web/components/ui/not-set-up.tsx';
+import { NotSetUp } from '@web/components/ui/not-set-up.tsx';
 import { Row } from '@web/components/ui/row.tsx';
 import { Connected, Hint } from '@web/components/ui/status.tsx';
 
@@ -15,23 +15,17 @@ interface SlackProps {
   slack: { teamName: string | null } | null;
   /** Only the owner adds or removes it. */
   isOwner: boolean;
-  missing: readonly string[];
 }
 
 export function Slack(props: SlackProps) {
-  const { workspaceId, assistantName, slack, isOwner, missing } = props;
+  const { workspaceId, assistantName, slack, isOwner } = props;
   const added = slack?.teamName ?? null;
   const detail =
     added === null
       ? `Message ${assistantName}, or mention it in a channel it's invited to`
       : `In ${added}: message ${assistantName}, or mention it in a channel it's invited to`;
   return (
-    <Row
-      id="slack"
-      icon={<ServiceLogo name="slack" />}
-      title="Slack"
-      detail={detailFor(missing, detail)}
-    >
+    <Row id="slack" icon={<ServiceLogo name="slack" />} title="Slack" detail={detail}>
       {slack === null ? (
         <NotSetUp />
       ) : added !== null ? (
