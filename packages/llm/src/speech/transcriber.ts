@@ -10,6 +10,9 @@ export interface TranscriberOptions {
   connect?: Connect;
 }
 
+/** Five seconds of audio at 16 kHz. Older words are too late to answer. */
+const MAX_WAITING_BYTES = 160_000;
+
 const TurnInfo = z.object({
   type: z.literal('TurnInfo'),
   event: z.enum(['StartOfTurn', 'Update', 'EagerEndOfTurn', 'TurnResumed', 'EndOfTurn']),
@@ -36,6 +39,15 @@ function openTranscription(
   let isOpen = false;
   let isEnded = false;
   let connectAgainAt = 0;
+  /** What was said while there was no connection. */
+  let waiting: Uint8Array[] = [];
+  let waitingBytes = 0;
+
+  const keep = (pcm: Uint8Array) => {
+    waiting.push(pcm);
+    waitingBytes += pcm.length;
+    while (waitingBytes > MAX_WAITING_BYTES) waitingBytes -= waiting.shift()?.length ?? 0;
+  };
 
   const sendKeyterms = () => socket?.send(JSON.stringify({ type: 'Configure', keyterms }));
 
@@ -47,6 +59,9 @@ function openTranscription(
         wait.reset();
         // Someone may have joined while we were connecting.
         if (keyterms !== inUrl) sendKeyterms();
+        for (const pcm of waiting) socket?.send(pcm);
+        waiting = [];
+        waitingBytes = 0;
       },
       onMessage: (data) => {
         if (typeof data !== 'string') return;
@@ -66,6 +81,7 @@ function openTranscription(
   return {
     send: (pcm) => {
       if (isEnded) return;
+      if (!isOpen) keep(pcm);
       if (socket === null && Date.now() < connectAgainAt) return;
       socket ??= start();
       if (isOpen) socket.send(pcm);

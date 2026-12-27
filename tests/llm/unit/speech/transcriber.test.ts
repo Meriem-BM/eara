@@ -37,7 +37,16 @@ describe('live transcriber', () => {
     sockets[0]?.handlers.onOpen();
     expect(sockets[0]?.sent).toEqual([
       JSON.stringify({ type: 'Configure', keyterms: ['Eara', 'Fernway'] }),
+      AUDIO,
     ]);
+  });
+
+  it('keeps what is said while it connects', () => {
+    const { sockets, transcription } = transcribe([]);
+    transcription.send(AUDIO);
+    transcription.send(AUDIO);
+    sockets[0]?.handlers.onOpen();
+    expect(sockets[0]?.sent).toEqual([AUDIO, AUDIO]);
   });
 
   it('waits longer each time it is refused', () => {
