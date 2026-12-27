@@ -6,6 +6,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 - **How it works, traced through the code:** `docs/ARCHITECTURE.md` (start here if you're new)
 - **Why it is built this way:** `docs/DECISIONS.md`. Read the entry before changing what it covers
 - **Running it:** `docs/SETUP.md`, and `docs/CHANNELS.md` to connect Slack, email and the rest
+- **Putting it online:** `docs/DEPLOY.md`
 - **How the code is organized, the rules, and the checks:** this file
 - **Settings:** `.env.example` describes every one. A new setting goes there and in the schema that reads it; an optional one is left empty
 - **Product, architecture, business:** Notion (Eara page)
@@ -191,7 +192,7 @@ eara/
 ├── turbo.json
 ├── biome.json
 ├── .dependency-cruiser.cjs
-├── docs/                    SPEC.md, ARCHITECTURE.md, DECISIONS.md, SETUP.md, CHANNELS.md
+├── docs/                    SPEC.md, ARCHITECTURE.md, DECISIONS.md, SETUP.md, CHANNELS.md, DEPLOY.md
 └── README.md
 ```
 
