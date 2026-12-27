@@ -186,6 +186,7 @@ const resend: ResendClient = {
 export const mail = {
   /** Eara's one address, which everyone writes to. */
   address: 'eara@mail.eara.test',
+  contact: { address: 'hello@mail.eara.test', forwardTo: 'founder@example.test' },
   webhookSecret: `whsec_${Buffer.from('resend-webhook-secret-for-tests').toString('base64')}`,
   received,
   outbox,
@@ -428,7 +429,12 @@ export function app(
           return String(sent.length);
         },
       },
-      email: { client: resend, address: mail.address },
+      email: { client: resend, address: mail.address, contact: mail.contact },
+      signUps: {
+        linkFor: async (email, next) =>
+          `https://clerk.test/${email}?next=${encodeURIComponent(next)}`,
+      },
+      appUrl: 'https://app.eara.test',
       recall,
       discord: {
         client: {

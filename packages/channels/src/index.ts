@@ -19,6 +19,13 @@ export {
   type ResendClient,
   receivedEmailId,
 } from './email/resend.ts';
+export type { ContactInbox } from './email/types.ts';
+export {
+  companyInvitation,
+  createClerkInvitations,
+  type SignUpInvitations,
+  teamInvitation,
+} from './onboarding/invitations.ts';
 export { INTERVIEW } from './onboarding/questions.ts';
 export { createRegistration } from './onboarding/registration.ts';
 export { createInterviewStore } from './onboarding/store.ts';

@@ -11,6 +11,7 @@
     "worker": "pnpm --filter @eara/worker dev",
     "voice": "pnpm --filter @eara/voice dev",
     "web": "pnpm --filter @eara/web dev",
+    "invite": "pnpm --filter @eara/worker run invite",
     "build": "turbo run build",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",

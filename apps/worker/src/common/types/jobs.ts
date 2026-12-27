@@ -1,9 +1,11 @@
 import type { Agent } from '@eara/agent';
 import type {
+  ContactInbox,
   createEaraMailbox,
   DiscordClient,
   RecallClient,
   ResendClient,
+  SignUpInvitations,
   SlackApi,
   TelegramClient,
 } from '@eara/channels';
@@ -71,8 +73,12 @@ export interface HandlerDeps {
   inviters: MeetingInviteDirectory;
   /** The services handlers answer through: null until their settings are there. */
   telegram: TelegramClient | null;
-  /** Eara's mail: the Resend client, and its one address. */
-  email: { client: ResendClient; address: string } | null;
+  /** Eara's mail: the Resend client, its one address, and the contact address if there is one. */
+  email: { client: ResendClient; address: string; contact: ContactInbox | null } | null;
+  /** Lets invited people sign up. Null when sign-up is open, or Clerk isn't set up. */
+  signUps: SignUpInvitations | null;
+  /** Where the web app is, for the links and pictures in emails. */
+  appUrl: string;
   recall: RecallClient | null;
   /** Companies' Slacks: what Eara says there, and which company each is. */
   slack: { api: SlackApi; installs: SlackDirectory } | null;

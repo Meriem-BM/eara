@@ -95,6 +95,7 @@ export {
   InterviewAnswer,
   InterviewQuestion,
   InterviewStatus,
+  InviteByEmail,
   InviteView,
   JoinBody,
   Memberships,

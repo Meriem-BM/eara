@@ -31,6 +31,7 @@ export interface TokenClaims {
   email_verified?: boolean;
   iss?: string;
   aud?: string;
+  iat?: number;
   /** null leaves the token without an expiry. */
   exp?: number | null;
 }

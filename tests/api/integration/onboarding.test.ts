@@ -6,6 +6,7 @@ import {
   app,
   channels,
   closeDatabases,
+  mail,
   models,
   seedWorkspace,
   W,
@@ -173,6 +174,29 @@ describe('the invite', () => {
     );
     const invite = await call('GET', '/invite', 'onb-ada@acme.test', { workspaceId });
     expect(await invite.json()).toMatchObject({ code });
+  });
+
+  it('the owner has Eara email a teammate their link, once a day', async () => {
+    const workspaceId = await signUp();
+    const invite = (from: string) =>
+      call('POST', '/invite/email', from, { workspaceId, body: { email: 'Onb-Bo@acme.test' } });
+    expect((await invite('onb-ada@acme.test')).status).toBe(202);
+    expect((await invite('onb-ada@acme.test')).status).toBe(202);
+    await channels.settle();
+
+    expect(mail.outbox).toHaveLength(1);
+    const link = await call('GET', '/invite', 'onb-ada@acme.test', { workspaceId });
+    const { code } = (await link.json()) as { code: string };
+    expect(mail.outbox[0]).toMatchObject({
+      to: ['onb-bo@acme.test'],
+      subject: 'Ada invited you to Acme on Eara',
+      text: expect.stringContaining(
+        `https://clerk.test/onb-bo@acme.test?next=${encodeURIComponent(`https://app.eara.test/join/${code}`)}`,
+      ),
+    });
+
+    await call('POST', `/join/${code}`, 'onb-bo@acme.test', { body: { yourName: 'Bo' } });
+    expect((await invite('onb-bo@acme.test')).status).toBe(403);
   });
 
   it('an unknown code joins nobody', async () => {

@@ -4,6 +4,7 @@ import { briefingHandler } from './handlers/briefing.ts';
 import { discordMessageHandler } from './handlers/discord.ts';
 import { assistantEmailHandler } from './handlers/email.ts';
 import { exportHandler } from './handlers/export.ts';
+import { teamInvitationHandler } from './handlers/invitation.ts';
 import { meetingTranscriptHandler } from './handlers/meeting.ts';
 import { replyReactionHandler } from './handlers/reaction.ts';
 import { shareKnowledgeHandler } from './handlers/share.ts';
@@ -29,6 +30,7 @@ export function createHandlers(deps: HandlerDeps): JobHandlers {
   if (email !== null) {
     handlers.assistant_email = assistantEmailHandler(createMailbox(deps, email, answering));
     handlers.personal_export = exportHandler(deps, email, createTell(deps));
+    handlers.team_invitation = teamInvitationHandler(deps, email);
   }
   if (recall !== null) handlers.meeting_transcript = meetingTranscriptHandler(recall, write);
   const slackMessages =

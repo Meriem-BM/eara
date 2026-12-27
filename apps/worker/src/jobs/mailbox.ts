@@ -1,17 +1,18 @@
 import { type Answering, answerQuestion } from '@eara/agent';
-import { createEaraMailbox, type ResendClient } from '@eara/channels';
-import type { Mailbox, MailboxDeps } from '../common/types/jobs.ts';
+import { createEaraMailbox } from '@eara/channels';
+import type { HandlerDeps, Mailbox, MailboxDeps } from '../common/types/jobs.ts';
 import { orLimitReached } from './limits.ts';
 
 /** Eara's one address: what it receives, files with the sender's company, remembers and answers. */
 export function createMailbox(
   deps: MailboxDeps,
-  email: { client: ResendClient; address: string },
+  email: NonNullable<HandlerDeps['email']>,
   answering: Answering,
 ): Mailbox {
   const { write, read, assistants } = deps;
   return createEaraMailbox({
     address: email.address,
+    contact: email.contact,
     resend: email.client,
     sender: email.client,
     assistants: deps.directory,

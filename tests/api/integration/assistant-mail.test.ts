@@ -150,6 +150,30 @@ describe("the assistant's mailbox", () => {
     expect(mail.outbox).toEqual([]);
   });
 
+  it('passes an email to the contact address on, and keeps nothing of it', async () => {
+    const { address, forwardTo } = mail.contact;
+    const raw = message(
+      [
+        'From: Kim <kim@stranger.test>',
+        `To: ${address}`,
+        'Subject: Demo?',
+        'Date: Tue, 01 Dec 2026 09:00:00 +0000',
+        'Message-ID: <demo@stranger.test>',
+      ],
+      'Could we see Eara next week?',
+    );
+    await deliver(raw, { recipients: [address] });
+    expect(mail.outbox).toEqual([
+      expect.objectContaining({
+        to: [forwardTo],
+        replyTo: 'kim@stranger.test',
+        subject: 'Demo?',
+        text: expect.stringContaining('Could we see Eara next week?'),
+      }),
+    ]);
+    expect(await threads()).toEqual([]);
+  });
+
   it('remembers the same email once, and answers it once', async () => {
     mail.asks = true;
     const raw = fromSara(`Nova <${NOVA}>`, 'Nova, when do we launch?');

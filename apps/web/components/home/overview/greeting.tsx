@@ -10,7 +10,7 @@ export function Greeting({ assistant, you }: GreetingProps) {
   const firstName = you?.name.split(' ')[0];
   return (
     <div className="mb-7">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em]">
+      <h1 className="font-display text-[30px] leading-tight font-medium">
         {greetingAt(assistant.timezone)}
         {firstName && `, ${firstName}`}
       </h1>

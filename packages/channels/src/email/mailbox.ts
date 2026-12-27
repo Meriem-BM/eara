@@ -1,5 +1,6 @@
 import { answerEmail, apologize } from './answer.ts';
 import { askWhichCompany } from './compose.ts';
+import { passedOn } from './contact.ts';
 import { applyOutsiderUpdate, saveInvitation } from './invitations.ts';
 import { openEmail } from './open.ts';
 import { remember } from './remember.ts';
@@ -8,7 +9,7 @@ import type { EaraMailboxDeps, MailOutcome, MailProgress } from './types.ts';
 // Eara's one mailbox, shared by every company. A member's email to it (To, CC or Bcc) is
 // filed with their company and remembered first. Then, if its new text asks Eara
 // something, it's answered. Mail from anyone else is neither stored nor answered, so nobody
-// can fill a company's memory by writing to Eara.
+// can fill a company's memory by writing to Eara. Mail to the contact address is only passed on.
 
 export const NOT_STARTED: MailProgress = { remembered: false, asked: false };
 
@@ -25,6 +26,10 @@ export const createEaraMailbox = (deps: EaraMailboxDeps) => ({
   ): Promise<MailOutcome> => {
     const opened = await openEmail(deps, emailId);
     if (opened.from === 'refused') return opened.outcome;
+    if (opened.from === 'contact') {
+      await deps.sender.send(passedOn(opened.email, opened.contact, deps.address));
+      return 'passed_on';
+    }
     if (opened.from === 'outsider') return applyOutsiderUpdate(deps, opened);
     if (opened.from === 'unsure') {
       // An answer to an automatic reply could go back and forth forever. A calendar's own

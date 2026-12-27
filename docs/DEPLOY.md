@@ -24,6 +24,16 @@ railway up --service web
 
 `railway logs --service api` shows what a service says, and `railway redeploy --service api` restarts it.
 
+## Inviting someone
+
+Sign-up is closed to everyone but the invited. Eara writes to them:
+
+```bash
+railway run --service worker pnpm invite you@company.com
+```
+
+It needs `CLERK_SECRET_KEY` on `worker`. Owners invite their own team from the Team page.
+
 ## A new database
 
 Run `migrate`, then give the two roles the app uses a password, once, as the owner:
@@ -48,4 +58,4 @@ before anyone relies on Eara.
    `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` on `web`, which has to be built again.
 4. Vercel: `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL`, then redeploy.
 5. The addresses in Slack, GitHub, Google, Telegram and Resend: [CHANNELS.md](CHANNELS.md).
-6. If Eara's email moves too: verify the domain in Resend, then change `EMAIL_ADDRESS`.
+6. If Eara's email moves too: verify the domain in Resend, then change `EMAIL_ADDRESS` and `CONTACT_ADDRESS`.

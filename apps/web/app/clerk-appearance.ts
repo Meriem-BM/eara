@@ -10,7 +10,7 @@ export const clerkAppearance = {
     colorTextSecondary: '#a0a6b1',
     colorNeutral: '#ffffff',
     colorDanger: '#f29bc2',
-    fontFamily: 'var(--font-figtree)',
+    fontFamily: 'var(--font-geist)',
     fontSize: '15px',
     borderRadius: '14px',
   },

@@ -19,7 +19,12 @@ export default async function TeamPage() {
       lead={`Everyone here can ask ${assistant.name}. Each person sees only what they were part of, plus what the company shares.`}
     >
       {invite !== null && (
-        <Invite workspaceId={workspaceId} invite={invite} company={assistant.company} />
+        <Invite
+          workspaceId={workspaceId}
+          invite={invite}
+          company={assistant.company}
+          canEmail={assistant.emailAddress !== null}
+        />
       )}
       <Group title={`Members · ${members.length}`}>
         {members.map((member) => (

@@ -2,6 +2,7 @@ import type { SenderCompany } from '@eara/core';
 import { readInvitation } from '../calendar/read.ts';
 import { parseInboundEmail } from './parse/parse.ts';
 import type {
+  ContactEmail,
   EaraMailboxDeps,
   MailOutcome,
   MemberEmail,
@@ -14,18 +15,23 @@ import type {
 export async function openEmail(
   deps: EaraMailboxDeps,
   emailId: string,
-): Promise<MemberEmail | OutsiderEmail | UnsureEmail | RefusedEmail> {
-  const { address } = deps;
+): Promise<MemberEmail | OutsiderEmail | UnsureEmail | ContactEmail | RefusedEmail> {
+  const { address, contact } = deps;
   const received = await deps.resend.receivedEmail(emailId);
-  if (!received.recipients.some((recipient) => recipient.toLowerCase() === address)) {
-    return refused('unknown_address');
-  }
+  const sentTo = (ours: string) =>
+    received.recipients.some((recipient) => recipient.toLowerCase() === ours);
+  const forContact = contact !== null && sentTo(contact.address);
+  if (!forContact && !sentTo(address)) return refused('unknown_address');
 
   const email = await parseInboundEmail(received.raw, {
     isOurs: (candidate) => candidate === address,
     senderVerified: received.dmarcPass,
   });
   const sender = email.from.person.email;
+  if (forContact) {
+    // An email of ours coming back would go round forever.
+    return sender === address ? refused('automated') : { from: 'contact', email, contact };
+  }
   if (!email.from.verified || sender === address) return refused('unverified');
 
   const { calendar } = email;

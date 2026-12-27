@@ -18,6 +18,7 @@ import type { ReceivedEmail } from './resend.ts';
 /** What became of one email, logged as is (no content). */
 export type MailOutcome =
   | 'unknown_address'
+  | 'passed_on'
   | 'which_company'
   | 'automated'
   | 'unverified'
@@ -65,6 +66,19 @@ export interface UnsureEmail {
   companies: string[];
 }
 
+/** An email to the contact address, for whoever runs Eara. */
+export interface ContactEmail {
+  from: 'contact';
+  email: ParsedEmail;
+  contact: ContactInbox;
+}
+
+/** The address people write to with questions about Eara, and where those emails go. */
+export interface ContactInbox {
+  address: string;
+  forwardTo: string;
+}
+
 /** Mail that is neither stored nor answered, and why. */
 export interface RefusedEmail {
   from: 'refused';
@@ -74,6 +88,8 @@ export interface RefusedEmail {
 export interface EaraMailboxDeps {
   /** Eara's one address, which every company writes to. */
   address: string;
+  /** Null when there is no contact address. */
+  contact: ContactInbox | null;
   resend: { receivedEmail(id: string): Promise<ReceivedEmail> };
   sender: EmailSender;
   assistants: AssistantDirectory;

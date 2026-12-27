@@ -56,7 +56,9 @@ async function verifiedPayload(
     return await Jwt.verifyWithJwks(token, {
       keys,
       allowedAlgorithms: ALGORITHMS,
-      verification: { iss: issuer, aud: audience },
+      // Not when it was issued: the provider's clock may be a moment ahead of ours, and the
+      // expiry already limits how long a token works.
+      verification: { iss: issuer, aud: audience, iat: false },
     });
   } catch (error) {
     throw new EaraError('unauthenticated', 'Invalid or expired token', { cause: error });
