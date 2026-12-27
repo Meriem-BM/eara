@@ -1,5 +1,5 @@
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
-import { detailFor, NotSetUp } from '@web/components/ui/not-set-up.tsx';
+import { NotSetUp } from '@web/components/ui/not-set-up.tsx';
 import { Row } from '@web/components/ui/row.tsx';
 import { Soon } from '@web/components/ui/status.tsx';
 import { JoinMeeting } from './join-meeting.tsx';
@@ -9,12 +9,11 @@ interface MeetingsProps {
   assistantName: string;
   emailAddress: string | null;
   ready: boolean;
-  missing: readonly string[];
 }
 
 /** Google Meet now. Zoom and Teams next. */
 export function Meetings(props: MeetingsProps) {
-  const { workspaceId, assistantName, emailAddress, ready, missing } = props;
+  const { workspaceId, assistantName, emailAddress, ready } = props;
   const detail =
     emailAddress === null
       ? `Paste a meeting's link to send ${assistantName} now`
@@ -25,7 +24,7 @@ export function Meetings(props: MeetingsProps) {
         id="meetings"
         icon={<ServiceLogo name="googlemeet" />}
         title="Google Meet"
-        detail={detailFor(missing, detail)}
+        detail={detail}
       >
         {ready ? <JoinMeeting workspaceId={workspaceId} /> : <NotSetUp />}
       </Row>

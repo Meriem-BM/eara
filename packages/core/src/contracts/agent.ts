@@ -22,6 +22,17 @@ export const AgentOrigin = z.enum([
 ]);
 export type AgentOrigin = z.infer<typeof AgentOrigin>;
 
+/** GET /conversations: what the asker last asked and was told, anywhere, newest first. */
+export const RecentConversations = z.array(
+  z.object({
+    question: z.string(),
+    answer: z.string(),
+    origin: AgentOrigin,
+    at: z.iso.datetime(),
+  }),
+);
+export type RecentConversations = z.infer<typeof RecentConversations>;
+
 /**
  * How a run ended. `unavailable` is a source it needed being out of reach, and `declined`
  * is the asker saying no. The two `needs_` ones wait for the asker, and `escalated` hands

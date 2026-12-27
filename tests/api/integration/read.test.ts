@@ -1,3 +1,4 @@
+import { RecentConversations } from '@eara/core';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
@@ -154,6 +155,22 @@ describe('POST /ask', () => {
     expect(answer.citations).toMatchObject([{ type: 'record', quote: 'We launch on December 1.' }]);
     expect(seen.join('\n')).toContain('We launch on December 1.');
     expect(seen.join('\n')).not.toMatch(/January|moved|replaced|Earlier version/i);
+  });
+});
+
+describe('GET /conversations', () => {
+  it('shows each person what they asked, and nothing a teammate asked', async () => {
+    const api = app();
+    await launchMovedWithoutLina();
+    models.agent = citing('January 20.', 'We moved the launch to January 20.');
+    await askAs(api, people.sara, 'When do we launch?');
+    const asked = async (personId: string) => {
+      const response = await api.request('/conversations', { headers: await headers(personId) });
+      return RecentConversations.parse(await response.json()).map(({ question }) => question);
+    };
+
+    expect(await asked(people.sara)).toEqual(['When do we launch?']);
+    expect(await asked(people.lina)).toEqual([]);
   });
 });
 

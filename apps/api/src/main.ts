@@ -43,7 +43,7 @@ import { connectCalendar } from './services/calendar.ts';
 import { connectChannels } from './services/channels.ts';
 import { connectGithub } from './services/github.ts';
 import { connectRecall } from './services/recall.ts';
-import { missingSettings } from './services/setup.ts';
+import { offeredChannels } from './services/setup.ts';
 import { connectSlack } from './services/slack.ts';
 import { connectWeb } from './services/web.ts';
 import { finishRequests } from './shutdown.ts';
@@ -118,12 +118,13 @@ const write = createMemoryWriter({
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 
+const agentLog = createPgAgentLog(db);
 const agent = createAgent({
   model: models.agent,
   replies: models.replies,
   instructions: models.instructions,
   reader: read,
-  log: createPgAgentLog(db),
+  log: agentLog,
   operations: createPgAgentOperations(db),
   mayAsk: createMayAsk(createPgQuestionCounter(db), clock, {
     perMinute: QUESTIONS_PER_MINUTE,
@@ -162,6 +163,7 @@ const app = createApp({
   write,
   read,
   agent,
+  agentLog,
   assistants,
   channels: channels && { ...channels, connections, clock, jobs },
   meetings: recall && { ...recall, assistants, clock, jobs },
@@ -178,7 +180,7 @@ const app = createApp({
   calendar: calendar && { ...calendar, clock },
   github,
   slack: slack && { ...slack, assistants, jobs, clock },
-  missingSettings: missingSettings(process.env),
+  offeredChannels: offeredChannels(process.env),
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

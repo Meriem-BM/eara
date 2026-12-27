@@ -513,6 +513,7 @@ export function app(
     write,
     read,
     agent,
+    agentLog: createPgAgentLog(appDb),
     assistants,
     channels: {
       connections,
@@ -578,14 +579,14 @@ export function app(
       jobs: createPgJobQueue(appDb, ids),
       clock,
     },
-    missingSettings: {
-      telegram: [],
-      slack: [],
-      discord: [],
-      email: [],
-      meetings: ['RECALL_API_KEY'],
-      calendar: [],
-      github: [],
+    offeredChannels: {
+      telegram: true,
+      slack: true,
+      discord: true,
+      email: true,
+      meetings: false,
+      calendar: true,
+      github: true,
     },
   });
 }

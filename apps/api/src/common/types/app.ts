@@ -1,9 +1,10 @@
 import type { Agent } from '@eara/agent';
 import type { RecallClient, SlackSignIn, VoiceConfig } from '@eara/channels';
 import type {
+  AgentLog,
   AssistantStore,
   CalendarAccountStore,
-  ChannelName,
+  ChannelSetup,
   Clock,
   ConnectionDirectory,
   Ids,
@@ -25,6 +26,8 @@ export interface AppDeps extends HealthDeps {
   read: MemoryReader;
   /** Answers questions. */
   agent: Agent;
+  /** What each person asked, and what they were told. */
+  agentLog: Pick<AgentLog, 'recentTurns'>;
   /** The hired assistant: who the agent speaks as, and GET/PUT /assistant. */
   assistants: AssistantStore;
   /** Telegram and the assistant's mail, when configured. */
@@ -39,8 +42,8 @@ export interface AppDeps extends HealthDeps {
   github: GithubDeps | null;
   /** The company's Slack, when the Slack app is configured. */
   slack: SlackDeps | null;
-  /** Per channel, the settings this server still needs (names only). */
-  missingSettings: Record<ChannelName, string[]>;
+  /** Which channels this server has the settings for. */
+  offeredChannels: ChannelSetup;
 }
 
 export interface OnboardingDeps {

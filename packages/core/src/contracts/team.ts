@@ -28,9 +28,6 @@ export const MyChannels = z.object({
 });
 export type MyChannels = z.infer<typeof MyChannels>;
 
-/** Whether this server can offer a channel and, for the owner, the settings it still needs. */
-const ChannelReady = z.object({ ready: z.boolean(), missing: z.array(z.string()) });
-
 export const CHANNEL_NAMES = [
   'telegram',
   'slack',
@@ -42,16 +39,8 @@ export const CHANNEL_NAMES = [
 ] as const;
 export type ChannelName = (typeof CHANNEL_NAMES)[number];
 
-/** GET /channels/setup. */
-export const ChannelSetup = z.object({
-  telegram: ChannelReady,
-  slack: ChannelReady,
-  discord: ChannelReady,
-  email: ChannelReady,
-  meetings: ChannelReady,
-  calendar: ChannelReady,
-  github: ChannelReady,
-});
+/** GET /channels/setup: whether this server offers each channel. */
+export const ChannelSetup = z.record(z.enum(CHANNEL_NAMES), z.boolean());
 export type ChannelSetup = z.infer<typeof ChannelSetup>;
 
 /** GET /slack: the company's Slack. Both null before the owner adds it. */
