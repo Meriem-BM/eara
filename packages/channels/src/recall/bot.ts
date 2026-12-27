@@ -79,6 +79,10 @@ const REALTIME_EVENTS = [
   'participant_events.speech_off',
 ];
 
+/** Posted in the meeting's chat when Eara comes in, so everyone knows what it is. */
+const greeting = (name: string) =>
+  `Hi, I'm ${name}, an AI. I'm recording this meeting and taking notes for the person who invited me. To ask me something, say "${name}" and your question out loud. The host can remove me at any time.`;
+
 /** The bot as Recall's API asks for it. */
 export const botRequest = (bot: NewBot) => ({
   meeting_url: bot.meetingUrl,
@@ -88,6 +92,8 @@ export const botRequest = (bot: NewBot) => ({
   // The page runs voice detection and audio playback, and the 2-core default stutters.
   variant: { google_meet: 'web_4_core', zoom: 'web_4_core', microsoft_teams: 'web_4_core' },
   output_media: { camera: { kind: 'webpage', config: { url: bot.outputMediaUrl } } },
+  // Pinned, or people who come later wouldn't see it.
+  chat: { on_bot_join: { send_to: 'everyone', pin: true, message: greeting(bot.botName) } },
   automatic_leave: { everyone_left_timeout: { timeout: 30 } },
   recording_config: {
     // Without this, Recall keeps them forever.

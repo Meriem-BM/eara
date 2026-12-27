@@ -277,6 +277,18 @@ describe("the assistant's mailbox", () => {
     expect(mail.outbox).toEqual([]);
   });
 
+  it('says when it will be there, once for each meeting', async () => {
+    const upcoming = fixture('google-weekly').replaceAll('20260319T', '20270121T');
+    await deliver(invitation(upcoming, undefined, 1));
+    await deliver(invitation(upcoming.replace('SEQUENCE:0', 'SEQUENCE:1'), undefined, 2));
+    expect(mail.outbox.map(({ to, text }) => [to, text.split('\n')[0]])).toEqual([
+      [
+        ['api-sara@example.test'],
+        "I'll be there on Thursday, January 21 at 09:00 (UTC), and every time after that. Please let me in when I ask to join.",
+      ],
+    ]);
+  });
+
   it('an invitation without a video link gets one reply and is not saved', async () => {
     await deliver(invitation(fixture('room')));
     await deliver(invitation(fixture('room')));

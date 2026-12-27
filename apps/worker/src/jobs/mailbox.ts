@@ -21,6 +21,10 @@ export function createMailbox(
     emailCheck: deps.emailCheck,
     invites: deps.invites,
     inviters: deps.inviters,
+    meetings: deps.joinsMeetings
+      ? { timezone: async (scope) => (await assistants.get(scope)).timezone }
+      : null,
+    clock: deps.clock,
     link: write.linkChannel,
     buffer: write.bufferMessage,
     drain: write.drainThread,

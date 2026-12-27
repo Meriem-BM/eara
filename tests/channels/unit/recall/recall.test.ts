@@ -1,3 +1,4 @@
+import { botRequest, meetingBot } from '@channels/recall/bot.ts';
 import { createRecallClient } from '@channels/recall/client.ts';
 import { parseRecallEvent, toTranscriptInput } from '@eara/channels';
 import { describe, expect, it } from 'vitest';
@@ -113,6 +114,29 @@ describe('creating a bot', () => {
         },
       },
     });
+  });
+});
+
+it('says hello in the meeting chat, where people who come late see it too', () => {
+  const bot = meetingBot(
+    {
+      sessionSecret: 'a-session-secret-of-at-least-32-chars!',
+      voice: { pageUrl: 'https://voice.example/page', realtimeUrl: 'wss://voice.example/recall' },
+    },
+    {
+      scope: { workspaceId: 'w', personId: 'p' },
+      meetingUrl: 'https://meet.google.com/abc-defg-hij',
+      botName: 'Eara',
+      title: 'Launch sync',
+    },
+    new Date('2026-12-08T10:00:00Z'),
+  );
+  expect(botRequest(bot).chat).toEqual({
+    on_bot_join: {
+      send_to: 'everyone',
+      pin: true,
+      message: expect.stringMatching(/I'm Eara, an AI.*taking notes.*host can remove me/s),
+    },
   });
 });
 

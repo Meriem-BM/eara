@@ -1,4 +1,5 @@
 import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
+import { createMeetingJoiner } from '@eara/channels';
 import { logError, logInfo } from '@eara/config';
 import {
   createCalendarBooking,
@@ -143,6 +144,7 @@ const agent = createAgent({
     ? {}
     : { github: createGithubReader(github), githubChanges: createGithubWriter(github) }),
   ...(calendar === null ? {} : calendarFor(calendar)),
+  ...(recall === null ? {} : { meetings: createMeetingJoiner({ ...recall, assistants, clock }) }),
 });
 
 // ---- the app -------------------------------------------------------------

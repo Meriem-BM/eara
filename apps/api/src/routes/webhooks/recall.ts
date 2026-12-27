@@ -1,4 +1,4 @@
-import { transcriptReady } from '@eara/channels';
+import { neverGotIn, transcriptReady } from '@eara/channels';
 import { logInfo } from '@eara/config';
 import { Hono } from 'hono';
 import type { MeetingDeps } from '../../common/types/app.ts';
@@ -8,11 +8,24 @@ import { readSignedWebhook } from '../../validation/webhook.ts';
  * Recall's webhook: once a meeting's final transcript is ready, it is queued for the
  * worker, which ingests it whole in the joiner's scope. Recall wants an answer within
  * 15 seconds, and ingesting calls models. It's queued once per bot, so a redelivery
- * changes nothing.
+ * changes nothing. A meeting Eara never got into is queued too, to say so.
  */
 export function meetingWebhook(deps: MeetingDeps): Hono {
   return new Hono().post('/meetings/recall/webhook', async (c) => {
     const json = await readSignedWebhook(c, 'webhook', deps.webhookSecret, deps.clock);
+    const missed = neverGotIn(json);
+    if (missed !== null) {
+      const { botId, meeting, reason } = missed;
+      const scope = { workspaceId: meeting.workspace_id, personId: meeting.joiner_id };
+      const payload = { botId, scope, title: meeting.title, reason };
+      const queued = await deps.jobs.enqueue(
+        { kind: 'meeting_missed', dedupeKey: botId, workspaceId: scope.workspaceId, payload },
+        deps.clock.now(),
+      );
+      logInfo('meeting missed', { botId, reason, queued });
+      return c.json({ ok: true });
+    }
+
     const ready = transcriptReady(json);
     if (ready === null) return c.json({ ok: true });
 

@@ -1,6 +1,7 @@
 import type {
   Answer,
   AssistantDirectory,
+  Clock,
   Connection,
   ConnectionDirectory,
   EmailReplyChecker,
@@ -111,6 +112,9 @@ export interface EaraMailboxDeps {
   emailCheck: EmailReplyChecker;
   /** Meeting invitations to the assistant: it joins the meetings they describe. */
   invites: MeetingInviteStore;
+  /** Whether Eara can join meetings here, and the time zone it says their time in. */
+  meetings: { timezone(scope: Scope): Promise<string> } | null;
+  clock: Clock;
   /** Who invited the assistant to a meeting: an outside organizer's changes go in their name. */
   inviters: MeetingInviteDirectory;
   /**

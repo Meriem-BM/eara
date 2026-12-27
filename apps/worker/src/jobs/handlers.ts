@@ -1,11 +1,12 @@
 import type { Answering } from '@eara/agent';
 import type { HandlerDeps, JobHandlers } from '../common/types/jobs.ts';
+import { createMeetingEmails } from '../meetings/emails.ts';
 import { briefingHandler } from './handlers/briefing.ts';
 import { discordMessageHandler } from './handlers/discord.ts';
 import { assistantEmailHandler } from './handlers/email.ts';
 import { exportHandler } from './handlers/export.ts';
 import { teamInvitationHandler } from './handlers/invitation.ts';
-import { meetingTranscriptHandler } from './handlers/meeting.ts';
+import { meetingMissedHandler, meetingTranscriptHandler } from './handlers/meeting.ts';
 import { replyReactionHandler } from './handlers/reaction.ts';
 import { shareKnowledgeHandler } from './handlers/share.ts';
 import { slackMessageHandler, slackWelcomeHandler } from './handlers/slack.ts';
@@ -32,7 +33,11 @@ export function createHandlers(deps: HandlerDeps): JobHandlers {
     handlers.personal_export = exportHandler(deps, email, createTell(deps));
     handlers.team_invitation = teamInvitationHandler(deps, email);
   }
-  if (recall !== null) handlers.meeting_transcript = meetingTranscriptHandler(recall, write);
+  const meetingEmails = email && createMeetingEmails(deps, email);
+  if (meetingEmails !== null) handlers.meeting_missed = meetingMissedHandler(meetingEmails);
+  if (recall !== null) {
+    handlers.meeting_transcript = meetingTranscriptHandler(recall, write, meetingEmails);
+  }
   const slackMessages =
     slack === null ? null : slackMessageHandler(slack, deps, answering, deps.agentLog);
   if (slackMessages !== null) handlers.slack_message = slackMessages.handler;
