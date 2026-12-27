@@ -1,5 +1,5 @@
 import type { ChannelSetup } from '@eara/core';
-import { chatConnections, firstChannels } from '@web/common/utils/channels.ts';
+import { chatConnections, firstChannels, telegramWebUrl } from '@web/common/utils/channels.ts';
 import { expect, it } from 'vitest';
 
 it('combines workspace Slack status with the current member’s own chat links', () => {
@@ -40,4 +40,12 @@ it('offers a teammate Slack only once the owner has added it', () => {
   const ready = setup('slack', 'telegram');
   expect(firstChannels(ready, { isOwner: false, slackAdded: false })).toEqual(['telegram']);
   expect(firstChannels(ready, { isOwner: false, slackAdded: true })).toEqual(['slack', 'telegram']);
+});
+
+it('opens the same Telegram chat in the browser, with the code that links it', () => {
+  const link = telegramWebUrl('https://t.me/useearai?start=a-code_1');
+  expect(link).toMatch(/^https:\/\/web\.telegram\.org\/k\/#\?tgaddr=/);
+  expect(decodeURIComponent(link.split('tgaddr=')[1] ?? '')).toBe(
+    'tg://resolve?domain=useearai&start=a-code_1',
+  );
 });
