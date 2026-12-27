@@ -44,7 +44,6 @@ describe('managing data in a chat', () => {
   it('is offered only in a private chat that can manage it', () => {
     const offered = (isPrivate: boolean, managesData: boolean) =>
       toolsetFor('chat', {
-        allowNoReply: false,
         private: isPrivate,
         has: managesData ? ['data'] : [],
       }).some((each) => each.name === 'remove_member');

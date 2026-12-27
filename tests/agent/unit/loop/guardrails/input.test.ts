@@ -24,7 +24,6 @@ describe('checking a request', () => {
       origin: 'telegram',
       channelRef: 'telegram:group',
       question: 'When is the launch?',
-      allowNoReply: false,
       recentMessages: [{ speaker: 'Omar', text: 'wifi password: Tr0ub4dor&3', at: new Date(0) }],
     });
     expect(checked.removed).toEqual([]);

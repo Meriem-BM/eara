@@ -62,7 +62,6 @@ const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequ
   origin: 'telegram',
   channelRef: 'telegram:chat-checks',
   question,
-  allowNoReply: false,
   ...overrides,
 });
 

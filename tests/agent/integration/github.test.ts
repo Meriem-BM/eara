@@ -43,7 +43,6 @@ describe('GitHub', () => {
       origin: 'slack',
       channelRef: null,
       question: 'Which issues are open?',
-      allowNoReply: false,
     });
 
     expect(reply).toMatchObject({ answer: 'The vault key is in the logs.', citations: [] });

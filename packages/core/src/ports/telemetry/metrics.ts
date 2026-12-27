@@ -8,7 +8,6 @@ export type RunFinish =
   | 'abstain'
   | 'reply'
   | 'introduce'
-  | 'no_reply'
   | 'out_of_budget'
   /** It asked what they meant, and waits for the answer. */
   | 'clarify'
@@ -24,7 +23,7 @@ export type RunFinish =
 export interface AgentPlan {
   goal: string;
   /** The finishing tool it expects to end with. */
-  finish: 'answer' | 'reply' | 'introduce' | 'no_reply';
+  finish: 'answer' | 'reply' | 'introduce';
   /** The lookups it expects to make, in order. */
   steps: readonly { tool: string; why: string }[];
 }

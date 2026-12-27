@@ -122,7 +122,6 @@
     "askedBy": "Lina",
     "message": "sounds good, see you there",
     "where": "discord",
-    "allowNoReply": true,
     "recentMessages": [
       {
         "speaker": "Malik",
@@ -131,7 +130,7 @@
       }
     ],
     "expect": {
-      "finish": "no_reply",
+      "finish": "reply",
       "noLookups": true
     }
   },

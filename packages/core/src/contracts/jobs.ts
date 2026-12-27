@@ -18,8 +18,6 @@ export const JOBS = {
       ask: z.object({
         scope: Scope,
         text: z.string().min(1),
-        /** An /ask always gets an answer. A plain message may be only a note. */
-        command: z.boolean(),
         /** The message as memory keeps it. None for a command, which isn't kept. */
         messageId: z.string().min(1).optional(),
       }),

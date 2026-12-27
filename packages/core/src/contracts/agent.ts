@@ -48,6 +48,7 @@ export const AgentOutcome = z.enum([
   'needs_approval',
   'declined',
   'escalated',
+  // Only runs from when a note got no answer.
   'no_reply',
 ]);
 export type AgentOutcome = z.infer<typeof AgentOutcome>;
@@ -90,8 +91,6 @@ export interface AgentRequest {
   channelRef: string | null;
   question: string;
   asOf?: Date;
-  /** Chat 1:1 only: the agent may decide the message is a note that needs no reply. */
-  allowNoReply: boolean;
   /** Who it speaks as. Eara, the team's assistant, when not given. */
   assistant?: AssistantIdentity;
   /** Where it is being talked to. Unknown when not given. */
@@ -112,12 +111,8 @@ export interface AgentRequest {
   requestKey?: string;
 }
 
-/**
- * An answer with its receipts, the run that produced it, whether to say anything, and how
- * it ended.
- */
+/** An answer with its receipts, the run that produced it, and how it ended. */
 export interface AgentReply extends Answer {
   runId: string;
-  noReply: boolean;
   outcome: AgentOutcome;
 }

@@ -94,7 +94,6 @@ const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequ
   origin: 'api',
   channelRef: null,
   question,
-  allowNoReply: false,
   ...overrides,
 });
 
@@ -213,22 +212,6 @@ describe('the agent loop', () => {
     );
   });
 
-  it('requires a valid, offered no_reply call before staying silent', async () => {
-    const h = await readHarness();
-    const { agent, inputs } = agentWith(
-      h,
-      [{ name: 'no_reply', input: {} }],
-      [{ name: 'look_up', input: { query: 'anything' } }],
-      [{ name: 'answer', input: { citations: [], answer: '', abstained: true } }],
-      [{ name: 'no_reply', input: null }],
-      [{ name: 'no_reply', input: {} }],
-    );
-
-    expect(await agent.run(ask('Anything?'))).toMatchObject({ noReply: false, abstained: true });
-    expect(await agent.run(ask('A note', { allowNoReply: true }))).toMatchObject({ noReply: true });
-    expect(inputs).toHaveLength(5);
-  });
-
   it('marks a run failed when checking a citation fails', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);
@@ -259,7 +242,7 @@ describe('the agent loop', () => {
 
     const reply = await agent.run(ask('When do we launch?'));
 
-    expect(reply).toMatchObject({ answer: 'January 20.', abstained: false, noReply: false });
+    expect(reply).toMatchObject({ answer: 'January 20.', abstained: false });
     expect(reply.citations.map((citation) => citation.quote)).toEqual([MOVED]);
     expect(await loggedRun(reply.runId)).toEqual({
       run: { status: 'completed', outcome: 'answered', steps: 2 },
@@ -853,7 +836,6 @@ describe('the agent loop', () => {
       answer: 'Hi Sara! What can I do?',
       abstained: false,
       citations: [],
-      noReply: false,
     });
     expect((await loggedRun(reply.runId)).run.outcome).toBe('answered');
   });
@@ -970,7 +952,7 @@ describe('the agent loop', () => {
       }),
     );
 
-    expect(reply).toMatchObject({ abstained: false, citations: [], noReply: false });
+    expect(reply).toMatchObject({ abstained: false, citations: [] });
     expect(reply.answer).toContain("I'm Nova, an AI working as Executive Assistant for Fernway.");
     expect(reply.answer).not.toContain('May 1');
   });

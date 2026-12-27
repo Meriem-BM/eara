@@ -56,8 +56,6 @@ export interface DiscordAssistantDeps {
   answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
   /** The reply went out as `ref` (null when the channel didn't say): its run can learn it. */
   sent(scope: Scope, answer: Answer, ref: string | null): Promise<void>;
-  /** A direct message: null when it was only a note. */
-  reply(scope: Scope, message: string, context: ChatContext): Promise<Answer | null>;
 }
 
 export type DiscordOutcome =
@@ -95,15 +93,14 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
   },
 });
 
-/** A direct message is answered there, unless it was only a note. */
+/** A direct message is always answered, there. */
 async function answerDirect(
   deps: DiscordAssistantDeps,
   connection: Connection,
   message: DiscordMessageJob,
 ): Promise<DiscordOutcome> {
   const scope = { workspaceId: connection.workspaceId, personId: connection.ownerId };
-  const answer = await deps.reply(scope, message.text, await contextOf(deps, message));
-  if (answer === null) return 'remembered';
+  const answer = await deps.answer(scope, message.text, await contextOf(deps, message));
   await sendAnswer(deps, scope, message.channelId, answer);
   return 'answered';
 }

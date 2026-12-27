@@ -42,7 +42,6 @@ const NextStep = z.object({ phase: z.literal('step'), finishOnly: z.boolean() })
 const SavedFinish = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('answer'), input: AnswerInput, callId: z.string() }),
   z.object({ kind: z.literal('reply'), text: z.string() }),
-  z.object({ kind: z.literal('no_reply') }),
   z.object({ kind: z.literal('introduce') }),
   z.object({ kind: z.literal('out_of_budget') }),
   z.object({ kind: z.literal('clarify'), question: z.string(), callId: z.string() }),

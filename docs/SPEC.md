@@ -381,7 +381,6 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `clarify` | Finish | One question back to the asker, when the request can be read more than one way |
 | `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
 | `reply` | Finish | Its own words, for what isn't about the team's work; never offered after the run read memory |
-| `no_reply` | Finish | Nothing to say: the message was only a note. Offered only where a message may need no answer |
 | `flag_contradiction` | Action (Later) | Mark two records as conflicting and notify the owner |
 | `create_followup` | Action (Later) | Draft a follow-up message or task |
 

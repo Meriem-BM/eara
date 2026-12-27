@@ -24,7 +24,6 @@ const ask = (overrides: Partial<AgentRequest> = {}): AgentRequest => ({
   origin: 'telegram',
   channelRef: 'telegram:chat-actions',
   question: 'Book the pricing review',
-  allowNoReply: false,
   ...overrides,
 });
 

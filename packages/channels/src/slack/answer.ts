@@ -14,7 +14,7 @@ interface Where {
   threadTs?: string;
 }
 
-/** A direct message is answered there, unless it was only a note. */
+/** A direct message is always answered, there. */
 export async function answerDirect(deps: SlackAssistantDeps, asked: Asked): Promise<SlackOutcome> {
   const { message, scope, token, botUserId, nameOf } = asked;
   const here = { channel: message.channel };
@@ -25,8 +25,7 @@ export async function answerDirect(deps: SlackAssistantDeps, asked: Asked): Prom
   }
 
   const context = await contextOf(deps, asked);
-  const answer = await deps.reply(scope, await readableText(text, nameOf), context);
-  if (answer === null) return 'remembered';
+  const answer = await deps.answer(scope, await readableText(text, nameOf), context);
   await postAnswer(deps, asked, scope, answer, here);
   return 'answered';
 }

@@ -27,7 +27,6 @@ const ask: AgentRequest = {
   origin: 'api',
   channelRef: null,
   question: 'When is the launch, and who owns it?',
-  allowNoReply: false,
 };
 
 const planned = [

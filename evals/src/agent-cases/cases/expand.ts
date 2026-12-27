@@ -62,7 +62,6 @@ export function expandCase(category: Category, raw: RawCase, setting: CaseSettin
           message,
           minutesLater,
           faults: raw.faults,
-          allowNoReply: false,
           recentMessages: [],
           earlierTurns: [],
           expect: { ...expect, finish: listOf(expect.finish) },

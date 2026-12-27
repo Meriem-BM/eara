@@ -85,7 +85,6 @@ export function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
   const tools = toolsetFor(
     request.surface,
     {
-      allowNoReply: request.allowNoReply,
       // Private means only the asker will see the answer.
       private: request.scope.listenerIds === undefined,
       askBack: request.repliesElsewhere !== true,

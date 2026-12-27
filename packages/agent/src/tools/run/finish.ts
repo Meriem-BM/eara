@@ -64,7 +64,7 @@ export const ReplyInput = z.object({
 export const replyTool = defineTerminalTool({
   name: 'reply',
   description:
-    'Finish in your own words when the message is not about the team or its work: a greeting, thanks, small talk, a general question, help writing or thinking something through. Never state anything about the company, its people or its work here; look that up and finish with `answer`. Not offered once you have looked anything up.',
+    'Finish in your own words when nothing needs looking up: a greeting, thanks, small talk, a note they only want you to know, a general question, help writing or thinking something through. Beyond what they just told you, never state anything about the company, its people or its work here; look that up and finish with `answer`. Not offered once you have looked anything up.',
   input: ReplyInput,
   surfaces: ['chat', 'email'],
 });
@@ -99,13 +99,5 @@ export const clarifyTool = defineTerminalTool({
   description:
     "Finish by asking one short question, when the request could mean different things and what you found doesn't settle which (two launches, two people named Ana). Don't ask what a lookup can answer. At most once.",
   input: ClarifyInput,
-  surfaces: ['chat'],
-});
-
-export const noReplyTool = defineTerminalTool({
-  name: 'no_reply',
-  description:
-    'Finish without replying: the message is a note for the team memory and asks nothing of you.',
-  input: z.object({}),
   surfaces: ['chat'],
 });

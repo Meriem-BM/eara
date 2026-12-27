@@ -203,7 +203,6 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
         origin: 'eval',
         channelRef: null,
         ...asked,
-        allowNoReply: false,
       }),
     versions: {
       extractor: models.extractor.version,

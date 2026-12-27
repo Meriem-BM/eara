@@ -36,7 +36,6 @@ const ask = (key: string, overrides: Partial<AgentRequest> = {}): AgentRequest =
   origin: 'api',
   channelRef: null,
   question: 'When is the launch?',
-  allowNoReply: false,
   requestKey: key,
   ...overrides,
 });
@@ -112,7 +111,7 @@ describe('resuming a run', () => {
     });
 
     await expect(agent.run(ask('k-limit'))).rejects.toThrow('provider down');
-    expect(await agent.run(ask('k-limit'))).toMatchObject({ noReply: false });
+    await expect(agent.run(ask('k-limit'))).resolves.toBeDefined();
     await expect(agent.run(ask('k-next'))).rejects.toMatchObject({ code: 'limit_reached' });
   });
 
@@ -128,7 +127,6 @@ describe('resuming a run', () => {
       runId: first.runId,
       answer: 'January 20.',
       outcome: 'answered',
-      noReply: false,
       abstained: false,
     });
   });

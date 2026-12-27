@@ -69,14 +69,11 @@ export function resumable({ id, status, checkpoint }: SavedRun, now: Date): RunS
 /** The saved reply of a finished run. Answers that used a calendar are never saved. */
 export function savedReply(saved: SavedRun): AgentReply | null {
   const { id, status, outcome, answer, citations } = saved;
-  if (status !== 'completed' || outcome === null) return null;
-  const noReply = outcome === 'no_reply';
-  if (answer === null && !noReply) return null;
+  if (status !== 'completed' || outcome === null || answer === null) return null;
   return {
     runId: id,
     latencyMs: 0,
-    noReply,
-    answer: answer ?? '',
+    answer,
     abstained: outcome === 'insufficient_evidence' || outcome === 'budget_exhausted',
     citations,
     outcome,

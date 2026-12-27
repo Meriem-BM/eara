@@ -66,5 +66,5 @@ async function ask(
   if (arg === '') return reply(chat, REPLIES.askHow);
   const connection = await deps.connections.findConnection('telegram', chat.id);
   if (connection === null) return reply(chat, connectReplies(deps.channelsUrl).notLinked);
-  return { chatId: chat.id, ask: { scope: ownerScope(connection), text: arg, command: true } };
+  return { chatId: chat.id, ask: { scope: ownerScope(connection), text: arg } };
 }

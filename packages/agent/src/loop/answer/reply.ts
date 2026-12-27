@@ -18,8 +18,7 @@ interface ReplyRun {
   cite: Cite;
 }
 
-/** Returns null when there is nothing to say. */
-export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedReply | null> {
+export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedReply> {
   const { evidence, assistant, shared, cite } = run;
   const { reply: wording, approval } = run.wording;
 
@@ -40,8 +39,6 @@ export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedRe
       return uncited(wording.introduction(assistant.name, assistant.role, assistant.company));
     case 'escalate':
       return uncited(stoppedReply(wording, evidence.entries().length));
-    case 'no_reply':
-      return null;
   }
 }
 

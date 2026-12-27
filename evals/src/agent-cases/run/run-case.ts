@@ -51,7 +51,6 @@ async function runTurn(
     channelRef: chatOf(one),
     question: one.message,
     ...(one.asOf === undefined ? {} : { asOf: new Date(one.asOf) }),
-    allowNoReply: one.allowNoReply,
     place: one.place.place,
     recentMessages: one.recentMessages.map((line) => ({
       speaker: line.speaker,
@@ -76,7 +75,7 @@ async function runTurn(
   const steps = trace?.steps ?? [];
   return {
     text: reply.answer,
-    sent: reply.noReply ? '' : style === null ? reply.answer : formatAnswer(reply, style),
+    sent: style === null ? reply.answer : formatAnswer(reply, style),
     finish: trace?.finish ?? 'failed',
     // A run that waited for a yes brings its earlier steps along. They were the turn before's.
     steps: steps.filter((step) => step.startedAt >= now),

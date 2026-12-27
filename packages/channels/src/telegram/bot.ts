@@ -34,7 +34,7 @@ export const createTelegramBot = (deps: TelegramBotDeps) => ({
   },
 });
 
-/** Stores a message. In a 1:1 chat with Eara it may be a question too, so it's handed back. */
+/** Stores a message. In a 1:1 chat it gets an answer too, so it's handed back. */
 async function remember(
   deps: TelegramBotDeps,
   connection: Connection,
@@ -54,7 +54,6 @@ async function remember(
   const ask = {
     scope: ownerScope(connection),
     text: message.text,
-    command: false,
     messageId: message.externalId,
   };
   return { stored, reply: { chatId: chat.id, ask } };

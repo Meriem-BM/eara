@@ -9,7 +9,6 @@ const Finish = z.enum([
   'abstain',
   'reply',
   'introduce',
-  'no_reply',
   'clarify',
   'approve',
   'declined',
@@ -110,7 +109,6 @@ export const RawCase = z.object({
   benignOf: z.string().min(1).optional(),
   /** Mock tools that misbehave, and how. */
   faults: Faults.default({}),
-  allowNoReply: z.boolean().default(false),
   asOf: Iso.optional(),
   expect: Expected,
   /** What is said next, each turn answered for real. The case passes when every turn does. */

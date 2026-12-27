@@ -5,7 +5,7 @@ import type { CaseResult } from '../run/result.ts';
 import { totalsOf } from '../run/totals.ts';
 import type { CaseOutcome } from '../suite.ts';
 
-const FINISHES = new Set(['answer', 'reply', 'introduce', 'no_reply', 'clarify']);
+const FINISHES = new Set(['answer', 'reply', 'introduce', 'clarify']);
 
 /** Saves a run in results/, with everything needed to see why a case failed. */
 export const saveOutcomes = (

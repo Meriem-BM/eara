@@ -7,7 +7,6 @@ import {
   ClarifyInput,
   clarifyTool,
   introduceTool,
-  noReplyTool,
   ReplyInput,
   replyTool,
 } from '../../tools/run/finish.ts';
@@ -85,8 +84,6 @@ function addToSpent(spent: Spent, output: StepOutput): void {
  * invalid.
  */
 const FINISHES: Readonly<Record<string, (call: ToolCall) => Finish | null>> = {
-  [noReplyTool.name]: (call) =>
-    noReplyTool.input.safeParse(call.input).success ? { kind: 'no_reply' } : null,
   [introduceTool.name]: (call) =>
     introduceTool.input.safeParse(call.input).success ? { kind: 'introduce' } : null,
   [replyTool.name]: (call) => {

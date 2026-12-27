@@ -7,7 +7,7 @@ import type { CheckedReply } from './citations.ts';
 
 export function outcomeOf(
   finish: Finish,
-  reply: CheckedReply | null,
+  reply: CheckedReply,
   completion: Completion | null = null,
 ): AgentOutcome {
   switch (finish.kind) {
@@ -26,8 +26,7 @@ export function outcomeOf(
   }
 }
 
-function outcomeOfReply(reply: CheckedReply | null, completion: Completion | null): AgentOutcome {
-  if (reply === null) return 'no_reply';
+function outcomeOfReply(reply: CheckedReply, completion: Completion | null): AgentOutcome {
   if (reply.abstained) return 'insufficient_evidence';
   return completion !== null && fallsShort(completion) ? 'partial' : 'answered';
 }

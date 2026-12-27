@@ -24,7 +24,6 @@ const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequ
   origin: 'slack',
   channelRef: null,
   question,
-  allowNoReply: false,
   ...overrides,
 });
 

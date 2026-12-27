@@ -9,26 +9,18 @@ describe('the tool registry', () => {
     for (const tool of TOOLS) expect(tool.input).toBeInstanceOf(z.ZodObject);
   });
 
-  it('offers no_reply only where a message may need no reply', () => {
-    const names = (allowNoReply: boolean) =>
-      toolsetFor('chat', { allowNoReply, private: true }).map((tool) => tool.name);
-    expect(names(true)).toContain('no_reply');
-    expect(names(false)).not.toContain('no_reply');
-    expect(names(false)).toContain('answer');
-  });
-
   it('offers clarify in a chat, not in an email', () => {
     const names = (surface: 'chat' | 'email') =>
-      toolsetFor(surface, { allowNoReply: false, private: true }).map((tool) => tool.name);
+      toolsetFor(surface, { private: true }).map((tool) => tool.name);
     expect(names('chat')).toContain('clarify');
     expect(names('email')).not.toContain('clarify');
-    const elsewhere = toolsetFor('chat', { allowNoReply: false, private: true, askBack: false });
+    const elsewhere = toolsetFor('chat', { private: true, askBack: false });
     expect(elsewhere.map((tool) => tool.name)).not.toContain('clarify');
   });
 
   it("offers a change that asks first only where the asker's yes comes back", () => {
     const names = (askBack: boolean) =>
-      toolsetFor('chat', { allowNoReply: false, private: true, askBack }).map((tool) => tool.name);
+      toolsetFor('chat', { private: true, askBack }).map((tool) => tool.name);
     expect(names(true)).toContain('book_meeting');
     expect(names(false)).not.toContain('book_meeting');
   });
@@ -45,12 +37,10 @@ describe('the tool registry', () => {
       run: async () => ({ receipts: [] }),
     });
     const names = (tools: Parameters<typeof toolsetFor>[2]) =>
-      toolsetFor('chat', { allowNoReply: false, private: true }, tools).map((tool) => tool.name);
+      toolsetFor('chat', { private: true }, tools).map((tool) => tool.name);
     expect(names(TOOLS)).toContain('plan');
     expect(names([...TOOLS, book])).toContain('plan');
-    expect(
-      toolsetFor('email', { allowNoReply: false, private: false }).map((tool) => tool.name),
-    ).toContain('plan');
+    expect(toolsetFor('email', { private: false }).map((tool) => tool.name)).toContain('plan');
   });
 
   it.each([
@@ -64,7 +54,6 @@ describe('the tool registry', () => {
   ])('%s is offered only in a private chat', (name) => {
     const offered = (surface: 'chat' | 'email', isPrivate: boolean) =>
       toolsetFor(surface, {
-        allowNoReply: false,
         private: isPrivate,
         has: ['github', 'githubChanges'],
       }).some((tool) => tool.name === name);

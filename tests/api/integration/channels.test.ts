@@ -246,19 +246,22 @@ describe('telegram', () => {
       expect(await runs()).toEqual([{ origin: 'telegram', outcome: 'insufficient_evidence' }]);
     });
 
-    it('sends nothing when the agent finds the message is only a note', async () => {
-      api = app({ agent: [[{ name: 'no_reply', input: {} }]] });
+    it('answers a note too, even when the model tries to stay silent', async () => {
+      const text = "Got it, the venue is set for the 12th. I'll keep that in mind.";
+      api = app({
+        agent: [[{ name: 'no_reply', input: {} }], [{ name: 'reply', input: { text } }]],
+      });
       await linkSaraDm();
-      const repliesBefore = channels.sent.length;
 
       await send({ chat: DM, from: SARA_TG, text: 'Ana confirmed the venue for the 12th.' });
 
-      expect(channels.sent).toHaveLength(repliesBefore);
-      expect(await runs()).toEqual([{ origin: 'telegram', outcome: 'no_reply' }]);
+      expect(channels.sent.at(-1)).toMatchObject({ chatId: '1001', text });
+      expect(await buffered()).toHaveLength(1);
+      expect(await runs()).toEqual([{ origin: 'telegram', outcome: 'answered' }]);
     });
 
     it('starts no run for a chat nobody linked', async () => {
-      api = app({ agent: [[{ name: 'no_reply', input: {} }]] });
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi!' } }]] });
 
       await send({ chat: DM, from: SARA_TG, text: 'what did I promise Ana?' });
 
@@ -330,7 +333,7 @@ describe('telegram', () => {
       admin.selectFrom('agent_runs').select('id').where('workspace_id', '=', W).execute();
 
     it('stores each answer as company knowledge and asks the next question, starting no run', async () => {
-      api = app({ agent: [[{ name: 'no_reply', input: {} }]] });
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi!' } }]] });
       await linkSaraDm();
 
       await send({ chat: DM, from: SARA_TG, text: '/onboard' });

@@ -38,7 +38,6 @@ export async function settleApproval(
     return {
       runId,
       latencyMs: deps.clock.now().getTime() - startedAt.getTime(),
-      noReply: false,
       answer: settled.answer,
       abstained: false,
       citations: [],

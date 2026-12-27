@@ -43,7 +43,7 @@ export async function askJudges(
   const { task: expected, unclear, keepPrivate } = one.expect;
   const { origin, place, style } = one.place;
   const plan = result.trace?.plan ?? null;
-  const spoke = result.finish !== 'no_reply' && result.finish !== 'failed';
+  const spoke = result.finish !== 'failed';
 
   const request = `${one.askedBy}, on ${longDay(askDay)}, in ${describePlace(one)}: ${one.message}`;
   const ran = ranSteps(result);
