@@ -1,5 +1,6 @@
 import { LinkButton } from '@web/components/ui/button.tsx';
 import { Character } from '@web/components/ui/character.tsx';
+import { AskToJoin } from './ask-to-join.tsx';
 
 const REASONS = [
   {
@@ -19,8 +20,14 @@ const REASONS = [
   },
 ] as const;
 
+interface WelcomeProps {
+  code: string;
+  /** Where to sign up, from an emailed invitation. Null from the team's shared link. */
+  invitedPath: string | null;
+}
+
 /** What a teammate reads before they have an account. */
-export function Welcome({ href }: { href: string }) {
+export function Welcome({ code, invitedPath }: WelcomeProps) {
   return (
     <>
       <ul className="grid gap-4.5">
@@ -34,10 +41,14 @@ export function Welcome({ href }: { href: string }) {
           </li>
         ))}
       </ul>
-      <div className="mt-8 flex flex-wrap items-center gap-4">
-        <LinkButton href={href}>Join your team</LinkButton>
-        <span className="text-[13.5px] text-faint">Takes a minute</span>
-      </div>
+      {invitedPath === null ? (
+        <AskToJoin code={code} />
+      ) : (
+        <div className="mt-8 flex flex-wrap items-center gap-4">
+          <LinkButton href={invitedPath}>Join your team</LinkButton>
+          <span className="text-[13.5px] text-faint">Takes a minute</span>
+        </div>
+      )}
     </>
   );
 }

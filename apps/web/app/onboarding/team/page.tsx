@@ -17,7 +17,7 @@ export default async function TeamPage() {
       side={teamSide(members)}
       step="Team"
       title="Send your team one link"
-      lead="Post it where your team talks. They sign up, and they’re in."
+      lead="Post it where your team talks. They give their email, and Eara sends each of them a way in."
     >
       <CopyField text={invite.url} />
       <PrivateNote>

@@ -1,5 +1,5 @@
 import { auth } from '@clerk/nextjs/server';
-import { signUpPath } from '@web/common/utils/invitation.ts';
+import { ticketPath } from '@web/common/utils/invitation.ts';
 import { JoinForm } from '@web/components/join/form.tsx';
 import { Welcome } from '@web/components/join/welcome.tsx';
 import { Screen } from '@web/components/onboarding/screen.tsx';
@@ -21,7 +21,7 @@ export default async function JoinPage({ params, searchParams }: JoinPageProps) 
       lead="Eara is the AI teammate that remembers what you decide together, and shows where each answer came from."
     >
       {userId === null ? (
-        <Welcome href={signUpPath(code, await searchParams)} />
+        <Welcome code={code} invitedPath={ticketPath(code, await searchParams)} />
       ) : (
         <JoinForm code={code} yourName={await signedInName()} />
       )}

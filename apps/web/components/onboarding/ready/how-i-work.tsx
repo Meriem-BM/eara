@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react';
 import type { AssistantView } from '@eara/core';
 import { agreeHowEaraWorks } from '@web/app/onboarding/ready/actions.ts';
 import { LANGUAGES, languageLabel } from '@web/common/constants/languages.ts';
-import { briefingLabel, HOURS, readBriefingHour } from '@web/common/utils/time.ts';
+import { briefingLabel, HOURS, readBriefingHour, zoneLabel } from '@web/common/utils/time.ts';
 import { Button } from '@web/components/ui/button.tsx';
 import { CompanyField } from '@web/components/ui/company-field.tsx';
 import { FormError } from '@web/components/ui/form-error.tsx';
@@ -24,6 +24,7 @@ export function HowIWork({ workspaceId, assistant }: HowIWorkProps) {
   const [language, setLanguage] = useState(assistant.languages[0] ?? 'en');
   const [briefingHour, setBriefingHour] = useState(String(assistant.briefingHour ?? 'none'));
   const [role, setRole] = useState(assistant.role);
+  const hour = readBriefingHour(briefingHour);
   return (
     <form {...form}>
       <CompanyField id={workspaceId} />
@@ -45,7 +46,10 @@ export function HowIWork({ workspaceId, assistant }: HowIWorkProps) {
             ))}
           </select>
         </Setting>
-        <Setting label="Morning briefing" value={briefingLabel(readBriefingHour(briefingHour))}>
+        <Setting
+          label="Morning briefing"
+          value={hour === null ? 'Off' : `${briefingLabel(hour)}, ${zoneLabel(assistant.timezone)}`}
+        >
           <select
             aria-label="Briefing time"
             className={CONTROL}

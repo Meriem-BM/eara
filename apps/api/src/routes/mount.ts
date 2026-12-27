@@ -22,7 +22,7 @@ import { slackWebhook } from './webhooks/slack.ts';
 import { telegramWebhook } from './webhooks/telegram.ts';
 import { assistantRoutes } from './workspace/assistant.ts';
 import { interviewRoutes } from './workspace/interview.ts';
-import { inviteRoutes } from './workspace/invite.ts';
+import { inviteRoutes, joinByEmailRoute } from './workspace/invite.ts';
 import { registrationRoutes } from './workspace/registration.ts';
 import { teamRoutes } from './workspace/team.ts';
 
@@ -36,10 +36,14 @@ export const limitBody = bodyLimit({
   },
 });
 
-/** No sign-in: the health check, and webhooks, which each check who sent them. */
+/**
+ * No sign-in: the health check, asking for a way in with a team's link, and webhooks, which
+ * each check who sent them.
+ */
 export function mountPublicRoutes(app: Hono, deps: AppDeps) {
-  const { channels, write, assistants, meetings, slack } = deps;
+  const { channels, write, assistants, meetings, slack, onboarding } = deps;
   app.route('/', healthRoutes(deps));
+  app.route('/', joinByEmailRoute(onboarding));
   if (channels?.telegram) {
     app.route('/', telegramWebhook(channels.telegram, channels, write, assistants));
   }
