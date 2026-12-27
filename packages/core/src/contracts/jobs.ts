@@ -20,6 +20,8 @@ export const JOBS = {
         text: z.string().min(1),
         /** The message as memory keeps it. None for a command, which isn't kept. */
         messageId: z.string().min(1).optional(),
+        /** The group it was asked in, told once the answer went out privately. */
+        askedIn: z.string().min(1).optional(),
       }),
     }),
   ]),

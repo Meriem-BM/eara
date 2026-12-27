@@ -39,6 +39,7 @@ describe('classifyUpdate', () => {
         at: '2026-12-01T09:00:00.000Z',
         text: 'I owe Ana the deck by Friday.',
       },
+      asked: null,
     });
   });
 

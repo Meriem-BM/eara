@@ -25,6 +25,8 @@ export interface TelegramMessage {
   threadExternalId: string;
   title: string;
   message: ConversationMessage;
+  /** What someone in a group asks Eara by tagging it, without the tag. Null when it isn't tagged. */
+  asked: string | null;
 }
 
 /** What an update means for us. */
@@ -52,6 +54,8 @@ export function classifyUpdate(update: TelegramUpdate, botUsername: string): Tel
   if (command !== null) return classifyCommand(command, botUsername, chat, from);
 
   const origin = message.forward_origin;
+  // A forwarded tag was meant for whoever read it first.
+  const tagged = !chat.private && origin === undefined;
   return {
     kind: 'message',
     chat,
@@ -64,7 +68,15 @@ export function classifyUpdate(update: TelegramUpdate, botUsername: string): Tel
       at: new Date((origin?.date ?? message.date) * 1000).toISOString(),
       text,
     },
+    asked: tagged ? withoutTag(text, botUsername) : null,
   };
+}
+
+/** The text without "@EaraBot", or null when it isn't there. */
+function withoutTag(text: string, botUsername: string): string | null {
+  const tag = new RegExp(`(?<![\\w@.])@${botUsername}(?!\\w|\\.\\w)`, 'gi');
+  const rest = text.replace(tag, ' ');
+  return rest === text ? null : rest.replace(/ {2,}/g, ' ').trim();
 }
 
 /** Nothing for a command we don't know, or one for another bot in the group. */

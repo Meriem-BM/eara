@@ -197,23 +197,38 @@ describe('telegram', () => {
     );
   });
 
-  it('never answers in a group, where everyone would read what only the asker may see', async () => {
+  it('answers a tag in a group privately, so nobody there reads what only the asker may see', async () => {
+    api = app({ agent: [[{ name: 'reply', input: { text: 'You are leaving in March.' } }]] });
     await linkSaraDm();
-    await send({ chat: DM, from: SARA_TG, text: 'My notes: I am leaving in March.' });
     await send({ chat: GROUP, from: SARA_TG, text: `/link ${codeFor(people.sara)}` });
-    await send({ chat: GROUP, from: SARA_TG, text: '/ask when am I leaving?' });
-    expect(channels.sent.at(-1)).toMatchObject({
-      chatId: '-5001',
-      text: expect.stringMatching(/private chat/i),
-    });
-    expect(
-      await admin
-        .selectFrom('agent_runs')
-        .select('id')
-        .where('workspace_id', '=', W)
-        .where('question', 'like', '%when am I leaving%')
-        .execute(),
-    ).toEqual([]);
+    for (const text of ['@earatestbot when am I leaving?', '/ask when am I leaving?']) {
+      await send({ chat: GROUP, from: SARA_TG, text });
+      expect(channels.sent.slice(-2)).toMatchObject([
+        { chatId: '1001', text: 'You are leaving in March.' },
+        { chatId: '-5001', text: "I've sent you my answer in a direct message." },
+      ]);
+    }
+    const asked = await admin
+      .selectFrom('agent_runs')
+      .select(['person_id', 'question'])
+      .where('workspace_id', '=', W)
+      .execute();
+    const run = { person_id: people.sara, question: 'when am I leaving?' };
+    expect(asked).toEqual([run, run]);
+  });
+
+  it('in a group, tells someone it does not know where to connect, and is quiet when not tagged', async () => {
+    await linkSaraDm();
+    await send({ chat: GROUP, from: SARA_TG, text: `/link ${codeFor(people.sara)}` });
+    channels.sent.length = 0;
+    const stranger = { id: 2002, is_bot: false, first_name: 'Noor' };
+    await send({ chat: GROUP, from: stranger, text: 'When is the offsite?' });
+    await send({ chat: GROUP, from: stranger, text: 'Ask @EaraTestBotFan or a@EaraTestBot.com' });
+    expect(channels.sent).toEqual([]);
+    await send({ chat: GROUP, from: stranger, text: '@EaraTestBot when is the offsite?' });
+    expect(channels.sent).toMatchObject([
+      { chatId: '-5001', text: expect.stringContaining('https://app.eara.test/home/channels') },
+    ]);
   });
 
   it("a private chat is its member's alone; only a channel others write in is the team's", async () => {

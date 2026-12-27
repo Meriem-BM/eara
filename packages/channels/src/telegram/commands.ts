@@ -3,6 +3,7 @@ import { verifyLinkCode } from '../common/signatures.ts';
 import { INTERVIEW } from '../onboarding/questions.ts';
 import { welcome } from '../onboarding/welcome.ts';
 import type { TelegramCommand } from './events.ts';
+import { askInGroup } from './group.ts';
 import { pauseInterview, runInterview } from './interview.ts';
 import { connectReplies, ownerScope, REPLIES, reply } from './replies.ts';
 import type { TelegramBotDeps } from './types.ts';
@@ -54,15 +55,11 @@ async function linkChat(
   return reply(chat, welcome(await deps.interview.load(scope), INTERVIEW.onTelegram));
 }
 
-/**
- * Only in a 1:1 chat: an answer draws on all the asker may see, and in a group
- * everyone would read it.
- */
 async function ask(
   deps: TelegramBotDeps,
-  { arg, chat }: TelegramCommand,
+  { arg, chat, from }: TelegramCommand,
 ): Promise<TelegramReplyJob> {
-  if (!chat.private) return reply(chat, REPLIES.askPrivately);
+  if (!chat.private) return askInGroup(deps, { chat, from, text: arg });
   if (arg === '') return reply(chat, REPLIES.askHow);
   const connection = await deps.connections.findConnection('telegram', chat.id);
   if (connection === null) return reply(chat, connectReplies(deps.channelsUrl).notLinked);
