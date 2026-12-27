@@ -27,8 +27,19 @@ export async function apiNoContent(path: string, call: Call = {}): Promise<void>
   await send(path, call);
 }
 
-async function send(path: string, { method = 'GET', body, workspaceId }: Call): Promise<Response> {
-  const headers = new Headers({ authorization: `Bearer ${await signInToken()}` });
+/** Posts to the API for someone who has no account yet. */
+export async function postSignedOut(path: string, body: unknown): Promise<void> {
+  await answer(path, { method: 'POST', body }, new Headers());
+}
+
+const send = async (path: string, call: Call): Promise<Response> =>
+  answer(path, call, new Headers({ authorization: `Bearer ${await signInToken()}` }));
+
+async function answer(
+  path: string,
+  { method = 'GET', body, workspaceId }: Call,
+  headers: Headers,
+): Promise<Response> {
   if (body !== undefined) headers.set('content-type', 'application/json');
   if (workspaceId !== undefined) headers.set('x-workspace-id', workspaceId);
 

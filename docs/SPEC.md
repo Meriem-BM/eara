@@ -416,6 +416,7 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 | GET | `/invite` | Owner only | `{ code, expiresAt }` (7 days); 404 when none | Built |
 | POST | `/invite/reset` | Owner only | A new code; the old one stops working | Built |
 | POST | `/invite/email` | `{ email }`; owner only | 202; Eara emails them the invite link, once a day for each address. The email lets them sign up even while sign-up is closed | Built |
+| POST | `/join/:code/email` | `{ email }`; no sign-in | 202; whoever holds the team's link is emailed their own invitation, as above. 404 for an unknown, reset or expired code, 429 after 50 emails in a day for one company | Built |
 | POST | `/join/:code` | `{ yourName }`; signed in, no workspace needed | `{ workspaceId }`; joins as a member and shares company knowledge with them. 404 for an unknown, reset or expired code | Built |
 | GET | `/interview` | Any member | `{ step, questions: [{ topic, question, example, answer }], active, canAnswer, firstQuestion }`. Only the owner gets the answers, until a week after Eara read them | Built |
 | POST | `/interview/answer` | Owner only, `{ step, text }` | The next status; 409 when that step was already answered | Built |

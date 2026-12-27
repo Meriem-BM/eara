@@ -199,6 +199,48 @@ describe('the invite', () => {
     expect((await invite('onb-bo@acme.test')).status).toBe(403);
   });
 
+  it('someone with only the link gets a way in by email, while the link works', async () => {
+    const workspaceId = await signUp();
+    const reset = await call('POST', '/invite/reset', 'onb-ada@acme.test', { workspaceId });
+    const { code } = (await reset.json()) as { code: string };
+    const ask = (link: string, email: string) =>
+      api.request(`/join/${link}/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+
+    expect((await ask(code, 'Onb-Bo@acme.test')).status).toBe(202);
+    await channels.settle();
+    expect(mail.outbox).toHaveLength(1);
+    expect(mail.outbox[0]).toMatchObject({
+      to: ['onb-bo@acme.test'],
+      subject: 'Ada invited you to Acme on Eara',
+      text: expect.stringContaining('https://clerk.test/onb-bo@acme.test'),
+    });
+
+    expect((await ask('not-a-real-code', 'onb-bo@acme.test')).status).toBe(404);
+    await call('POST', '/invite/reset', 'onb-ada@acme.test', { workspaceId });
+    expect((await ask(code, 'onb-bo@acme.test')).status).toBe(404);
+  });
+
+  it('a link that got out can only send so many emails a day', async () => {
+    const workspaceId = await signUp();
+    const reset = await call('POST', '/invite/reset', 'onb-ada@acme.test', { workspaceId });
+    const { code } = (await reset.json()) as { code: string };
+    const ask = async (n: number) => {
+      const res = await api.request(`/join/${code}/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: `onb-${n}@acme.test` }),
+      });
+      return res.status;
+    };
+
+    for (let n = 0; n < 50; n++) expect(await ask(n)).toBe(202);
+    expect(await ask(50)).toBe(429);
+  });
+
   it('an unknown code joins nobody', async () => {
     const res = await call('POST', '/join/not-a-real-code', 'onb-bo@acme.test', {
       body: { yourName: 'Bo' },
