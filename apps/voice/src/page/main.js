@@ -4,11 +4,11 @@ import { createSpeaker } from './audio/speaker.js';
 import { animateOrb } from './orb/orb.js';
 
 // Eara's camera in the meeting, opened by the Recall bot: sends the meeting's audio to the
-// voice worker and plays Eara's voice. Interruptions are noticed here, on the audio itself:
-// the platform reports that someone stopped speaking about 1.5 s late.
+// voice worker and plays Eara's voice. Talk over Eara is noticed here, on the audio itself: the
+// platform reports it late. Eara gets quieter at once, and the worker says if it should stop.
 
 const SAMPLE_RATE = 16_000;
-/** Talking over Eara for this long is an interruption. Anything shorter is an "mm". */
+/** Sound over Eara for this long may be an interruption. Anything shorter is an "mm". */
 const INTERRUPTION_MS = 500;
 
 const view = document.body.dataset;
@@ -22,16 +22,15 @@ const speaker = createSpeaker(context, {
   onPlayback: (event) => report({ kind: 'playback', event }),
 });
 
-let interrupted = false;
+let reported = false;
 const detector = createDetector({
   onStart: () => {
-    interrupted = false;
+    reported = false;
     speaker.yieldToRoom();
   },
   onTalking: (voicedMs) => {
-    if (interrupted || !speaker.isPlaying() || voicedMs < INTERRUPTION_MS) return;
-    interrupted = true;
-    speaker.stop();
+    if (reported || !speaker.isPlaying() || voicedMs < INTERRUPTION_MS) return;
+    reported = true;
     report({ kind: 'talkedOver', voicedMs });
   },
   onEnd: () => speaker.resume(),

@@ -504,7 +504,7 @@ GDPR (DPA, subprocessor list, EU hosting option, export and delete), Morocco Law
 
 ### 12.1 Voice agent in meetings
 
-Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
+Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, stops when someone says "stop" or talks over it (a noise or an "mm-hm" only makes it quieter), and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
 
 1. The calendar connection sees a meeting; the Recall.ai bot joins as "Eara" and says it's taking notes.
 2. The live transcript is saved as episodes (memory always runs, voice or not).
@@ -637,7 +637,6 @@ Most unchecked items need real models (OpenAI credits) and a full eval run.
 
 - Models for extraction, resolution and answers: pick by eval score and cost, not name.
 - 768-dim embedding model: try 2–3 on the eval set.
-- Whether live voice's query planner is worth its latency (A/B on evals).
 - How an answer looks when a record's source has expired.
 
 What has been decided, and why, is in [DECISIONS.md](DECISIONS.md).

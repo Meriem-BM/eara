@@ -21,4 +21,11 @@ describe('addressing', () => {
       }),
     ).toBe(false);
   });
+
+  it('hears it at the end of a question, and before one with no pause', () => {
+    expect(isAddressed('What terms did we agree with Fernway era?', true)).toBe(true);
+    expect(isAddressed('Era when do we launch Fernway?', true)).toBe(true);
+    expect(isAddressed('Is this the start of a new era?', true)).toBe(false);
+    expect(isAddressed('Era of cheap models, they said.', true)).toBe(false);
+  });
 });
