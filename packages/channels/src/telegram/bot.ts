@@ -1,7 +1,8 @@
-import type { Connection } from '@eara/core';
+import type { Connection, TelegramReplyJob } from '@eara/core';
 import { answerCommand } from './commands.ts';
 import type { TelegramMessage } from './events.ts';
 import { classifyUpdate } from './events.ts';
+import { askInGroup } from './group.ts';
 import { interviewAnswer } from './interview.ts';
 import { connectReplies, ownerScope, reply } from './replies.ts';
 import type { Handled, TelegramBotDeps } from './types.ts';
@@ -23,8 +24,7 @@ export const createTelegramBot = (deps: TelegramBotDeps) => ({
     }
     const connection = await deps.connections.findConnection('telegram', event.chat.id);
     if (connection === null) {
-      // In a group nobody was asking Eara.
-      if (!event.chat.private) return IGNORED;
+      if (!event.chat.private) return { stored: 'ignored', reply: await tagged(deps, event) };
       const { notLinked } = connectReplies(deps.channelsUrl);
       return { stored: 'ignored', reply: reply(event.chat, notLinked) };
     }
@@ -34,12 +34,22 @@ export const createTelegramBot = (deps: TelegramBotDeps) => ({
   },
 });
 
+/** In a group only a message that tags Eara gets a reply. */
+async function tagged(
+  deps: TelegramBotDeps,
+  { asked, chat, from, message }: TelegramMessage,
+): Promise<TelegramReplyJob | null> {
+  if (asked === null) return null;
+  return askInGroup(deps, { chat, from, text: asked, messageId: message.externalId });
+}
+
 /** Stores a message. In a 1:1 chat it gets an answer too, so it's handed back. */
 async function remember(
   deps: TelegramBotDeps,
   connection: Connection,
-  { chat, from, threadExternalId, title, message }: TelegramMessage,
+  event: TelegramMessage,
 ): Promise<Handled> {
+  const { chat, from, threadExternalId, title, message } = event;
   const stored = await deps.buffer(connection, {
     channel: 'telegram',
     threadExternalId,
@@ -50,7 +60,8 @@ async function remember(
     message,
   });
   // A redelivered message was already answered.
-  if (!chat.private || stored !== 'buffered') return { stored, reply: null };
+  if (stored !== 'buffered') return { stored, reply: null };
+  if (!chat.private) return { stored, reply: await tagged(deps, event) };
   const ask = {
     scope: ownerScope(connection),
     text: message.text,

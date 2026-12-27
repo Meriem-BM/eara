@@ -5,7 +5,7 @@
 export { mergeInvitation } from './calendar/merge.ts';
 export { occurrencesBetween } from './calendar/occurrences.ts';
 export { type AnswerStyle, COULD_NOT_ANSWER, formatAnswer } from './common/formatters.ts';
-export { replyRef } from './common/replies.ts';
+export { replyRef, SENT_PRIVATELY } from './common/replies.ts';
 export { signLinkCode, verifyLinkCode, verifySvixWebhook } from './common/signatures.ts';
 export { createDiscordAssistant } from './discord/assistant.ts';
 export { createDiscordClient, type DiscordClient } from './discord/client.ts';
