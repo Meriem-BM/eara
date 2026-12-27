@@ -9,5 +9,12 @@ export const ONE_SEC = [
   'Let me pull that up.',
 ] as const;
 
+/** Posted once in the chat, so an answer without memory doesn't look like a mistake. */
+export const MEMORY_OFF = {
+  guest:
+    "There's someone here I don't know, so I'm not using what I remember, in case it isn't for them.",
+  unsure: "I can't be sure who is listening, so I'm not using what I remember in this meeting.",
+} as const;
+
 export const sourceLine = ({ threadTitle, occurredAt }: CitationSource): string =>
   `Source: ${threadTitle ?? 'a meeting'}, ${occurredAt.toISOString().slice(0, 10)}`;

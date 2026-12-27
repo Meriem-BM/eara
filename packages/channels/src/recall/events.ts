@@ -5,7 +5,11 @@ import { nameOf, Participant, textOf, Word } from './schemas.ts';
 
 /** What the voice session needs from Recall, in its own terms. */
 export type RoomEvent =
-  | { kind: 'joined' | 'left'; participant: { id: string; name: string; email: string | null } }
+  | {
+      kind: 'joined' | 'left';
+      participant: { id: string; name: string; email: string | null };
+      recordingStartedAt: Date;
+    }
   | { kind: 'speech'; participantId: string; speaking: boolean; at: Date }
   | {
       kind: 'line';
@@ -24,7 +28,11 @@ const Envelope = z.looseObject({
 const Line = z.looseObject({ participant: Participant, words: z.array(Word).min(1) });
 const Presence = z.looseObject({
   participant: Participant,
-  timestamp: z.looseObject({ absolute: z.iso.datetime({ offset: true }) }),
+  timestamp: z.looseObject({
+    absolute: z.iso.datetime({ offset: true }),
+    /** Seconds from the start of the recording. */
+    relative: z.number(),
+  }),
 });
 
 /** The event in the voice session's terms, or null for one it doesn't need. */
@@ -67,7 +75,7 @@ function line(data: unknown, final: boolean): RoomEvent | null {
 function presence(data: unknown, kind: 'joined' | 'left'): RoomEvent | null {
   const parsed = Presence.safeParse(data);
   if (!parsed.success) return null;
-  const { participant } = parsed.data;
+  const { participant, timestamp } = parsed.data;
   return {
     kind,
     participant: {
@@ -75,6 +83,7 @@ function presence(data: unknown, kind: 'joined' | 'left'): RoomEvent | null {
       name: nameOf(participant),
       email: participant.email ?? null,
     },
+    recordingStartedAt: new Date(Date.parse(timestamp.absolute) - timestamp.relative * 1_000),
   };
 }
 
@@ -123,4 +132,41 @@ export function transcriptReady(json: unknown): { botId: string; meeting: Meetin
   return parsed.success
     ? { botId: parsed.data.data.bot.id, meeting: parsed.data.data.bot.metadata }
     : null;
+}
+
+const BotLeft = z.looseObject({
+  event: z.enum(['bot.call_ended', 'bot.fatal']),
+  data: z.looseObject({
+    data: z.looseObject({ sub_code: z.string().nullable() }),
+    bot: z.looseObject({ id: z.string().min(1), metadata: MeetingMetadata }),
+  }),
+});
+
+const NOT_LET_IN = new Set([
+  'call_ended_by_platform_waiting_room_timeout',
+  'timeout_exceeded_waiting_room',
+  'bot_kicked_from_waiting_room',
+]);
+
+/** Failures that can come once it is already in the meeting. The others keep it out. */
+const ONCE_INSIDE = new Set([
+  'bot_errored',
+  'google_meet_watermark_kicked',
+  'microsoft_teams_call_dropped',
+]);
+
+/** The bot that never got into its meeting, and why. Null for any other event. */
+export function neverGotIn(json: unknown): {
+  botId: string;
+  meeting: MeetingMetadata;
+  reason: 'not_let_in' | 'could_not_join';
+} | null {
+  const parsed = BotLeft.safeParse(json);
+  if (!parsed.success) return null;
+  const { event, data } = parsed.data;
+  const { sub_code: why } = data.data;
+  const left = { botId: data.bot.id, meeting: data.bot.metadata };
+  if (why !== null && NOT_LET_IN.has(why)) return { ...left, reason: 'not_let_in' };
+  if (event !== 'bot.fatal' || why === null || ONCE_INSIDE.has(why)) return null;
+  return { ...left, reason: 'could_not_join' };
 }

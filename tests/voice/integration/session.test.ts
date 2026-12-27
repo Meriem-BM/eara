@@ -29,6 +29,7 @@ beforeAll(async () => {
       return {
         page: () => ({ audio: () => {}, message: () => {}, closed: () => {} }),
         recall: () => {},
+        recallConnected: () => {},
         recallLost: () => {},
         close: () => {},
       };
