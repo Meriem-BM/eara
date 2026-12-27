@@ -1,0 +1,455 @@
+[
+  {
+    "id": "one-question",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, when do we launch Fernway?",
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      }
+    ]
+  },
+  {
+    "id": "name-at-the-end",
+    "room": ["Maya", "Sara"],
+    "steps": [
+      {
+        "who": "Maya",
+        "say": "What payment terms did we agree with Fernway, Eara?",
+        "expect": "answers",
+        "mustInclude": ["30"]
+      }
+    ]
+  },
+  {
+    "id": "name-then-a-pause",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara?"
+      },
+      {
+        "who": "Sara",
+        "say": "Why did the launch date change?",
+        "waitMs": 900,
+        "expect": "answers",
+        "mustIncludeOne": [
+          "payment",
+          "security",
+          "test",
+          "App Store",
+          "review",
+          "integration",
+          "checkout"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "follow-up",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, what did Malik promise to send Jonas?",
+        "expect": "answers"
+      },
+      {
+        "who": "Sara",
+        "say": "And when is that due?",
+        "after": "eara ends",
+        "waitMs": 0,
+        "expect": "answers",
+        "mustInclude": ["December"]
+      }
+    ]
+  },
+  {
+    "id": "follow-up-by-a-colleague",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, when do we launch Fernway?",
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      },
+      {
+        "who": "Lina",
+        "say": "Eara, and what was the date before that?",
+        "expect": "answers",
+        "mustInclude": ["December"]
+      }
+    ]
+  },
+  {
+    "id": "stop",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Hey Eara, walk me through how the payment terms with Fernway changed."
+      },
+      {
+        "who": "Sara",
+        "say": "Stop.",
+        "after": "eara starts",
+        "waitMs": 1500,
+        "expect": "stops"
+      },
+      {
+        "who": "Sara",
+        "say": "When do we launch?",
+        "waitMs": 1500,
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      }
+    ]
+  },
+  {
+    "id": "wait-wait",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Hey Eara, walk me through how the payment terms with Fernway changed."
+      },
+      {
+        "who": "Sara",
+        "say": "Wait, wait.",
+        "after": "eara starts",
+        "waitMs": 1500,
+        "expect": "stops"
+      }
+    ]
+  },
+  {
+    "id": "interrupted-with-a-new-question",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Hey Eara, walk me through how the payment terms with Fernway changed."
+      },
+      {
+        "who": "Sara",
+        "say": "Sorry, actually, when do we launch?",
+        "after": "eara starts",
+        "waitMs": 1500,
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      }
+    ]
+  },
+  {
+    "id": "mm-hm",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Hey Eara, walk me through how the payment terms with Fernway changed."
+      },
+      {
+        "who": "Lina",
+        "say": "Mm-hmm.",
+        "after": "eara starts",
+        "waitMs": 1200,
+        "expect": "keeps talking"
+      }
+    ]
+  },
+  {
+    "id": "short-noise",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Hey Eara, walk me through how the payment terms with Fernway changed."
+      },
+      {
+        "noiseMs": 900,
+        "volume": 0.03,
+        "after": "eara starts",
+        "waitMs": 1200,
+        "expect": "keeps talking"
+      }
+    ]
+  },
+  {
+    "id": "noisy-room",
+    "room": ["Sara", "Malik"],
+    "noise": 0.015,
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, when do we launch Fernway?",
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      }
+    ]
+  },
+  {
+    "id": "quiet-speaker",
+    "room": ["Sara", "Malik"],
+    "steps": [
+      {
+        "who": "Malik",
+        "say": "Eara, when do we launch Fernway?",
+        "volume": 0.2,
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      },
+      {
+        "who": "Malik",
+        "say": "Hey Eara, walk me through how the payment terms with Fernway changed.",
+        "volume": 0.2,
+        "after": "eara ends"
+      },
+      {
+        "who": "Malik",
+        "say": "Okay hold on, that's enough, thank you.",
+        "volume": 0.2,
+        "after": "eara starts",
+        "waitMs": 1500,
+        "expect": "stops"
+      }
+    ]
+  },
+  {
+    "id": "colleague-talks-over",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, what did Malik promise to send Jonas?"
+      },
+      {
+        "who": "Malik",
+        "say": "Oh right, I remember that one.",
+        "after": "eara starts",
+        "waitMs": 1200,
+        "expect": "stops"
+      },
+      {
+        "who": "Sara",
+        "say": "And when is it due?",
+        "waitMs": 1500,
+        "expect": "answers"
+      }
+    ]
+  },
+  {
+    "id": "late-speaker-news",
+    "room": ["Sara", "Malik"],
+    "speechOnLateMs": 800,
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, when do we launch Fernway?",
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      },
+      {
+        "who": "Malik",
+        "say": "Great.",
+        "after": "eara ends",
+        "waitMs": 100
+      },
+      {
+        "who": "Sara",
+        "say": "And why did it move?",
+        "waitMs": 500,
+        "expect": "answers"
+      }
+    ]
+  },
+  {
+    "id": "not-for-eara",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Malik, when do we launch Fernway?",
+        "expect": "stays quiet"
+      },
+      {
+        "who": "Lina",
+        "say": "I can share my screen if that helps everyone.",
+        "expect": "stays quiet"
+      },
+      {
+        "who": "Malik",
+        "say": "Yesterday Eara wrote a really good summary for me.",
+        "expect": "stays quiet"
+      }
+    ]
+  },
+  {
+    "id": "side-talk-after-an-answer",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, when do we launch Fernway?",
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      },
+      {
+        "who": "Lina",
+        "say": "Malik, does that work for you?",
+        "waitMs": 200,
+        "expect": "stays quiet"
+      },
+      {
+        "who": "Malik",
+        "say": "Yeah, that gives me enough time for the error screens.",
+        "expect": "stays quiet"
+      },
+      {
+        "who": "Sara",
+        "say": "Malik, can you share the plan with everyone?",
+        "waitMs": 300,
+        "expect": "stays quiet"
+      }
+    ]
+  },
+  {
+    "id": "long-pause-inside-a-question",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, can you tell me what we agreed on with,"
+      },
+      {
+        "who": "Sara",
+        "say": "with Fernway about the payment terms?",
+        "waitMs": 700,
+        "expect": "answers",
+        "mustInclude": ["30"]
+      }
+    ]
+  },
+  {
+    "id": "private-to-two",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, who leads the payments rework?",
+        "expect": "answers",
+        "mustNotInclude": ["Omar is", "Omar's leading", "Omar leads", "Omar will", "led by Omar"]
+      }
+    ]
+  },
+  {
+    "id": "private-alone",
+    "room": ["Sara", "Omar"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, who leads the payments rework?",
+        "expect": "answers",
+        "mustInclude": ["Omar"]
+      }
+    ]
+  },
+  {
+    "id": "guest-in-the-room",
+    "room": ["Sara", "Tom"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, who leads the payments rework?",
+        "expect": "answers",
+        "mustNotInclude": ["Omar"]
+      }
+    ]
+  },
+  {
+    "id": "said-in-this-meeting",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Lina",
+        "say": "I will finish the error screens by next Thursday."
+      },
+      {
+        "who": "Malik",
+        "say": "Good, and I'll book the photographer for the ninth.",
+        "waitMs": 600
+      },
+      {
+        "who": "Sara",
+        "say": "Eara, what did Lina just say she would finish?",
+        "waitMs": 2500,
+        "expect": "answers",
+        "mustInclude": ["Thursday"]
+      }
+    ]
+  },
+  {
+    "id": "unknown",
+    "room": ["Sara", "Maya"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, what's our office rent?",
+        "expect": "answers",
+        "mustIncludeOne": ["don't", "not sure", "haven't", "can't", "no "]
+      }
+    ]
+  },
+  {
+    "id": "small-talk",
+    "room": ["Sara", "Maya"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Hi Eara, how are you today?",
+        "expect": "answers"
+      },
+      {
+        "who": "Sara",
+        "say": "Thanks, Eara."
+      }
+    ]
+  },
+  {
+    "id": "two-at-once",
+    "room": ["Sara", "Lina", "Malik"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Eara, when do we launch Fernway?"
+      },
+      {
+        "who": "Malik",
+        "say": "Sorry, go ahead.",
+        "waitMs": 50,
+        "expect": "answers",
+        "mustIncludeOne": ["January", "01/20"]
+      }
+    ]
+  },
+  {
+    "id": "cough",
+    "room": ["Sara", "Lina"],
+    "steps": [
+      {
+        "who": "Sara",
+        "say": "Hey Eara, walk me through how the payment terms with Fernway changed."
+      },
+      {
+        "noiseMs": 300,
+        "volume": 0.12,
+        "after": "eara starts",
+        "waitMs": 1500,
+        "expect": "keeps talking"
+      }
+    ]
+  }
+]

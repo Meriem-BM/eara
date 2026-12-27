@@ -18,6 +18,7 @@ datasets/<company>/     a made-up company: who works there, what they said, what
   cases/<category>.json    requests to the agent, one file per category
   mock-tools.json          the issues, calendar, web pages and GitHub its tools work on
   spoken.json           questions asked aloud in a meeting
+  live.json             meetings held out loud: who says what and when, and what Eara should do
   briefings.json        what a morning briefing must and mustn't say
 datasets/checks/        labelled examples for the yes-or-no checks, and for the judges
 prompts/judges/         what each judge is told, a folder per judge
