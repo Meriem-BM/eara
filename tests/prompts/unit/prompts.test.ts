@@ -1,8 +1,9 @@
+import { inspect } from 'node:util';
 import type { CallLog } from '@eara/prompts';
 import { createPrompts, MAX_RETRIES, PromptError } from '@eara/prompts';
-import { APICallError } from 'ai';
+import { APICallError, createGateway } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 const Schema = z.object({ ok: z.boolean() });
@@ -114,6 +115,35 @@ describe('retries and failures', () => {
       .run('USER');
     await expect(run).rejects.toThrow();
     expect(failures).toMatchObject([{ reason }]);
+  });
+
+  it.each([
+    ['no_credit', 402, 1],
+    ['bad_key', 401, 1],
+    ['rate_limited', 429, 3],
+    ['provider_down', 503, 3],
+    ['refused', 400, 1],
+  ])('reads a failure from the gateway: %s', async (reason, status, calls) => {
+    const fetch = vi.fn(async () =>
+      Response.json({ error: { message: 'about USER', type: 'some_type' } }, { status }),
+    );
+    const failures: unknown[] = [];
+    const prompts = createPrompts({ log: () => {}, onFailure: (call) => failures.push(call) });
+    const error: unknown = await testPrompt(prompts)
+      .on({
+        model: createGateway({ apiKey: 'gw-test', fetch }).languageModel('openai/model-a'),
+        modelRef: 'openai:model-a',
+        timeoutMs: 1_000,
+        retryDelayMs: 1,
+      })
+      .run('USER')
+      .catch((thrown: unknown) => thrown);
+
+    expect(failures).toMatchObject([{ reason }]);
+    expect(fetch).toHaveBeenCalledTimes(calls);
+    expect(inspect(error, { depth: 10 })).not.toContain('USER');
+    // Work that failed for want of credit can go through later, once there is some.
+    expect(error instanceof PromptError).toBe(!['refused', 'bad_key'].includes(reason));
   });
 
   it('gives each attempt its own timeout, so one stuck request is retried', async () => {

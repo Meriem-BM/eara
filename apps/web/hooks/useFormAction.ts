@@ -1,4 +1,4 @@
-import { type FormEvent, startTransition, useActionState } from 'react';
+import { type SubmitEvent, startTransition, useActionState } from 'react';
 import { type FormState, IDLE } from '@web/common/utils/form.ts';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -10,7 +10,7 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export function useFormAction(action: Action) {
   const [state, send, pending] = useActionState(action, IDLE);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     startTransition(() => send(form));

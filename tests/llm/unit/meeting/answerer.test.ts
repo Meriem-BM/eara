@@ -1,7 +1,7 @@
 import { voiceAnswerer } from '@llm/meeting/answerer.ts';
 import { earaPrompts } from '@llm/setup/prompts.ts';
-import { APICallError } from 'ai';
-import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
+import { APICallError, simulateReadableStream } from 'ai';
+import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 
 const DOWN = new APICallError({

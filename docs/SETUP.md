@@ -1,7 +1,7 @@
 # Running Eara locally
 
 The smallest setup: the web app, the API, the worker and Postgres. It needs a free Clerk account
-and an OpenAI key, whose calls are paid. No channel is needed to start.
+and an OpenAI or Vercel AI Gateway key, whose calls are paid. No channel is needed to start.
 
 You also need Docker, Node 24.15 or later, and pnpm (`corepack enable` gets the pinned version).
 
@@ -14,7 +14,8 @@ cp .env.example .env
 `.env.example` explains every setting. Only two groups need filling in:
 
 - **Sign-in:** the Clerk values, from the next step.
-- **Models:** your OpenAI key, and a model for each task.
+- **Models:** your Vercel AI Gateway key, your OpenAI key, or both, and a model for each task. The
+  gateway needs credit bought there: the free credit doesn't allow zero data retention.
 
 Leave the rest as it is. An empty value means that feature is off.
 

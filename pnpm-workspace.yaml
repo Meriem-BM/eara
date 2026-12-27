@@ -8,10 +8,6 @@ packages:
 allowBuilds:
   esbuild: true
 
-# Added by pnpm 11: these approved pins are younger than pnpm's default minimum release age.
-minimumReleaseAgeExclude:
-  - vite@8.4.2
-
 # mailparser's HTML parser asks for domutils 3, which has known flaws and no fix. It only
 # uses it to read news feeds, which Eara never does.
 overrides:
