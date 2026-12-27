@@ -78,6 +78,8 @@ export interface ChannelDeps {
 
 export interface TelegramConfig {
   botUsername: string;
+  /** The web app's Channels page. */
+  channelsUrl: string;
   webhookSecret: string;
 }
 

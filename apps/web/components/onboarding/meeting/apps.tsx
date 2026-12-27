@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { slackUrl } from '@web/common/utils/channels.ts';
+import { slackUrl, telegramWebUrl } from '@web/common/utils/channels.ts';
 import { MailIcon } from '@web/components/icon-components/icons.tsx';
 import { CompanyField } from '@web/components/ui/company-field.tsx';
 import type { FirstChannels } from '@web/data/first-channels.ts';
@@ -49,6 +49,19 @@ export function Apps(props: FirstChannels) {
           </li>
         )}
       </ul>
+      {telegramUrl !== null && (
+        <p className="mt-3 text-[13.5px] text-muted max-sm:hidden">
+          No Telegram app on this computer?{' '}
+          <a
+            href={telegramWebUrl(telegramUrl)}
+            target="_blank"
+            rel="noopener"
+            className="font-semibold text-ink"
+          >
+            Use Telegram Web
+          </a>
+        </p>
+      )}
       {discordOpen && discordLink !== null && <StartInDiscord {...discordLink} />}
     </>
   );

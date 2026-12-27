@@ -3,7 +3,7 @@ import { answeredInterview, currentQuestion, startInterview } from '../onboardin
 import { INTERVIEW } from '../onboarding/questions.ts';
 import { interviewMessage } from '../onboarding/store.ts';
 import type { TelegramChat, TelegramMessage } from './events.ts';
-import { ownerScope, REPLIES, reply } from './replies.ts';
+import { connectReplies, ownerScope, REPLIES, reply } from './replies.ts';
 import type { Handled, TelegramBotDeps } from './types.ts';
 
 // The interview in the founder's 1:1 chat.
@@ -36,7 +36,7 @@ export async function pauseInterview(
 async function open(deps: TelegramBotDeps, chat: TelegramChat) {
   if (!chat.private) return { refusal: REPLIES.interviewPrivately };
   const connection = await deps.connections.findConnection('telegram', chat.id);
-  if (connection === null) return { refusal: REPLIES.notLinked };
+  if (connection === null) return { refusal: connectReplies(deps.channelsUrl).notLinked };
   const scope = ownerScope(connection);
   return { scope, view: await deps.interview.load(scope) };
 }

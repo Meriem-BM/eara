@@ -3,7 +3,7 @@ import { answerCommand } from './commands.ts';
 import type { TelegramMessage } from './events.ts';
 import { classifyUpdate } from './events.ts';
 import { interviewAnswer } from './interview.ts';
-import { ownerScope } from './replies.ts';
+import { connectReplies, ownerScope, reply } from './replies.ts';
 import type { Handled, TelegramBotDeps } from './types.ts';
 import type { TelegramUpdate } from './update.ts';
 
@@ -22,7 +22,12 @@ export const createTelegramBot = (deps: TelegramBotDeps) => ({
       return { stored: 'ignored', reply: await answerCommand(deps, event) };
     }
     const connection = await deps.connections.findConnection('telegram', event.chat.id);
-    if (connection === null) return IGNORED;
+    if (connection === null) {
+      // In a group nobody was asking Eara.
+      if (!event.chat.private) return IGNORED;
+      const { notLinked } = connectReplies(deps.channelsUrl);
+      return { stored: 'ignored', reply: reply(event.chat, notLinked) };
+    }
     return (
       (await interviewAnswer(deps, connection, event)) ?? (await remember(deps, connection, event))
     );

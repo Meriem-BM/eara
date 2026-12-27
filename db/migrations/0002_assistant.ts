@@ -192,18 +192,21 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_briefing_candidates()
       RETURNS TABLE (
         workspace_id uuid, founder_id uuid, timezone text, briefing_hour smallint,
-        last_briefing_on date, telegram_chat_id text
+        last_briefing_on date, telegram_chat_id text, telegram_linked_at timestamptz
       )
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path = pg_catalog, public
     AS $$
       SELECT a.workspace_id, a.reports_to, a.timezone, a.briefing_hour, a.last_briefing_on,
-             (SELECT c.external_ref FROM connections c
-              WHERE c.owner_id = a.reports_to AND c.channel = 'telegram' AND c.status = 'active'
-                AND c.external_ref NOT LIKE '-%'
-              ORDER BY c.created_at DESC LIMIT 1)
+             chat.external_ref, chat.created_at
       FROM assistants a
       JOIN people p ON p.id = a.reports_to AND p.merged_into IS NULL AND p.user_id IS NOT NULL
+      LEFT JOIN LATERAL (
+        SELECT c.external_ref, c.created_at FROM connections c
+        WHERE c.owner_id = a.reports_to AND c.channel = 'telegram' AND c.status = 'active'
+          AND c.external_ref NOT LIKE '-%'
+        ORDER BY c.created_at DESC LIMIT 1
+      ) chat ON true
       WHERE a.briefing_hour IS NOT NULL
     $$;
 

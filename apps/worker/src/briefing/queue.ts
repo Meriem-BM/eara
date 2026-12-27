@@ -26,10 +26,16 @@ export async function queueBriefings({
   return queued;
 }
 
-/** The local day a briefing is owed for, or null: too early there, or already sent. */
+/**
+ * The local day a briefing is owed for, or null: too early there, already sent, or they
+ * linked their chat after today's hour, so the first one comes tomorrow morning.
+ */
 export function dayOwed(candidate: BriefingCandidate, now: Date): string | null {
   const { date, hour } = localTime(now, candidate.timezone);
   const tooEarly = hour < candidate.briefingHour;
   const alreadySent = candidate.lastBriefingOn === date;
-  return tooEarly || alreadySent ? null : date;
+  const { telegramLinkedAt } = candidate;
+  const linked = telegramLinkedAt && localTime(telegramLinkedAt, candidate.timezone);
+  const linkedTooLate = linked?.date === date && linked.hour >= candidate.briefingHour;
+  return tooEarly || alreadySent || linkedTooLate ? null : date;
 }

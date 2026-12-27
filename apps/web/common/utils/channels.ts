@@ -27,3 +27,12 @@ export function firstChannels(
 
 /** The company's Slack in the browser, where Eara is under Apps. */
 export const slackUrl = (teamId: string): string => `https://app.slack.com/client/${teamId}`;
+
+/** The chat a t.me link opens, in Telegram Web: t.me itself only offers the installed app. */
+export function telegramWebUrl(link: string): string {
+  const { pathname, searchParams } = new URL(link);
+  const chat = new URLSearchParams({ domain: pathname.slice(1) });
+  const code = searchParams.get('start');
+  if (code !== null) chat.set('start', code);
+  return `https://web.telegram.org/k/#?tgaddr=${encodeURIComponent(`tg://resolve?${chat}`)}`;
+}

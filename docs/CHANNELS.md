@@ -36,6 +36,14 @@ curl https://api.telegram.org/bot<token>/setWebhook \
   -d 'allowed_updates=["message","message_reaction"]'
 ```
 
+Then give it the commands people see when they type `/`:
+
+```bash
+curl https://api.telegram.org/bot<token>/setMyCommands \
+  -d 'scope={"type":"all_private_chats"}' \
+  -d 'commands=[{"command":"ask","description":"Ask me a question"},{"command":"onboard","description":"Introduce your company to me"},{"command":"stop","description":"Pause the introduction"},{"command":"help","description":"How to connect, and what I can do"}]'
+```
+
 To be told on Telegram when something is wrong with Eara, start a chat with the bot, then set
 `ALERT_TELEGRAM_CHAT_ID` to that chat's id. Once you have linked Telegram to Eara, this lists the ids
 of linked chats; one without a minus sign is a private chat:

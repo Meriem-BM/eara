@@ -1,3 +1,4 @@
+import { telegramWebUrl } from '@web/common/utils/channels.ts';
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 import { ExternalButton } from '@web/components/ui/button.tsx';
 import { NotSetUp } from '@web/components/ui/not-set-up.tsx';
@@ -23,9 +24,17 @@ export function Telegram({ connected, url, isOwner }: TelegramProps) {
       ) : url === null ? (
         <NotSetUp />
       ) : (
-        <ExternalButton href={url} size="small">
-          Connect
-        </ExternalButton>
+        <>
+          {/* For a computer without the app. A phone has it, or opens the store. */}
+          <span className="max-sm:hidden">
+            <ExternalButton href={telegramWebUrl(url)} size="small" variant="line">
+              Use Telegram Web
+            </ExternalButton>
+          </span>
+          <ExternalButton href={url} size="small">
+            Connect
+          </ExternalButton>
+        </>
       )}
     </Row>
   );

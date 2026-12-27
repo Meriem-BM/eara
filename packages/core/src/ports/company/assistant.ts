@@ -33,6 +33,8 @@ export interface BriefingCandidate {
   lastBriefingOn: string | null;
   /** Where to send it: the founder's linked Telegram chat, or null. */
   telegramChatId: string | null;
+  /** When they linked that chat, or null. */
+  telegramLinkedAt: Date | null;
 }
 
 /** A company someone writing to Eara belongs to. */
