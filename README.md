@@ -20,7 +20,7 @@ What was agreed, what changed, who promised what. Always with the source.
 
 <br />
 
-<img src="docs/images/demo.gif" width="560" alt="People ask Eara a question in Slack, by email and on Discord, and it answers with the source" />
+<img src="docs/images/demo.webp" width="629" alt="People ask Eara a question in Slack, by email and on Discord, and it answers with the source" />
 
 <sub>A made-up team, with replies worded the way Eara writes them.</sub>
 
