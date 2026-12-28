@@ -18,9 +18,6 @@ export type CommitmentState = z.infer<typeof CommitmentState>;
 
 export const RecordAttrs = z.looseObject({
   dueDate: z.iso.date().optional(),
-  ownerId: z.uuid().optional(),
-  amount: z.number().optional(),
-  currency: z.string().optional(),
 });
 export type RecordAttrs = z.infer<typeof RecordAttrs>;
 

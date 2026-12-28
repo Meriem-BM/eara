@@ -165,7 +165,7 @@ async function saveRecords(
       record: {
         kind: extracted.kind,
         content: extracted.content,
-        ...commitmentFields(extracted, heldBy),
+        ...commitmentFields(extracted),
         assertedBy: personFor(checked.assertedBy),
         heldBy,
         validFrom,
@@ -188,17 +188,11 @@ async function saveRecords(
   };
 }
 
-/** What only a promise has: when it is due, who made it, and that it is still open. */
-function commitmentFields(
-  { kind, dueDate }: CheckedRecord['extracted'],
-  ownerId: string | null,
-): { attrs: RecordAttrs; commitmentState: 'open' | null } {
+/** What only a promise has: when it is due, and that it is still open. */
+function commitmentFields({ kind, dueDate }: CheckedRecord['extracted']): {
+  attrs: RecordAttrs;
+  commitmentState: 'open' | null;
+} {
   if (kind !== 'commitment') return { attrs: {}, commitmentState: null };
-  return {
-    attrs: {
-      ...(dueDate === undefined ? {} : { dueDate }),
-      ...(ownerId === null ? {} : { ownerId }),
-    },
-    commitmentState: 'open',
-  };
+  return { attrs: dueDate === undefined ? {} : { dueDate }, commitmentState: 'open' };
 }
