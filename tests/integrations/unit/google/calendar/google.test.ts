@@ -207,7 +207,6 @@ describe('Google', () => {
         allDay: true,
         title: 'Offsite',
         attendees: [],
-        iCalUid: 'u3',
         id: '',
       },
       {
@@ -219,7 +218,6 @@ describe('Google', () => {
           { name: 'Bo', email: 'bo@acme.test' },
           { name: null, email: 'nova@assistant.test' },
         ],
-        iCalUid: 'u1',
         id: '',
       },
     ]);

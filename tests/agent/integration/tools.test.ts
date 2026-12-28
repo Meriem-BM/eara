@@ -224,7 +224,6 @@ describe('list_meetings', () => {
             // The asker's own line, as Google lists it.
             { name: null, email: 'sara@gmail.test' },
           ],
-          iCalUid: 'u1',
           id: 'e1',
         },
       ];

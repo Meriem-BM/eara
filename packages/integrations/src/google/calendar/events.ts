@@ -11,7 +11,6 @@ const Item = z.looseObject({
   id: z.string().optional(),
   status: z.string().optional(),
   summary: z.string().optional(),
-  iCalUID: z.string().optional(),
   start: When.optional(),
   end: When.optional(),
   attendees: z
@@ -133,7 +132,6 @@ function toEvent(item: z.infer<typeof Item>): GoogleEvent[] {
       attendees: (item.attendees ?? []).flatMap(({ email, displayName }) =>
         email === undefined ? [] : [{ name: displayName ?? null, email: email.toLowerCase() }],
       ),
-      iCalUid: item.iCalUID ?? '',
     },
   ];
 }

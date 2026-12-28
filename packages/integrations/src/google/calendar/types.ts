@@ -10,7 +10,6 @@ export interface GoogleEvent {
   allDay: boolean;
   title: string;
   attendees: { name: string | null; email: string }[];
-  iCalUid: string;
 }
 
 export interface GoogleClient {

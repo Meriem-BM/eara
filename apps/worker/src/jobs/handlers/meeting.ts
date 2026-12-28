@@ -17,7 +17,7 @@ export function meetingTranscriptHandler(
   return {
     run: async (job) => {
       const { botId, title, startedAt, seriesKey, scope } = job.payload;
-      const meeting = { title, startedAt: new Date(startedAt), seriesKey, invitees: [] };
+      const meeting = { title, startedAt: new Date(startedAt), seriesKey };
       const transcript = toTranscriptInput(botId, meeting, await recall.transcript(botId));
       const nobodySpoke = transcript.turns.length === 0;
       if (nobodySpoke) return;

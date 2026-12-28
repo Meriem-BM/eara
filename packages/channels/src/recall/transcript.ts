@@ -6,8 +6,6 @@ export interface MeetingMeta {
   title: string;
   startedAt: Date;
   seriesKey: string | null;
-  /** From the calendar invite, when there is one: emails match people best. */
-  invitees: { name: string; email?: string }[];
 }
 
 /**
@@ -29,7 +27,7 @@ export function toTranscriptInput(
     title: meta.title,
     ...(meta.seriesKey === null ? {} : { seriesKey: meta.seriesKey }),
     startedAt: new Date(meta.startedAt.getTime() + firstSeconds * 1000).toISOString(),
-    attendees: attendeesOf(meta.invitees, utterances),
+    attendees: speakersOf(utterances),
     turns: utterances.map(({ participant, words }) => {
       const last = words.at(-1);
       const start = words[0]?.start_timestamp.relative ?? firstSeconds;
@@ -43,12 +41,9 @@ export function toTranscriptInput(
   };
 }
 
-/** Everyone invited, then whoever else spoke, once each by name. */
-function attendeesOf(
-  invitees: MeetingMeta['invitees'],
-  utterances: RecallTranscript,
-): MeetingMeta['invitees'] {
-  const byName = new Map(invitees.map((invitee) => [invitee.name.toLowerCase(), invitee]));
+/** Whoever spoke, once each by name. */
+function speakersOf(utterances: RecallTranscript): TranscriptInput['attendees'] {
+  const byName = new Map<string, TranscriptInput['attendees'][number]>();
   for (const { participant } of utterances) {
     const name = nameOf(participant);
     if (byName.has(name.toLowerCase())) continue;
