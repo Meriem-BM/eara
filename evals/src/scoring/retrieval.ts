@@ -1,8 +1,8 @@
 // Ranking metrics over what the agent was shown, decided in code. A record is
-// relevant when it expresses one of the question's evidence labels; which records those
+// relevant when it expresses one of the question's evidence labels. Which records those
 // are was judged once per ingest, so these numbers don't move with a judge's mood.
 
-/** One evidence label and where memory stored it; empty ids = extraction missed it. */
+/** One evidence label and where memory stored it. Empty ids mean extraction missed it. */
 export interface Evidence {
   label: string;
   recordIds: readonly string[];

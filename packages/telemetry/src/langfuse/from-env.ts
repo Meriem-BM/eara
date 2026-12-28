@@ -9,7 +9,7 @@ export interface LangfuseEnv {
   TELEMETRY_CONTENT: TraceContent;
 }
 
-/** Where agent runs and model calls are watched; null until Langfuse's keys are set. */
+/** Where agent runs and model calls are watched. Null until Langfuse's keys are set. */
 export function connectLangfuseFromEnv(env: LangfuseEnv): LangfuseConnection | null {
   const {
     LANGFUSE_BASE_URL: baseUrl,

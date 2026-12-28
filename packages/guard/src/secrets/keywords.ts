@@ -2,14 +2,14 @@
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** An alternation, longest first so "secret key" wins over "secret"; "api key" = "api_key". */
+/** An alternation, longest first so "secret key" wins over "secret". "api key" also matches "api_key". */
 export const keywords = (words: readonly string[]): string =>
   [...words]
     .sort((a, b) => b.length - a.length)
     .map((word) => escaped(word).replace(/[ -]/g, '[\\s_-]?'))
     .join('|');
 
-/** Letters of any script bound a word; a "_" may come before (OPENAI_API_KEY=). */
+/** Letters of any script bound a word. A "_" may come before (OPENAI_API_KEY=). */
 export const WORD_START = '(?<![\\p{L}\\p{N}])';
 export const WORD_END = '(?![\\p{L}\\p{N}])';
 /** Bold, italics or code, as chats write them. */

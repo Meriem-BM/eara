@@ -126,7 +126,7 @@ afterAll(async () => {
   await app.destroy();
   await worker.destroy();
   await removeSystemFixtures();
-  // The recall test's 200 rows may have been auto-analyzed; refresh the statistics
+  // The recall test's 200 rows may have been auto-analyzed. Refresh the statistics
   // so later files' EXPLAIN checks plan against the tables as they now are.
   await withAdmin((client) => client.query('ANALYZE records, episodes'));
 });
@@ -242,7 +242,7 @@ describe('ScopedTx record search: current for the asker', () => {
         tx
           .findRecordsByPeople({ names, personIds, asOf: null, limit: 10 })
           .then((records) => records.map((record) => record.id));
-    // A first name matches the full name; Sara's current view is v2, Lina's is v1.
+    // A first name matches the full name. Sara's current view is v2, Lina's is v1.
     expect(await read(asSara, byPeople(['sara']))).toEqual([r.v2]);
     expect(await read(asLina, byPeople(['Sara']))).toEqual([r.v1]);
     expect(await read(asLina, byPeople(['Sara Lindqvist']))).toEqual([r.v1]);
@@ -332,7 +332,7 @@ describe('ScopedTx vector search recall under RLS', () => {
   it('fills the limit for Lina even when most nearby records are private', async () => {
     // 200 records with random directions (like real embeddings), 1 in 20 shared.
     // The index's default candidate list (ef_search = 40) then holds about 2 rows
-    // Lina may see; only iterative scans keep going until the limit is filled.
+    // Lina may see. Only iterative scans keep going until the limit is filled.
     const random = seededRandom(42);
     const randomVector = () => Float32Array.from({ length: 768 }, () => random() - 0.5);
     await seedFiller(200, randomVector);

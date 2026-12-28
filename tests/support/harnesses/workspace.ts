@@ -64,7 +64,7 @@ export async function resetWorkspace(workspaceId: string, members: readonly Seed
     .execute();
 }
 
-/** Everyone starts as a member; the owner may also change what the whole company shares. */
+/** Everyone starts as a member. The owner may also change what the whole company shares. */
 export async function makeOwner(personId: string) {
   await owner.updateTable('people').set({ role: 'owner' }).where('id', '=', personId).execute();
 }

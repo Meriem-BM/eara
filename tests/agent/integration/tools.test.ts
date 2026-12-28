@@ -48,7 +48,7 @@ async function contextFor(h: ReadHarness, personId: string) {
     changes: null,
     signal: new AbortController().signal,
   };
-  /** Calls a tool and files what it returned, as the loop does; fails on an error outcome. */
+  /** Calls a tool and files what it returned, as the loop does. Fails on an error outcome. */
   const call = async (name: string, input: unknown): Promise<ToolOutput> => {
     const outcome = await readTool(name).call(ctx, input);
     if (!outcome.ok) throw new Error(`${name}: ${outcome.error.code}`);

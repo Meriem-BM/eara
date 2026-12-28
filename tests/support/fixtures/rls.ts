@@ -6,7 +6,7 @@ import { testUuid } from '../mocks/runtime.ts';
 const id = testUuid;
 
 // Fixed ids. Two workspaces: Fernway (W) and an unrelated tenant (W2).
-// Sara and Lina share a meeting; Sara alone holds a private one.
+// Sara and Lina share a meeting. Sara alone holds a private one.
 export const ids = {
   userSara: id(9001),
   userOther: id(9002),

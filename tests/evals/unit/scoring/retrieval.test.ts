@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const record = (id: string) => ({ id, type: 'record' });
 const episode = (id: string) => ({ id, type: 'episode' });
 
-// r1 is noise; r2 and r3 hold labels A and B; e9 is where label C came from; D was never stored.
+// r1 is noise. r2 and r3 hold labels A and B. e9 is where label C came from. D was never stored.
 const shown = [record('r1'), record('r2'), record('r3'), episode('e9')];
 const evidence: Evidence[] = [
   { label: 'A', recordIds: ['r2'], episodeIds: ['e1'] },
@@ -24,7 +24,7 @@ describe('retrievalScores', () => {
     // Only three records were shown, so the first 10 are those three.
     expect(scores?.precision[10]).toBeCloseTo(2 / 3);
     expect(scores?.reciprocalRank).toBeCloseTo(1 / 2);
-    // A and B by record, C by its source episode; D was never extracted.
+    // A and B by record, C by its source episode. D was never extracted.
     expect(scores?.inContext).toBeCloseTo(3 / 4);
   });
 

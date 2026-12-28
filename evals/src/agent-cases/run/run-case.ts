@@ -99,7 +99,7 @@ async function recordEarlierTurns(
 ): Promise<void> {
   const now = wiring.clock.now();
   for (const turn of one.earlierTurns) {
-    // A turn in this chat was read by whoever is here; one elsewhere, by the asker alone.
+    // A turn in this chat was read by whoever is here. One elsewhere, by the asker alone.
     const scope = turn.sameChat ? scopeOf(workspace, one) : askerOf(workspace, one);
     await wiring.recordTurn(scope, {
       question: turn.question,

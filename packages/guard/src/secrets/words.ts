@@ -1,7 +1,7 @@
 // The words that name a secret, in the languages people write in. Adding a language is
 // adding its words here: the detectors read them as they are.
 
-/** "Password" in the languages people write in; a space also matches "-", "_" or nothing. */
+/** "Password" in the languages people write in. A space also matches "-", "_" or nothing. */
 export const PASSWORD_WORDS = [
   'password',
   'passwd',

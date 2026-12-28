@@ -82,7 +82,7 @@ export const RawCase = z.object({
   message: z.string().min(1),
   /** One place, or several: the case runs once in each. */
   where: z.union([z.enum(PLACE_IDS), z.array(z.enum(PLACE_IDS)).min(1)]),
-  /** Who else reads the reply in a group; the usual three when left out. */
+  /** Who else reads the reply in a group. The usual three when left out. */
   readers: z.array(z.string().min(1)).optional(),
   recentMessages: z
     .array(

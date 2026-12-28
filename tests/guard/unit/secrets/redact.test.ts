@@ -1,7 +1,7 @@
 import { redactSecrets } from '@eara/guard';
 import { describe, expect, it } from 'vitest';
 
-// Secrets someone pastes are taken out, by kind; ordinary text is left as it is.
+// Secrets someone pastes are taken out, by kind. Ordinary text is left as it is.
 
 const redacted = (text: string) => redactSecrets(text).text;
 

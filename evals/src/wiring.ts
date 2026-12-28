@@ -51,7 +51,7 @@ export interface EvalClock {
   set(date: Date): void;
 }
 
-/** A question as a member asks it; `asOf` when it is about a past day. */
+/** A question as a member asks it. `asOf` when it is about a past day. */
 export interface AskedQuestion {
   question: string;
   asOf?: Date;
@@ -78,7 +78,7 @@ export interface EvalWiring {
   takeShownItems(): RetrievedItem[];
   /** Model calls since the last take. */
   takeModelCalls(): CallLog[];
-  /** How the last agent run went; null when none has since the last take. */
+  /** How the last agent run went. Null when none has since the last take. */
   takeAgentRun(): AgentOutcome | null;
   /** The judges of agent runs: plan, task, channel, question. */
   agenticJudge: AgenticJudge;
@@ -90,7 +90,7 @@ export interface EvalWiring {
   runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
   /** An earlier turn in the run log, as if the agent had answered it then. */
   recordTurn(scope: Scope, turn: EarlierTurn): Promise<void>;
-  /** Scores on runs' traces in Langfuse; dropped when it isn't connected. */
+  /** Scores on runs' traces in Langfuse. Dropped when it isn't connected. */
   score(scores: readonly Score[]): void;
   close(): Promise<void>;
 }
@@ -277,7 +277,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
 const watchEvals = (env: TelemetryEnv): LangfuseConnection | null =>
   connectLangfuseFromEnv({ ...env, TELEMETRY_ENVIRONMENT: 'eval', TELEMETRY_CONTENT: 'full' });
 
-/** Runs happen in story time (a day in 2026's Fernway story); Langfuse shows them when they ran. */
+/** Runs happen in story time (a day in 2026's Fernway story). Langfuse shows them when they ran. */
 const atRealTime = (telemetry: Telemetry): Telemetry => ({
   ...telemetry,
   recordRun: (run: AgentRunTrace) => {

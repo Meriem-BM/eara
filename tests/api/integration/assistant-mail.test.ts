@@ -321,7 +321,7 @@ describe("the assistant's mailbox", () => {
   });
 
   it('the outside organizer’s move of a meeting a member invited the assistant to is applied', async () => {
-    // Bo at a client organizes; Sara forwarded the invitation, then Bo moves the meeting.
+    // Bo at a client organizes. Sara forwarded the invitation, then Bo moves the meeting.
     const external = (name: string) =>
       fixture(name).replaceAll('mailto:ada@acme.test', 'mailto:bo@client.test');
     await deliver(invitation(external('google-weekly'), undefined, 1));

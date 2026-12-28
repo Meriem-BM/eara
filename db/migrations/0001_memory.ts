@@ -7,7 +7,7 @@ import { type Kysely, sql } from 'kysely';
 //   (guarded by composite FKs) so their policies need no joins
 // * views are security_invoker so they cannot bypass RLS
 // * two login roles: app_user (asker, read-mostly) and memory_worker
-//   (system scope, one workspace at a time). Both NOLOGIN here; passwords
+//   (system scope, one workspace at a time). Both NOLOGIN here. Passwords
 //   never live in migrations.
 //
 // Written as raw SQL: RLS policies, roles and SQL functions have no schema-builder

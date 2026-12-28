@@ -8,7 +8,7 @@ const PRINTED_CARD =
 /** Grouped some other way. Without dots, or two decimals side by side could pass for one. */
 const ANY_CARD = /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g;
 const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}/g;
-// Card networks start with these; an ID number that passes Luhn (a SIRET, an IMEI) mostly doesn't.
+// Card networks start with these. An ID number that passes Luhn (a SIRET, an IMEI) mostly doesn't.
 const CARD_PREFIX = /^(?:4|5[1-5]|2[2-7]|3[47]|6)/;
 const NOT_A_CARD = /\b(?:siret|siren|imei)\W*$/i;
 

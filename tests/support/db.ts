@@ -5,7 +5,7 @@ import pg from 'pg';
 import { z } from 'zod';
 
 // The one Postgres every integration test runs on. The URLs are parsed once, here.
-// The owner role only seeds rows and reads them back; app_user and memory_worker
+// The owner role only seeds rows and reads them back. app_user and memory_worker
 // go through the storage adapters with RLS on, like the running app.
 
 export const testEnv = z

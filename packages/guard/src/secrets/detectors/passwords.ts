@@ -9,7 +9,7 @@ const PASSWORD = new RegExp(
   `${WORD_START}(${keywords(PASSWORD_WORDS)})${WORD_END}(${COLON}|\\s+(?:${keywords(IS_WORDS)})\\s+)(${NOT_REMOVED}[^\\s,;，、]+)`,
   'giu',
 );
-/** A digit, punctuation or a symbol; a letter of any script ("geändert") isn't one. */
+/** A digit, punctuation or a symbol. A letter of any script ("geändert") isn't one. */
 const NOT_A_WORD = /[\p{N}\p{P}\p{S}_]/u;
 
 /** The digits, whatever punctuation comes after them. */
@@ -19,7 +19,7 @@ function passwordOf(match: RegExpExecArray): Finding | null {
   const keyword = (match[1] ?? '').toLowerCase();
   const joiner = match[2] ?? '';
   const sentence = !/[:=：]/.test(joiner);
-  // In a sentence, its full stop isn't part of the value; after a colon it may be.
+  // In a sentence, its full stop isn't part of the value. After a colon it may be.
   const written = match[3] ?? '';
   const value =
     keyword === 'pin'

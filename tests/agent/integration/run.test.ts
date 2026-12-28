@@ -41,7 +41,7 @@ const notAllowed = defineReadTool({
   },
 });
 
-/** A read that never comes back, as a stuck calendar call; says when it was called. */
+/** A read that never comes back, as a stuck calendar call. Says when it was called. */
 let stuckCalled: () => void = () => {};
 const stuck = defineReadTool({
   name: 'stuck',

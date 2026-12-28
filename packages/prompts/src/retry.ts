@@ -9,7 +9,7 @@ const RETRY_DELAY_MS = 1_000;
 export interface RetryOptions {
   /** Per attempt: a stuck attempt is abandoned and retried. */
   timeoutMs: number;
-  /** First backoff; doubles each retry. Tests shorten it. */
+  /** First backoff. Doubles each retry. Tests shorten it. */
   retryDelayMs?: number | undefined;
   /** At most MAX_RETRIES. 0 where an answer late by a retry is too late (live voice). */
   retries?: number | undefined;

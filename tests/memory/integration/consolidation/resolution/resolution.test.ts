@@ -125,7 +125,7 @@ describe('ingestTranscript: resolution', () => {
         [['Sara Lindqvist', 'We moved the launch to January 20.']],
       ),
     );
-    // The resolver only compares wording; it calls the older line the change.
+    // The resolver only compares wording. It calls the older line the change.
     h.resolves((input) => ({
       result: 'supersedes',
       targetId: input.existing[0]?.id ?? '',

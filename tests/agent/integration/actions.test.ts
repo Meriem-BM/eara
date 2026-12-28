@@ -38,7 +38,7 @@ interface ActionOptions {
 
 const DOWN = new EaraError('unavailable', 'The calendar is unavailable');
 
-/** An action that counts its runs; it asks first unless told not to. */
+/** An action that counts its runs. It asks first unless told not to. */
 function action(options: ActionOptions = {}) {
   let runs = 0;
   const tool = defineActionTool({

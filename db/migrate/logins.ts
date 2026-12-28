@@ -18,7 +18,7 @@ export async function grantDevLogins(db: Kysely<unknown>, env: DbEnv): Promise<v
     const { username, password } = new URL(url);
     if (username !== role) throw new Error(`The ${role} URL must connect as ${role}.`);
     if (password === '') throw new Error(`The ${role} URL needs a password.`);
-    // ALTER ROLE takes no bind parameters; the role name is a constant and the
+    // ALTER ROLE takes no bind parameters. The role name is a constant and the
     // password is escaped as a literal.
     const literal = escapeLiteral(decodeURIComponent(password));
     await sql.raw(`ALTER ROLE ${role} LOGIN PASSWORD ${literal}`).execute(db);

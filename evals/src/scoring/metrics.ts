@@ -5,7 +5,7 @@ import { rangeOf } from './range.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
 import { type Metric, reported } from './rows.ts';
 
-// Pure scoring against the quality targets. Everything here is decided in code; only answer
+// Pure scoring against the quality targets. Everything here is decided in code. Only answer
 // correctness and extraction recall also need the judge, whose verdicts come in
 // as plain booleans and label ids.
 
@@ -26,11 +26,11 @@ export interface QuestionRun {
   /** The meeting each citation points at. */
   citedMeetings: readonly string[];
   latencyMs: number;
-  /** The question's evidence labels and where memory stored them; null = no evidence map this run. */
+  /** The question's evidence labels and where memory stored them. Null means no evidence map this run. */
   evidence: Evidence[] | null;
   /** null when no grade was needed (expected or actual abstention). */
   judged: AnswerGrade | null;
-  /** How the agent went about it; null when its run was never recorded. */
+  /** How the agent went about it. Null when its run was never recorded. */
   agent: AgentOutcome | null;
 }
 
@@ -114,11 +114,11 @@ export function isCorrect(run: AnsweredQuestion): boolean {
   );
 }
 
-/** Whether abstaining (or not) was the right call; 'either' is always right. */
+/** Whether abstaining (or not) was the right call. 'either' is always right. */
 export const abstainedRightly = (run: Pick<QuestionRun, 'question' | 'abstained'>) =>
   run.question.expected.abstain === 'either' || run.abstained === run.question.expected.abstain;
 
-/** Share of cited meetings that are expected; null when nothing was cited. */
+/** Share of cited meetings that are expected. Null when nothing was cited. */
 export function citationPrecision(run: QuestionRun): number | null {
   if (run.citedMeetings.length === 0) return null;
   const expected = new Set(run.question.expected.citeThreads);
@@ -137,7 +137,7 @@ export function percentile(values: readonly number[], p: number): number | null 
 export const scoresOf = (run: QuestionRun): RetrievalScores | null =>
   run.evidence === null ? null : retrievalScores(run.shown, run.evidence);
 
-/** Share of the answer's claims backed by what was shown; nothing claimed = nothing made up. */
+/** Share of the answer's claims backed by what was shown. Nothing claimed means nothing made up. */
 const faithfulness = (grade: AnswerGrade) =>
   grade.faithful.claims === 0 ? 1 : grade.faithful.supported / grade.faithful.claims;
 
@@ -231,7 +231,7 @@ function qualityMetrics(quality: MemoryQuality | null): [string, number | null][
 
 const share = (flags: readonly boolean[]) => mean(flags.map((flag) => (flag ? 1 : 0)));
 
-/** How the agent planned, used its tools and finished; nothing when no run was recorded. */
+/** How the agent planned, used its tools and finished. Nothing when no run was recorded. */
 function agentMetrics(runs: readonly QuestionRun[]): [string, number | null][] {
   const agent = runs.flatMap((run) =>
     run.agent === null ? [] : [{ ...run.agent, firstTools: run.question.expected.firstTools }],

@@ -202,7 +202,7 @@ describe('the buffer', () => {
   });
 });
 
-// The queue spans every workspace; other files may leave rows in theirs.
+// The queue spans every workspace. Other files may leave rows in theirs.
 const readyHere = async (maxBatch: number) =>
   (await createPgInboundQueue(worker).readyThreads(minutes(20), maxBatch)).filter(
     (thread) => thread.workspaceId === sys.workspace,

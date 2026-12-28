@@ -182,7 +182,7 @@ describe('searching memory', () => {
       (await searchReceipts(h.readDeps, lina, plan('launch', { wantsHistory })))
         .filter((receipt) => receipt.type === 'record')
         .map((receipt) => receipt.text.split('\n')[0]);
-    // The edge walk reaches 2 versions back; history reaches 3.
+    // The edge walk reaches 2 versions back. History reaches 3.
     expect(await recordTexts(false)).toEqual([
       'Decision: Launch is February 3.',
       'Decision: Launch is January 20.',
@@ -192,7 +192,7 @@ describe('searching memory', () => {
   });
 
   describe('contradictions', () => {
-    // Lina disagrees with the decision; later the decision changes in a meeting she
+    // Lina disagrees with the decision. Later the decision changes in a meeting she
     // wasn't in. The disagreement was with a version that is no longer current.
     const disagree = async (h: ReadHarness) => {
       h.extracts(

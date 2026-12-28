@@ -16,7 +16,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // From sign-up to a teammate who joins: the founder creates the company and hires
-// the assistant, answers the interview, shares the invite; the teammate joins and
+// the assistant, answers the interview, shares the invite. The teammate joins and
 // sees what the founder told the company.
 
 const emails = ['onb-ada@acme.test', 'onb-bo@acme.test', 'onb-nobody@acme.test'];

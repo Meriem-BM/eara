@@ -122,7 +122,7 @@ const NO_LIMITS: QuestionLimits = {
 
 let idsStart = 0x5000_0;
 
-/** The app on fake models; `agent` scripts the agent's steps, one by one. */
+/** The app on fake models. `agent` scripts the agent's steps, one by one. */
 export function app(
   options: { agent?: ScriptedStep[]; calendar?: boolean; limits?: Partial<QuestionLimits> } = {},
 ) {

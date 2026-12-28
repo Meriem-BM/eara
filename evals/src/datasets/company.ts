@@ -17,7 +17,7 @@ const CompanyFile = z.object({
   channels: z.object({ slack: z.string().min(1), discord: z.string().min(1) }),
   /** Who reads a group chat along with the asker, when a case doesn't say. */
   groupReaders: z.array(z.string().min(1)).min(2),
-  /** Whose calendar the mock calendar holds; everyone else's is empty. */
+  /** Whose calendar the mock calendar holds. Everyone else's is empty. */
   calendarOwner: z.string().min(1),
   /** What the mock issue tracker is for, as its tools describe it. */
   tracker: z.string().min(1),
