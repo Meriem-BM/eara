@@ -10,9 +10,11 @@ interface JobsProps {
   assistant: AssistantView;
   memory: RecordCounts;
   hasTelegram: boolean;
+  /** Only the owner gets the morning briefing. */
+  isOwner: boolean;
 }
 
-export function Jobs({ assistant, memory, hasTelegram }: JobsProps) {
+export function Jobs({ assistant, memory, hasTelegram, isOwner }: JobsProps) {
   const { name, emailAddress, briefingHour, timezone } = assistant;
   return (
     <Group title={`What ${name} does for you`}>
@@ -44,11 +46,11 @@ export function Jobs({ assistant, memory, hasTelegram }: JobsProps) {
         title="Morning briefing"
         detail={
           briefingHour === null
-            ? 'Off. Turn it on in Settings.'
-            : `Every day at ${hourLabel(briefingHour)} (${timezone}), on Telegram`
+            ? `Off. ${isOwner ? 'Turn it on' : 'The owner can turn it on'} in Settings.`
+            : `Every day at ${hourLabel(briefingHour)} (${timezone}), on ${isOwner ? 'Telegram' : 'the owner’s Telegram'}`
         }
       >
-        {briefingHour !== null && !hasTelegram && <Hint>Needs Telegram</Hint>}
+        {isOwner && briefingHour !== null && !hasTelegram && <Hint>Needs Telegram</Hint>}
       </Job>
     </Group>
   );

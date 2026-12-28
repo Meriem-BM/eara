@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { type ReturnPageProps, SignInReturn } from '@web/components/home/sign-in-return.tsx';
+
+export const metadata: Metadata = { title: 'Google Calendar' };
 
 /** Where Google sends the browser back after sign-in. */
 export default function GoogleCallbackPage({ searchParams }: ReturnPageProps) {

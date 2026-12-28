@@ -11,7 +11,7 @@ interface YouProps {
   role: Role;
 }
 
-/** Who is signed in, at the bottom of the sidebar, with a menu to sign out. */
+/** Who is signed in, at the bottom of the sidebar, with their menu. */
 export function You({ name, role }: YouProps) {
   return (
     <div className="flex items-center gap-2.5 rounded-xl bg-white/5 p-2.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.05)]">
@@ -25,11 +25,18 @@ export function You({ name, role }: YouProps) {
         <p className="truncate text-[14px] font-semibold">{name}</p>
         <p className="truncate text-[12.5px] text-muted">{ROLES[role]}</p>
       </div>
-      <MoreMenu label="Your account" up>
-        <SignOutButton redirectUrl="/sign-in">
-          <MenuItem icon={<LogOut className="size-4" aria-hidden />}>Sign out</MenuItem>
-        </SignOutButton>
-      </MoreMenu>
+      <AccountMenu up />
     </div>
+  );
+}
+
+/** Where you sign out. `up` when it is at the bottom of the screen. */
+export function AccountMenu({ up = false }: { up?: boolean }) {
+  return (
+    <MoreMenu label="Your account" up={up}>
+      <SignOutButton redirectUrl="/sign-in">
+        <MenuItem icon={<LogOut className="size-4" aria-hidden />}>Sign out</MenuItem>
+      </SignOutButton>
+    </MoreMenu>
   );
 }

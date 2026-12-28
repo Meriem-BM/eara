@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import { LinkButton } from '@web/components/ui/button.tsx';
 import { Notice } from '@web/components/ui/notice.tsx';
+
+export const metadata: Metadata = { title: 'Page not found' };
 
 export default function NotFound() {
   return (

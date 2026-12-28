@@ -7,6 +7,7 @@ import { LANGUAGES } from '@web/common/constants/languages.ts';
 import { HOURS, hourLabel } from '@web/common/utils/time.ts';
 import { Button } from '@web/components/ui/button.tsx';
 import { CompanyField } from '@web/components/ui/company-field.tsx';
+import { FormNote } from '@web/components/ui/form-note.tsx';
 import { Group, Row } from '@web/components/ui/row.tsx';
 import { useFormAction } from '@web/hooks/useFormAction.ts';
 import { Select, TextInput } from './controls.tsx';
@@ -47,7 +48,10 @@ export function SettingsForm({ workspaceId, assistant, timezones }: SettingsForm
         </Row>
       </Group>
       <Group title="Briefing">
-        <Row title="Morning briefing" detail="A short summary of your day, on Telegram">
+        <Row
+          title="Morning briefing"
+          detail={`A short summary of ${canEdit ? 'your' : 'the owner’s'} day, on Telegram`}
+        >
           <Select
             label="Briefing time"
             name="briefingHour"
@@ -71,8 +75,7 @@ export function SettingsForm({ workspaceId, assistant, timezones }: SettingsForm
           <Button size="small" disabled={pending}>
             {pending ? 'Saving…' : 'Save changes'}
           </Button>
-          {state.error && <span className="text-[13.5px] text-rose-ink">{state.error}</span>}
-          {state.done && <span className="text-[13.5px] text-mint-ink">{state.done}</span>}
+          <FormNote state={state} />
         </div>
       ) : (
         <p className="mt-5 px-1 text-[13.5px] text-faint">

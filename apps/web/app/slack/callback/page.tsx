@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { type ReturnPageProps, SignInReturn } from '@web/components/home/sign-in-return.tsx';
+
+export const metadata: Metadata = { title: 'Slack' };
 
 /** Where Slack sends the browser back after the owner adds Eara. */
 export default function SlackCallbackPage({ searchParams }: ReturnPageProps) {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { joinMeeting } from '@web/app/home/channels/actions.ts';
 import { Button } from '@web/components/ui/button.tsx';
 import { CompanyField } from '@web/components/ui/company-field.tsx';
+import { FormNote } from '@web/components/ui/form-note.tsx';
 import { useFormAction } from '@web/hooks/useFormAction.ts';
 
 const INPUT = 'input h-8.5! rounded-full! px-3.5! text-[13.5px]!';
@@ -50,8 +51,9 @@ export function JoinMeeting({ workspaceId }: { workspaceId: string }) {
       <Button size="small" disabled={pending}>
         {pending ? 'Sending…' : 'Send'}
       </Button>
-      {state.error && <p className="w-full text-[13px] text-rose-ink">{state.error}</p>}
-      {state.done && <p className="w-full text-[13px] text-mint-ink">{state.done}</p>}
+      <div className="w-full empty:hidden">
+        <FormNote state={state} />
+      </div>
     </form>
   );
 }

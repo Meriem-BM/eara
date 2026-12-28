@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { needsHire } from '@web/common/utils/membership.ts';
 import { Screen } from '@web/components/onboarding/screen.tsx';
@@ -6,6 +7,8 @@ import { StartForm } from '@web/components/onboarding/start/form.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import { currentMembership } from '@web/data/membership.ts';
 import { signedInName } from '@web/data/user.ts';
+
+export const metadata: Metadata = { title: 'Your company' };
 
 export default async function OnboardingPage() {
   const membership = await currentMembership();

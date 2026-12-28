@@ -40,5 +40,13 @@ const MESSAGES: Record<string, string> = {
 /** One short sentence for a form, never the API's own wording. */
 export function messageFor(error: unknown, byCode: Record<string, string> = {}): string {
   const known = error instanceof ApiError ? { ...MESSAGES, ...byCode }[error.code] : undefined;
+  if (known === undefined) logUnexpected(error);
   return known ?? 'Something went wrong on our side. Try again in a moment.';
+}
+
+/** The person only sees a general sentence, so the server's log keeps what kind it was. */
+function logUnexpected(error: unknown): void {
+  const name = error instanceof Error ? error.name : 'unknown';
+  const code = error instanceof ApiError ? error.code : undefined;
+  console.error('form failed', { name, code });
 }

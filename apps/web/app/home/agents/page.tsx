@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Preview } from '@web/components/home/agents/preview.tsx';
 import { ServiceLogo } from '@web/components/icon-components/service-logo.tsx';
 import { Button } from '@web/components/ui/button.tsx';
@@ -5,6 +6,8 @@ import { Page } from '@web/components/ui/page.tsx';
 import { Group, Row } from '@web/components/ui/row.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import { requireMembership } from '@web/data/membership.ts';
+
+export const metadata: Metadata = { title: 'Personal agents' };
 
 const AGENTS = [
   { logo: 'claude', name: 'Claude', detail: 'Desktop, web and Claude Code' },

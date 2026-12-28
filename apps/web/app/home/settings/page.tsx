@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import { SettingsForm } from '@web/components/home/settings/form.tsx';
 import { Page } from '@web/components/ui/page.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import { requireMembership } from '@web/data/membership.ts';
+
+export const metadata: Metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
   const { workspaceId } = await requireMembership();

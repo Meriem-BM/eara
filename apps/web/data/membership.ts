@@ -35,7 +35,7 @@ export async function companyOf(form: FormData): Promise<Membership | null> {
 /** The same, but when another one was opened since, the page is shown again, for that one. */
 export async function shownCompany(
   form: FormData,
-  page: '/home/channels' | '/home/integrations',
+  page: '/home/channels' | '/home/integrations' | '/home/team',
 ): Promise<Membership> {
   return (await companyOf(form)) ?? redirect(page);
 }

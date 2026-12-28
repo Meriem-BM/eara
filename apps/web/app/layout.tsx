@@ -15,7 +15,7 @@ const funnel = Funnel_Display({
 });
 
 export const metadata: Metadata = {
-  title: 'Eara',
+  title: { default: 'Eara', template: '%s · Eara' },
   description: 'The AI teammate that remembers what your team decides.',
   robots: { index: false },
 };
