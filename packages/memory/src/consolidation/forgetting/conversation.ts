@@ -28,11 +28,13 @@ export async function deleteThread(
   threadId: string,
 ): Promise<DeleteResult> {
   const asker = await assertMember(deps, scope);
-  const thread = await deps.scopedStore.withScope(scope, (tx) => tx.findVisibleThread(threadId));
-  if (thread === null) throw new EaraError('not_found', 'thread not found');
+  const visible = await deps.scopedStore.withScope(scope, (tx) => tx.findVisibleThread(threadId));
+  if (visible === null) throw new EaraError('not_found', 'thread not found');
 
   return deps.systemStore.withSystemScope(scope.workspaceId, async (tx) => {
     await tx.lockWorkspaceForWrite();
+    // Read again: its audience may have grown before the lock.
+    const thread = (await tx.findThread(threadId)) ?? visible;
     assertAllowed(await threadRefusal(tx, asker, thread));
 
     const now = deps.clock.now();
