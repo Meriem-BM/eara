@@ -3,8 +3,8 @@ import { type Kysely, sql } from 'kysely';
 // Memory: people, what was said, what is known from it, who may see it, and the ways in
 // (sign-in and channels).
 // * RLS on every table holding user data
-// * workspace_id denormalised onto audience_set_members and entity_aliases
-//   (guarded by composite FKs) so their policies need no joins
+// * workspace_id denormalised onto audience_set_members
+//   (guarded by composite FKs) so its policies need no joins
 // * views are security_invoker so they cannot bypass RLS
 // * two login roles: app_user (asker, read-mostly) and memory_worker
 //   (system scope, one workspace at a time). Both NOLOGIN here. Passwords
@@ -209,7 +209,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE TABLE threads (
       id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       workspace_id    uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-      connection_id   uuid REFERENCES connections(id),
       channel         channel_kind NOT NULL,
       external_id     text NOT NULL,
       title           text,
@@ -234,7 +233,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       ingested_at      timestamptz NOT NULL DEFAULT now(),
       content          text NOT NULL,
       content_hash     text NOT NULL,
-      raw_uri          text,
       start_ms         int,
       end_ms           int,
       -- For meeting chunks: { "turns": [{ speaker, personId, startMs, endMs, charStart, charEnd }] }
@@ -260,7 +258,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       workspace_id   uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
       kind           entity_kind NOT NULL,
       canonical_name text NOT NULL,
-      description    text,
       embedding      halfvec(768),
       merged_into    uuid REFERENCES entities(id),
       created_at     timestamptz NOT NULL DEFAULT now(),
@@ -268,15 +265,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     );
     CREATE INDEX ON entities (merged_into) WHERE merged_into IS NOT NULL;
 
-    CREATE TABLE entity_aliases (
-      workspace_id uuid NOT NULL,
-      entity_id    uuid NOT NULL,
-      alias        text NOT NULL,
-      confidence   real NOT NULL DEFAULT 1.0,
-      PRIMARY KEY (entity_id, alias),
-      FOREIGN KEY (workspace_id, entity_id) REFERENCES entities(workspace_id, id) ON DELETE CASCADE
-    );
-    CREATE INDEX ON entity_aliases (workspace_id, lower(alias));
 
     CREATE TYPE record_kind AS ENUM
       ('decision','commitment','claim','question','preference','status','risk');
@@ -379,7 +367,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     ALTER TABLE threads              ENABLE ROW LEVEL SECURITY;
     ALTER TABLE episodes             ENABLE ROW LEVEL SECURITY;
     ALTER TABLE entities             ENABLE ROW LEVEL SECURITY;
-    ALTER TABLE entity_aliases       ENABLE ROW LEVEL SECURITY;
     ALTER TABLE records              ENABLE ROW LEVEL SECURITY;
     ALTER TABLE record_sources       ENABLE ROW LEVEL SECURITY;
     ALTER TABLE record_entities      ENABLE ROW LEVEL SECURITY;
@@ -440,10 +427,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       USING (workspace_id = app_workspace_id()
              AND EXISTS (SELECT 1 FROM record_entities re WHERE re.entity_id = entities.id));
 
-    CREATE POLICY entity_aliases_visible ON entity_aliases FOR SELECT TO app_user
-      USING (workspace_id = app_workspace_id()
-             AND EXISTS (SELECT 1 FROM entities e WHERE e.id = entity_aliases.entity_id));
-
     -- ---- memory_worker: one whole workspace, read and write ------------
 
     CREATE POLICY workspaces_worker ON workspaces FOR SELECT TO memory_worker
@@ -464,8 +447,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE POLICY episodes_worker ON episodes TO memory_worker
       USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
     CREATE POLICY entities_worker ON entities TO memory_worker
-      USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
-    CREATE POLICY entity_aliases_worker ON entity_aliases TO memory_worker
       USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
     CREATE POLICY records_worker ON records TO memory_worker
       USING (workspace_id = app_workspace_id()) WITH CHECK (workspace_id = app_workspace_id());
@@ -497,14 +478,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       TO app_user, memory_worker;
     GRANT SELECT ON
       people, identities, audience_sets, audience_set_members, connections,
-      threads, episodes, entities, entity_aliases, records, record_sources,
-      record_entities, record_edges
+      threads, episodes, entities, records, record_sources, record_entities, record_edges
     TO app_user;
 
     GRANT SELECT, INSERT, UPDATE, DELETE ON
       people, identities, audience_sets, audience_set_members, connections, threads,
-      episodes, entities, entity_aliases, records, record_sources, record_entities,
-      record_edges
+      episodes, entities, records, record_sources, record_entities, record_edges
     TO memory_worker;
 
     GRANT EXECUTE ON FUNCTION app_workspace_id(), app_person_id(), app_can_see(uuid)
@@ -553,7 +532,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       received_at         timestamptz NOT NULL DEFAULT now(),
       attempts            int NOT NULL DEFAULT 0,
       status              text NOT NULL DEFAULT 'pending'
-                          CHECK (status IN ('pending','processed','failed')),
+                          CHECK (status IN ('pending','processed')),
       processed_at        timestamptz,
       reserved_until      timestamptz,                   -- a worker is on it until then
       -- Channels retry deliveries: the same message is stored once.
@@ -663,7 +642,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
 
     DROP TABLE
       inbound_messages, record_edges, record_entities, record_sources, records,
-      entity_aliases, entities, episodes, threads, connections,
+      entities, episodes, threads, connections,
       audience_set_members, audience_sets, identities, people, workspaces, users;
 
     DROP FUNCTION
