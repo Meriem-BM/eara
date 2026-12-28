@@ -7,7 +7,6 @@ const memory: CitableItem = {
   type: 'record',
   id: testUuid(1),
   text: 'Decision: we will acquire Paylane for four million in March.',
-  recordKind: 'decision',
 };
 const page: CitableItem = {
   type: 'web',

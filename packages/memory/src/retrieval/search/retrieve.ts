@@ -111,7 +111,6 @@ async function searchRecords(
       names: plan.people.filter((name) => !isAsker(name)),
       personIds: plan.people.some(isAsker) ? [askerId] : [],
     }),
-    conversation: await tx.findRecordsByThreadTitles({ ...limits, titles: plan.conversations }),
   };
 }
 

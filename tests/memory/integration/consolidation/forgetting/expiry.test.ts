@@ -96,7 +96,6 @@ describe('expireConversations', () => {
       searchText: 'launch',
       entities: ['Launch'],
       people: [],
-      conversations: [],
       kinds: [],
       timeRef: {},
       wantsHistory: false,

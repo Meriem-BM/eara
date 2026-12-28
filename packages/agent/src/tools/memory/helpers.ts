@@ -33,7 +33,7 @@ export function recordReceipt(record: RecordView): Receipt {
   const name = kind.charAt(0).toUpperCase() + kind.slice(1);
   const label = notes.length === 0 ? name : `${name} (${notes.join('; ')})`;
   const text = `${label}, from ${day(validFrom)}: ${content}`;
-  return { type: 'record', id, text, recordKind: kind };
+  return { type: 'record', id, text };
 }
 
 /** Finds the record behind a ref. Only refs from this run work. */

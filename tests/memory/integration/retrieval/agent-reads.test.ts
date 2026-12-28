@@ -63,7 +63,7 @@ describe('reads for the agent', () => {
     const reader = createMemoryReader(h.readDeps);
 
     const forSara = await reader.search(sara, plan('launch'));
-    expect(recordSaying(forSara, MOVED).recordKind).toBe('decision');
+    expect(recordSaying(forSara, MOVED).text).toMatch(/^Decision: /);
     const forLina = await reader.search(lina, plan('launch'));
     expect(forLina.some((receipt) => receipt.text.includes(MOVED))).toBe(false);
   });

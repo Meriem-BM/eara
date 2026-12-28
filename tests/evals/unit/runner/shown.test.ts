@@ -8,7 +8,6 @@ const receipt: Receipt = {
   type: 'record',
   id: testUuid(1),
   text: 'Decision: we launch on February 3.',
-  recordKind: 'decision',
 };
 const commitment: RecordView = {
   id: testUuid(2),
@@ -54,7 +53,6 @@ describe('recordShown', () => {
       searchText: 'launch',
       entities: [],
       people: [],
-      conversations: [],
       kinds: [],
       timeRef: {},
       wantsHistory: false,

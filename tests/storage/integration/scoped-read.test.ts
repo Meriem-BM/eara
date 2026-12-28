@@ -254,20 +254,6 @@ describe('ScopedTx record search: current for the asker', () => {
     expect(await read(outsiderInFernway, byPeople(['Sara']))).toEqual([]);
   });
 
-  it('finds records from conversations whose title has these words, only visible ones', async () => {
-    const byTitle = (titles: string[]) => (tx: ScopedTx) =>
-      tx
-        .findRecordsByThreadTitles({ titles, asOf: null, limit: 10 })
-        .then((records) => records.map((record) => record.id));
-    expect(await read(asLina, byTitle(['WEEKLY']))).toEqual([r.v1]);
-    expect(await read(asSara, byTitle(['1:1']))).toEqual([r.v2]);
-    // Lina wasn't in the 1:1: its title finds nothing for her.
-    expect(await read(asLina, byTitle(['1:1']))).toEqual([]);
-    expect(await read(asLina, byTitle(['%']))).toEqual([]);
-    expect(await read(asLina, byTitle([]))).toEqual([]);
-    expect(await read(outsiderInFernway, byTitle(['weekly']))).toEqual([]);
-  });
-
   it('lists records for GET /records, with history only from visible versions', async () => {
     const list = (includeHistory: boolean) => (tx: ScopedTx) =>
       tx

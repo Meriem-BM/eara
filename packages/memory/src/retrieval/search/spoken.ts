@@ -17,7 +17,6 @@ export function planFromWords(question: string, people: readonly string[]): Quer
     searchText: question,
     entities: namesIn(question),
     people: [...people.filter(isNamed), ...(ABOUT_THE_ASKER.test(question) ? ['me'] : [])],
-    conversations: [],
     kinds: [],
     timeRef: {},
     // What it finds says which version is the newest, so an older one doesn't mislead.

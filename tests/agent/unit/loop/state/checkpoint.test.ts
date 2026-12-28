@@ -13,7 +13,6 @@ const memory = {
   type: 'record',
   id: testUuid(2),
   text: 'We moved the launch.',
-  recordKind: 'decision',
 } as const;
 const meeting = { type: 'calendar', id: 'evt-1', text: 'Board review at 3pm' } as const;
 

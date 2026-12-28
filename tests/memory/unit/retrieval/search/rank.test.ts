@@ -31,7 +31,7 @@ const record = (n: number, overrides: Partial<MemoryRecord> = {}): MemoryRecord 
   ...overrides,
 });
 const noWindow = { asOf: null, from: null, to: null };
-const noHits = { vector: [], text: [], entity: [], people: [], conversation: [] };
+const noHits = { vector: [], text: [], entity: [], people: [] };
 const ids = (records: readonly MemoryRecord[]) => records.map((r) => r.id);
 
 describe('rankRecords', () => {
@@ -53,32 +53,10 @@ describe('rankRecords', () => {
     expect(ids(rankRecords(withLate, plan('x'), period).top)[0]).toBe(late.id);
   });
 
-  it('boosts records by a person the question names, or from a conversation it names', () => {
+  it('boosts records by a person the question names', () => {
     const [a, b, c] = [record(1), record(2), record(3)];
     const hits = { ...noHits, vector: [a, b, c].map((r) => ({ record: r, similarity: 0.5 })) };
     expect(ids(rankRecords({ ...hits, people: [c] }, plan('x'), noWindow).top)[0]).toBe(c.id);
-    expect(ids(rankRecords({ ...hits, conversation: [b] }, plan('x'), noWindow).top)[0]).toBe(b.id);
-  });
-
-  it('lifts the commitment by the named person in the named meeting into the top, even when search missed it', () => {
-    const others = Array.from({ length: 20 }, (_, n) => ({
-      record: record(n, { kind: 'commitment' }),
-      similarity: 0.6,
-    }));
-    const target = record(99, { kind: 'commitment' });
-    const sameMeeting = { ...noHits, vector: others, conversation: [target] };
-    const commitments = plan('x', { kinds: ['commitment'] });
-    expect(
-      rankRecords({ ...sameMeeting, people: [target] }, commitments, noWindow).top[0]?.id,
-    ).toBe(target.id);
-    // The same person's commitment from another meeting, which search did find, may come first.
-    const another = others[5]?.record ?? target;
-    const { top } = rankRecords(
-      { ...sameMeeting, people: [target, another] },
-      commitments,
-      noWindow,
-    );
-    expect(ids(top.slice(0, 3))).toContain(target.id);
   });
 
   it('counts as relevant only word matches and records close in meaning', () => {
@@ -92,7 +70,6 @@ describe('rankRecords', () => {
         text: [worded],
         entity: [linked],
         people: [],
-        conversation: [],
       },
       plan('x'),
       noWindow,

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { RecordKind } from '../domain/memory/records.ts';
 
 // The answer to a question with its receipts, and what was found to answer from.
 
@@ -55,8 +54,6 @@ export const Receipt = z.object({
   type: z.enum(['record', 'episode']),
   id: z.uuid(),
   text: z.string().min(1),
-  /** Set for records: an open question lets the agent say "nobody has decided that yet". */
-  recordKind: RecordKind.nullable(),
 });
 export type Receipt = z.infer<typeof Receipt>;
 

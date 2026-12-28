@@ -21,8 +21,6 @@ export interface RecordHits {
   entity: readonly MemoryRecord[];
   /** Said or held by someone the question names. */
   people: readonly MemoryRecord[];
-  /** From a conversation the question names. */
-  conversation: readonly MemoryRecord[];
 }
 
 export interface RankedRecords {
@@ -36,11 +34,11 @@ export interface RankedRecords {
  * kind or from a period the question is about.
  */
 export function rankRecords(
-  { vector, text, entity, people, conversation }: RecordHits,
+  { vector, text, entity, people }: RecordHits,
   plan: QueryPlan,
   window: SearchWindow,
 ): RankedRecords {
-  const searches = [vector.map(({ record }) => record), text, entity, people, conversation];
+  const searches = [vector.map(({ record }) => record), text, entity, people];
   const found = uniqueById(searches.flat());
 
   const top = fuseRankings([

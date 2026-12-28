@@ -47,11 +47,6 @@ export interface PeopleQuery extends SearchQuery {
   personIds: readonly string[];
 }
 
-export interface ThreadTitleQuery extends SearchQuery {
-  /** Words or phrases a thread title contains ("kickoff", "sales sync"), any case. */
-  titles: readonly string[];
-}
-
 /** People named in a question, or known by id: a name matches a display name or its first part. */
 export interface PeopleRef {
   names: readonly string[];
@@ -96,9 +91,6 @@ export interface SearchReading {
 
   /** Records said or held by these people, newest (valid_from) first. */
   findRecordsByPeople(query: PeopleQuery): Promise<MemoryRecord[]>;
-
-  /** Records from threads whose title contains one of these, newest (valid_from) first. */
-  findRecordsByThreadTitles(query: ThreadTitleQuery): Promise<MemoryRecord[]>;
 
   /** For GET /records: current records (or all visible versions), newest (valid_from) first. */
   listRecords(query: RecordListQuery): Promise<MemoryRecord[]>;

@@ -121,7 +121,7 @@ describe('read tools', () => {
     });
     const mine = await sara.call('list_commitments', { person: 'me' });
 
-    expect(due.receipts).toMatchObject([{ type: 'record', recordKind: 'commitment' }]);
+    expect(due.receipts).toMatchObject([{ type: 'record' }]);
     expect(texts(due)).toContain('Sara will send the contract.');
     expect(texts(due)).toContain('due 2026-12-18');
     expect(texts(mine)).not.toContain('Omar');
