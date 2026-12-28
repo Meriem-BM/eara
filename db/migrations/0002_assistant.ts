@@ -268,6 +268,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     SET search_path = pg_catalog, public, pg_temp
     AS $$
     BEGIN
+      -- Someone asks for an invitation, so after a failed one they can ask again. The failed
+      -- one is kept, under another key, for the alerts and the day's limit.
+      UPDATE jobs SET dedupe_key = dedupe_key || ':' || id
+      WHERE p_kind = 'team_invitation' AND kind = p_kind AND dedupe_key = p_dedupe_key
+        AND status = 'failed';
       INSERT INTO jobs (id, kind, dedupe_key, workspace_id, payload, created_at, updated_at)
       VALUES (p_id, p_kind, p_dedupe_key, p_workspace_id, p_payload, p_now, p_now)
       ON CONFLICT (kind, dedupe_key) DO NOTHING;

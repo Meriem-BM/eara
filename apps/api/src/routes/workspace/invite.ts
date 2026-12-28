@@ -15,7 +15,10 @@ const view = ({ code, expiresAt }: Invite): InviteView => ({
   expiresAt: expiresAt.toISOString(),
 });
 
-/** Queues each link once a day for each address, so nobody's inbox can be filled. */
+/**
+ * Queues each link once a day for each address, so nobody's inbox can be filled. One that failed
+ * can be sent again.
+ */
 async function emailInvite(
   jobs: InviteDeps['jobs'],
   scope: Scope,

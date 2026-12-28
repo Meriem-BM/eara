@@ -63,6 +63,29 @@ describe('jobs', () => {
     expect(await email(b, 'a')).toBe('duplicate');
   });
 
+  it('sends an invitation again after one failed, but never another kind of job', async () => {
+    const invite = (id: string) => {
+      const scope = { workspaceId: testUuid(0x7711), personId: testUuid(0x7712) };
+      const expiresAt = at(30).toISOString();
+      const payload = { scope, email: 'bo@acme.test', code: 'code', expiresAt };
+      return createPgJobQueue(app, { uuid: () => id }).enqueue(
+        { kind: 'team_invitation', dedupeKey: 'jobs-test:invite', workspaceId: null, payload },
+        at(0),
+      );
+    };
+    await invite(a);
+    expect(await invite(b)).toBe('duplicate');
+    await store.fail(a, 'unavailable', at(1));
+    expect(await invite(b)).toBe('queued');
+    // The failure still counts, for the alerts and the day's limit.
+    expect(await row(a)).toMatchObject({ status: 'failed', last_error: 'unavailable' });
+
+    const c = testUuid(0x7703);
+    await email(c, 'c');
+    await store.fail(c, 'unavailable', at(1));
+    expect(await email(testUuid(0x7704), 'c')).toBe('duplicate');
+  });
+
   it('removes jobs nothing has touched for a while', async () => {
     await email(a, 'a');
     await email(b, 'b');
