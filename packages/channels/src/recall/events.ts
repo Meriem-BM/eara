@@ -8,6 +8,7 @@ export type RoomEvent =
   | {
       kind: 'joined' | 'left';
       participant: { id: string; name: string; email: string | null };
+      at: Date;
       recordingStartedAt: Date;
     }
   | { kind: 'speech'; participantId: string; speaking: boolean; at: Date }
@@ -76,6 +77,7 @@ function presence(data: unknown, kind: 'joined' | 'left'): RoomEvent | null {
   const parsed = Presence.safeParse(data);
   if (!parsed.success) return null;
   const { participant, timestamp } = parsed.data;
+  const at = new Date(timestamp.absolute);
   return {
     kind,
     participant: {
@@ -83,7 +85,8 @@ function presence(data: unknown, kind: 'joined' | 'left'): RoomEvent | null {
       name: nameOf(participant),
       email: participant.email ?? null,
     },
-    recordingStartedAt: new Date(Date.parse(timestamp.absolute) - timestamp.relative * 1_000),
+    at,
+    recordingStartedAt: new Date(at.getTime() - timestamp.relative * 1_000),
   };
 }
 

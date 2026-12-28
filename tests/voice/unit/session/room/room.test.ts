@@ -3,6 +3,7 @@ import type { MemoryReader } from '@eara/memory';
 import { createRoom } from '@voice/session/room/room.ts';
 import { describe, expect, it } from 'vitest';
 
+const NOW = new Date('2026-12-12T10:00:00Z');
 const SARA = { id: '1', name: 'Sara', email: null };
 const OMAR = { id: '2', name: 'Omar', email: null };
 
@@ -39,22 +40,22 @@ const everyone: Scope = { workspaceId: 'w', personId: 'Sara', listenerIds: ['Oma
 describe('the room', () => {
   it('keeps memory off from the moment someone joins until it knows who they are', async () => {
     const { room, lookups, searchedAs } = setUp();
-    const sara = room.joined(SARA);
+    const sara = room.joined(SARA, NOW);
     lookups[0]?.();
     await sara;
-    const omar = room.joined(OMAR);
-    await room.search('who owns billing?');
+    void room.joined(OMAR, NOW);
+    const search = room.search('who owns billing?');
+    await new Promise((resolve) => setImmediate(resolve));
     expect(searchedAs).toEqual([]);
     lookups[1]?.();
-    await omar;
-    await room.search('who owns billing?');
+    expect((await search).memoryOff).toBeUndefined();
     expect(searchedAs).toEqual([everyone]);
   });
 
   it('ignores a slow lookup for a room that has changed since', async () => {
     const { room, lookups, searchedAs } = setUp();
-    const sara = room.joined(SARA);
-    const omar = room.joined(OMAR);
+    const sara = room.joined(SARA, NOW);
+    const omar = room.joined(OMAR, NOW);
     lookups[1]?.();
     await omar;
     lookups[0]?.();
@@ -66,8 +67,8 @@ describe('the room', () => {
   it('knows who is here now', async () => {
     const { room, lookups } = setUp();
     const names = room.participantNames();
-    void room.joined(SARA);
-    void room.joined(OMAR);
+    void room.joined(SARA, NOW);
+    void room.joined(OMAR, NOW);
     expect([...names]).toEqual(['Sara', 'Omar']);
     void room.left(SARA.id);
     expect([...names]).toEqual(['Omar']);
