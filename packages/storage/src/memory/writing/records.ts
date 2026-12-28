@@ -52,6 +52,21 @@ export function recordMethods(trx: Tx, workspaceId: string): RecordWriting {
       return rows.map(toRecord);
     },
 
+    findFulfilledBy: async (recordId) => {
+      const row = await trx
+        .selectFrom('records as r')
+        .innerJoin('record_edges as e', 'e.to_id', 'r.id')
+        .select(columnsOf('r', RECORD_COLUMNS))
+        .where('r.workspace_id', '=', workspaceId)
+        .where('e.from_id', '=', recordId)
+        .where('e.kind', '=', 'fulfills')
+        .where('r.commitment_state', '=', 'done')
+        .where('r.retracted_at', 'is', null)
+        .limit(1)
+        .executeTakeFirst();
+      return row === undefined ? null : toRecord(row);
+    },
+
     listRecordEntities: async (recordId) => {
       const rows = await trx
         .selectFrom('entities as e')

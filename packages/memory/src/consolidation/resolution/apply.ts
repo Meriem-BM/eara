@@ -3,6 +3,7 @@ import type { SystemTx } from '@eara/core/system-store';
 import { audienceHash, intersectAudiences } from '../../common/audience.ts';
 import type { WriteDeps } from '../../deps.ts';
 import { checkResolution, planResolution, type Resolution } from './decide.ts';
+import { changeForThoseWhoMissed } from './missed.ts';
 
 // Saves a new record, after comparing it with the ones it resembles.
 
@@ -35,7 +36,7 @@ export async function applyRecord(
     minSimilarity: CANDIDATE_SIMILARITY,
     limit: CANDIDATE_LIMIT,
   });
-  const resolution = await resolve(deps, item, candidates);
+  const resolution = await resolve(tx, deps, item, candidates);
   if (resolution.kind === 'duplicate') {
     await tx.addRecordSource(resolution.target.id, item.record.source);
     return 'duplicate';
@@ -70,6 +71,7 @@ export async function applyRecord(
  * that record out and compare with the rest.
  */
 async function resolve(
+  tx: SystemTx,
   deps: Deps,
   item: RecordToApply,
   candidates: MemoryRecord[],
@@ -81,8 +83,14 @@ async function resolve(
 
   const { target } = resolution;
   if (target.audienceSetId === item.audience.setId) return resolution;
+  const { record, audience } = item;
+  const change = await changeForThoseWhoMissed(tx, target, {
+    saidAt: record.saidAt,
+    memberIds: audience.memberIds,
+  });
+  if (change !== null) return change;
   const others = candidates.filter(({ id }) => id !== target.id);
-  return resolve(deps, item, others);
+  return resolve(tx, deps, item, others);
 }
 
 async function insertVersion(
@@ -123,7 +131,9 @@ async function insertDoneVersion(
   const audienceSetId = await audienceOfBoth(tx, deps, promise, audience.memberIds);
   if (audienceSetId === null) return null;
 
-  const doneFrom = startOf(fulfilling, promise);
+  // Usually the promise itself. It is a later version when some people heard it was done before.
+  const latest = (await tx.listLiveVersions(promise.chainId)).at(-1) ?? promise;
+  const doneFrom = startOf(fulfilling, latest);
   const done = await tx.insertDoneVersion({
     targetId: promise.id,
     id: deps.ids.uuid(),
@@ -135,7 +145,7 @@ async function insertDoneVersion(
     extractor: deps.resolver.version,
     source: record.source,
   });
-  await tx.closeRecord(promise.id, doneFrom);
+  await tx.closeRecord(latest.id, doneFrom);
   return done;
 }
 

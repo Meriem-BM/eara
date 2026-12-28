@@ -95,5 +95,8 @@ export interface RecordWriting {
   /** Every version of the chain that isn't retracted, oldest first. */
   listLiveVersions(chainId: string): Promise<MemoryRecord[]>;
 
+  /** The kept promise that this record said was done, in its done version. */
+  findFulfilledBy(recordId: string): Promise<MemoryRecord | null>;
+
   listRecordEntities(recordId: string): Promise<Entity[]>;
 }
