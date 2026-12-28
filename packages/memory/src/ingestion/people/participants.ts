@@ -21,25 +21,48 @@ export interface Participant {
 
 export const handleKey = ({ kind, value }: Handle): string => `${kind}:${value}`;
 
-/** Lists everyone in a meeting once: who was invited, and who spoke without being listed. */
+/**
+ * Lists everyone in a meeting once: who was invited, and who spoke without being listed. Two
+ * people invited as "Alex" with different emails are "Alex (1)" and "Alex (2)". The transcript
+ * can't say which of them spoke, so that "Alex" is someone we don't know.
+ */
 export function collectParticipants(transcript: TranscriptInput): Participant[] {
-  const byName = new Map<string, Participant>();
-
+  const invited = new Map<string, Participant[]>();
   for (const { name, email } of transcript.attendees) {
     const key = nameKey(name);
-    const known = byName.get(key) ?? { name: name.trim(), handles: [], matchByName: true };
-    if (known.handles.length === 0 && email !== undefined)
-      known.handles.push({ kind: 'email', value: email.trim().toLowerCase() });
-    byName.set(key, known);
+    const called = invited.get(key) ?? [];
+    invited.set(key, called);
+
+    const handles: Handle[] =
+      email === undefined ? [] : [{ kind: 'email', value: email.trim().toLowerCase() }];
+    const same = called.find((known) => maySharePerson(known.handles, handles));
+    if (same === undefined) called.push({ name: name.trim(), handles, matchByName: true });
+    else if (same.handles.length === 0) same.handles = handles;
   }
 
+  const spoke = new Map<string, Participant>();
   for (const { speaker } of transcript.turns) {
     const key = nameKey(speaker);
-    if (!byName.has(key)) byName.set(key, { name: speaker.trim(), handles: [], matchByName: true });
+    const called = invited.get(key) ?? [];
+    if (called.length === 1 || spoke.has(key)) continue;
+    spoke.set(key, { name: speaker.trim(), handles: [], matchByName: called.length === 0 });
   }
 
-  return [...byName.values()];
+  return [...[...invited.values()].flatMap(numbered), ...spoke.values()];
 }
+
+/** Nothing says they are two people: one has no email, or both have the same. */
+const maySharePerson = ([a]: readonly Handle[], [b]: readonly Handle[]): boolean =>
+  a === undefined || b === undefined || a.value === b.value;
+
+const numbered = (called: readonly Participant[]): readonly Participant[] =>
+  called.length === 1
+    ? called
+    : called.map((person, index) => ({
+        ...person,
+        name: `${person.name} (${index + 1})`,
+        matchByName: false,
+      }));
 
 /**
  * Lists everyone in a chat or email once, each under their own name. Two people called Alex

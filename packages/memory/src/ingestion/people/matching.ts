@@ -40,6 +40,7 @@ export async function findKnownPeople(
 
     if (sameHandle !== undefined) known.set(key, sameHandle);
     else if (sameName === undefined) continue;
+    else if (sameName === 'several') namesakes.add(key);
     else if (await hasOtherHandle(tx, sameName, participant)) namesakes.add(key);
     else known.set(key, sameName);
   }
@@ -61,11 +62,14 @@ async function peopleByHandle(
   return found;
 }
 
-/** Looks people up by a name they had in an earlier meeting, then by their own name. */
+/**
+ * Looks people up by a name they had in an earlier meeting, then by their own name. "Several"
+ * when a member was heard under a name that someone else has too.
+ */
 async function peopleByName(
   tx: SystemTx,
   names: readonly string[],
-): Promise<(key: string) => Person | undefined> {
+): Promise<(key: string) => Person | 'several' | undefined> {
   const inMeetings = new Map<string, Person>();
   for (const { value, person } of await tx.findPeopleByIdentity('meeting_name', names.map(nameKey)))
     inMeetings.set(value, person);
@@ -78,8 +82,11 @@ async function peopleByName(
   }
 
   return (key) => {
-    const [only, ...others] = named.get(key)?.values() ?? [];
-    return inMeetings.get(key) ?? (others.length === 0 ? only : undefined);
+    const heard = inMeetings.get(key);
+    const others = [...(named.get(key)?.values() ?? [])].filter(({ id }) => id !== heard?.id);
+    if (heard === undefined) return others.length === 1 ? others[0] : undefined;
+    // A contact can't sign in, so nobody sees more when it is the wrong one.
+    return heard.userId === null || others.length === 0 ? heard : 'several';
   };
 }
 
@@ -187,6 +194,8 @@ function renamedPeople(
 ): Map<string, Participant> {
   const names = new Set(participants.map(({ name }) => nameKey(name)));
   const renamed = new Map<string, Participant>();
+  /** Who has each name we gave. */
+  const given = new Map<string, string>();
   for (const participant of participants) {
     const key = nameKey(participant.name);
     const person = known.get(key);
@@ -194,8 +203,11 @@ function renamedPeople(
 
     const target = nameKey(person.displayName);
     // Two people must not end up under one name.
-    const taken = names.has(target) && known.get(target)?.id !== person.id;
+    const taken =
+      (names.has(target) && known.get(target)?.id !== person.id) ||
+      (given.get(target) ?? person.id) !== person.id;
     if (target === key || taken) continue;
+    given.set(target, person.id);
     renamed.set(key, { ...participant, name: person.displayName, personId: person.id });
   }
   return renamed;

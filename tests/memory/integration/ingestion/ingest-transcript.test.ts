@@ -1,10 +1,16 @@
 import { EaraError } from '@eara/core';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
+import { withAdmin } from '@support/db.ts';
 import { launchDecision, launchMeeting, meeting, said } from '@support/fixtures/conversations.ts';
 import { SARA } from '@support/fixtures/people.ts';
 import { addContacts, addEntity, addIdentity } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, workspaceId, writeHarness } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';
+
+const rename = (personId: string, name: string) =>
+  withAdmin((client) =>
+    client.query('UPDATE people SET display_name = $2 WHERE id = $1', [personId, name]),
+  );
 
 describe('ingestTranscript', () => {
   it('writes people, the meeting audience, thread, episodes and a sourced record', async () => {
@@ -224,6 +230,51 @@ describe('ingestTranscript: people', () => {
     expect((await h.read()).people.filter((person) => person.displayName === 'Alex')).toHaveLength(
       3,
     );
+  });
+
+  it('keeps two people we know by the same name apart, each found by their email', async () => {
+    const h = await writeHarness();
+    await rename(people.sara, 'Alex');
+    await rename(people.lina, 'Alex');
+    await addIdentity(workspaceId, people.lina, 'lina@fernway.test');
+    const quote = 'I take the catering.';
+    h.extracts(said({ quote, speaker: 'Alex P.' }));
+
+    await ingestTranscript(
+      h.deps,
+      scopeOf(people.sara),
+      meeting(
+        'm',
+        [
+          { name: 'Alex K.', email: 'sara@fernway.test' },
+          { name: 'Alex P.', email: 'lina@fernway.test' },
+        ],
+        [['Alex P.', quote]],
+      ),
+    );
+
+    const { threads, records } = await h.read();
+    expect(await h.membersOf(threads[0]?.audienceSetId ?? '')).toEqual(
+      [people.sara, people.lina].sort(),
+    );
+    expect(records[0]?.assertedBy).toBe(people.lina);
+  });
+
+  it('does not show a meeting to a member heard under a name that is also a colleague’s', async () => {
+    const h = await writeHarness();
+    await rename(people.lina, 'Alex');
+    // Someone heard as "Alex" turned out to be Sara.
+    await addIdentity(workspaceId, people.sara, 'alex', 'meeting_name');
+
+    await ingestTranscript(
+      h.deps,
+      scopeOf(people.omar),
+      meeting('m', [{ name: 'Alex' }], [['Alex', 'Between us.']]),
+    );
+
+    const viewers = await h.membersOf((await h.read()).threads[0]?.audienceSetId ?? '');
+    expect(viewers).not.toContain(people.sara);
+    expect(viewers).not.toContain(people.lina);
   });
 });
 
