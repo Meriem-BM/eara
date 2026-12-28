@@ -6,12 +6,12 @@ import {
   app,
   channels,
   closeDatabases,
-  mail,
   models,
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
 import { signToken } from '@support/mocks/auth.ts';
+import { mail } from '@support/mocks/services/resend.ts';
 import { sql } from 'kysely';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 

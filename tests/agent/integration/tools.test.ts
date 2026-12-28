@@ -5,11 +5,13 @@ import { EaraError } from '@eara/core';
 import { createCalendarReader, type GoogleClient } from '@eara/integrations';
 import { createMemoryReader } from '@eara/memory';
 import { createPgAssistantStore, createPgCalendarAccounts } from '@eara/storage';
-import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { openDatabases } from '@support/db.ts';
-import { meeting, said } from '@support/fixtures/conversations.ts';
-import { OMAR, SARA } from '@support/fixtures/people.ts';
-import { launchMovedWithoutLina, type ReadHarness, readHarness } from '@support/harnesses/read.ts';
+import {
+  launchMovedWithoutLina,
+  promisesMade,
+  type ReadHarness,
+  readHarness,
+} from '@support/harnesses/read.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -62,40 +64,6 @@ async function contextFor(h: ReadHarness, personId: string) {
 }
 
 const texts = (output: ToolOutput) => output.receipts.map((receipt) => receipt.text).join('\n');
-
-async function promisesMade(h: ReadHarness) {
-  h.extracts(
-    said({
-      kind: 'commitment',
-      quote: 'I will send the contract by Friday.',
-      content: 'Sara will send the contract.',
-      speaker: 'Sara Lindqvist',
-      heldBy: 'Sara Lindqvist',
-      dueDate: '2026-12-18',
-    }),
-    said({
-      kind: 'commitment',
-      quote: 'I will update the deck before the holidays.',
-      content: 'Omar will update the deck.',
-      speaker: 'Omar Said',
-      heldBy: 'Omar Said',
-      dueDate: '2026-12-30',
-    }),
-  );
-  await ingestTranscript(
-    h.deps,
-    scopeOf(people.sara),
-    meeting(
-      'sync-12-10',
-      [SARA, OMAR],
-      [
-        ['Sara Lindqvist', 'I will send the contract by Friday.'],
-        ['Omar Said', 'I will update the deck before the holidays.'],
-      ],
-      '2026-12-10T13:00:00Z',
-    ),
-  );
-}
 
 describe('read tools', () => {
   it('search_memory finds the launch decision as an item to cite', async () => {

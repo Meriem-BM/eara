@@ -6,13 +6,13 @@ import {
   app,
   channels,
   closeDatabases,
-  discord,
   headers,
   models,
   people,
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
+import { discord } from '@support/mocks/services/discord.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // Discord end to end: a message the Gateway queued → the worker → memory and Postgres

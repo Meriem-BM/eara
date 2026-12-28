@@ -10,13 +10,13 @@ import {
   channels,
   closeDatabases,
   ingest,
-  mail,
   models,
   people,
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
 import { citing } from '@support/mocks/models.ts';
+import { mail } from '@support/mocks/services/resend.ts';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // Eara's one address end to end: Resend's webhook → the mailbox → memory and Postgres

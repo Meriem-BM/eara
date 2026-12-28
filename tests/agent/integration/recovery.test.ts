@@ -1,4 +1,4 @@
-import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
+import { type createAgent, defineActionTool, defineReadTool } from '@eara/agent';
 import type {
   AgentRequest,
   ChatModel,
@@ -7,10 +7,9 @@ import type {
   ToolResult,
 } from '@eara/core';
 import { EaraError } from '@eara/core';
-import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { fakeConfirmationReader, type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
@@ -65,15 +64,9 @@ function agentOver(
   retryDelayMs = 0,
   replies?: ConfirmationReader,
 ) {
-  return createAgent({
+  return agentOn(h, model, {
     ...(replies ? { replies } : {}),
-    model,
-    reader: createMemoryReader(h.readDeps),
-    log: agentLog,
-    operations: agentOperations,
-    clock: h.deps.clock,
-    ids: h.deps.ids,
-    tools: [...(tools ?? []), ...TOOLS],
+    tools: tools ?? [],
     retryDelayMs,
   });
 }

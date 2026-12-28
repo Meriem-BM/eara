@@ -1,9 +1,8 @@
-import { createAgent, defineReadTool, type MayAsk, TOOLS } from '@eara/agent';
+import { defineReadTool, type MayAsk } from '@eara/agent';
 import { type AgentRequest, type ChatModel, LimitReached, type StepInput } from '@eara/core';
-import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -60,14 +59,8 @@ function flaky(crashAt: number | null, ...steps: ScriptedStep[]) {
 }
 
 function agentOver(h: ReadHarness, model: ChatModel, mayAsk?: MayAsk) {
-  return createAgent({
-    model,
-    reader: createMemoryReader(h.readDeps),
-    log: agentLog,
-    operations: agentOperations,
-    clock: h.deps.clock,
-    ids: h.deps.ids,
-    tools: [issues, calendarDay, ...TOOLS],
+  return agentOn(h, model, {
+    tools: [issues, calendarDay],
     ...(mayAsk === undefined ? {} : { mayAsk }),
   });
 }

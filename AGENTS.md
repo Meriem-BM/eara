@@ -80,8 +80,7 @@ eara/
 │   │                        (erases what is due) and operations.ts (settles changes cut off halfway).
 │   │                        services/ connects each outside service from its settings (Langfuse connects from
 │   │                        @eara/telemetry), services.ts them all; agent.ts builds the agent, and
-│   │                        main.ts everything else. common/ has the shared
-│   │                        types (types/), helpers (utils/) and errors/
+│   │                        main.ts everything else. common/ has the shared types (types/), helpers (utils/) and errors/
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
 │           ├── routes/      A folder per area (memory, workspace, channels, integrations,
@@ -138,8 +137,8 @@ eara/
 │   │                        (@eara/storage/system)
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
 │   ├── agent/               Eara's agent, on runtime. loop/: machine.ts (Eara's finishes and which ones wait),
-│   │                        run.ts (drives it), perform.ts (what each state does), finish.ts (how it ends), deps.ts; setup/ (before the first
-│   │                        step: a new run or a paused one, and what it may use), state/ (run state,
+│   │                        run.ts (drives it), perform.ts (what each state does), finish.ts (how it
+│   │                        ends), deps.ts; setup/ (before the first step: a new run or a paused one, and what it may use), state/ (run state,
 │   │                        checkpoints), steps/ (a model step, what it reads, tool calls, their results
 │   │                        and failures), evaluate/ (is the request answered), actions/ (the gate and
 │   │                        approvals), intent/ (a yes, a no or "try again"), guardrails/ (secrets and instructions in, the last check
@@ -186,8 +185,9 @@ eara/
 │   └── results/             One JSON per run (git-ignored except baselines/)
 ├── tests/                   Every test, apart from the code.
 │   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
-│   │                        mocks/ (fake models, mock AI SDK models, auth, clock and ids),
-│   │                        fixtures/ (people, conversations, seeded workspaces), harnesses/ (write, read, api)
+│   │                        mocks/ (fake models, mock AI SDK models, auth, clock and ids; services/ fakes
+│   │                        each outside service),
+│   │                        fixtures/ (people, conversations, seeded workspaces), harnesses/ (write, read, agent, api)
 │   └── <package>/           One per package and app, plus db and evals
 │       ├── unit/            Mirrors the package's src/. No DB, no network.
 │       └── integration/     Real Postgres (Docker), fake models.
