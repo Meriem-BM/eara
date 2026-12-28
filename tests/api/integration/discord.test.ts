@@ -111,11 +111,18 @@ describe('discord', () => {
     await say('when is launch?', GENERAL, true);
 
     expect(discord.sent.slice(1).map(({ channelId }) => channelId)).toEqual([
-      'general',
       'dm-sara-discord',
+      'general',
     ]);
-    expect(discord.sent[1]?.text).toBe("I've sent you my answer in a direct message.");
+    expect(discord.sent[2]?.text).toBe("I've sent you my answer in a direct message.");
     expect(await buffered()).toHaveLength(2);
+  });
+
+  it('in a server, "link" followed by a word is just talk', async () => {
+    await say(`link ${codeFor(people.sara)}`, GENERAL);
+    await say('link please', GENERAL);
+    expect(discord.sent).toHaveLength(1);
+    expect(await buffered()).toHaveLength(1);
   });
 
   it('says so where it was asked when every try to answer failed', async () => {

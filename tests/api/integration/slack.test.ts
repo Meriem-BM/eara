@@ -269,8 +269,8 @@ describe('messages in Slack', () => {
     await say('U_SARA', '<@U0EARA> what is the budget?', GENERAL);
 
     expect(slack.posts.map(({ channel, text }) => [channel, text.split('\n')[0]])).toEqual([
-      ['C1', "I can't share that here; I've sent you what I know."],
       ['D-U_SARA', '40k.'],
+      ['C1', "I can't share that here; I've sent you what I know."],
     ]);
   });
 
@@ -279,8 +279,8 @@ describe('messages in Slack', () => {
     await say('U_SARA', '<@U0EARA> when is launch?', GENERAL);
 
     expect(slack.posts.map(({ channel, text }) => [channel, text])).toEqual([
-      ['C1', "I've sent you my answer in a direct message."],
       ['D-U_SARA', expect.any(String)],
+      ['C1', "I've sent you my answer in a direct message."],
     ]);
   });
 });
