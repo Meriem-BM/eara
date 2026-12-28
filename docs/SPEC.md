@@ -253,11 +253,11 @@ Workers between sources: rebuild `state_snapshots` per subject and audience (a s
 
 Status: **Built**. The agent (§9) searches as many times as it needs, with a plan it writes itself; live voice (§12) searches once, straight from the spoken words.
 
-1. **Plan.** `{ searchText, entities[], people[], conversations[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`. `people` are the names the question is about, `me` for the asker; `conversations` are title words of a meeting, email thread or chat it names ("the kickoff").
+1. **Plan.** `{ searchText, entities[], people[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`. `people` are the names the question is about, `me` for the asker.
 2. **Record search** in the asker's scope (RLS filters):
-   - Default: current records (`valid_to IS NULL AND retracted_at IS NULL`).
+   - Default: current records, as the asker sees them: the newest version they can see of each one, unless it was retracted or a record they can see replaced it. `valid_to` isn't used, since it would give away a change they weren't told about.
    - With `asOf`: `valid_from ≤ asOf < coalesce(valid_to, ∞)`, `recorded_at ≤ asOf`, not retracted before `asOf`.
-   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities, said or held by planned people, from planned conversations, of planned kinds or in the planned period; keep 12.
+   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities, said or held by planned people, of planned kinds or in the planned period; keep 12.
    - The agent's kinds and dates are a filter: only what fits is found, plus what is linked to it (step 3). Live voice only guesses them, so there they are a boost.
 3. **Edge walk.** Up to 2 hops over `supersedes`, `contradicts`, `refines`, `fulfills`; with `wantsHistory`, the previous 3 versions of each chain.
 4. **Episode fallback.** Fewer than 3 relevant records, or a wording question ("what exactly did X say") → search episodes the same way (top 8).

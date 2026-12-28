@@ -45,7 +45,7 @@ export interface Models {
   // Live meetings
   /** Is someone working from a fact that has changed? */
   checker: ContradictionChecker;
-  /** Was a line said to Eara, when her name was misheard? */
+  /** Was a line said to Eara, when its name was misheard? */
   addressChecker: AddressChecker;
   voiceAnswerer: VoiceAnswerer;
 }

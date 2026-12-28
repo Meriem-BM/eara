@@ -1,6 +1,6 @@
 # Decisions
 
-Why Eara is built the way it is, newest first. Read the entry before changing what it covers. To
+Why Eara is built the way it is. Read the entry before changing what it covers. To
 reverse one, add a new entry that says what changed, and mark the old one replaced.
 
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
@@ -27,7 +27,7 @@ calls OpenAI directly, as before.
 
 *2026-12-26*
 
-Eara can open an issue, comment, and close an issue, as the person who asks. She can't merge, change
+Eara can open an issue, comment, and close an issue, as the person who asks. It can't merge, change
 code or delete anything.
 
 - **Why not MCP:** its tools answer in text, where a refusal and a lost connection look alike. The
@@ -193,7 +193,7 @@ already talk.
 A schema change edits the migration it belongs to. After launch, each change is a new migration and a
 merged one is never edited.
 
-- **Why:** nothing real runs on the schema yet, so a long history would only be noise.
+- **Why:** only the team's own data runs on the schema so far, so a long history would only be noise.
 - **Cost:** a database that is already migrated has to be recreated, or changed by hand.
 
 ## Background jobs run on a queue in Postgres

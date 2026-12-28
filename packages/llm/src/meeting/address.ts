@@ -5,7 +5,7 @@ import { defineTask, promptOf } from '../setup/task.ts';
 
 const AddressWire = z.object({ reason: z.string(), addressed: z.boolean() });
 
-/** Says if a line was for Eara, when her name was misheard. One try, or the moment has passed. */
+/** Says if a line was for Eara, when its name was misheard. One try, or the moment has passed. */
 export const addressChecker = defineTask(
   {
     name: 'addressee-detection',

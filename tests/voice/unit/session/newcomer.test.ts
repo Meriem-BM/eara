@@ -233,7 +233,7 @@ describe('when Eara cannot be sure who is there', () => {
     return room.answeredFrom;
   };
 
-  it('uses no memory in a meeting she picked up midway', async () => {
+  it('uses no memory in a meeting it picked up midway', async () => {
     expect(await answerWith(setUp(0, 3_000), () => {})).toEqual(['']);
   });
 

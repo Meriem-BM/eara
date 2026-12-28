@@ -2,7 +2,7 @@ import { createHmac, hkdfSync } from 'node:crypto';
 import { readState } from '@eara/connect';
 import { EaraError, type Scope } from '@eara/core';
 
-// Connecting Slack or Google sends the member away and back. The state they come back
+// Connecting Slack, Google or GitHub sends the member away and back. The state they come back
 // with is signed, so a connection finishes only for whoever started it.
 
 /** The key that signs it, derived from the one that seals tokens: neither passes for the other. */

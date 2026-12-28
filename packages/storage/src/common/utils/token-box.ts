@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-// Calendar and Slack tokens are encrypted before they reach the database, so a leaked copy of it
+// Google, Slack and GitHub tokens are encrypted before they reach the database, so a leaked copy of it
 // gives nobody access. With AES-256-GCM, a wrong key or a changed byte fails to open.
 
 const VERSION = 'v1';
