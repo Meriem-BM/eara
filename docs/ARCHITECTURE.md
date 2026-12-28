@@ -1,7 +1,7 @@
 # Architecture
 
-How Eara fits together, by following three things through the code: a question, a meeting and a
-booking. Read this first, then the files it names. What the product does is in
+How Eara fits together, by following four things through the code: a question, a meeting that
+ended, a booking and a live meeting. Read this first, then the files it names. What the product does is in
 [SPEC.md](SPEC.md); how to run it is in [SETUP.md](SETUP.md); the rules for changing it are in
 [AGENTS.md](../AGENTS.md).
 
@@ -22,7 +22,8 @@ flowchart LR
   or queues, so the sender isn't kept waiting on a model.
 - **`apps/worker`** does the slow work: it runs queued jobs, and on a timer turns quiet chats into
   memory, queues briefings and books meeting bots.
-- **`apps/voice`** is Eara speaking in a live meeting. It isn't covered here.
+- **`apps/voice`** is Eara speaking in a live meeting. One process holds every meeting, in memory
+  only.
 - **`packages/memory`** writes conversations into memory and reads them back.
   **`packages/agent`** decides what to look up, what to do and what to say.
 - **`packages/storage`, `llm`, `channels` and `integrations`** are the adapters: Postgres, models,
@@ -67,6 +68,10 @@ Someone writes "@Eara when do we launch?" in a channel.
 9. **Sent once.** The reply is posted, and `jobs/delivery.ts` saves that on the job, so a later
    retry doesn't post it again.
 
+The whole loop, with its limits and the gate every change goes through (section 3):
+
+![The agent: intake, step, act, evaluate and finish, with its tools, action gate, budget and guardrails](images/architecture-agent.png)
+
 ## 2. A meeting becomes memory
 
 A meeting Eara was invited to ends.
@@ -97,9 +102,14 @@ separately, so nobody sees one that wasn't sent to them. They are reserved for 1
 are turned into memory, so a worker that dies leaves them to
 another.
 
+How memory is written, kept and read back:
+
+![Memory: the write path, the Postgres tables, and the read path up to a cited answer](images/architecture-memory.png)
+
 ## 3. A booking
 
-Sara writes "Book the pricing review with Ana tomorrow at 3" to Eara. This needs the agent.
+Sara writes "Book the pricing review with Ana tomorrow at 3" to Eara. This needs the agent, and its
+action gate (drawn in section 1).
 
 1. **Planned.** The message arrives as in the first trace. The loop refuses any action before the
    run has made a plan (`loop/steps/tool-policy.ts`).
@@ -127,6 +137,28 @@ If another run had already read what was forgotten, it still answers, but its an
 A run that read a calendar isn't saved, so that private events aren't stored. A yes to one of those
 is settled from the operation alone.
 
+## 4. A question in a live meeting
+
+Someone says "Eara, when do we ship SSO?" in a call. An answer has to start within a second or two,
+so this path skips the agent: one search, then one model call that writes the answer.
+
+1. **Joined.** `apps/worker/src/meetings/book.ts` books a Recall bot up to an hour before the meeting.
+   The bot opens our page as its camera, and `apps/voice/src/server/routes.ts` checks its signed session.
+2. **Heard.** The page sends the call's sound to us, and we pass it to Deepgram, which writes it down
+   and says when a person has finished. Recall says who is in the call and who is talking.
+3. **For Eara?** `session/hearing/wake-word.ts` looks for its name. When that finds nothing,
+   `address-check.ts` asks a small model.
+4. **Prepared early.** `session/answer/flow.ts` searches memory from the third word on, and writes the
+   answer when the person seems done. Nobody hears it until they really are. If they go on, it is dropped.
+5. **Only what all may see.** `session/room/room.ts` reads memory as everyone in the call. With a guest,
+   or when it can't tell who is there, memory is off.
+6. **Spoken.** The first words are spoken while the rest is written. `session/turn-taking.ts` stops Eara
+   when someone really talks over it, not for an "mm-hm".
+
+![Live voice: from the bot to the spoken answer, what is prepared early, and who may hear what](images/architecture-voice.png)
+
+After the call, the transcript becomes memory as in section 2.
+
 ## Where to look
 
 | To… | Start in |
@@ -139,5 +171,6 @@ is settled from the operation alone.
 | See why a job failed | the worker's log, then the `jobs` table by id; its tries are in `dbos.workflow_status`, as `<job id>:<try>` |
 | See how Eara is doing | the "Eara" dashboard in Langfuse (`pnpm observe:dashboard`). Filter by the tag `company:<id>` for one company |
 | Get told when it goes wrong | `apps/worker/src/alerts/`: failed, slow and 👎 answers, stuck jobs |
+| Change how it talks in meetings | `apps/voice/src/session/`, and [its README](../apps/voice/README.md) |
 | Test how well it answers | `evals/`, and the `pnpm evals…` commands in [AGENTS.md](../AGENTS.md#commands) |
 | See what a run did | Langfuse (`pnpm observe:up`), or `agent_runs` and `agent_steps`. The `stopped_by` score says which limit cut it short |

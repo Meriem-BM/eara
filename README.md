@@ -83,7 +83,7 @@ flowchart LR
 
 ![Architecture: channels, services, the agent and its memory, Postgres, and the tools and models Eara uses](docs/images/architecture.png)
 
-<sub>Traced through the code in [Architecture](docs/ARCHITECTURE.md).</sub>
+Go deeper: [Agent](docs/ARCHITECTURE.md#1-a-question-in-slack) · [Memory](docs/ARCHITECTURE.md#2-a-meeting-becomes-memory) · [Live voice](docs/ARCHITECTURE.md#4-a-question-in-a-live-meeting)
 
 ## Quick start
 
