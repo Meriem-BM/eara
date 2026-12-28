@@ -4,15 +4,17 @@ import { findAll } from '../redactor.ts';
 import type { Detector } from '../types.ts';
 import { IS_WORDS, SECRET_WORDS } from '../words.ts';
 
-const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g;
+const PRIVATE_KEY =
+  /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/g;
 // These prefixes also start ordinary names (re_index_all_documents, sk-learn-pipeline): the
 // whole token is matched, then `isName` decides.
 const PREFIXED_KEY =
   /\b(?:sk-|sk_live_|sk_test_|rk_live_|pk_live_|re_|whsec_)([A-Za-z0-9_-]{20,})/g;
 const PROVIDER_KEYS = [
-  /\b(?:ghp_|gho_|ghs_|ghu_|github_pat_)[A-Za-z0-9_]{20,}/g,
+  /\b(?:ghp_|gho_|ghs_|ghu_|ghr_|github_pat_)[A-Za-z0-9_]{20,}/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bxapp-\d-[A-Za-z0-9-]{10,}/g,
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
   /\bAIza[0-9A-Za-z_-]{35}/g,
 ];
 const JWT = /\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;

@@ -12,9 +12,11 @@ export const keywords = (words: readonly string[]): string =>
 /** Letters of any script bound a word; a "_" may come before (OPENAI_API_KEY=). */
 export const WORD_START = '(?<![\\p{L}\\p{N}])';
 export const WORD_END = '(?![\\p{L}\\p{N}])';
-/** A colon or equals sign, the CJK full-width colon too; JSON and code quote around it. */
-export const COLON = `["'“”]?\\s*[:=：]\\s*["'“”]?`;
+/** Bold, italics or code, as chats write them. */
+const MARKUP = '[*_~`]{0,3}';
+/** A colon or equals sign, the CJK one too, with the quotes and markup around it. */
+export const COLON = `${MARKUP}["'“”]?\\s*[:=：]${MARKUP}\\s*${MARKUP}["'“”]?`;
 /** Not a value already replaced. */
 export const NOT_REMOVED = '(?!\\[removed)';
-/** Punctuation that ends a sentence, not a value. */
-export const TRAILING = /[.!?)"'»。！？]+$/u;
+/** Punctuation that ends a sentence, not a value. Tried once a run, or a long run is slow. */
+export const TRAILING = /(?<![.!?)"'»。！？])[.!?)"'»。！？]+$/u;

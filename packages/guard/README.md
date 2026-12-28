@@ -5,7 +5,7 @@ JavaScript does.
 
 An agent reads text it didn't write (messages, emails, tool results) and writes text others
 will read. `guard` checks both sides. These are general tools that know nothing about Eara. When
-her agent uses them is decided in `packages/agent/src/loop/guardrails/`.
+its agent uses them is decided in `packages/agent/src/loop/guardrails/`.
 
 | Module | What it answers |
 |---|---|
@@ -54,8 +54,8 @@ zero-width spaces, reversed direction, bytes carried in variation selectors. It 
 Persian, Hindi, Arabic and emoji need, so its result is safe to store and quote.
 
 `looksLikeInstruction` goes further, on a copy it never returns: lookalike letters (`Ignоre` with
-a Cyrillic о), full-width or styled letters, and base64 are read as plain text before the patterns
-run. It doesn't read letters spaced out one by one, or other encodings.
+a Cyrillic о), full-width or styled letters, letters spaced out one by one, base64, hex and URL
+encoding are read as plain text before the patterns run.
 
 ## How secrets are found
 
@@ -66,13 +66,14 @@ token) wins over a guess (a random-looking value after "token:").
 
 | Detector | Finds | Checked by |
 |---|---|---|
-| `privateKeys` | PEM private keys | their armour |
+| `privateKeys` | PEM and PGP private keys | their armour |
 | `prefixedKeys` | `sk-`, `re_`, `whsec_` and similar keys | randomness: `re_index_v2_documents` is a name |
 | `providerKeys` | GitHub, Slack, AWS, Google keys | their exact shape |
 | `jwts` | JSON Web Tokens | their three parts |
 | `cards` | card numbers | a network's prefix and the Luhn check |
 | `ibans` | IBANs | the ISO 13616 mod-97 check |
 | `passwords` | `password: …` in about fifteen languages | the value: "the password is expired" keeps its word |
+| `urlPasswords` | the password in `postgres://user:…@host` | its place in the address |
 | `namedSecrets` | `token: …`, `Bearer …` | randomness of the value |
 
 Words aren't matched with `\b`, which only knows ASCII letters: a word starts where a letter
