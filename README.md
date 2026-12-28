@@ -81,6 +81,10 @@ flowchart LR
 - **Actions happen once.** If the connection drops halfway, Eara looks before it retries.
 - **Its own agent loop.** A state machine with limits on steps, time and cost, that picks up after a crash.
 
+![Architecture: channels, services, the agent and its memory, Postgres, and the tools and models Eara uses](docs/images/architecture.png)
+
+Go deeper: [Agent](docs/ARCHITECTURE.md#1-a-question-in-slack) · [Memory](docs/ARCHITECTURE.md#2-a-meeting-becomes-memory) · [Live voice](docs/ARCHITECTURE.md#4-a-question-in-a-live-meeting)
+
 ## Quick start
 
 You need Docker, a free Clerk account and a model key (calls are paid).
