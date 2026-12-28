@@ -32,9 +32,12 @@ export async function remember(
 ): Promise<void> {
   const ref = conversationRef(message);
   const direct = message.channelType === 'im';
+  const linked = await deps.connections.findConnection('slack', ref);
+  // The Slack may have belonged to another company before.
   const { connectionId } =
-    (await deps.connections.findConnection('slack', ref)) ??
-    (await deps.link(owner, { channel: 'slack', externalRef: ref, shared: !direct }));
+    linked?.workspaceId === owner.workspaceId
+      ? linked
+      : await deps.link(owner, { channel: 'slack', externalRef: ref, shared: !direct });
   const name = direct ? null : await deps.slack.channelName(token, message.channel);
   const from = participant(sender);
   await deps.buffer(
