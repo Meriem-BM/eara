@@ -289,6 +289,15 @@ describe("the assistant's mailbox", () => {
     ]);
   });
 
+  it('still says it will be there when the first email failed to go out', async () => {
+    mail.failSends = 1;
+    await deliver(invitation(fixture('google-weekly').replaceAll('20260319T', '20270121T')));
+    await channels.settle({ untilGivenUp: true });
+    expect(mail.outbox.map(({ text }) => text)).toEqual([
+      expect.stringMatching(/^I'll be there on Thursday, January 21/),
+    ]);
+  });
+
   it('an invitation without a video link gets one reply and is not saved', async () => {
     await deliver(invitation(fixture('room')));
     await deliver(invitation(fixture('room')));

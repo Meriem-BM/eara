@@ -11,7 +11,11 @@ import type { EaraMailboxDeps, MailOutcome, MailProgress } from './types.ts';
 // something, it's answered. Mail from anyone else is neither stored nor answered, so nobody
 // can fill a company's memory by writing to Eara. Mail to the contact address is only passed on.
 
-export const NOT_STARTED: MailProgress = { remembered: false, asked: false };
+export const NOT_STARTED: MailProgress = {
+  remembered: false,
+  asked: false,
+  joining: false,
+};
 
 export const createEaraMailbox = (deps: EaraMailboxDeps) => ({
   /**
@@ -41,19 +45,21 @@ export const createEaraMailbox = (deps: EaraMailboxDeps) => ({
 
     const { email, scope, eara } = opened;
     // An invitation asks the assistant to a meeting: it isn't remembered or answered.
-    const invited = await saveInvitation(deps, opened);
+    const invited = await saveInvitation(deps, opened, progress, () =>
+      save({ ...progress, joining: true }, scope.workspaceId),
+    );
     if (invited !== null) return invited;
 
     if (!progress.remembered) {
       await remember(deps, scope, email);
-      await save({ remembered: true, asked: false }, scope.workspaceId);
+      await save({ ...progress, remembered: true }, scope.workspaceId);
     }
     if (email.automated || email.note === '') return 'remembered';
     if (!progress.asked) {
       const { subject, note: text } = email;
       if (!(await deps.emailCheck.needsReply({ assistantName: eara.name, subject, text })))
         return 'remembered';
-      await save({ remembered: true, asked: true }, scope.workspaceId);
+      await save({ ...progress, remembered: true, asked: true }, scope.workspaceId);
     }
     await answerEmail(deps, opened);
     return 'answered';

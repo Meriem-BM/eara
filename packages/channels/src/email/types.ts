@@ -35,6 +35,8 @@ export interface MailProgress {
   remembered: boolean;
   /** The ask check said yes: only the answer is left. */
   asked: boolean;
+  /** The invitation is saved: only saying when Eara will be there is left. */
+  joining: boolean;
 }
 
 /** The assistant, as its emails are signed. */
