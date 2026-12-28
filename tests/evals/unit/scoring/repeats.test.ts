@@ -21,6 +21,5 @@ describe('repeated runs', () => {
       { id: 'c', runs: 3, passes: 3, pass: true, steady: true },
     ]);
     expect(summary.consistency).toBeCloseTo(1 / 3);
-    expect(summary.flaky).toEqual(['a', 'b']);
   });
 });

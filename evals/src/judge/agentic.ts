@@ -5,13 +5,14 @@ import { askAgain } from './judge.ts';
 
 // The judges for what code can't decide about an agent run: whether its plan was a good
 // one, whether it did every part of what was asked, whether a question it asked was the
-// right one, and whether the reply fits the place it went to. Each gets the run as data, in tags, and answers in a fixed shape.
+// right one, and whether the reply fits the place it went to. Each gets the run as data, in
+// tags, and answers in a fixed shape.
 
 /** A tool the run used, what it was given and what it read back. */
 export interface RanStep {
   tool: string;
   input: unknown;
-  /** What came back; null when it isn't kept (a calendar). */
+  /** What came back, or null when it isn't kept (a calendar). */
   output: string | null;
 }
 

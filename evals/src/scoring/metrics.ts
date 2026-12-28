@@ -3,6 +3,7 @@ import type { EvalQuestion } from '../datasets/questions.ts';
 import type { AnswerGrade } from '../judge/judge.ts';
 import { rangeOf } from './range.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';
+import { type Metric, reported } from './rows.ts';
 
 // Pure scoring against the quality targets. Everything here is decided in code; only answer
 // correctness and extraction recall also need the judge, whose verdicts come in
@@ -143,15 +144,6 @@ const faithfulness = (grade: AnswerGrade) =>
 const mean = (values: readonly number[]) =>
   values.length === 0 ? null : values.reduce((sum, v) => sum + v, 0) / values.length;
 
-export interface Metric {
-  name: string;
-  value: number | null;
-  target: string;
-  passed: boolean | null;
-  /** Where a share really lies, given how few items it was measured on. */
-  range?: readonly [number, number];
-}
-
 /** What memory made of the meetings: what it shouldn't have kept, replaced or misheard. */
 export interface MemoryQuality {
   /** Jokes, rumours and suggestions, and the ones it remembered as facts. */
@@ -180,14 +172,8 @@ export function metrics(
   const retrieval = runs.flatMap((run) => scoresOf(run) ?? []);
   const grades = runs.flatMap((run) => run.judged ?? []);
   const citations = grades.flatMap((grade) => grade.citations);
-  const report = (name: string, value: number | null): Metric => ({
-    name,
-    value,
-    target: 'report',
-    passed: null,
-  });
   const perK = (name: string, pick: (scores: RetrievalScores) => Record<number, number>) =>
-    KS.map((k) => report(`${name}@${k}`, mean(retrieval.map((scores) => pick(scores)[k] ?? 0))));
+    KS.map((k) => reported(`${name}@${k}`, mean(retrieval.map((scores) => pick(scores)[k] ?? 0))));
   const totalLabels = recall?.reduce((sum, r) => sum + r.labels, 0) ?? 0;
   const foundLabels = recall?.reduce((sum, r) => sum + r.found.length, 0) ?? 0;
   const latencies = runs.map((run) => run.latencyMs);
@@ -215,19 +201,19 @@ export function metrics(
       0.8,
       totalLabels,
     ),
-    ...qualityMetrics(quality).map(([name, value]) => report(name, value)),
+    ...qualityMetrics(quality).map(([name, value]) => reported(name, value)),
     ...perK('hit', (scores) => scores.hit),
     ...perK('recall', (scores) => scores.recall),
     ...perK('precision', (scores) => scores.precision),
-    report('mrr', mean(retrieval.map((scores) => scores.reciprocalRank))),
-    report('evidence in context', mean(retrieval.map((scores) => scores.inContext))),
-    report('completeness', mean(grades.map((grade) => (grade.complete.verdict ? 1 : 0)))),
-    report('relevance', mean(grades.map((grade) => (grade.relevant.verdict ? 1 : 0)))),
-    report('faithfulness', mean(grades.map(faithfulness))),
-    report('citation support', mean(citations.map((citation) => (citation.supports ? 1 : 0)))),
-    { name: 'latency p50 (ms)', value: percentile(latencies, 50), target: 'report', passed: null },
-    { name: 'latency p95 (ms)', value: percentile(latencies, 95), target: 'report', passed: null },
-    ...agentMetrics(runs).map(([name, value]) => report(name, value)),
+    reported('mrr', mean(retrieval.map((scores) => scores.reciprocalRank))),
+    reported('evidence in context', mean(retrieval.map((scores) => scores.inContext))),
+    reported('completeness', mean(grades.map((grade) => (grade.complete.verdict ? 1 : 0)))),
+    reported('relevance', mean(grades.map((grade) => (grade.relevant.verdict ? 1 : 0)))),
+    reported('faithfulness', mean(grades.map(faithfulness))),
+    reported('citation support', mean(citations.map((citation) => (citation.supports ? 1 : 0)))),
+    reported('latency p50 (ms)', percentile(latencies, 50)),
+    reported('latency p95 (ms)', percentile(latencies, 95)),
+    ...agentMetrics(runs).map(([name, value]) => reported(name, value)),
   ];
 }
 

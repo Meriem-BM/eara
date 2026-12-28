@@ -2,7 +2,8 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { BASELINES_DIR } from '../config/paths.ts';
-import type { Metric } from './metrics.ts';
+import { formatMetric, percent } from './format.ts';
+import type { Metric } from './rows.ts';
 
 // The baseline gate for full runs. Model output varies run to run, so a full run
 // that failed on every dip under a quality target would be red half the time and then
@@ -77,23 +78,16 @@ export function compareWithBaseline(
   };
 }
 
-const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
-
 /** A Markdown table for the GitHub run summary. */
 function comparisonMarkdown(comparison: Comparison, baselineFile: string | null): string {
-  const show = (name: string, value: number | null) =>
-    value === null
-      ? 'n/a'
-      : name.includes('(ms)') || name === 'leaks'
-        ? String(value)
-        : percent(value);
   const lines = [
     `### Evals vs baseline ${baselineFile === null ? '(none committed yet)' : `\`${baselineFile}\``}`,
     '',
     '| metric | baseline | now |',
     '|---|---|---|',
     ...comparison.rows.map(
-      (row) => `| ${row.name} | ${show(row.name, row.baseline)} | ${show(row.name, row.current)} |`,
+      (row) =>
+        `| ${row.name} | ${formatMetric(row.name, row.baseline)} | ${formatMetric(row.name, row.current)} |`,
     ),
     '',
     comparison.failures.length === 0

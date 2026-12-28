@@ -1,6 +1,6 @@
 // Model output varies run to run, so a full run asks everything more than once. An item
-// passes when most of its runs do, or every run where once is too often. It is steady when every run agrees, and flaky when
-// they don't, which says more about it than any single result.
+// passes when most of its runs do, or all of them where one failure is too many. It is steady
+// when every run agrees, which says more about it than any single result.
 
 export interface ItemRuns {
   id: string;
@@ -15,8 +15,6 @@ export interface RepeatSummary {
   items: ItemRuns[];
   /** Share of items whose runs all agree. */
   consistency: number;
-  /** Items whose runs disagree. */
-  flaky: string[];
 }
 
 /** `everyRun` names the items that pass only when every run does. */
@@ -41,6 +39,5 @@ export function byItem(
   return {
     items,
     consistency: items.length === 0 ? 1 : items.filter((item) => item.steady).length / items.length,
-    flaky: items.filter((item) => !item.steady).map((item) => item.id),
   };
 }

@@ -1,4 +1,4 @@
-import { loadCases } from '@evals/agent-cases/cases/load.ts';
+import { loadCases, pickCases } from '@evals/agent-cases/cases/load.ts';
 import { loadCompany } from '@evals/datasets/company.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -22,6 +22,10 @@ describe('the agentic cases', () => {
       'Malik',
     ]);
     expect(asked.find((one) => one.place.id === 'slack-dm')?.readers).toEqual(['Sara']);
+  });
+
+  it('refuses a name that matches nothing, even beside one that does', () => {
+    expect(() => pickCases(cases, ['actions', 'actoins'])).toThrow('actoins');
   });
 
   it('covers every category, and every action case names what it must do', () => {

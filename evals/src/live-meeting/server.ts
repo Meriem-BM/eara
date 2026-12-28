@@ -23,7 +23,11 @@ export async function startVoice(sessionSecret: string, logFile: string) {
   server.stderr.pipe(log);
 
   await new Promise<void>((resolve, reject) => {
-    const fail = () => reject(new Error(`the voice server didn't start: see ${logFile}`));
+    const fail = () => {
+      clearTimeout(timer);
+      server.kill('SIGTERM');
+      reject(new Error(`the voice server didn't start: see ${logFile}`));
+    };
     const timer = setTimeout(fail, STARTS_WITHIN_MS);
     server.once('exit', fail);
     server.stdout.on('data', (data: Buffer) => {

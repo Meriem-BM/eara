@@ -10,13 +10,9 @@ import {
   searchLines,
 } from '../../runner/naive-baselines.ts';
 import { loadBaseline } from '../../scoring/baseline.ts';
-import {
-  type AnsweredQuestion,
-  abstainedRightly,
-  isCorrect,
-  type Metric,
-} from '../../scoring/metrics.ts';
+import { type AnsweredQuestion, abstainedRightly, isCorrect } from '../../scoring/metrics.ts';
 import { printCosts, printMetrics } from '../../scoring/report.ts';
+import type { Metric } from '../../scoring/rows.ts';
 import { reported, shareRow } from '../../scoring/rows.ts';
 import type { EvalWiring } from '../../wiring.ts';
 import { COMPANY } from '../common/options.ts';

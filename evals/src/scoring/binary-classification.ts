@@ -1,3 +1,5 @@
+import { percent } from './format.ts';
+
 /** One labelled example: the right answer to its yes-or-no question, and what a model said. */
 export interface BinaryRun {
   id: string;
@@ -39,8 +41,6 @@ export interface BinaryTargets {
   wrongYes: string;
   missedYes: string;
 }
-
-const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
 /** Prints the score. Gives back whether it meets both targets. */
 export function reportBinary(title: string, score: BinaryScore, targets: BinaryTargets): boolean {
