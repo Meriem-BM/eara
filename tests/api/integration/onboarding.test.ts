@@ -195,7 +195,15 @@ describe('the invite', () => {
       ),
     });
 
-    await call('POST', `/join/${code}`, 'onb-bo@acme.test', { body: { yourName: 'Bo' } });
+    // The link they got no longer works, so they need the new one.
+    await call('POST', '/invite/reset', 'onb-ada@acme.test', { workspaceId });
+    await invite('onb-ada@acme.test');
+    await channels.settle();
+    expect(mail.outbox).toHaveLength(2);
+    const reset = await call('GET', '/invite', 'onb-ada@acme.test', { workspaceId });
+    const { code: newCode } = (await reset.json()) as { code: string };
+
+    await call('POST', `/join/${newCode}`, 'onb-bo@acme.test', { body: { yourName: 'Bo' } });
     expect((await invite('onb-bo@acme.test')).status).toBe(403);
   });
 
