@@ -99,14 +99,18 @@ interface FoundQuote {
 function findQuote(quote: string, speaker: string, context: ExtractionContext): FoundQuote | null {
   const spoken = findSpoken(quote, speaker, context) ?? longestSentence(quote, speaker, context);
   if (spoken !== null) return spoken;
-  const charStart = context.chunk.content.indexOf(quote);
-  return charStart === -1 ? null : { quote, charStart };
+  return findSpoken(quote, null, context);
 }
 
-function findSpoken(quote: string, speaker: string, context: ExtractionContext): FoundQuote | null {
+/** Looks in what was said, never in the names before it. A null speaker is anyone. */
+function findSpoken(
+  quote: string,
+  speaker: string | null,
+  context: ExtractionContext,
+): FoundQuote | null {
   const { content, turns } = context.chunk;
   for (const turn of turns) {
-    if (context.personIdFor(turn.speaker) !== speaker) continue;
+    if (speaker !== null && context.personIdFor(turn.speaker) !== speaker) continue;
     const { start, end } = speechOf(turn);
     const index = content.slice(start, end).indexOf(quote);
     if (index !== -1) return { quote, charStart: start + index };

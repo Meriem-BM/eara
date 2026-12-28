@@ -121,6 +121,16 @@ describe('checkExtraction', () => {
     expect(dropped.quote_not_in_episode).toBe(2);
   });
 
+  it('takes only what someone said, never the name in front of it', () => {
+    const { accepted } = checkExtraction(
+      ['Lina', "Lina: I'll send", "December 1.\nLina: I'll send"].map((quote) =>
+        extracted({ quote }),
+      ),
+      context,
+    );
+    expect(accepted).toEqual([]);
+  });
+
   it('requires the quote to match exactly, case included', () => {
     const { accepted } = checkExtraction(
       [extracted({ quote: 'we launch on december 1.' })],
