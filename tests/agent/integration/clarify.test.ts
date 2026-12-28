@@ -1,3 +1,4 @@
+import { LIMITS } from '@agent/limits.ts';
 import { defineReadTool } from '@eara/agent';
 import type { AgentRequest, ChatModel, StepInput } from '@eara/core';
 import { EaraError } from '@eara/core';
@@ -194,5 +195,41 @@ describe('asking what they mean', () => {
     const retried = await agentOver(h, scriptedChat(lookUp, clarify).model).run(ask());
     expect(retried).toMatchObject({ answer: QUESTION, outcome: 'needs_clarification' });
     expect(retried.runId).not.toBe(asked.runId);
+  });
+
+  it('an answer sent again gets the same reply, and is never read as a question', async () => {
+    const h = await readHarness();
+    const chat = scriptedChat(lookUp, clarify, paylane);
+    const agent = agentOver(h, chat.model);
+    await agent.run(ask({ requestKey: 'k-question' }));
+    const reply = ask({ question: 'The Paylane one', requestKey: 'k-answer' });
+    const first = await agent.run(reply);
+    expect(await agent.run(reply)).toMatchObject({ runId: first.runId, answer: 'January 20.' });
+    expect(chat.inputs).toHaveLength(3);
+  });
+
+  it('a question asked near the end of the budget still leaves a step to answer', async () => {
+    const h = await readHarness();
+    let found = 0;
+    // Something new at every step, so the run never stalls.
+    const news = defineReadTool({
+      name: 'news',
+      description: 'The latest.',
+      input: z.object({ page: z.number() }),
+      surfaces: ['chat'],
+      run: async () => {
+        found += 1;
+        return { receipts: [{ type: 'live', id: `news-${found}`, text: `Item ${found}.` }] };
+      },
+    });
+    const pages = Array.from({ length: LIMITS.chat.maxSteps - 2 }, (_, page) => [
+      { name: 'news', input: { page } },
+    ]);
+    const chat = scriptedChat(...pages, clarify, abstain);
+    const agent = agentOver(h, chat.model, [news]);
+    await agent.run(ask());
+    await agent.run(ask({ question: 'The Paylane one' }));
+    expect(chat.inputs).toHaveLength(LIMITS.chat.maxSteps);
+    expect(chat.inputs.at(-1)?.only).toContain('answer');
   });
 });

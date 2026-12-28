@@ -7,7 +7,7 @@ import { finishing } from './finish.ts';
 import { type CheckedRequest, checkRequest } from './guardrails/input.ts';
 import { checkReply } from './guardrails/output.ts';
 import { type Finish, type MachineEvent, type MachineState, next } from './machine.ts';
-import { perform } from './perform.ts';
+import { keepLastStep, perform } from './perform.ts';
 import { settleApproval } from './setup/approval.ts';
 import { openRun } from './setup/open.ts';
 import { type Paused, pausedRun, resumable, savedReply } from './setup/paused.ts';
@@ -52,7 +52,8 @@ export async function runAgent(given: AgentDeps, received: AgentRequest): Promis
   const request = paused?.state === null ? { ...asked, question: paused.question } : asked;
   const { scope, requestKey } = request;
   const saved = requestKey === undefined ? null : await deps.log.findRun(scope, requestKey);
-  const replied = saved && savedReply(saved);
+  // What a paused run last said was the question that this message answers.
+  const replied = paused === null && saved !== null ? savedReply(saved) : null;
   if (replied !== null) return replied;
 
   const run = await openRun(deps, request, {
@@ -93,6 +94,7 @@ async function resume(run: Run, paused: Paused | null, message: string): Promise
     const resumed = { state, ctx, tools: toolset.byName, resultChars: limits.resultChars };
     await resumeWithAnswer(deps, resumed, message);
   }
+  keepLastStep(run);
   recordTransition(state.trace, {
     from: 'saved',
     to: state.machine.phase,

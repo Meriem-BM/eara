@@ -28,6 +28,7 @@ export const fr: Wording = {
 
   changes: {
     done: '(Le changement demandé a été fait.)',
+    earlierDone: '(Le changement précédent a été fait.)',
     notDone: "(Rien n'a été réservé ni modifié.)",
     notAll: "(Tout n'a pas été fait : le dernier changement n'a pas abouti.)",
     unknown: '(Je ne sais pas si ça a abouti : vérifiez avant de réessayer.)',

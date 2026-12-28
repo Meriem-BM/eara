@@ -4,7 +4,7 @@ import type { Finish } from '../machine.ts';
 import type { RunState } from '../state/types.ts';
 import { recordTransition } from '../tracing/trace.ts';
 import { redactReply } from './redact.ts';
-import { changeNote } from './verify.ts';
+import { changeNote, earlierChangeNote } from './verify.ts';
 
 // The last check on a reply, right before it is sent.
 
@@ -26,16 +26,10 @@ export function checkReply(
   reply: CheckedReply,
   { shared, finish, actions, wording, at }: ReplyContext,
 ): CheckedReply {
-  // While the run is still asking something, the note about changes waits for the final reply.
-  const asking = finish === 'approve' || finish === 'clarify';
-  const silent = reply.abstained || finish === 'escalate';
-
   const { answer, edits } = redactReply(reply.answer, {
     shared,
     calendarTexts: state.calendarReads,
-    change: asking
-      ? null
-      : changeNote(state.trace.steps, actions, { silent, notes: wording.changes }),
+    change: noteFor(state, reply, { finish, actions, wording }),
     removed: finish === 'approve' ? [] : state.checks.removed,
     wording,
   });
@@ -51,4 +45,16 @@ export function checkReply(
   // The whole answer was refused, so it has no sources.
   const citations = edits.includes('calendar') ? [] : reply.citations;
   return { ...reply, answer, citations };
+}
+
+/** What the reply has to add about changes. While the run is still asking, most of it waits. */
+function noteFor(
+  { trace }: RunState,
+  { abstained }: CheckedReply,
+  { finish, actions, wording }: Pick<ReplyContext, 'finish' | 'actions' | 'wording'>,
+): string | null {
+  const notes = wording.changes;
+  if (finish === 'clarify') return null;
+  if (finish === 'approve') return earlierChangeNote(trace.steps, actions, notes);
+  return changeNote(trace.steps, actions, { silent: abstained || finish === 'escalate', notes });
 }

@@ -66,10 +66,14 @@ export function resumable({ id, status, checkpoint }: SavedRun, now: Date): RunS
   return fromCheckpoint(id, checkpoint.state);
 }
 
-/** The saved reply of a finished run. Answers that used a calendar are never saved. */
+/** The run ended this request with a reply, though it may wait for the asker's own. */
+const hasReplied = ({ status, outcome }: SavedRun): boolean =>
+  status === 'completed' || outcome === 'needs_clarification' || outcome === 'needs_approval';
+
+/** The reply a run already gave. Answers that used a calendar are never saved. */
 export function savedReply(saved: SavedRun): AgentReply | null {
-  const { id, status, outcome, answer, citations } = saved;
-  if (status !== 'completed' || outcome === null || answer === null) return null;
+  const { id, outcome, answer, citations } = saved;
+  if (!hasReplied(saved) || outcome === null || answer === null) return null;
   return {
     runId: id,
     latencyMs: 0,

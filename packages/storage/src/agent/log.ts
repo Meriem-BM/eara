@@ -107,6 +107,15 @@ export function createPgAgentLog(db: Database): AgentLog {
         return result.numUpdatedRows > 0n;
       }),
 
+    continueWith: (scope, runId, requestKey) =>
+      runInScope(db, scope, async (trx) => {
+        await trx
+          .updateTable('agent_runs')
+          .set({ request_key: requestKey })
+          .where('id', '=', runId)
+          .execute();
+      }),
+
     dropCheckpoint: (scope, runId) =>
       runInScope(db, scope, async (trx) => {
         await trx.updateTable('agent_runs').set(NO_CHECKPOINT).where('id', '=', runId).execute();
