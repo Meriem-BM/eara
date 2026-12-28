@@ -8,6 +8,7 @@
 
 What was agreed, what changed, who promised what. Always with the source.
 
+[![Checks](https://img.shields.io/github/actions/workflow/status/Meriem-BM/eara/ci.yml?branch=main&label=Checks&labelColor=1d2027)](https://github.com/Meriem-BM/eara/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-1d2027?logo=typescript&logoColor=white)](package.json)
 [![Next.js](https://img.shields.io/badge/Next.js-1d2027?logo=nextdotjs&logoColor=white)](apps/web)
 [![Hono](https://img.shields.io/badge/Hono-1d2027?logo=hono&logoColor=white)](apps/api)
@@ -19,7 +20,9 @@ What was agreed, what changed, who promised what. Always with the source.
 
 <br />
 
-<img src="docs/images/overview.png" width="860" alt="Eara's overview page: what it does for the team, and recent questions with their answers" />
+<img src="docs/images/demo.gif" width="560" alt="People ask Eara a question in Slack, by email and on Discord, and it answers with the source" />
+
+<sub>A made-up team, with replies worded the way Eara writes them.</sub>
 
 <br /><br />
 
@@ -48,11 +51,17 @@ What was agreed, what changed, who promised what. Always with the source.
 
 ## Screenshots
 
+![Overview: what Eara does for the team, and recent questions with their answers](docs/images/overview.png)
+
 | Channels | Team |
 | :---: | :---: |
 | ![Channels: Slack, Discord, Telegram and email](docs/images/channels.png) | ![Team: invite people and see who is in](docs/images/team.png) |
 
 <sub>Fernway is a made-up team.</sub>
+
+## Try it
+
+The live app is invite-only for now: [join the waitlist](https://eara.meoumi.dev), or run your own copy.
 
 ## How it works
 
@@ -108,3 +117,5 @@ Bug reports and small fixes are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [AGPL-3.0](LICENSE) © 2026 [Meriem-BM](https://github.com/Meriem-BM). Use it and change it freely. If you share it or run it as a service, share your changes under the same license.
+
+<sub>Slack, Google, Discord, Telegram and the other names and logos belong to their owners. Eara isn't affiliated with them.</sub>
