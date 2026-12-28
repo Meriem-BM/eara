@@ -2,7 +2,7 @@ import { foldCase, type QueryPlan } from '@eara/core';
 
 /** A capitalized word that isn't the first of its sentence: a name, most likely. */
 const NAME_IN_TEXT = /(?<![.!?]\s|^)\b\p{Lu}[\p{L}\p{N}-]{2,}/gu;
-const ABOUT_THE_ASKER = /\b(I|me|my|mine)\b/;
+const ABOUT_THE_ASKER = /\b(I|[Mm]e|[Mm]y|[Mm]ine)\b/;
 
 export const namesIn = (text: string): string[] => [...new Set(text.match(NAME_IN_TEXT) ?? [])];
 
