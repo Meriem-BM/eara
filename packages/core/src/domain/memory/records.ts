@@ -18,9 +18,6 @@ export type CommitmentState = z.infer<typeof CommitmentState>;
 
 export const RecordAttrs = z.looseObject({
   dueDate: z.iso.date().optional(),
-  ownerId: z.uuid().optional(),
-  amount: z.number().optional(),
-  currency: z.string().optional(),
 });
 export type RecordAttrs = z.infer<typeof RecordAttrs>;
 
@@ -38,8 +35,10 @@ export const MemoryRecord = z.object({
   audienceSetId: z.uuid(),
   chainId: z.uuid(),
   version: z.number().int().positive(),
-  validFrom: z.date(),
-  validTo: z.date().nullable(),
+  /** `valid_from` in the database. A date it starts on is in `content`. */
+  saidAt: z.date(),
+  /** `valid_to` in the database: when the next version replaced it. */
+  closedAt: z.date().nullable(),
   recordedAt: z.date(),
   retractedAt: z.date().nullable(),
   confidence: z.number().min(0).max(1),

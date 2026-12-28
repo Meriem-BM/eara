@@ -1,0 +1,23 @@
+# Changelog
+
+What changed in Eara, for the people who use it or run it.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+This will be the first release.
+
+### Added
+
+- **Memory:** decisions, promises and open questions from meetings, chat and email, each with its source and the date it was said.
+- **History:** what changed and when, and how things stood on an earlier date.
+- **Privacy:** each person only gets what they may see, enforced by the database.
+- **Channels:** Slack, Telegram, Discord and email.
+- **Meetings:** Eara joins, answers out loud when asked, and sends each person a recap. In English for now.
+- **Briefings:** a daily message with what needs your attention.
+- **Actions:** booking meetings and opening or closing GitHub issues, always after a yes.
+- **Web search**, for questions your team's memory can't answer.
+- **Corrections in chat:** say something is wrong, or ask Eara to forget it.
+- **Web app:** sign-up, onboarding, invitations, channels and settings.
+- **Self-hosting** with Docker.

@@ -26,7 +26,7 @@ export function personalExport(
       remembered: records.map((record) => ({
         kind: record.kind,
         content: record.content,
-        since: record.validFrom,
+        since: record.saidAt,
         current: current.has(record.id),
       })),
       conversations: episodes.map((episode) => words(episode, threads, episode.content)),

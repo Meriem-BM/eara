@@ -76,7 +76,7 @@ async function resolve(
 ): Promise<Resolution> {
   if (candidates.length === 0) return { kind: 'new' };
   const answer = await deps.resolver.classify({ candidate: item.extracted, existing: candidates });
-  const resolution = checkResolution(answer, candidates, item.record.validFrom);
+  const resolution = checkResolution(answer, candidates, item.record.saidAt);
   if (resolution.kind !== 'duplicate') return resolution;
 
   const { target } = resolution;
@@ -129,7 +129,7 @@ async function insertDoneVersion(
     id: deps.ids.uuid(),
     version: await tx.nextRecordVersion(promise.chainId),
     audienceSetId,
-    validFrom: doneFrom,
+    saidAt: doneFrom,
     recordedAt: fulfilling.recordedAt,
     // The resolver decided it was done, so this carries the resolver's version.
     extractor: deps.resolver.version,
@@ -155,4 +155,4 @@ async function audienceOfBoth(
 
 /** When the new version starts. The database doesn't allow it before the old one started. */
 const startOf = (next: MemoryRecord, previous: MemoryRecord): Date =>
-  new Date(Math.max(next.validFrom.getTime(), previous.validFrom.getTime()));
+  new Date(Math.max(next.saidAt.getTime(), previous.saidAt.getTime()));

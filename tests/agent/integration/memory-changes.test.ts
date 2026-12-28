@@ -1,18 +1,12 @@
 import { UNNAMED_ASSISTANT } from '@agent/loop/setup/context.ts';
-import { createAgent } from '@eara/agent';
 import type { AgentRequest, AgentRunTrace, StepInput } from '@eara/core';
-import { createMemoryEditor, createMemoryReader, createMemoryWriter } from '@eara/memory';
+import { createMemoryEditor, createMemoryWriter } from '@eara/memory';
 import { ingestConversation } from '@memory/ingestion/ingest.ts';
 import { withAdmin } from '@support/db.ts';
 import { chat, said } from '@support/fixtures/conversations.ts';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import {
-  addContacts,
-  addIdentity,
-  agentLog,
-  agentOperations,
-  makeOwner,
-} from '@support/harnesses/workspace.ts';
+import { addContacts, addIdentity, makeOwner } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
 import { scriptedChat } from '@support/mocks/models.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
@@ -54,14 +48,8 @@ const ask = (question: string, overrides: Partial<AgentRequest> = {}): AgentRequ
 type Script = Parameters<typeof scriptedChat>;
 function agentOver(...script: Script) {
   const { model, inputs } = scriptedChat(...script);
-  const agent = createAgent({
-    model,
-    reader: createMemoryReader(h.readDeps),
+  const agent = agentOn(h, model, {
     editor: createMemoryEditor(h.deps),
-    log: agentLog,
-    operations: agentOperations,
-    clock: h.deps.clock,
-    ids: h.deps.ids,
     telemetry: { recordRun: (run) => traced.push(run) },
   });
   return { agent, inputs };
@@ -119,7 +107,9 @@ async function buffer(text: string) {
 }
 
 const live = async () =>
-  (await h.read()).records.filter((r) => r.retractedAt === null).map((r) => [r.content, r.validTo]);
+  (await h.read()).records
+    .filter((r) => r.retractedAt === null)
+    .map((r) => [r.content, r.closedAt]);
 
 const keptAbout = (runId: string) =>
   withAdmin(async (client) => {

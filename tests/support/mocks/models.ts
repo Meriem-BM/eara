@@ -71,7 +71,6 @@ export const plan = (searchText: string, overrides: Partial<QueryPlan> = {}): Qu
   searchText,
   entities: [],
   people: [],
-  conversations: [],
   kinds: [],
   timeRef: {},
   wantsHistory: false,

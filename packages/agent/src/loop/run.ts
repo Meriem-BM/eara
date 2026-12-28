@@ -3,10 +3,11 @@ import { isTerminal } from '@eara/runtime';
 import { resumeWithAnswer } from './actions/resume.ts';
 import type { CheckedReply } from './answer/citations.ts';
 import type { AgentDeps } from './deps.ts';
+import { finishing } from './finish.ts';
 import { type CheckedRequest, checkRequest } from './guardrails/input.ts';
 import { checkReply } from './guardrails/output.ts';
 import { type Finish, type MachineEvent, type MachineState, next } from './machine.ts';
-import { finishing, perform, type Run } from './perform.ts';
+import { perform } from './perform.ts';
 import { settleApproval } from './setup/approval.ts';
 import { openRun } from './setup/open.ts';
 import { type Paused, pausedRun, resumable, savedReply } from './setup/paused.ts';
@@ -15,6 +16,7 @@ import { toCheckpoint } from './state/checkpoint.ts';
 import { askedToChangeMemory, forgot } from './tracing/memory.ts';
 import { recordRun } from './tracing/save.ts';
 import { recordTransition } from './tracing/trace.ts';
+import type { Run } from './types.ts';
 
 // Drives a run from start to finish. `next` decides each move, and this file does the work,
 // records it and saves the progress.

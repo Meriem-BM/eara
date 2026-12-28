@@ -62,7 +62,7 @@ function resolutionMessage({ candidate, existing }: ResolveInput): string {
         record: index + 1,
         kind: record.kind,
         content: record.content,
-        validFrom: record.validFrom.toISOString(),
+        validFrom: record.saidAt.toISOString(),
         commitmentState: record.commitmentState,
       })),
     ),

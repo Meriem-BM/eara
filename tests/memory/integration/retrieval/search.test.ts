@@ -77,8 +77,6 @@ describe('searching memory', () => {
     expect(await first(sara, { people: ['me'] })).toContain('send the budget');
     expect(await first(lina, { people: ['me'] })).toContain('send the designs');
     expect(await first(sara, { people: ['Lina'] })).toContain('send the designs');
-    expect(await first(lina, { conversations: ['weekly'] })).toContain('send the budget');
-    expect(await first(sara, { conversations: ['kickoff'] })).toContain('send the designs');
   });
 
   it('finds only the kinds and the days asked for', async () => {
@@ -111,15 +109,16 @@ describe('searching memory', () => {
       ),
     );
     const found = async (overrides: Partial<QueryPlan>) =>
-      (await searchReceipts(h.readDeps, sara, plan('launch', overrides))).map(
-        ({ recordKind, text }) => [recordKind, text.includes('new logo')],
-      );
+      (await searchReceipts(h.readDeps, sara, plan('launch', overrides))).map(({ type, text }) => [
+        type === 'record' ? text.split(':')[0] : null,
+        text.includes('new logo'),
+      ]);
 
     const records = (await found({ kinds: ['question'] })).filter(([kind]) => kind !== null);
-    expect(records).toEqual([['question', false]]);
+    expect(records).toEqual([['Question', false]]);
     // The record and the excerpt it came from.
     expect(await found({ timeRef: { from: '2026-12-01T00:00:00Z' } })).toEqual([
-      ['decision', true],
+      ['Decision', true],
       [null, true],
     ]);
     expect(

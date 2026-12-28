@@ -1,13 +1,13 @@
 import { UNNAMED_ASSISTANT } from '@agent/loop/setup/context.ts';
 import { AskerError } from '@agent/tools/definition.ts';
 import { fr } from '@agent/wording/fr.ts';
-import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
+import { type createAgent, defineActionTool, defineReadTool } from '@eara/agent';
 import type { AgentRequest, ChatModel, ConfirmationReader, StepInput } from '@eara/core';
 import { EaraError } from '@eara/core';
-import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
+import { agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { fakeConfirmationReader, scriptedChat } from '@support/mocks/models.ts';
 import type { FixedClock } from '@support/mocks/runtime.ts';
@@ -90,15 +90,10 @@ function agentOver(
   operations = agentOperations,
   replies?: ConfirmationReader,
 ) {
-  return createAgent({
+  return agentOn(h, model, {
     ...(replies ? { replies } : {}),
-    model,
-    reader: createMemoryReader(h.readDeps),
-    log: agentLog,
     operations,
-    clock: h.deps.clock,
-    ids: h.deps.ids,
-    tools: [...(tools ?? []), ...TOOLS],
+    tools: tools ?? [],
   });
 }
 

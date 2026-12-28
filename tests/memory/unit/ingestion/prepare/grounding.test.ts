@@ -51,7 +51,7 @@ describe('checkExtraction', () => {
     expect(record?.assertedBy).toBe('person-lina');
     expect(record?.heldBy).toBe('person-lina');
     // Meeting start + the start of Lina's turn.
-    expect(record?.validFrom.toISOString()).toBe('2026-11-12T13:10:20.000Z');
+    expect(record?.saidAt.toISOString()).toBe('2026-11-12T13:10:20.000Z');
   });
 
   it('credits a quote to whoever said it', () => {

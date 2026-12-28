@@ -8,7 +8,6 @@ const receipt: Receipt = {
   type: 'record',
   id: testUuid(1),
   text: 'Decision: we launch on February 3.',
-  recordKind: 'decision',
 };
 const commitment: RecordView = {
   id: testUuid(2),
@@ -19,7 +18,7 @@ const commitment: RecordView = {
   heldBy: null,
   commitmentState: 'open',
   chainId: testUuid(3),
-  validFrom: new Date('2026-12-01T00:00:00Z'),
+  saidAt: new Date('2026-12-01T00:00:00Z'),
   recordedAt: new Date('2026-12-01T00:00:00Z'),
   confidence: 0.9,
   current: true,
@@ -54,7 +53,6 @@ describe('recordShown', () => {
       searchText: 'launch',
       entities: [],
       people: [],
-      conversations: [],
       kinds: [],
       timeRef: {},
       wantsHistory: false,

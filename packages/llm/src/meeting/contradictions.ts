@@ -53,7 +53,7 @@ function checkMessage({ lines, records }: ContradictionCheckInput): string {
       records.map((record, index) => ({
         record: index + 1,
         content: record.content,
-        decided: record.validFrom.toISOString().slice(0, 10),
+        decided: record.saidAt.toISOString().slice(0, 10),
       })),
     ),
   ].join('\n');

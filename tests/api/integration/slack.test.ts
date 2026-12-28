@@ -12,10 +12,10 @@ import {
   models,
   people,
   seedWorkspace,
-  slack,
   W,
 } from '@support/harnesses/api.ts';
 import { citing } from '@support/mocks/models.ts';
+import { slack } from '@support/mocks/services/slack.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // The company's Slack end to end: the owner adds it, Slack's webhook → the worker →

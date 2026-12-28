@@ -9,7 +9,7 @@ It is built on `@eara/runtime` (the state machine, budgets and tool kit) and rea
 ## Where to start
 
 1. `src/loop/run.ts` drives a run from start to finish.
-2. `src/loop/perform.ts` says what each state does.
+2. `src/loop/perform.ts` says what each state does, and `finish.ts` how a request ends.
 3. `src/tools/registry.ts` lists everything it can do.
 
 | Folder in `src/loop/` | What it answers |

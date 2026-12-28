@@ -37,7 +37,6 @@ export const searchMemoryTool = defineReadTool({
       searchText: input.query,
       entities: [],
       people: input.people ?? [],
-      conversations: [],
       kinds: input.kinds ?? [],
       timeRef: {
         ...(input.asOf === undefined ? {} : { asOf: dayEnd(input.asOf) }),

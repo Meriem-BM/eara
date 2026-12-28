@@ -47,11 +47,6 @@ export interface PeopleQuery extends SearchQuery {
   personIds: readonly string[];
 }
 
-export interface ThreadTitleQuery extends SearchQuery {
-  /** Words or phrases a thread title contains ("kickoff", "sales sync"), any case. */
-  titles: readonly string[];
-}
-
 /** People named in a question, or known by id: a name matches a display name or its first part. */
 export interface PeopleRef {
   names: readonly string[];
@@ -91,16 +86,13 @@ export interface SearchReading {
   /** Full-text matches, best first. */
   searchRecordsByText(query: TextQuery): Promise<MemoryRecord[]>;
 
-  /** Records linked to an entity with one of these names, newest (valid_from) first. */
+  /** Records linked to an entity with one of these names, newest first. */
   findRecordsByEntityNames(query: EntityNameQuery): Promise<MemoryRecord[]>;
 
-  /** Records said or held by these people, newest (valid_from) first. */
+  /** Records said or held by these people, newest first. */
   findRecordsByPeople(query: PeopleQuery): Promise<MemoryRecord[]>;
 
-  /** Records from threads whose title contains one of these, newest (valid_from) first. */
-  findRecordsByThreadTitles(query: ThreadTitleQuery): Promise<MemoryRecord[]>;
-
-  /** For GET /records: current records (or all visible versions), newest (valid_from) first. */
+  /** For GET /records: current records (or all visible versions), newest first. */
   listRecords(query: RecordListQuery): Promise<MemoryRecord[]>;
 
   /** Every current record the asker can see, counted. A promise is late when due before `today`. */

@@ -48,10 +48,10 @@ export async function saveWithAnswers<T>(
 const questionOf = ({ candidate, existing }: ResolveInput): string =>
   JSON.stringify([
     candidate,
-    existing.map(({ kind, content, validFrom, commitmentState }) => [
+    existing.map(({ kind, content, saidAt, commitmentState }) => [
       kind,
       content,
-      validFrom,
+      saidAt,
       commitmentState,
     ]),
   ]);

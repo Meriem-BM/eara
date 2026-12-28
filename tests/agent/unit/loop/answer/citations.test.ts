@@ -9,13 +9,11 @@ const decision: Receipt = {
   type: 'record',
   id: testUuid(1),
   text: 'Decision: we launch on February 3.',
-  recordKind: 'decision',
 };
 const question: Receipt = {
   type: 'record',
   id: testUuid(2),
   text: 'Question: who leads the rework?',
-  recordKind: 'question',
 };
 
 /** Stands in for memory's check: a citation survives only for an exact quote. */
@@ -131,7 +129,6 @@ describe('checkCitations', () => {
       type: 'record',
       id: testUuid(3),
       text: 'Omar runs the launch.',
-      recordKind: 'decision',
     };
 
     it('groups citations by claim: one surviving citation supports its claim', async () => {

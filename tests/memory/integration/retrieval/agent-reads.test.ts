@@ -3,7 +3,7 @@ import { createMemoryReader } from '@eara/memory';
 import { ingestTranscript } from '@memory/ingestion/ingest.ts';
 import { meeting, said } from '@support/fixtures/conversations.ts';
 import { OMAR, SARA } from '@support/fixtures/people.ts';
-import { launchMovedWithoutLina, type ReadHarness, readHarness } from '@support/harnesses/read.ts';
+import { launchMovedWithoutLina, promisesMade, readHarness } from '@support/harnesses/read.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { plan } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
@@ -22,40 +22,6 @@ const recordSaying = (receipts: readonly Receipt[], text: string) => {
   return found;
 };
 
-async function promisesMade(h: ReadHarness) {
-  h.extracts(
-    said({
-      kind: 'commitment',
-      quote: 'I will send the contract by Friday.',
-      content: 'Sara will send the contract.',
-      speaker: 'Sara Lindqvist',
-      heldBy: 'Sara Lindqvist',
-      dueDate: '2026-12-18',
-    }),
-    said({
-      kind: 'commitment',
-      quote: 'I will update the deck before the holidays.',
-      content: 'Omar will update the deck.',
-      speaker: 'Omar Said',
-      heldBy: 'Omar Said',
-      dueDate: '2026-12-30',
-    }),
-  );
-  await ingestTranscript(
-    h.deps,
-    sara,
-    meeting(
-      'sync-12-10',
-      [SARA, OMAR],
-      [
-        ['Sara Lindqvist', 'I will send the contract by Friday.'],
-        ['Omar Said', 'I will update the deck before the holidays.'],
-      ],
-      '2026-12-10T13:00:00Z',
-    ),
-  );
-}
-
 describe('reads for the agent', () => {
   it('search returns what the asker can see as receipts', async () => {
     const h = await readHarness();
@@ -63,7 +29,7 @@ describe('reads for the agent', () => {
     const reader = createMemoryReader(h.readDeps);
 
     const forSara = await reader.search(sara, plan('launch'));
-    expect(recordSaying(forSara, MOVED).recordKind).toBe('decision');
+    expect(recordSaying(forSara, MOVED).text).toMatch(/^Decision: /);
     const forLina = await reader.search(lina, plan('launch'));
     expect(forLina.some((receipt) => receipt.text.includes(MOVED))).toBe(false);
   });

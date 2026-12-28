@@ -61,3 +61,38 @@ export async function launchMovedWithoutLina(h: ReadHarness) {
   );
   h.resolves(() => ({ result: 'new', reason: 'test' }));
 }
+
+/** Two promises from one meeting: Sara's, due on a day, and Omar's, without one. */
+export async function promisesMade(h: ReadHarness) {
+  h.extracts(
+    said({
+      kind: 'commitment',
+      quote: 'I will send the contract by Friday.',
+      content: 'Sara will send the contract.',
+      speaker: 'Sara Lindqvist',
+      heldBy: 'Sara Lindqvist',
+      dueDate: '2026-12-18',
+    }),
+    said({
+      kind: 'commitment',
+      quote: 'I will update the deck before the holidays.',
+      content: 'Omar will update the deck.',
+      speaker: 'Omar Said',
+      heldBy: 'Omar Said',
+      dueDate: '2026-12-30',
+    }),
+  );
+  await ingestTranscript(
+    h.deps,
+    scopeOf(people.sara),
+    meeting(
+      'sync-12-10',
+      [SARA, OMAR],
+      [
+        ['Sara Lindqvist', 'I will send the contract by Friday.'],
+        ['Omar Said', 'I will update the deck before the holidays.'],
+      ],
+      '2026-12-10T13:00:00Z',
+    ),
+  );
+}

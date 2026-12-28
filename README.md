@@ -1,19 +1,110 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="88" alt="Eara logo" />
+
 # Eara
 
-Eara is a founder's AI assistant. It remembers decisions and commitments from meetings, email, Telegram, Slack and Discord, answers with sources, and sends a daily briefing.
+**The AI teammate that remembers what your team decided.**
 
-## Run locally
+What was agreed, what changed, who promised what. Always with the source.
 
-Follow the [setup guide](docs/SETUP.md). It starts the web app, the API and the worker, with no channel needed.
+[![TypeScript](https://img.shields.io/badge/TypeScript-1d2027?logo=typescript&logoColor=white)](package.json)
+[![Next.js](https://img.shields.io/badge/Next.js-1d2027?logo=nextdotjs&logoColor=white)](apps/web)
+[![Hono](https://img.shields.io/badge/Hono-1d2027?logo=hono&logoColor=white)](apps/api)
+[![Postgres](https://img.shields.io/badge/Postgres-1d2027?logo=postgresql&logoColor=white)](db)
+[![Vitest](https://img.shields.io/badge/Tests-1%2C500%2B-1d2027?logo=vitest&logoColor=white)](tests)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-1d2027)](LICENSE)
 
-## Put Eara on your team
+[**Live site**](https://eara.meoumi.dev) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md)
 
-Open http://localhost:3000.
+<br />
 
-1. Sign up, then answer six questions about your company, or finish them later. You can also answer from Telegram: `/onboard` starts or resumes, `/stop` pauses. The answers are shared with everyone in the workspace.
-2. Check how Eara will work: its language, role and briefing time. You can change them later in Settings.
-3. Send your team the invite link.
-4. Add Eara to a meeting, or say hi in Slack, Telegram, Discord or by email, whichever is set up. It greets you and suggests a first question. The daily briefing is sent on Telegram, to the owner.
-5. Add the other channels, from the Channels page, and your Google Calendar or GitHub from Integrations. Each channel needs [its settings](docs/CHANNELS.md) first.
+<img src="docs/images/overview.png" width="860" alt="Eara's overview page: what it does for the team, and recent questions with their answers" />
 
-New to the code? Start with [how it works](docs/ARCHITECTURE.md) and [why it's built this way](docs/DECISIONS.md). See the [product spec](docs/SPEC.md) for behavior and [AGENTS.md](AGENTS.md) for package boundaries and checks.
+<br /><br />
+
+<img src="apps/web/public/logos/slack.svg" height="26" alt="Slack" />&nbsp;&nbsp;&nbsp;&nbsp;
+<img src="apps/web/public/logos/telegram.svg" height="26" alt="Telegram" />&nbsp;&nbsp;&nbsp;&nbsp;
+<img src="apps/web/public/logos/discord.svg" height="26" alt="Discord" />&nbsp;&nbsp;&nbsp;&nbsp;
+<img src="apps/web/public/logos/googlemeet.svg" height="26" alt="Google Meet" />&nbsp;&nbsp;&nbsp;&nbsp;
+<img src="apps/web/public/logos/googlecalendar.svg" height="26" alt="Google Calendar" />
+
+</div>
+
+## What it does
+
+<table>
+<tr>
+<td width="33%" valign="top"><b>🧠 Remembers</b><br />Decisions, promises and open questions, from meetings, chat and email</td>
+<td width="33%" valign="top"><b>🧾 Shows its source</b><br />Every answer about your team quotes what was really said</td>
+<td width="33%" valign="top"><b>🔒 Keeps secrets</b><br />You only get what you're allowed to see</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>🕰️ Knows what changed</b><br />Ask for the launch date today, or as it stood in November</td>
+<td width="33%" valign="top"><b>🎙️ Speaks in meetings</b><br />Say its name and ask out loud</td>
+<td width="33%" valign="top"><b>✅ Acts after a yes</b><br />Books meetings, opens and closes GitHub issues</td>
+</tr>
+</table>
+
+## Screenshots
+
+| Channels | Team |
+| :---: | :---: |
+| ![Channels: Slack, Discord, Telegram and email](docs/images/channels.png) | ![Team: invite people and see who is in](docs/images/team.png) |
+
+<sub>Fernway is a made-up team.</sub>
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Meetings, chat, email] --> B[Pull out facts<br/>with their quotes]
+  B --> C[(Postgres<br/>who may see what)]
+  Q[Your question] --> D[Agent]
+  C --> D
+  D --> E[Check every quote]
+  E --> F[Answer + source]
+```
+
+- **Privacy lives in the database.** Row-level security, not a filter someone can forget.
+- **Code checks the model.** No matching quote, no memory. No matching quote, no citation.
+- **Nothing is overwritten.** Each change is a new version with its date.
+- **Actions happen once.** If the connection drops halfway, Eara looks before it retries.
+- **Its own agent loop.** A state machine with limits on steps, time and cost, that picks up after a crash.
+
+## Quick start
+
+You need Docker, a free Clerk account and a model key (calls are paid).
+
+```bash
+cp .env.example .env                      # add your Clerk and model settings
+docker compose --profile app up --build   # everything, on http://localhost:3000
+```
+
+Step by step: [Setup](docs/SETUP.md) · [Connect Slack, Telegram, Discord, email](docs/CHANNELS.md) · [Deploy](docs/DEPLOY.md)
+
+<details>
+<summary><b>Find your way around the code</b></summary>
+
+<br />
+
+| Folder | Inside |
+|---|---|
+| `apps/` | API, worker, web app, voice server |
+| `packages/memory` | Conversations in, facts out |
+| `packages/agent` | What Eara looks up, does and says |
+| `packages/runtime` `guard` `prompts` | Reusable parts that know nothing about Eara |
+| `packages/storage` `llm` `channels` `integrations` | Postgres, models, chat apps, tools |
+| `evals/` | Test companies, questions and scoring |
+
+`pnpm check` runs types, lint and all tests. It calls no model, so it's free.
+
+</details>
+
+## Contributing
+
+Bug reports and small fixes are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[AGPL-3.0](LICENSE) © 2026 [Meriem-BM](https://github.com/Meriem-BM). Use it and change it freely. If you share it or run it as a service, share your changes under the same license.

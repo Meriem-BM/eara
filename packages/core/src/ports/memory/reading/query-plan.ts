@@ -8,8 +8,6 @@ export const QueryPlan = z.object({
   entities: z.array(z.string().min(1)),
   /** People the question is about, as named in it. `me` for the asker ("I", "my", "our"). */
   people: z.array(z.string().min(1)),
-  /** Conversations the question names ("the kickoff", "the sales sync"), as title words. */
-  conversations: z.array(z.string().min(1)),
   kinds: z.array(RecordKind),
   timeRef: z.object({
     asOf: z.iso.datetime({ offset: true }).optional(),

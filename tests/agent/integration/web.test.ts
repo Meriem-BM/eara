@@ -1,10 +1,9 @@
-import { createAgent, createMayLookUp } from '@eara/agent';
+import { createMayLookUp } from '@eara/agent';
 import type { AgentRequest, WebSearch } from '@eara/core';
-import { createMemoryReader } from '@eara/memory';
 import { createPgWebLookupCounter } from '@eara/storage';
 import { openDatabases, withAdmin } from '@support/db.ts';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { launchMovedWithoutLina, readHarness } from '@support/harnesses/read.ts';
-import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { citing, type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
@@ -41,13 +40,7 @@ async function agentOnTheWeb(perDay: number, ...steps: ScriptedStep[]) {
     },
   };
   const chat = scriptedChat(...steps);
-  const agent = createAgent({
-    model: chat.model,
-    reader: createMemoryReader(h.readDeps),
-    log: agentLog,
-    operations: agentOperations,
-    clock: h.deps.clock,
-    ids: h.deps.ids,
+  const agent = agentOn(h, chat.model, {
     web,
     mayLookUp: createMayLookUp(createPgWebLookupCounter(app), h.deps.clock, perDay),
   });

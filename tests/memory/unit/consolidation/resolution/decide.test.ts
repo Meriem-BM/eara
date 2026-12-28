@@ -15,8 +15,8 @@ const record = (id: string, overrides: Partial<MemoryRecord> = {}): MemoryRecord
   audienceSetId: '00000000-0000-4000-8000-000000000002',
   chainId: `chain-${id}`,
   version: 3,
-  validFrom: at,
-  validTo: null,
+  saidAt: at,
+  closedAt: null,
   recordedAt: at,
   retractedAt: null,
   confidence: 0.9,
@@ -107,7 +107,7 @@ describe('checkResolution', () => {
   describe('a meeting ingested late', () => {
     const earlier = new Date('2026-11-05T13:00:00Z');
     const later = record('00000000-0000-4000-8000-000000000010', {
-      validFrom: new Date('2026-11-19T13:00:00Z'),
+      saidAt: new Date('2026-11-19T13:00:00Z'),
     });
 
     it('never lets an older record supersede a newer one: the newer one replaces it', () => {
@@ -121,7 +121,7 @@ describe('checkResolution', () => {
 
     it('splits the other replaced records by time: older ones it replaces, newer ones replace it', () => {
       const oldest = record('00000000-0000-4000-8000-000000000011', {
-        validFrom: new Date('2026-11-01T13:00:00Z'),
+        saidAt: new Date('2026-11-01T13:00:00Z'),
       });
       const output = {
         result: 'supersedes' as const,

@@ -4,11 +4,11 @@ import {
   admin,
   app,
   closeDatabases,
-  github,
   headers,
   people,
   seedWorkspace,
 } from '@support/harnesses/api.ts';
+import { github } from '@support/mocks/services/github.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // Connecting a member's GitHub: API → GitHub (faked at the sign-in) → Postgres.

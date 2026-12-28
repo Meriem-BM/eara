@@ -1,9 +1,7 @@
-import { createAgent } from '@eara/agent';
 import type { GithubReader } from '@eara/core';
-import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { readHarness } from '@support/harnesses/read.ts';
-import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { citing, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
@@ -24,18 +22,14 @@ describe('GitHub', () => {
       read: async () => ({ status: 'not_connected' }),
       file: async () => ({ status: 'not_connected' }),
     };
-    const agent = createAgent({
-      model: scriptedChat(
+    const agent = agentOn(
+      h,
+      scriptedChat(
         [{ name: 'search_github', input: { what: 'issues', query: 'is:open' } }],
         citing('The vault key is in the logs.', ISSUE),
       ).model,
-      reader: createMemoryReader(h.readDeps),
-      log: agentLog,
-      operations: agentOperations,
-      clock: h.deps.clock,
-      ids: h.deps.ids,
-      github,
-    });
+      { github },
+    );
 
     const reply = await agent.run({
       scope: scopeOf(people.sara),

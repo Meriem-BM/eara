@@ -1,9 +1,8 @@
-import { createAgent, defineActionTool, defineReadTool, TOOLS } from '@eara/agent';
+import { defineActionTool, defineReadTool } from '@eara/agent';
 import { type AgentRequest, EaraError, type InjectionCheck, type StepInput } from '@eara/core';
-import { createMemoryReader } from '@eara/memory';
 import { withAdmin } from '@support/db.ts';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
@@ -75,20 +74,13 @@ function agentChecking(
   ...steps: ScriptedStep[]
 ) {
   const chat = scriptedChat(...steps);
-  const agent = createAgent({
+  const agent = agentOn(h, chat.model, {
     ...(instructions === null ? {} : { instructions }),
-    model: chat.model,
-    reader: createMemoryReader(h.readDeps),
-    log: agentLog,
-    operations: agentOperations,
-    clock: h.deps.clock,
-    ids: h.deps.ids,
     tools: [
       readOf('secret_read', SECRET_READ),
       readOf('injected_read', INJECTED),
       readOf('swedish_read', SWEDISH),
       booking,
-      ...TOOLS,
     ],
   });
   return { agent, inputs: chat.inputs };
@@ -158,14 +150,8 @@ describe('the last check in a group', () => {
         },
       ],
     );
-    const agent = createAgent({
-      model: chat.model,
-      reader: createMemoryReader(h.readDeps),
-      log: agentLog,
-      operations: agentOperations,
-      clock: h.deps.clock,
-      ids: h.deps.ids,
-      tools: [groupBooking, ...TOOLS],
+    const agent = agentOn(h, chat.model, {
+      tools: [groupBooking],
     });
     const out = await agent.run(
       ask('Book the pricing review with Omar', {

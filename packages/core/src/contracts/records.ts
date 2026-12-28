@@ -19,7 +19,7 @@ export const RecordView = z.object({
   heldBy: z.uuid().nullable(),
   commitmentState: CommitmentState.nullable(),
   chainId: z.uuid(),
-  validFrom: z.date(),
+  saidAt: z.date(),
   recordedAt: z.date(),
   confidence: z.number(),
   current: z.boolean(),

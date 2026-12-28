@@ -83,19 +83,6 @@ export function searchMethods(trx: Tx, workspaceId: string): SearchReading {
       return rows.map(toRecord);
     },
 
-    findRecordsByThreadTitles: async ({ titles, limit, ...within }) => {
-      const usable = titles.map((title) => title.trim()).filter((title) => title !== '');
-      if (usable.length === 0) return [];
-      const rows = await searchableRecords(trx, workspaceId, within)
-        .where((eb) => fromThreadTitled(eb, usable))
-        .orderBy('r.valid_from', 'desc')
-        .orderBy('r.recorded_at', 'desc')
-        .orderBy('r.id')
-        .limit(limit)
-        .execute();
-      return rows.map(toRecord);
-    },
-
     listRecords: async (query) => {
       const { kind, entityName, includeHistory, heldBy, dueBy, commitmentState, threadId, limit } =
         query;
@@ -241,22 +228,4 @@ const saidInThread = (eb: RecordsExpression, threadId: string) =>
       .select('rs.record_id')
       .whereRef('rs.record_id', '=', 'r.id')
       .where('e.thread_id', '=', threadId),
-  );
-
-/** From a conversation with one of these phrases in its title. */
-const fromThreadTitled = (eb: RecordsExpression, titles: readonly string[]) =>
-  eb.exists(
-    eb
-      .selectFrom('record_sources as rs')
-      .innerJoin('episodes as e', 'e.id', 'rs.episode_id')
-      .innerJoin('threads as t', 't.id', 'e.thread_id')
-      .select('rs.record_id')
-      .whereRef('rs.record_id', '=', 'r.id')
-      .where((inner) =>
-        inner.or(
-          titles.map((title) =>
-            inner(inner.fn('lower', ['t.title']), 'like', `%${literal(title)}%`),
-          ),
-        ),
-      ),
   );

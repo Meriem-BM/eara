@@ -22,10 +22,8 @@ export async function searchReceipts(
   plan: QueryPlan,
   asOf?: Date,
 ): Promise<Receipt[]> {
-  const { retrieval, items } = await search(deps, scope, plan, { asOf, strict: true });
-  const records = [...retrieval.ranked, ...retrieval.related];
-  const kinds = new Map(records.map(({ id, kind }) => [id, kind]));
-  return items.map((item) => ({ ...item, recordKind: kinds.get(item.id) ?? null }));
+  const { items } = await search(deps, scope, plan, { asOf, strict: true });
+  return items;
 }
 
 async function search(

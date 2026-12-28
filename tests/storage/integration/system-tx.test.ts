@@ -1,6 +1,6 @@
 import { createDatabase, type Database } from '@storage/database/connect.ts';
 import { runInSystemScope } from '@storage/database/scope.ts';
-import { nearestCurrentRecords } from '@storage/memory/writing/records.ts';
+import { nearestCurrentRecords } from '@storage/memory/writing/candidates.ts';
 import { createPgSystemStore } from '@storage/system.ts';
 import { testEnv, withAdmin } from '@support/db.ts';
 import {
@@ -345,7 +345,7 @@ describe('records', () => {
         id: id(8533),
         version: 2,
         audienceSetId: sys.privateSet,
-        validFrom: doneAt,
+        saidAt: doneAt,
         recordedAt: doneAt,
         extractor: 'resolve@test',
         source: { episodeId: episodeB, quote: 'another', charStart: 6, charEnd: 13 },
@@ -360,8 +360,8 @@ describe('records', () => {
       attrs: { dueDate: '2026-11-20' },
       heldBy: sys.lina,
       audienceSetId: sys.privateSet,
-      validFrom: doneAt,
-      validTo: null,
+      saidAt: doneAt,
+      closedAt: null,
       extractor: 'resolve@test',
     });
     const copied = await withAdmin(async (client) => {
@@ -397,7 +397,7 @@ describe('records', () => {
           id: id(8534),
           version: 2,
           audienceSetId: sys.sharedSet,
-          validFrom: at,
+          saidAt: at,
           recordedAt: at,
           extractor: 'resolve@test',
           source: { episodeId: episodeB, quote: 'another', charStart: 6, charEnd: 13 },

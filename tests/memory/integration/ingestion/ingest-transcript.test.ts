@@ -45,7 +45,7 @@ describe('ingestTranscript', () => {
       audienceSetId: thread?.audienceSetId,
       version: 1,
       extractor: 'extract@fake',
-      validFrom: new Date('2026-11-12T13:00:00Z'),
+      saidAt: new Date('2026-11-12T13:00:00Z'),
     });
     expect(record?.embedText).toContain('Date: 2026-11-12');
     expect(episode?.content.slice(source?.charStart ?? 0, source?.charEnd ?? 0)).toBe(

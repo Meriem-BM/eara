@@ -61,8 +61,8 @@ const record = (n: number, overrides: Partial<MemoryRecord> = {}): MemoryRecord 
   audienceSetId: id(0xfe),
   chainId: id(n),
   version: 1,
-  validFrom: at,
-  validTo: null,
+  saidAt: at,
+  closedAt: null,
   recordedAt: at,
   retractedAt: null,
   confidence: 0.9,
@@ -92,7 +92,7 @@ function retrieval(records: MemoryRecord[], extra: Partial<Retrieval> = {}): Ret
 
 describe('buildItems', () => {
   it('never mentions valid_to: a version closed by something not retrieved reads as current', () => {
-    const closed = record(10, { validTo: new Date('2026-11-19T13:00:00Z') });
+    const closed = record(10, { closedAt: new Date('2026-11-19T13:00:00Z') });
     const [item] = buildItems(retrieval([closed]));
     expect(item?.text).toBe(
       [

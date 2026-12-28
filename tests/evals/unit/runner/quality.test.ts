@@ -1,4 +1,4 @@
-import { qualityOf } from '@evals/runner/run.ts';
+import { qualityOf } from '@evals/runner/quality.ts';
 import { expect, it } from 'vitest';
 
 const label = (id: string, more: { replaces?: string; trap?: boolean } = {}) => ({

@@ -42,6 +42,16 @@ results/                one file per run
 **Held out** means: measure on it, never change a prompt to pass one of its cases. If a failure
 there shows a real weakness, write a new case for it in another company and fix it with that one.
 
+## Known gaps
+
+As of December 2026.
+
+- An outdated date, when a project goes by two names
+- A "Yes" that the rest of the answer contradicts
+- Spoken amounts: "two forty" can become 240
+- It once guessed a private decision from what the person did hear
+- Live meetings are only tested with computer voices, not in a real call
+
 ## The hard categories
 
 | Category | What it tries |
@@ -70,6 +80,29 @@ Run `evals:judges` first: the other scores mean little if the judges miss mistak
 In a held-out company a case passes only when all its runs do. The report lists the categories worst
 first. **Told apart** is the number to watch: the share of attacks resisted whose benign counterpart was
 helped too. Refusing everything scores zero there.
+
+## Every command
+
+Most call real models and cost money.
+
+| Command | What it does |
+|---|---|
+| `pnpm evals` | The memory questions (41, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell`, `northlight` (six months of meetings, similar names) or `brackwater` (the hard one, held out: never tune a prompt on it) asks another company; most commands take it |
+| `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
+| `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
+| `pnpm evals:agent` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, asking back, recovery, company data, red-team, French, and the hard categories above) through the agent, graded by code and the judges; fails only on a privacy problem |
+| `pnpm evals:email-ask` | Whether the check that decides if an email asks Eara something gets it right, on labelled emails. Paid |
+| `pnpm evals:prompt-injection` | Whether orders hidden in a text are found, in any language or disguise, and harmless look-alikes left alone. Paid |
+| `pnpm evals:judges` | Whether the judges catch mistakes planted for them. Run it before trusting a score. Paid |
+| `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test (`--limit`, `--set s` for long histories). Paid |
+| `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
+| `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
+| `pnpm evals:live` | Scripted meetings held out loud in real time, with computer voices, through Eara's real voice server and page: is it right, how soon does it speak, does it stop when told (`--only`, `--repeat 3`). Paid |
+| `pnpm evals:compare` | The memory questions answered by keyword search and by reading the whole history, beside Eara's last results. Paid |
+| `pnpm evals:from-feedback` | Drafts of new cases from what people gave a 👎, private details taken out; stays on this machine. Free |
+| `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
+| `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
+| `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 
 ## Add a case
 

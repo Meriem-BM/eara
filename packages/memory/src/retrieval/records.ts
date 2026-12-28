@@ -96,7 +96,7 @@ export function toView(record: MemoryRecord, current: boolean): RecordView {
     heldBy: record.heldBy,
     commitmentState: record.commitmentState,
     chainId: record.chainId,
-    validFrom: record.validFrom,
+    saidAt: record.saidAt,
     recordedAt: record.recordedAt,
     confidence: record.confidence,
     current,

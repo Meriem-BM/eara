@@ -106,7 +106,6 @@ describe('merging two people', () => {
       searchText: 'budget',
       entities: [],
       people: [OMAR.name],
-      conversations: [],
       kinds: [],
       timeRef: {},
       wantsHistory: false,

@@ -155,7 +155,7 @@ async function replace(
 
   // The old version may only start later, like a decision for next month. The new one can't
   // start before it.
-  const validFrom = new Date(Math.max(now.getTime(), target.validFrom.getTime()));
+  const saidAt = new Date(Math.max(now.getTime(), target.saidAt.getTime()));
   const inserted = await tx.insertRecord({
     id,
     kind: target.kind,
@@ -167,7 +167,7 @@ async function replace(
     audienceSetId: target.audienceSetId,
     chainId: target.chainId,
     version: await tx.nextRecordVersion(target.chainId),
-    validFrom,
+    saidAt,
     recordedAt: now,
     confidence: 1,
     extractor: CORRECTED_BY,
@@ -181,7 +181,7 @@ async function replace(
       charEnd: text.length,
     },
   });
-  await tx.closeRecord(target.id, validFrom);
+  await tx.closeRecord(target.id, saidAt);
   await tx.addEdge({
     fromId: id,
     toId: target.id,

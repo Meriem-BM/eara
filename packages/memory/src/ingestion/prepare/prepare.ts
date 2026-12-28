@@ -160,14 +160,14 @@ async function embedRecords(
   participants: readonly Participant[],
 ): Promise<PreparedRecord[]> {
   const nameByKey = new Map(participants.map(({ name }) => [nameKey(name), name]));
-  const texts = found.map(({ checked: { extracted, assertedBy, heldBy, validFrom } }) =>
+  const texts = found.map(({ checked: { extracted, assertedBy, heldBy, saidAt } }) =>
     buildEmbedText({
       content: extracted.content,
       entityNames: extracted.entities.map(({ name }) => name),
       personNames: [assertedBy, heldBy].flatMap((key) =>
         key === null ? [] : (nameByKey.get(key) ?? []),
       ),
-      date: validFrom,
+      date: saidAt,
     }),
   );
   const embeddings = await embedAll(embedder, texts);

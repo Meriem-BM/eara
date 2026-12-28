@@ -13,7 +13,6 @@ async function stoppedAfter(found: number) {
       type: 'record' as const,
       id: testUuid(index + 1),
       text: 'We moved the launch.',
-      recordKind: 'decision' as const,
     })),
   );
   const reply = await replyFor(

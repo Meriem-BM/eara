@@ -99,7 +99,7 @@ describe('deleteThread', () => {
     await deleteThread(h.deps, scopeOf(people.sara), threadId);
 
     const [open, status, done] = (await h.read()).records;
-    expect(open).toMatchObject({ commitmentState: 'open', validTo: null, retractedAt: null });
+    expect(open).toMatchObject({ commitmentState: 'open', closedAt: null, retractedAt: null });
     expect([status?.retractedAt, done?.retractedAt]).not.toContain(null);
 
     await ingestTranscript(
@@ -115,7 +115,7 @@ describe('deleteThread', () => {
     ]);
     expect(
       chain
-        .filter((record) => record.validTo === null && record.retractedAt === null)
+        .filter((record) => record.closedAt === null && record.retractedAt === null)
         .map((record) => record.version),
     ).toEqual([3]);
   });
@@ -135,7 +135,7 @@ describe('deleteThread', () => {
 
     expect(result).toEqual({ threadId, episodes: 1, retracted: 1, detached: 0, reopened: 1 });
     const [v1, v2] = (await h.read()).records;
-    expect([v1?.validTo, v1?.retractedAt]).toEqual([null, null]);
+    expect([v1?.closedAt, v1?.retractedAt]).toEqual([null, null]);
     expect(v2?.retractedAt).toEqual(h.deps.clock.now());
     const deletedEpisodes = (await h.read()).episodes.filter(
       (episode) => episode.threadId === threadId,

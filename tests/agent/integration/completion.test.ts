@@ -1,8 +1,7 @@
-import { createAgent, defineReadTool, TOOLS } from '@eara/agent';
+import { defineReadTool } from '@eara/agent';
 import type { AgentRequest, ChatModel, StepInput, ToolResult } from '@eara/core';
-import { createMemoryReader } from '@eara/memory';
+import { agentOn } from '@support/harnesses/agent.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
-import { agentLog, agentOperations } from '@support/harnesses/workspace.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { type ScriptedStep, scriptedChat } from '@support/mocks/models.ts';
 import { describe, expect, it } from 'vitest';
@@ -64,14 +63,8 @@ const both = answer([
 ]);
 
 function agentOver(h: ReadHarness, model: ChatModel) {
-  return createAgent({
-    model,
-    reader: createMemoryReader(h.readDeps),
-    log: agentLog,
-    operations: agentOperations,
-    clock: h.deps.clock,
-    ids: h.deps.ids,
-    tools: [issues, ...TOOLS],
+  return agentOn(h, model, {
+    tools: [issues],
   });
 }
 
@@ -145,14 +138,8 @@ describe('the completion check', () => {
       [{ name: 'nothing', input: { query: 'release' } }],
       [{ name: 'answer', input: { citations: [], answer: '', abstained: true } }],
     );
-    const agent = createAgent({
-      model: chat.model,
-      reader: createMemoryReader(h.readDeps),
-      log: agentLog,
-      operations: agentOperations,
-      clock: h.deps.clock,
-      ids: h.deps.ids,
-      tools: [nothing, ...TOOLS],
+    const agent = agentOn(h, chat.model, {
+      tools: [nothing],
     });
     const reply = await agent.run(ask);
 
@@ -185,14 +172,8 @@ describe('the completion check', () => {
         return [planned[0] ?? { name: 'plan', input: {} }, { name: 'fresh', input: { page } }];
       return page < 6 ? [{ name: 'fresh', input: { page } }] : [dateOnly];
     });
-    const agent = createAgent({
-      model: chat.model,
-      reader: createMemoryReader(h.readDeps),
-      log: agentLog,
-      operations: agentOperations,
-      clock: h.deps.clock,
-      ids: h.deps.ids,
-      tools: [fresh, ...TOOLS],
+    const agent = agentOn(h, chat.model, {
+      tools: [fresh],
     });
     const reply = await agent.run(ask);
 
@@ -215,14 +196,8 @@ describe('the completion check', () => {
       [answer([], 'm9')],
       [{ name: 'answer', input: { citations: [], answer: '', abstained: true } }],
     );
-    const agent = createAgent({
-      model: chat.model,
-      reader: createMemoryReader(h.readDeps),
-      log: agentLog,
-      operations: agentOperations,
-      clock: h.deps.clock,
-      ids: h.deps.ids,
-      tools: [nothing, ...TOOLS],
+    const agent = agentOn(h, chat.model, {
+      tools: [nothing],
     });
     await agent.run(ask);
 

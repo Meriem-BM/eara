@@ -18,7 +18,7 @@ export interface CheckedRecord {
   charStart: number;
   charEnd: number;
   /** When it was said. A date it starts on is in its words. */
-  validFrom: Date;
+  saidAt: Date;
 }
 
 export interface ExtractionCheck {
@@ -83,7 +83,7 @@ function checkRecord(
     heldBy,
     charStart,
     charEnd: charStart + quote.length,
-    validFrom: quoteTime(context, charStart),
+    saidAt: quoteTime(context, charStart),
   };
 }
 

@@ -7,13 +7,13 @@ import {
   channels,
   closeDatabases,
   headers,
-  mail,
-  meetings,
   models,
   people,
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
+import { meetings } from '@support/mocks/services/recall.ts';
+import { mail } from '@support/mocks/services/resend.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 

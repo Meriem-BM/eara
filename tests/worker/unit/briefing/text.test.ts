@@ -13,7 +13,7 @@ const record = (content: string, dueDate?: string): RecordView => ({
   heldBy: null,
   commitmentState: dueDate === undefined ? null : 'open',
   chainId: testUuid(next++),
-  validFrom: new Date('2026-12-01T10:00:00Z'),
+  saidAt: new Date('2026-12-01T10:00:00Z'),
   recordedAt: new Date('2026-12-01T10:00:00Z'),
   confidence: 0.9,
   current: true,

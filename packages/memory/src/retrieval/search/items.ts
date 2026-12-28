@@ -47,7 +47,7 @@ function recordText(
 
   const lines = [
     `${capitalise(record.kind)}: ${record.content}`,
-    `${said} on ${day(record.validFrom)}${title ? ` in "${title}"` : ''}.`,
+    `${said} on ${day(record.saidAt)}${title ? ` in "${title}"` : ''}.`,
     record.kind === 'decision' || record.heldBy !== null
       ? `Held by: ${nameOf(record.heldBy) ?? 'the group'}.`
       : null,
@@ -77,7 +77,7 @@ function replacedLine(
     .sort((a, b) => a.version - b.version);
   return next === undefined
     ? null
-    : `Earlier version: replaced on ${day(next.validFrom)} by ${next.id}.`;
+    : `Earlier version: replaced on ${day(next.saidAt)} by ${next.id}.`;
 }
 
 function linkLines(recordId: string, edges: readonly RecordEdge[]): string[] {

@@ -5,7 +5,7 @@ turns quiet chats into memory, queues briefings and sends bots to meetings.
 
 ## Where to start
 
-`src/main.ts` connects every service and starts the loops.
+`src/main.ts` builds everything and starts the loops. `src/services.ts` connects the outside services.
 
 | Folder in `src/` | What it does |
 |---|---|

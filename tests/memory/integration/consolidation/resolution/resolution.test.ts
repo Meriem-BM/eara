@@ -104,8 +104,8 @@ describe('ingestTranscript: resolution', () => {
 
     const [v1, v2] = (await h.read()).records;
     expect(result.records).toMatchObject({ created: 1, superseded: 1 });
-    expect(v2).toMatchObject({ chainId: v1?.chainId, version: 2, validTo: null });
-    expect(v1?.validTo).toEqual(v2?.validFrom);
+    expect(v2).toMatchObject({ chainId: v1?.chainId, version: 2, closedAt: null });
+    expect(v1?.closedAt).toEqual(v2?.saidAt);
     expect((await h.read()).edges).toMatchObject([
       { fromId: v2?.id, toId: v1?.id, kind: 'supersedes', createdBy: 'resolve@fake' },
     ]);
@@ -139,8 +139,8 @@ describe('ingestTranscript: resolution', () => {
 
     const [current, old] = (await h.read()).records;
     expect(result.records).toMatchObject({ created: 1, superseded: 0 });
-    expect(current?.validTo).toBeNull();
-    expect(old).toMatchObject({ version: 1, validTo: null });
+    expect(current?.closedAt).toBeNull();
+    expect(old).toMatchObject({ version: 1, closedAt: null });
     expect(old?.chainId).not.toBe(current?.chainId);
     expect((await h.read()).edges).toMatchObject([
       { fromId: current?.id, toId: old?.id, kind: 'supersedes' },

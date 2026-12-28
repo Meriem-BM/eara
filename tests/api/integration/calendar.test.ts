@@ -4,13 +4,13 @@ import {
   type Api,
   admin,
   app,
-  calendar,
   closeDatabases,
   headers,
   people,
   seedWorkspace,
   W,
 } from '@support/harnesses/api.ts';
+import { calendar } from '@support/mocks/services/google.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // Connecting a member's Google Calendar: API → Google (faked at the client) → Postgres.

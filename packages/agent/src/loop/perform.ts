@@ -1,64 +1,18 @@
-import type { AgentRequest, AssistantIdentity, ToolCall } from '@eara/core';
+import type { ToolCall } from '@eara/core';
 import { isEaraError } from '@eara/core';
-import {
-  type CallCache,
-  checkBudget,
-  type Deadline,
-  type Limits,
-  madeProgress,
-  progressOf,
-} from '@eara/runtime';
-import type { ToolContext, ToolOutcome } from '../tools/definition.ts';
-import type { CheckedReply } from './answer/citations.ts';
-import { outcomeOf } from './answer/outcome.ts';
-import { replyFor } from './answer/reply.ts';
-import type { AgentDeps } from './deps.ts';
-import {
-  assessCompletion,
-  type Completion,
-  needsRepair,
-  repairMessage,
-} from './evaluate/completion.ts';
+import { checkBudget, madeProgress, progressOf } from '@eara/runtime';
 import { goalFrom } from './evaluate/goal.ts';
 import { progressNote } from './evaluate/progress.ts';
-import type { Finish, MachineEvent } from './machine.ts';
-import type { PendingChange, RunState } from './state/types.ts';
+import { finish } from './finish.ts';
+import type { MachineEvent } from './machine.ts';
 import { executeCalls, type ToolRun } from './steps/calls.ts';
-import { errorText, resultsOfLastStep } from './steps/messages.ts';
-import { type Toolset, takeStep } from './steps/step.ts';
+import { takeStep } from './steps/step.ts';
+import type { Performed, Run } from './types.ts';
 
 // Does the work of each state and returns what happened as an event.
 
 /** The first wait before trying a failed read again. */
 const RETRY_DELAY_MS = 250;
-
-/** These ways of ending wait for the asker's reply. */
-const WAITS: ReadonlySet<Finish['kind']> = new Set(['clarify', 'approve', 'escalate']);
-
-/** Everything we need while working on one request. */
-export interface Run {
-  deps: AgentDeps;
-  request: AgentRequest;
-  assistant: AssistantIdentity;
-  limits: Limits;
-  deadline: Deadline;
-  ctx: ToolContext;
-  toolset: Toolset;
-  state: RunState;
-  /** Results of this request's reads, so none runs twice. Not saved. */
-  cache: CallCache<ToolOutcome>;
-  /** What the instruction check said about each item. Not saved. */
-  screened: Map<string, boolean>;
-  /**
-   * Whether to save the run's state. We only save when the request can be retried, and we stop
-   * after a calendar was read or when the run ended elsewhere.
-   */
-  saving: boolean;
-  /** True when this continues an earlier run. */
-  resumed: boolean;
-}
-
-type Performed = { event: MachineEvent; reply?: CheckedReply | null };
 
 /** Does the current state's work and returns what happened. */
 export async function perform(run: Run): Promise<Performed> {
@@ -184,62 +138,3 @@ function toolRunOf({ deps, limits, deadline, state, ctx, cache, screened, reques
     },
   };
 }
-
-/** Builds the reply. An incomplete answer goes back to the model once. */
-async function finish(run: Run, asked: Finish): Promise<Performed> {
-  const { deps, state } = run;
-  const { scope } = run.request;
-  const final = finishing(state, asked);
-  const reply = await replyFor(final, {
-    evidence: state.evidence,
-    assistant: run.assistant,
-    wording: run.ctx.wording,
-    cite: (cited) => deps.reader.cite(scope, cited),
-  });
-
-  let completion: Completion | null = null;
-  if (final.kind === 'answer' && reply !== null) {
-    completion = assessCompletion(state.goal, final.input, reply);
-    if (needsRepair(completion) && state.repairs === 0) {
-      sendBack(state, final, completion);
-      return { event: { type: 'needs_repair' } };
-    }
-  }
-
-  if (final.kind === 'clarify') state.clarifications += 1;
-  if (final.kind === 'approve') state.pending = pendingOf(state, final);
-  const type = WAITS.has(final.kind) ? 'paused' : 'replied';
-  return { event: { type, outcome: outcomeOf(final, reply, completion) }, reply };
-}
-
-/** Sends an answer back to the model, saying what is missing. */
-function sendBack(
-  state: RunState,
-  answer: Extract<Finish, { kind: 'answer' }>,
-  completion: Completion,
-): void {
-  state.repairs += 1;
-  state.fallback = answer;
-  const output = errorText({ code: 'incomplete', message: repairMessage(completion) });
-  const results = resultsOfLastStep(state.messages, (call) =>
-    call.id === answer.callId ? { output, isError: true } : null,
-  );
-  state.messages.push(results);
-}
-
-/** The proposed change, and the tool that proposed it. */
-function pendingOf(state: RunState, proposed: Extract<Finish, { kind: 'approve' }>): PendingChange {
-  const tool = state.messages
-    .findLast((message) => message.role === 'assistant')
-    ?.toolCalls.find((call) => call.id === proposed.callId)?.name;
-  return { operationId: proposed.operationId, callId: proposed.callId, tool: tool ?? '' };
-}
-
-/**
- * If we sent an answer back to be fixed and then ran out of time or budget, the original
- * answer goes out.
- */
-export const finishing = (state: RunState, finish: Finish): Finish =>
-  (finish.kind === 'out_of_budget' || finish.kind === 'escalate') && state.fallback !== null
-    ? state.fallback
-    : finish;
