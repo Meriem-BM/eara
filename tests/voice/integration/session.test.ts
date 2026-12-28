@@ -24,6 +24,7 @@ beforeAll(async () => {
     port: 0,
     sessionSecret: SECRET,
     now: () => NOW,
+    pingEveryMs: 50,
     openMeeting: (meeting) => {
       opened.push(meeting.title);
       return {
@@ -96,5 +97,19 @@ describe('voice server', () => {
 
     malformed.destroy();
     expect(await connect(`session=${session}`)).toBe(101);
+  });
+
+  it('closes a connection that went silent, so nobody counts on it', async () => {
+    const silent = openSocket(server.port, '127.0.0.1');
+    // It never answers a ping.
+    silent.write(
+      `GET /recall?session=${session} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\n` +
+        'Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n' +
+        'Sec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==\r\n\r\n',
+    );
+    silent.on('error', () => {});
+    silent.resume();
+    await new Promise((resolve) => silent.once('close', resolve));
+    expect(silent.destroyed).toBe(true);
   });
 });
