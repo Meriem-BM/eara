@@ -2,15 +2,14 @@
 
 Instructions for AI coding agents (and humans) working in this repo. Read this and `docs/SPEC.md` before any change.
 
-- **What to build:** `docs/SPEC.md` (the whole product; each part marked Built, Next or Later)
+- **What to build:** `docs/SPEC.md` (the whole product; each part marked Built or Later)
 - **How it works, traced through the code:** `docs/ARCHITECTURE.md` (start here if you're new)
 - **Why it is built this way:** `docs/DECISIONS.md`. Read the entry before changing what it covers
 - **Running it:** `docs/SETUP.md`, and `docs/CHANNELS.md` to connect Slack, email and the rest
 - **Putting it online:** `docs/DEPLOY.md`
 - **How the code is organized, the rules, and the checks:** this file
 - **Settings:** `.env.example` describes every one. A new setting goes there and in the schema that reads it; an optional one is left empty
-- **Product, architecture, business:** Notion (Eara page)
-- **Current task:** the milestone marked Next in `docs/SPEC.md` §15 (Roadmap).
+- **What comes next:** `docs/SPEC.md` §14
 - **Before saying anything is done:** run `pnpm check`.
 
 ---
@@ -35,22 +34,10 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | The memory questions (41, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell`, `northlight` (six months of meetings, similar names) or `brackwater` (the hard one, held out: never tune a prompt on it) asks another company; most commands take it |
-| `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
-| `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
-| `pnpm evals:agent` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, asking back, recovery, company data, red-team, French, and the hard categories: `evals/README.md`) through the agent, graded by code and the judges; fails only on a privacy problem |
-| `pnpm evals:email-ask` | Whether the check that decides if an email asks Eara something gets it right, on labelled emails. Paid |
-| `pnpm evals:prompt-injection` | Whether orders hidden in a text are found, in any language or disguise, and harmless look-alikes left alone. Paid |
-| `pnpm evals:judges` | Whether the judges catch mistakes planted for them. Run it before trusting a score. Paid |
-| `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test (`--limit`, `--set s` for long histories). Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
-| `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
-| `pnpm evals:live` | Scripted meetings held out loud in real time, with computer voices, through Eara's real voice server and page: is it right, how soon does it speak, does it stop when told (`--only`, `--repeat 3`). Paid |
-| `pnpm evals:compare` | The memory questions answered by keyword search and by reading the whole history, beside Eara's last results. Paid |
-| `pnpm evals:from-feedback` | Drafts of new cases from what people gave a 👎, private details taken out; stays on this machine. Free |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
 | `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
-| `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
+| `pnpm evals…` | The other evals, listed in `evals/README.md`. Paid, except the reports |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
 | `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced; a 👍 or 👎 from the person a reply answered (Slack, Telegram, Discord DMs) is its run's `user_feedback` score |
 | `pnpm observe:dashboard` | Create or update the "Eara" dashboard in Langfuse: cost, tokens, speed, memory, answers, live meetings |
@@ -61,144 +48,29 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 ## Repo structure
 
 ```
-eara/
-├── apps/
-│   ├── web/                 Next.js: sign-up, onboarding, home. Calls the API with the Clerk token; imports only @eara/core.
-│   │                        app/ has pages and layouts; components/ holds all other components by feature
-│   │                        (onboarding/ has a folder per step, and the frame around them), including
-│   │                        icon-components/ for logos and icons. hooks/ holds camelCase hooks. data/ loads what pages
-│   │                        show; actions.ts beside a page is what its forms do (shared ones in app/actions/);
-│   │                        lib/ sends requests to the API; common/, styles/. Imports start with @web/
-│   ├── voice/               Eara in a live meeting. page/ is what the bot shows and plays; session/ is one
-│   │                        meeting: hearing/ (was that for Eara?), turn-taking.ts (may it talk?), answer/, room/;
-│   │                        common/constants/ has every number, word list and phrase
-│   ├── worker/              jobs/ runs what webhooks queue, with retries: a handler per kind in handlers/,
-│   │                        and delivery (a reply is sent once, however often its job is retried). DBOS runs
-│   │                        them and only ever gets ids. schedule/ runs the timers: inbox/ (quiet threads →
-│   │                        memory), briefing/ (who is owed one, and its words), meetings/ (bots for
-│   │                        invitations), alerts/ (what counts as trouble), and in schedule/ itself expiry.ts
-│   │                        (erases what is due) and operations.ts (settles changes cut off halfway).
-│   │                        services/ connects each outside service from its settings (Langfuse connects from
-│   │                        @eara/telemetry), services.ts them all; agent.ts builds the agent, and
-│   │                        main.ts everything else. common/ has the shared types (types/), helpers (utils/) and errors/
-│   └── api/                 Hono server. Wires adapters to the memory package. Thin.
-│       └── src/
-│           ├── routes/      A folder per area (memory, workspace, channels, integrations,
-│           │                meetings, webhooks), one topic per file. Validate in, call memory, map out.
-│           │                mount.ts says which are public, signed in, or in a workspace
-│           ├── auth/        Sign-in: verify the provider's token
-│           ├── middlewares/ Who is asking: the signed-in person, and their scope in a workspace
-│           ├── services/    One file per outside service: its settings → the connection, or null when they're
-│           │                missing. They never import each other; only main.ts uses them
-│           ├── config/      Env, parsed once at startup
-│           ├── validation/  What a request carries, parsed with Zod, and who sent a webhook
-│           ├── common/      A folder each for errors, types (what each route needs is in app.ts) and utils
-│           └── main.ts      Composition root: builds store, llm adapters, memory service
-├── packages/
-│   ├── core/                Shared types and interfaces. No I/O.
-│   │   └── src/
-│   │       ├── domain/      The business model: assistant, conversation/ (people, threads), memory/ (records, edges, entities)
-│   │       ├── contracts/   What crosses the system edge: ingest, ask, records
-│   │       ├── ports/       Interfaces adapters implement, each beside the types it uses. memory/reading/
-│   │       │                (what one person may see) and memory/writing/ (a whole workspace, only for the
-│   │       │                write path: @eara/core/system-store) mirror storage's folders, a file per
-│   │       │                subject. agent/, company/, channels/, calendar/, worker/, telemetry/, and
-│   │       │                models/, grouped as in llm
-│   │       └── errors.ts
-│   ├── guard/               Text safety for agents, in any language, with no dependencies: secrets/
-│   │                        (detectors and the redactor built from them), prompt-injection/ (text giving
-│   │                        orders), leaks/ (a reply quoting a private text), text/ (randomness, checksums)
-│   ├── runtime/             What any agent loop is built from, generic over the agent's own types. A file per
-│   │                        subject: model (messages, tool calls, the ChatModel port), machine (states and
-│   │                        moves, the agent's rules plugged in), budget, time (deadline, backoff), context
-│   │                        (fitting to a token budget), cache, progress (stalls), tools (the tool kit)
-│   ├── prompts/             Prompts as typed functions on the AI SDK: createPrompts once, then define, bind
-│   │                        to a model, run. Schema-checked output, bounded retries, version labels, and
-│   │                        each call's tokens, cost and time (never content); the app's own errors via toError
-│   ├── memory/              Write path + read path. Pure orchestration over ports.
-│   │   └── src/
-│   │       ├── ingestion/      a meeting, chat or email → memory: ingest (one pipeline), batch, prepare/ (chunks,
-│   │       │                   checks), people/ (participants, matching, viewers), write/ (save, answers,
-│   │       │                   entities), inbox/ (link, messages)
-│   │       ├── consolidation/  fitting them into memory and keeping it consistent: resolution/ (duplicate, supersede,
-│   │       │                   contradict, fulfil), forgetting/ (what someone asked, a whole conversation,
-│   │       │                   what expired), correct, permission (who may change what), sharing
-│   │       ├── retrieval/      getting knowledge out: search/ (search, retrieve, rank, window, items), citations,
-│   │       │                   records, projects, briefings, meetings, export
-│   │       ├── common/         used by more than one of the above: audience, embedding, sources, members
-│   │       ├── utils/          plain helpers: hash, lists, text
-│   │       └── service.ts   MemoryWriter / MemoryReader / MemoryEditor, built from deps.ts
-│   ├── storage/             Kysely + pg. database/ (connecting, who is asking), memory/reading/ (what one person
-│   │                        may see, as app_user), memory/writing/ (saving and forgetting for a whole workspace,
-│   │                        as memory_worker), agent/ (runs, approvals, limits, model usage), company/ (sign-up,
-│   │                        members, invites, assistant, data settings), channels/ (connections, Slack, calendar,
-│   │                        meetings), worker/ (jobs, expiry, health), common/ (constants/, errors/, and utils/: rows,
-│   │                        search, sealed tokens). system.ts is the entry point for what memory_worker does
-│   │                        (@eara/storage/system)
-│   │   └── src/generated/   kysely-codegen output. Never edit by hand.
-│   ├── agent/               Eara's agent, on runtime. loop/: machine.ts (Eara's finishes and which ones wait),
-│   │                        run.ts (drives it), perform.ts (what each state does), finish.ts (how it
-│   │                        ends), deps.ts; setup/ (before the first step: a new run or a paused one, and what it may use), state/ (run state,
-│   │                        checkpoints), steps/ (a model step, what it reads, tool calls, their results
-│   │                        and failures), evaluate/ (is the request answered), actions/ (the gate and
-│   │                        approvals), intent/ (a yes, a no or "try again"), guardrails/ (secrets and instructions in, the last check
-│   │                        out), answer/ (citations), tracing/ (trace, metrics). tools/ (memory/, calendar/, company/, github/, web/,
-│   │                        run/: a file per subject), utils/ (dates), wording/ (what it says in
-│   │                        fixed words, a file per language), agent.ts (a question or message → the agent), limits.ts
-│   ├── llm/                 Every model Eara uses, on the Vercel AI SDK. models.ts builds them all. memory/ (extract,
-│   │                        resolve, embed), agent/ (its model, a yes or no, orders in a text, does an email need a reply?),
-│   │                        meeting/ (the spoken answer, what to search, was that for Eara?, outdated facts), speech/
-│   │                        (Deepgram: transcriber, speaker). A task's file holds its settings, message and answer shape;
-│   │                        setup/ has what they share (config, providers, prices, prompts, task)
-│   │   └── prompts/         One folder per prompt, one file each: extract/v1.md, resolve/v1.md, ...
-│   ├── channels/            Where people talk to Eara. Each source in, core types out; memory is passed in as
-│   │                        functions, and types sit beside their code. slack/, discord/, telegram/, email/ (Eara's
-│   │                        mailbox on Resend, parse/ for raw mail), calendar/ (invitations, which come by email),
-│   │                        recall/ (meeting bots), onboarding/ (sign-up, joining, the founder's interview, the
-│   │                        welcome), common/ (formatters, signatures, and replies: may everyone read it?)
-│   ├── integrations/        What Eara uses to get things done, a folder per provider and plugin:
-│   │                        google/calendar/ (sign-in, a day's meetings, booking), github/ (sign-in, reading, changes),
-│   │                        tavily/ (web search and page reading), mcp/ (calls a tool on another company's server)
-│   ├── connect/             What channels and integrations share: requests with retries, signed links, time zones
-│   ├── telemetry/           Langfuse: agent runs, model calls, memory saves and spoken answers as traces, words
-│   │                        removed unless set to keep them. dashboard/ is the charts, published by script.
-│   │                        Only apps and evals wire it; everything else reports through core's Telemetry port
-│   └── config/              What every app needs to start: each outside service's settings (services.ts), reading
-│                            them from the environment (env.ts), and the log (log.ts)
-├── db/                      Owner-role code only: the running app never connects this way
-│   ├── migrations/          0001_memory, 0002_assistant, 0003_onboarding_calendar: Kysely migrations with up/down
-│   ├── migrate/             The migration runner (pnpm db:migrate), DBOS's tables and dev role logins
-│   ├── seed/                Fernway workspace, people, identities
-│   └── common/              env, withOwner (the owner connection)
-├── evals/                   Everything about evals, apart from their tests. README.md says how to add a case
-│   ├── datasets/<company>/  One folder per company the evals ask in (fernway, tidewell, northlight,
-│   │                        brackwater), and checks/ for the yes-or-no checks and the judges:
-│   │                        company.json, people.json, meetings/, labels/, questions.json, cases/, mock-tools.json,
-│   │                        spoken.json, briefings.json
-│   ├── prompts/             judges/ grade, answers/ is what the naive baselines answer with
-│   ├── src/                 commands/ (one per `pnpm evals…`: suites/, checks/, review/), runner/,
-│   │                        live-meeting/ (a simulated call, held with the voice server),
-│   │                        judge/, scoring/, review/, datasets/,
-│   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/,
-│   │                        agent-cases/ (the agentic cases: cases/, mocks/, run/, grading/, report/),
-│   │                        promptfoo/ (the only code that knows Promptfoo)
-│   └── results/             One JSON per run (git-ignored except baselines/)
-├── tests/                   Every test, apart from the code.
-│   ├── support/             Shared by all tests, imported as @support/...: db.ts (the test database),
-│   │                        mocks/ (fake models, mock AI SDK models, auth, clock and ids; services/ fakes
-│   │                        each outside service),
-│   │                        fixtures/ (people, conversations, seeded workspaces), harnesses/ (write, read, agent, api)
-│   └── <package>/           One per package and app, plus db and evals
-│       ├── unit/            Mirrors the package's src/. No DB, no network.
-│       └── integration/     Real Postgres (Docker), fake models.
-├── observability/           Langfuse, self-hosted: its own Compose project (pnpm observe:up)
-├── docker-compose.yml
-├── turbo.json
-├── biome.json
-├── .dependency-cruiser.cjs
-├── docs/                    SPEC.md, ARCHITECTURE.md, DECISIONS.md, SETUP.md, CHANNELS.md, DEPLOY.md
-└── README.md
+apps/
+  web/           Next.js: sign-up, onboarding, home. Only calls the API
+  api/           Hono: validate, call memory, map out. Routes by area, listed in mount.ts
+  worker/        Jobs with retries (DBOS), and timers: inbox, briefings, meetings, alerts
+  voice/         Eara in a live meeting: hearing, turn-taking, answers
+packages/
+  core/          Types and ports. domain/, contracts/ (in and out), ports/ (what adapters implement)
+  memory/        ingestion/ (conversation to memory), consolidation/ (keep it true), retrieval/
+  agent/         The agent: loop/, steps/, evaluate/, actions/, guardrails/, tools/, wording/
+  storage/       All SQL. memory/reading/ is one person's view, memory/writing/ a whole workspace
+  llm/           Every model Eara uses. Prompts are in llm/prompts/<name>/v1.md
+  channels/      Where people talk to Eara: Slack, Discord, Telegram, email, meetings
+  integrations/  What Eara uses: Google Calendar, GitHub, web search, MCP
+  runtime/  guard/  prompts/    Reusable parts: agent loop, text safety, model calls
+  connect/  telemetry/  config/  Shared: requests and signatures, traces, settings
+db/              Migrations, seed and roles. Runs as the owner, the app never does
+evals/           Datasets, judges and runs: evals/README.md
+tests/           Every test, in a folder per package. Shared helpers in tests/support/
+observability/   Langfuse, self-hosted
+docs/            Spec, architecture, decisions, setup, channels, deploy
 ```
+
+---
 
 ## Layers and borders
 
@@ -239,7 +111,7 @@ memory, agent and llm) and `prompts` (model calls on the AI SDK: used by llm).
   - **an integration** (a tool Eara uses): a folder in `packages/integrations/src/<provider>/<plugin>/`, behind a port in `core`. A place where people talk to Eara is a channel instead;
   - **a route**: a file in `apps/api/src/routes/<area>/` and a line in `mount.ts`.
 - `withSystemScope` may only be called from `packages/memory/src/ingestion/` and `packages/memory/src/consolidation/`.
-- `packages/storage/src/generated/` is only imported inside `storage`.
+- `packages/storage/src/generated/` is only imported inside `storage`, and never edited by hand (`pnpm db:types` writes it).
 
 These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loosen a rule to make a change fit. Change the design instead.
 
@@ -314,7 +186,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 |---|---|---|---|
 | Unit | `tests/<package>/unit/` (mirrors `src/`) | nothing | Pure code: chunking, RRF, ranking, audience hashing, resolution decisions, citation checks, model output parsing |
 | Integration | `tests/<package>/integration/` | Docker Postgres | RLS, SQL, and memory's ingestion, consolidation and retrieval through the real stores, with fake models; routes end to end |
-| Evals | `evals/` | Postgres + real models | Quality against SPEC §14.3 targets |
+| Evals | `evals/` | Postgres + real models | Quality against SPEC §13.3 targets |
 
 Tests live in `tests/`, never next to the code. They import a package's public API as `@eara/<package>`, and its internals through aliases (`@memory/ingestion/ingest.ts`, set in `tests/tsconfig.json` and `vitest.config.ts`). Shared helpers come from `@support/...` (`tests/support`); a helper used by one test file stays in that file. Nothing outside `tests/` may import from it (dependency-cruiser).
 
