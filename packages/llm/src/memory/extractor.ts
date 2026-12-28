@@ -7,7 +7,7 @@ import {
   type Extractor,
   RecordKind,
 } from '@eara/core';
-import { asData } from '@eara/guard';
+import { asData, asJson } from '@eara/guard';
 import { z } from 'zod';
 import { defineTask, promptOf } from '../setup/task.ts';
 
@@ -56,8 +56,8 @@ function toExtractionOutput(wire: z.infer<typeof ExtractWire>): ExtractionOutput
 const extractionMessage = (input: ExtractionInput) =>
   [
     `Channel: ${input.channel}`,
-    `Title: ${input.title ?? '(none)'}`,
-    `Participants: ${input.participants.join(', ')}`,
+    `Title: ${input.title === null ? '(none)' : asJson(input.title)}`,
+    `Participants: ${asJson(input.participants)}`,
     '',
     asData('previous_episode', input.previousEpisode.map(renderLine)),
     '',
