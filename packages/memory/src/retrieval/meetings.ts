@@ -25,7 +25,7 @@ export function meetingContext(
     const loaded = await tx.loadMeetingRecords({
       seriesKey: input.seriesKey,
       holderIds: input.holderIds,
-      entityNames: namesIn(input.title),
+      entityNames: possibleNamesIn(input.title),
       limit: MEETING_RECORD_LIMIT,
     });
     const sources = await tx.listRecordSources(loaded.map((item) => item.record.id));
@@ -83,7 +83,7 @@ export function meetingRecap(
  * Every name a title could hold: each word and each group of words, also without the
  * punctuation around it. The whole title too, for languages written without spaces.
  */
-function namesIn(title: string): string[] {
+function possibleNamesIn(title: string): string[] {
   const words = title.split(/\s+/).filter((word) => word !== '');
   const names = new Set([title.trim()]);
   for (let start = 0; start < words.length; start += 1) {

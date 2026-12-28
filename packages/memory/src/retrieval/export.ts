@@ -1,6 +1,7 @@
 import type { Episode, ExportedWords, PersonalExport, Scope, Thread } from '@eara/core';
 import { speechOf, threadsOf } from '../common/sources.ts';
 import type { ReadDeps } from '../deps.ts';
+import { currentIds } from './records.ts';
 
 /**
  * A person's own data: what nobody else at the company sees, and what they said to others. It
@@ -14,12 +15,7 @@ export function personalExport(
     const { records, episodes } = await tx.listOnlyMine();
     const shared = await tx.listSharedEpisodesISpokeIn();
     const own = await tx.listOwnIds();
-    const current = new Set(
-      await tx.filterCurrent(
-        records.map((record) => record.id),
-        null,
-      ),
-    );
+    const current = await currentIds(tx, records);
     const threads = await threadsOf(tx, [...episodes, ...shared]);
 
     return {

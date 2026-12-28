@@ -17,7 +17,7 @@ const people = new Map([
 const context: ExtractionContext = {
   chunk,
   batchStart: new Date('2026-11-12T13:00:00Z'),
-  personIdFor: (name) => people.get(nameKey(name)),
+  knownKeyOf: (name) => people.get(nameKey(name)),
 };
 
 const extracted = (overrides: Partial<ExtractedRecord> = {}): ExtractedRecord => ({
