@@ -21,6 +21,8 @@ export interface DiscordGatewayOptions {
   /** Someone reacted to a message the bot can read. */
   onReaction(data: unknown, botUserId: string): Promise<void> | void;
   log(message: string, fields: Record<string, string | number>): void;
+  /** What someone has to look at: Eara no longer hears Discord, or missed something. */
+  logError(message: string, fields: Record<string, string | number>): void;
 }
 
 const GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
@@ -87,7 +89,7 @@ export function runDiscordGateway(options: DiscordGatewayOptions): { stop(): Pro
       const code = await current.ended;
       if (stopping) return;
       if (FATAL_CLOSES.has(code)) {
-        options.log('discord gateway refused', { code });
+        options.logError('discord gateway refused', { code });
         return;
       }
       options.log('discord gateway closed', { code, retryInMs: waitMs });
@@ -163,7 +165,7 @@ function openSession(options: DiscordGatewayOptions, onReady: () => void): Sessi
     if (handler === undefined || botUserId === null) return;
     Promise.resolve(options[handler](d, botUserId)).catch((error: unknown) => {
       // It couldn't be queued (the database is down): a new session starts after a wait.
-      options.log('discord event not queued', { error: errorName(error), event: type });
+      options.logError('discord event not queued', { error: errorName(error), event: type });
       end(GAVE_UP);
     });
   };

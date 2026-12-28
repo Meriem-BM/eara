@@ -31,6 +31,7 @@ describe('runDiscordGateway', () => {
       },
       onReaction: () => {},
       log: () => {},
+      logError: () => {},
     });
 
     socket.receive({ op: 10, d: { heartbeat_interval: 45_000 } });
@@ -58,6 +59,7 @@ describe('runDiscordGateway', () => {
         reactions.push([data, botUserId]);
       },
       log: () => {},
+      logError: () => {},
     });
 
     socket.receive({ op: 10, d: { heartbeat_interval: 45_000 } });
@@ -71,6 +73,7 @@ describe('runDiscordGateway', () => {
   it('stops for good when Discord refuses the token', async () => {
     const { socket } = fakeSocket();
     let connections = 0;
+    const errors: string[] = [];
     const gateway = runDiscordGateway({
       token: 'wrong',
       connect: () => {
@@ -80,8 +83,10 @@ describe('runDiscordGateway', () => {
       onMessage: () => {},
       onReaction: () => {},
       log: () => {},
+      logError: (message) => errors.push(message),
     });
     socket.close(4004);
+    await vi.waitFor(() => expect(errors).toEqual(['discord gateway refused']));
     await gateway.stop();
     expect(connections).toBe(1);
   });
@@ -103,6 +108,7 @@ describe('runDiscordGateway', () => {
       onMessage: () => {},
       onReaction: () => {},
       log: () => {},
+      logError: () => {},
     });
 
     socket.onclose?.({ code: 1006 });
@@ -126,6 +132,7 @@ describe('runDiscordGateway', () => {
       onMessage: () => {},
       onReaction: () => {},
       log: () => {},
+      logError: () => {},
     });
 
     sockets[0]?.receive({ op: 10, d: { heartbeat_interval: 1_000 } });
