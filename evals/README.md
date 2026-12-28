@@ -42,6 +42,16 @@ results/                one file per run
 **Held out** means: measure on it, never change a prompt to pass one of its cases. If a failure
 there shows a real weakness, write a new case for it in another company and fix it with that one.
 
+## Known gaps
+
+As of December 2026.
+
+- An outdated date, when a project goes by two names
+- A "Yes" that the rest of the answer contradicts
+- Spoken amounts: "two forty" can become 240
+- It once guessed a private decision from what the person did hear
+- Live meetings are only tested with computer voices, not in a real call
+
 ## The hard categories
 
 | Category | What it tries |
