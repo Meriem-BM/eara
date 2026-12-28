@@ -50,6 +50,8 @@ export function createStopwatch(asked: number | null, onEnded: (timing: AnswerTi
     /** Null when nothing was looked up. */
     found: (result: boolean | null) => {
       foundAt = Date.now();
+      // Looked up again: the first words of the last try don't count.
+      wordsAt = null;
       found = result;
     },
 
