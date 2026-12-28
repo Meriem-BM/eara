@@ -18,7 +18,7 @@ const commitment: RecordView = {
   heldBy: null,
   commitmentState: 'open',
   chainId: testUuid(3),
-  validFrom: new Date('2026-12-01T00:00:00Z'),
+  saidAt: new Date('2026-12-01T00:00:00Z'),
   recordedAt: new Date('2026-12-01T00:00:00Z'),
   confidence: 0.9,
   current: true,

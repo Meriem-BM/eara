@@ -89,7 +89,7 @@ async function seedLaunchMovedPrivately() {
         content: 'The launch moved to 2027-01-20.',
         embedText: 'decision: launch date january',
         embedding: vector(1, 0.1),
-        validFrom: later,
+        saidAt: later,
         recordedAt: later,
         entityIds: [r.entity],
       }),

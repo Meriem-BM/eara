@@ -44,7 +44,7 @@ export function rankRecords(
   const top = fuseRankings([
     ...searches,
     found.filter((record) => plan.kinds.includes(record.kind)),
-    hasPeriod(window) ? found.filter((record) => inPeriod(record.validFrom, window)) : [],
+    hasPeriod(window) ? found.filter((record) => inPeriod(record.saidAt, window)) : [],
   ]).slice(0, TOP_RECORDS);
 
   const close = vector.filter(({ similarity }) => similarity >= RELEVANCE_MIN_SIMILARITY);

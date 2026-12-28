@@ -119,7 +119,9 @@ async function buffer(text: string) {
 }
 
 const live = async () =>
-  (await h.read()).records.filter((r) => r.retractedAt === null).map((r) => [r.content, r.validTo]);
+  (await h.read()).records
+    .filter((r) => r.retractedAt === null)
+    .map((r) => [r.content, r.closedAt]);
 
 const keptAbout = (runId: string) =>
   withAdmin(async (client) => {

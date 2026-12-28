@@ -40,7 +40,7 @@ const FULFILLABLE = new Set(['open', 'overdue']);
 export function checkResolution(
   answer: ResolveOutput,
   candidates: readonly MemoryRecord[],
-  validFrom: Date,
+  saidAt: Date,
 ): Resolution {
   if (answer.result === 'new') return { kind: 'new' };
   const { result, targetId, alsoReplaces = [] } = answer;
@@ -51,7 +51,7 @@ export function checkResolution(
 
   // What counts is when it was said, not when it arrived. An old meeting that arrives late
   // can't replace what was decided after it.
-  const isNewer = (record: MemoryRecord) => record.validFrom > validFrom;
+  const isNewer = (record: MemoryRecord) => record.saidAt > saidAt;
   const others = candidates.filter(({ id }) => id !== target.id && alsoReplaces.includes(id));
   const alsoReplace = others.filter((record) => !isNewer(record));
   const replacedBy = others.filter(isNewer);

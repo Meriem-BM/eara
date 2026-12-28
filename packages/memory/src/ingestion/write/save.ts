@@ -155,7 +155,7 @@ async function saveRecords(
     const episode = episodes[episodeIndex];
     if (episode === undefined) throw new Error('record points at a missing episode');
 
-    const { extracted, charStart, charEnd, validFrom } = checked;
+    const { extracted, charStart, charEnd, saidAt } = checked;
     const heldBy = checked.heldBy === null ? null : personFor(checked.heldBy);
     const entities = extracted.entities.flatMap(({ name }) => entityIds.get(nameKey(name)) ?? []);
 
@@ -168,7 +168,7 @@ async function saveRecords(
         ...commitmentFields(extracted),
         assertedBy: personFor(checked.assertedBy),
         heldBy,
-        validFrom,
+        saidAt,
         confidence: extracted.confidence,
         embedText,
         embedding,

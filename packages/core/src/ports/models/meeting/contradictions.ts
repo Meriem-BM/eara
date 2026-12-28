@@ -4,7 +4,7 @@ import type { ConversationLine } from '../memory/extractor.ts';
 
 export interface ContradictionCheckInput {
   lines: readonly ConversationLine[];
-  records: readonly { id: string; content: string; validFrom: Date }[];
+  records: readonly { id: string; content: string; saidAt: Date }[];
 }
 
 export interface Contradiction {

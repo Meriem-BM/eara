@@ -121,7 +121,7 @@ export function recordMethods(trx: Tx, workspaceId: string): RecordWriting {
           audience_set_id: record.audienceSetId,
           chain_id: record.chainId,
           version: record.version,
-          valid_from: record.validFrom,
+          valid_from: record.saidAt,
           recorded_at: record.recordedAt,
           confidence: record.confidence,
           extractor: record.extractor,
@@ -180,8 +180,8 @@ export function recordMethods(trx: Tx, workspaceId: string): RecordWriting {
         .execute();
     },
 
-    closeRecord: (recordId, validTo) =>
-      updateRecord(recordId, { valid_to: validTo }, 'closeRecord'),
+    closeRecord: (recordId, closedAt) =>
+      updateRecord(recordId, { valid_to: closedAt }, 'closeRecord'),
 
     setRecordAudience: (recordId, audienceSetId) =>
       updateRecord(recordId, { audience_set_id: audienceSetId }, 'setRecordAudience'),
@@ -215,7 +215,7 @@ interface Candidate {
 function bestFirst(a: Candidate, b: Candidate): number {
   const bySimilarity = b.similarity - a.similarity;
   if (bySimilarity !== 0) return bySimilarity;
-  const byDate = b.record.validFrom.getTime() - a.record.validFrom.getTime();
+  const byDate = b.record.saidAt.getTime() - a.record.saidAt.getTime();
   if (byDate !== 0) return byDate;
   if (a.record.content === b.record.content) return 0;
   return a.record.content < b.record.content ? -1 : 1;
@@ -290,7 +290,7 @@ const copyAsDone = (trx: Tx, workspaceId: string, done: NewDoneVersion) =>
           eb.val(done.audienceSetId).as('audience_set_id'),
           'chain_id',
           eb.val(done.version).as('version'),
-          eb.val(done.validFrom).as('valid_from'),
+          eb.val(done.saidAt).as('valid_from'),
           eb.val(done.recordedAt).as('recorded_at'),
           'confidence',
           eb.val(done.extractor).as('extractor'),

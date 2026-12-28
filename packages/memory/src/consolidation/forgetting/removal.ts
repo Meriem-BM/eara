@@ -40,7 +40,7 @@ export function planRemoval(
       continue;
     }
     plan.retract.push(record);
-    if (record.validTo === null && record.version > 1) {
+    if (record.closedAt === null && record.version > 1) {
       plan.reopenChains.push({ chainId: record.chainId, version: record.version });
     }
   }
@@ -78,7 +78,7 @@ export async function applyRemoval(
   let reopened = 0;
   for (const { chainId, version } of plan.reopenChains) {
     const previous = await tx.findPreviousVersion(chainId, version);
-    if (previous === null || previous.validTo === null) continue;
+    if (previous === null || previous.closedAt === null) continue;
     await tx.reopenRecord(previous.id);
     reopened += 1;
   }

@@ -129,7 +129,7 @@ export const newRecord = (
   audienceSetId: sys.sharedSet,
   chainId: recordId,
   version: 1,
-  validFrom: at,
+  saidAt: at,
   recordedAt: at,
   confidence: 0.9,
   extractor: 'extract@test',

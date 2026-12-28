@@ -35,7 +35,7 @@ export interface NewRecord {
   audienceSetId: string;
   chainId: string;
   version: number;
-  validFrom: Date;
+  saidAt: Date;
   recordedAt: Date;
   confidence: number;
   extractor: string;
@@ -50,7 +50,7 @@ export interface NewDoneVersion {
   targetId: string;
   id: string;
   audienceSetId: string;
-  validFrom: Date;
+  saidAt: Date;
   recordedAt: Date;
   extractor: string;
   source: NewRecordSource;
@@ -82,7 +82,7 @@ export interface RecordWriting {
   addEdge(edge: NewEdge): Promise<void>;
 
   /** Ends a version's validity (supersedes). */
-  closeRecord(recordId: string, validTo: Date): Promise<void>;
+  closeRecord(recordId: string, closedAt: Date): Promise<void>;
 
   /**
    * A commitment's next version, done: same content, attrs, entities and embedding

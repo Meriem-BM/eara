@@ -34,7 +34,7 @@ describe('contradiction checker', () => {
         },
       ],
       records: [
-        { id: LAUNCH, content: 'The launch is on 2027-01-20.', validFrom: new Date('2026-11-19') },
+        { id: LAUNCH, content: 'The launch is on 2027-01-20.', saidAt: new Date('2026-11-19') },
       ],
     });
 

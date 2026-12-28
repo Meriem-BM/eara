@@ -22,8 +22,8 @@ const record = (n: number, overrides: Partial<MemoryRecord> = {}): MemoryRecord 
   audienceSetId: id(0xfffe),
   chainId: id(n),
   version: 1,
-  validFrom: new Date('2026-11-12T13:00:00Z'),
-  validTo: null,
+  saidAt: new Date('2026-11-12T13:00:00Z'),
+  closedAt: null,
   recordedAt: new Date('2026-11-12T13:00:00Z'),
   retractedAt: null,
   confidence: 0.9,
@@ -47,7 +47,7 @@ describe('rankRecords', () => {
     expect(ids(rankRecords(hits, plan('x'), noWindow).top)).toEqual(ids([a, b, c]));
     expect(ids(rankRecords({ ...hits, entity: [c] }, plan('x'), noWindow).top)[0]).toBe(c.id);
     expect(ids(rankRecords(hits, plan('x', { kinds: ['risk'] }), noWindow).top)[0]).toBe(b.id);
-    const late = record(4, { validFrom: new Date('2026-12-01T00:00:00Z') });
+    const late = record(4, { saidAt: new Date('2026-12-01T00:00:00Z') });
     const period = { asOf: null, from: new Date('2026-11-30T00:00:00Z'), to: null };
     const withLate = { ...hits, vector: [...hits.vector, { record: late, similarity: 0.5 }] };
     expect(ids(rankRecords(withLate, plan('x'), period).top)[0]).toBe(late.id);

@@ -13,6 +13,6 @@ export interface MeetingRecordsQuery {
 }
 
 export interface MeetingReading {
-  /** Current records a meeting is likely to touch, newest (valid_from) first, with embeddings. */
+  /** Current records a meeting is likely to touch, newest first, with embeddings. */
   loadMeetingRecords(query: MeetingRecordsQuery): Promise<RecordWithEmbedding[]>;
 }

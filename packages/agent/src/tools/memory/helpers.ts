@@ -23,7 +23,7 @@ export function pointInTime(ctx: ToolContext, day: string | undefined): { asOf?:
 
 /** For example: "Commitment (open; due 2026-12-18), from 2026-12-10: Sara will send it." */
 export function recordReceipt(record: RecordView): Receipt {
-  const { id, kind, content, validFrom, commitmentState, current, attrs } = record;
+  const { id, kind, content, saidAt, commitmentState, current, attrs } = record;
   const notes = [
     commitmentState,
     attrs.dueDate === undefined ? null : `due ${attrs.dueDate}`,
@@ -32,7 +32,7 @@ export function recordReceipt(record: RecordView): Receipt {
 
   const name = kind.charAt(0).toUpperCase() + kind.slice(1);
   const label = notes.length === 0 ? name : `${name} (${notes.join('; ')})`;
-  const text = `${label}, from ${day(validFrom)}: ${content}`;
+  const text = `${label}, from ${day(saidAt)}: ${content}`;
   return { type: 'record', id, text };
 }
 

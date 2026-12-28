@@ -21,7 +21,7 @@ describe('listRecords and recordHistory', () => {
     const lina = await listRecords(h.readDeps, scopeOf(people.lina), all);
     expect(lina.map((r) => [r.content, r.current])).toEqual([['We launch on December 15.', true]]);
     // Nothing in the view says a later version exists.
-    expect(Object.keys(lina[0] ?? {})).not.toContain('validTo');
+    expect(Object.keys(lina[0] ?? {})).not.toContain('closedAt');
     expect(Object.keys(lina[0] ?? {})).not.toContain('version');
   });
 

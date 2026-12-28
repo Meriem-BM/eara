@@ -193,7 +193,7 @@ describe('GET /records', () => {
 
     const lina = await recordsAs(api, people.lina, '?includeHistory=true');
     expect(lina.map((r) => [r.content, r.current])).toEqual([['We launch on December 1.', true]]);
-    expect(Object.keys(lina[0] ?? {})).not.toContain('validTo');
+    expect(Object.keys(lina[0] ?? {})).not.toContain('closedAt');
 
     const sara = await recordsAs(
       api,
