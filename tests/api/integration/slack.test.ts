@@ -15,6 +15,7 @@ import {
   W,
 } from '@support/harnesses/api.ts';
 import { citing } from '@support/mocks/models.ts';
+import { testUuid } from '@support/mocks/runtime.ts';
 import { slack } from '@support/mocks/services/slack.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -207,6 +208,52 @@ describe('messages in Slack', () => {
     expect(kept?.payload).toMatchObject({
       message: { text: '@Lina Haddad owns R&D, right @Eara?' },
     });
+  });
+
+  it('files a channel under the company that has the Slack now, not one it was linked to before', async () => {
+    const before = testUuid(0x4100_0);
+    const member = testUuid(0x4100_1);
+    const sara = await admin
+      .selectFrom('workspaces')
+      .select('owner_id')
+      .where('id', '=', W)
+      .executeTakeFirstOrThrow();
+    await admin
+      .insertInto('workspaces')
+      .values({ ...sara, id: before, name: 'Before' })
+      .execute();
+    try {
+      await admin
+        .insertInto('people')
+        .values({
+          id: member,
+          workspace_id: before,
+          user_id: sara.owner_id,
+          display_name: 'Sara',
+          role: 'owner',
+        })
+        .execute();
+      await admin
+        .insertInto('connections')
+        .values({
+          workspace_id: before,
+          owner_id: member,
+          channel: 'slack',
+          external_ref: 'T1:C1',
+        })
+        .execute();
+      await say('U_SARA', 'Launch is on Friday.', GENERAL);
+      expect(await buffered()).toHaveLength(1);
+      const links = await admin
+        .selectFrom('connections')
+        .select('workspace_id')
+        .where('external_ref', '=', 'T1:C1')
+        .where('status', '=', 'active')
+        .execute();
+      expect(links).toEqual([{ workspace_id: W }]);
+    } finally {
+      await admin.deleteFrom('workspaces').where('id', '=', before).execute();
+    }
   });
 
   it('keeps channel messages, and answers only a mention', async () => {
