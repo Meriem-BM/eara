@@ -151,6 +151,8 @@ describe('answers', () => {
     const calendarWatch = watched();
     const chat = scriptedChat(
       [{ name: 'calendar_day', input: {} }],
+      // Refused, since it has read something. Its words come from the calendar all the same.
+      [{ name: 'reply', input: { text: 'You have the Pricing review.' } }],
       answer('10:00 to 10:30: Pricing review'),
       [{ name: 'calendar_day', input: {} }],
       answer('11:00: Budget review'),
@@ -166,6 +168,11 @@ describe('answers', () => {
       client.query('SELECT status, outcome, answer FROM agent_runs WHERE id = $1', [reply.runId]),
     );
     expect(saved.rows).toEqual([{ status: 'completed', outcome: 'answered', answer: null }]);
+    const steps = await withAdmin((client) =>
+      client.query('SELECT * FROM agent_steps WHERE run_id = $1', [reply.runId]),
+    );
+    expect(JSON.stringify(steps.rows)).not.toContain('Pricing');
+    expect(JSON.stringify(calendarWatch.runs[0]?.steps)).not.toContain('Pricing');
     // Nor is it sent anywhere: neither the answer nor what the calendar said.
     expect(calendarWatch.runs[0]).toMatchObject({ answer: null });
     expect(calendarWatch.runs[0]?.steps).toContainEqual(
