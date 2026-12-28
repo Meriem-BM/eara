@@ -20,7 +20,10 @@ export interface GoogleClient {
   /** A short-lived access token, or `forbidden` once the person revoked access. */
   accessToken(refreshToken: string): Promise<string>;
   revoke(refreshToken: string): Promise<void>;
-  /** The primary calendar's events starting in [from, to), in start order, without declined ones. */
+  /**
+   * The primary calendar's events starting in [from, to), and whole-day ones that cover any of it.
+   * In start order, without declined ones.
+   */
   events(accessToken: string, from: Date, to: Date): Promise<GoogleEvent[]>;
   /**
    * Adds an event to the primary calendar under `event.id`, inviting by address. Sent

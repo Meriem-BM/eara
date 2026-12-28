@@ -251,6 +251,27 @@ describe('Google', () => {
     expect(events.map((event) => event.title)).toEqual(['Going', 'Not answered']);
   });
 
+  it('leaves out a meeting that began before the day, but keeps a day off that did', async () => {
+    const { client } = clientFor(
+      () =>
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                summary: 'Late call',
+                start: { dateTime: '2026-03-18T23:30:00Z' },
+                end: { dateTime: '2026-03-19T00:30:00Z' },
+              },
+              { summary: 'Holiday', start: { date: '2026-03-18' }, end: { date: '2026-03-21' } },
+            ],
+          }),
+        ),
+    );
+    const day = [new Date('2026-03-19T00:00:00Z'), new Date('2026-03-20T00:00:00Z')] as const;
+    const events = await client.events('access-1', ...day);
+    expect(events.map(({ title }) => title)).toEqual(['Holiday']);
+  });
+
   it('a state from another person or older than ten minutes is refused', () => {
     const key = randomBytes(32);
     const now = new Date('2026-03-19T09:00:00Z');

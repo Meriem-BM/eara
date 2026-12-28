@@ -28,7 +28,10 @@ const Item = z.looseObject({
 });
 const Events = z.object({ items: z.array(Item).default([]) });
 
-/** The primary calendar's events starting in [from, to), in start order, without declined ones. */
+/**
+ * The primary calendar's events starting in [from, to), and whole-day ones that cover any of it.
+ * In start order, without declined ones.
+ */
 export async function eventsBetween(
   http: HttpOptions,
   accessToken: string,
@@ -50,10 +53,14 @@ export async function eventsBetween(
   if (!response.ok) throw unavailable();
   const parsed = Events.safeParse(await jsonOf(response));
   if (!parsed.success) throw unavailable();
-  return parsed.data.items
-    .filter((item) => !declined(item))
-    .flatMap(toEvent)
-    .toSorted((a, b) => a.start.getTime() - b.start.getTime());
+  return (
+    parsed.data.items
+      .filter((item) => !declined(item))
+      .flatMap(toEvent)
+      // Google lists what is still going on at `from` too.
+      .filter(({ start, allDay }) => allDay || start >= from)
+      .toSorted((a, b) => a.start.getTime() - b.start.getTime())
+  );
 }
 
 /** Adds an event under its id. A 409 means one with that id exists, and that one is returned. */
