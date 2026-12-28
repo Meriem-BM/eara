@@ -15,6 +15,7 @@
     "agent": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/agent.ts",
     "view": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo promptfoo view --port 15500 --yes",
     "spoken": "tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/spoken.ts",
+    "live": "tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/live.ts",
     "compare": "tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/compare.ts",
     "from-feedback": "tsx --conditions=development --env-file-if-exists=../.env src/commands/review/from-feedback.ts"
   },

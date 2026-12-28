@@ -54,7 +54,6 @@ function resolutionMessage({ candidate, existing }: ResolveInput): string {
       content: candidate.content,
       quote: candidate.quote,
       speaker: candidate.speaker,
-      validFrom: candidate.validFrom ?? null,
     }),
     '',
     asData(

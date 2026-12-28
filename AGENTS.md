@@ -35,7 +35,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm db:migrate:down` | Revert the last migration (runs its `down()`) |
 | `pnpm db:types` | Regenerate Kysely types from the DB |
 | `pnpm db:seed` | Seed the Fernway workspace |
-| `pnpm evals` | The memory questions (36, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell`, `northlight` (six months of meetings, similar names) or `brackwater` (the hard one, held out: never tune a prompt on it) asks another company; most commands take it |
+| `pnpm evals` | The memory questions (41, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell`, `northlight` (six months of meetings, similar names) or `brackwater` (the hard one, held out: never tune a prompt on it) asks another company; most commands take it |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
 | `pnpm evals:agent` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, asking back, recovery, company data, red-team, French, and the hard categories: `evals/README.md`) through the agent, graded by code and the judges; fails only on a privacy problem |
@@ -45,6 +45,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test (`--limit`, `--set s` for long histories). Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
 | `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
+| `pnpm evals:live` | Scripted meetings held out loud in real time, with computer voices, through Eara's real voice server and page: is it right, how soon does it speak, does it stop when told (`--only`, `--repeat 3`). Paid |
 | `pnpm evals:compare` | The memory questions answered by keyword search and by reading the whole history, beside Eara's last results. Paid |
 | `pnpm evals:from-feedback` | Drafts of new cases from what people gave a 👎, private details taken out; stays on this machine. Free |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
@@ -176,6 +177,7 @@ eara/
 │   │                        spoken.json, briefings.json
 │   ├── prompts/             judges/ grade, answers/ is what the naive baselines answer with
 │   ├── src/                 commands/ (one per `pnpm evals…`: suites/, checks/, review/), runner/,
+│   │                        live-meeting/ (a simulated call, held with the voice server),
 │   │                        judge/, scoring/, review/, datasets/,
 │   │                        database/ (what they need past RLS: meeting index, workspace snapshots), config/,
 │   │                        agent-cases/ (the agentic cases: cases/, mocks/, run/, grading/, report/),

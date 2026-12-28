@@ -34,6 +34,7 @@
     "evals:agreement": "pnpm --filter @eara/evals run agreement",
     "evals:agent": "pnpm --filter @eara/evals run agent",
     "evals:spoken": "pnpm --filter @eara/evals run spoken",
+    "evals:live": "pnpm --filter @eara/evals run live",
     "evals:compare": "pnpm --filter @eara/evals run compare",
     "evals:from-feedback": "pnpm --filter @eara/evals run from-feedback",
     "evals:view": "pnpm --filter @eara/evals run view",

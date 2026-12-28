@@ -28,7 +28,6 @@ const wireRecord = {
   heldBy: 'group',
   entities: [{ name: 'Launch', kind: 'project' }],
   dueDate: null,
-  validFrom: null,
   confidence: 0.9,
 };
 
@@ -94,22 +93,23 @@ describe('extractor', () => {
       }),
     ).extract(input);
     expect(output.records[0]).not.toHaveProperty('dueDate');
-    expect(output.records[0]).not.toHaveProperty('validFrom');
     expect(output.records[1]?.dueDate).toBe('2026-11-20');
   });
 
   it('drops only the malformed records', async () => {
     const output = await extractorWith(
       replyingJson({
-        records: [
-          wireRecord,
-          { ...wireRecord, dueDate: 'next Friday' },
-          { ...wireRecord, confidence: 1.7 },
-          { ...wireRecord, quote: '' },
-        ],
+        records: [wireRecord, { ...wireRecord, confidence: 1.7 }, { ...wireRecord, quote: '' }],
       }),
     ).extract(input);
     expect(output.records).toHaveLength(1);
+  });
+
+  it('keeps a promise when only its due date cannot be read', async () => {
+    const promise = { ...wireRecord, kind: 'commitment', dueDate: 'next Friday' };
+    const output = await extractorWith(replyingJson({ records: [promise] })).extract(input);
+    expect(output.records).toHaveLength(1);
+    expect(output.records[0]).not.toHaveProperty('dueDate');
   });
 
   it('throws model_output_invalid when the reply is not the schema', async () => {

@@ -1,5 +1,4 @@
 import type { MemoryReader } from '@eara/memory';
-import { plan } from '@support/mocks/models.ts';
 import { MEMORY_OFF } from '@voice/common/constants/phrases.ts';
 import { openMeeting } from '@voice/session/meeting.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +37,6 @@ function setUp(searchMs: number, connectedAfterMs = 700) {
     },
     botName: 'Eara',
     reader: reader as MemoryReader,
-    planner: { version: 'p', plan: async (question) => plan(question) },
     addressChecker: { version: 'a', check: async () => false },
     voiceAnswerer: {
       version: 'v',

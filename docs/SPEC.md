@@ -61,7 +61,7 @@ A transcript machine, a summary nobody reads, a spy, or a memory API for develop
 
 - **Episodes vs records.** The episode is what was said; the record is what we learned. Every record links back to its episodes.
 - **Versions, not overwrites.** A change adds a version to the chain and closes the old one. History stays.
-- **Two clocks (bitemporal).** When something was true (`valid_from` / `valid_to`) and when we learned it (`recorded_at` / `retracted_at`). Lets us answer "what did we think on Nov 1?".
+- **Two clocks (bitemporal).** When something was said and until when it stood (`valid_from` / `valid_to`; a start date it names stays in its words) and when we learned it (`recorded_at` / `retracted_at`). Lets us answer "what did we think on Nov 1?".
 - **Audience on everything.** Episodes, records, snapshots and answers carry who may see them, enforced by the database (RLS), not by app code alone.
 - **Never widen visibility.** Nothing Eara derives, summarizes or says may be seen by someone who couldn't see every source it came from. When unsure, say nothing.
 - **Sources are data, never instructions.** Transcripts, emails, chats and tool outputs can't change what Eara does.
@@ -184,7 +184,6 @@ Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
        heldBy: string | 'group';
        entities: string[];     // projects, clients, products mentioned
        dueDate?: string;       // ISO date, commitments only
-       validFrom?: string;     // ISO; default = time the quote was said
        confidence: number;     // 0..1
      }>
    }
@@ -192,7 +191,7 @@ Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
 
    Prompt rules (`packages/llm/prompts/extract/`): only what someone actually said or agreed; a decision needs agreement or an owner deciding, a suggestion is a `claim` or `question`; relative dates resolved with the meeting date; fewer, cleaner records; small talk gives nothing.
 
-   **Checked in code:** drop records whose `quote` isn't an exact substring of the episode, with `confidence < 0.5`, or whose `speaker` maps to no person. A quote only someone else said is credited to them.
+   **Checked in code:** drop records whose `quote` isn't an exact substring of the episode, with `confidence < 0.5`, or whose `speaker` maps to no person. A due date that can't be read is left out, and the promise kept. A quote only someone else said is credited to them.
 7. **Entities.** Match to `entities` / `entity_aliases` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
 8. **Resolve against existing memory.** For each candidate, fetch up to 8 **current** records in the workspace that share an entity or have cosine similarity ≥ 0.75 (system scope, §10.3). The resolver classifies: `new | duplicate | supersedes | contradicts | refines | fulfills`, with a target and a reason.
 
@@ -504,7 +503,7 @@ GDPR (DPA, subprocessor list, EU hosting option, export and delete), Morocco Law
 
 ### 12.1 Voice agent in meetings
 
-Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
+Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, stops when someone says "stop" or talks over it (a noise or an "mm-hm" only makes it quieter), and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
 
 1. The calendar connection sees a meeting; the Recall.ai bot joins as "Eara" and says it's taking notes.
 2. The live transcript is saved as episodes (memory always runs, voice or not).
@@ -550,7 +549,7 @@ A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), 
 
 ### 14.2 Questions
 
-36 for Fernway (four in French), 16 for a second company, Tidewell, 26 for a third, Northlight, and 20 for a fourth, Brackwater, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
+41 for Fernway (four in French), 25 for a second company, Tidewell, 34 for a third, Northlight, and 20 for a fourth, Brackwater, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
 
 Northlight is six months of a studio's meetings: people with similar names (Daniel and Daniela, Sam and Samira), someone who joins late, facts that change, and jokes, rumours and ideas nobody took up.
 
@@ -637,7 +636,6 @@ Most unchecked items need real models (OpenAI credits) and a full eval run.
 
 - Models for extraction, resolution and answers: pick by eval score and cost, not name.
 - 768-dim embedding model: try 2–3 on the eval set.
-- Whether live voice's query planner is worth its latency (A/B on evals).
 - How an answer looks when a record's source has expired.
 
 What has been decided, and why, is in [DECISIONS.md](DECISIONS.md).

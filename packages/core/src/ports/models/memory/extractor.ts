@@ -49,7 +49,6 @@ export const ExtractedRecord = z.object({
   heldBy: z.string().min(1),
   entities: z.array(ExtractedEntity),
   dueDate: z.iso.date().optional(),
-  validFrom: z.iso.datetime({ offset: true }).optional(),
   confidence: z.number().min(0).max(1),
 });
 export type ExtractedRecord = z.infer<typeof ExtractedRecord>;

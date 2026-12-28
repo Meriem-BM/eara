@@ -59,6 +59,15 @@ describe('a prompt run on a model', () => {
     await expect(call(scriptedModel(async () => '{"ok":true}'))).resolves.toEqual({ ok: true });
   });
 
+  it('names the answer without the slashes of a prompt in a folder, which providers refuse', async () => {
+    const model = scriptedModel(async () => '{"ok":true}');
+    await kit()
+      .prompts.define({ name: 'judges/answer', version: 1, text: 'SYSTEM', output: Schema })
+      .on({ model, modelRef: 'openai:mock-model', timeoutMs: 30 })
+      .run('USER');
+    expect(model.doGenerateCalls[0]?.responseFormat).toMatchObject({ name: 'judges_answer' });
+  });
+
   it('can hand back the caller’s own error instead', async () => {
     const prompts = createPrompts({
       log: () => {},

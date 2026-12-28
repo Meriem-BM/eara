@@ -7,7 +7,6 @@ import type {
   Answer,
   CalendarReader,
   GithubReader,
-  QueryPlanner,
   RetrievedItem,
   Scope,
   Telemetry,
@@ -83,8 +82,8 @@ export interface EvalWiring {
   takeAgentRun(): AgentOutcome | null;
   /** The judges of agent runs: plan, task, channel, question. */
   agenticJudge: AgenticJudge;
-  /** What a live meeting uses instead of the agent: a search, then a spoken answer. */
-  voice: { planner: QueryPlanner; answerer: VoiceAnswerer };
+  /** What a live meeting uses instead of the agent, once it has searched. */
+  voiceAnswerer: VoiceAnswerer;
   /** One model call with transcript lines and no tools, to compare Eara with. */
   transcriptAnswerer: PromptedModel;
   /** One agent run, with tools and a calendar of its own if given, and its whole trace. */
@@ -220,7 +219,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
       return taken;
     },
     agenticJudge,
-    voice: { planner: models.voicePlanner, answerer: models.voiceAnswerer },
+    voiceAnswerer: models.voiceAnswerer,
     transcriptAnswerer,
     runAgent: async (request, extras = {}) => {
       lastTrace = null;

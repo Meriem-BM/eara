@@ -12,6 +12,10 @@ describe('addressing', () => {
     }
   });
 
+  it('hears it alone, before the question', () => {
+    expect(isAddressed('Era', true)).toBe(true);
+  });
+
   it('does not take a common word or a participant for the name', () => {
     expect(isAddressed('Era of cheap models is over.', true)).toBe(false);
     expect(isAddressed('Area code first.', true)).toBe(false);
@@ -20,5 +24,12 @@ describe('addressing', () => {
         participantNames: new Set(['Ira Cohen']),
       }),
     ).toBe(false);
+  });
+
+  it('hears it at the end of a question, and before one with no pause', () => {
+    expect(isAddressed('What terms did we agree with Fernway era?', true)).toBe(true);
+    expect(isAddressed('Era when do we launch Fernway?', true)).toBe(true);
+    expect(isAddressed('Is this the start of a new era?', true)).toBe(false);
+    expect(isAddressed('Era of cheap models, they said.', true)).toBe(false);
   });
 });

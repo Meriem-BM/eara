@@ -15,6 +15,8 @@ export interface AnswerDeps extends PlaybackDeps {
   search(question: string): Promise<Found>;
   answerer: VoiceAnswerer;
   context(): Pick<VoiceAnswerInput, 'recent' | 'names'>;
+  /** A question Eara was surely asked, answered or not: the next one may lean on it. */
+  onAsked(question: string): void;
   onAnswered(answer: { question: string; text: string; found: Found }): void;
   onFailed(step: 'answer', error: unknown): void;
   /** Every question that was asked, however its answer ended. */
@@ -85,6 +87,21 @@ export function createAnswerFlow(deps: AnswerDeps) {
     deps.onAnswered({ question, text, found });
   }
 
+  function answerNow(turn: string) {
+    const prepared = current !== null && playback.isHeld() && sameWords(current.turn, turn);
+    if (!prepared) {
+      start(turn, createStopwatch(Date.now(), deps.onEnded));
+      return;
+    }
+    current?.watch.asked();
+    playback.release();
+  }
+
+  /** By the time the last word is said, most of the search is done. */
+  function searchEarly(question: string) {
+    if (wordCount(question) >= ANSWER.searchFromWords) memory.search(question);
+  }
+
   async function lookUp(search: Search, watch: Stopwatch): Promise<Found> {
     if (search.found !== null) return search.found;
     const inTime = await Promise.race([search.done, after(ANSWER.oneSecAfterMs)]);
@@ -110,16 +127,12 @@ export function createAnswerFlow(deps: AnswerDeps) {
 
   return {
     turn: (event: TurnEvent, text: string) => {
+      if (event === 'Update') searchEarly(withoutName(text));
       if (event === 'EagerEndOfTurn') start(text, createStopwatch(null, deps.onEnded));
       if (event === 'TurnResumed') cancel();
       if (event !== 'EndOfTurn') return;
-      const prepared = current !== null && playback.isHeld() && sameWords(current.turn, text);
-      if (!prepared) {
-        start(text, createStopwatch(Date.now(), deps.onEnded));
-        return;
-      }
-      current?.watch.asked();
-      playback.release();
+      answerNow(text);
+      deps.onAsked(withoutName(text));
     },
 
     speech: playback.receive,

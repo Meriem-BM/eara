@@ -20,11 +20,7 @@ const speech = (speakerId: string, speaking: boolean): FloorEvent => ({
   speakerId,
   speaking,
 });
-const talkedOver = (speakerId: string, voicedMs: number): FloorEvent => ({
-  kind: 'talkedOver',
-  speakerId,
-  voicedMs,
-});
+const talkedOver = (voicedMs: number): FloorEvent => ({ kind: 'talkedOver', voicedMs });
 const agent = (speaking: boolean): FloorEvent => ({ kind: 'agentSpeaking', speaking });
 const tick: FloorEvent = { kind: 'tick' };
 const addressed: Array<[number, FloorEvent]> = [
@@ -56,17 +52,15 @@ describe('the floor', () => {
     ]);
   });
 
-  it('stops talking and gives up the floor once someone else has spoken over it for 500 ms', () => {
-    const over = (voicedMs: number) =>
-      [...addressed, [2000, agent(true)], [3000, talkedOver('omar', voicedMs)]] as Array<
-        [number, FloorEvent]
-      >;
+  it('stops talking for words said over it for 500 ms, whoever says them', () => {
+    const over = (voicedMs: number): Array<[number, FloorEvent]> => [
+      ...addressed,
+      [2000, agent(true)],
+      [3000, talkedOver(voicedMs)],
+      [3100, line('omar', 'Oh right, I remember.')],
+    ];
     expect(run(over(400))).toEqual([{ kind: 'open', addresser: 'sara' }]);
-    expect(run(over(500))).toEqual([
-      { kind: 'open', addresser: 'sara' },
-      { kind: 'stopSpeaking' },
-      { kind: 'close' },
-    ]);
+    expect(run(over(500))).toEqual([{ kind: 'open', addresser: 'sara' }, { kind: 'stopSpeaking' }]);
   });
 
   it('keeps talking while someone has only been heard to start, however long ago', () => {
@@ -74,13 +68,6 @@ describe('the floor', () => {
     expect(
       run([...addressed, [2000, agent(true)], [3000, speech('omar', true)], [5000, tick]]),
     ).toEqual([{ kind: 'open', addresser: 'sara' }]);
-  });
-
-  it('stops talking but keeps the floor when the asker cuts in', () => {
-    expect(run([...addressed, [2000, agent(true)], [3000, talkedOver('sara', 600)]])).toEqual([
-      { kind: 'open', addresser: 'sara' },
-      { kind: 'stopSpeaking' },
-    ]);
   });
 
   it('opens when the address check finds a line was for Eara', () => {

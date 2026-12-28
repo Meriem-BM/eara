@@ -2,7 +2,6 @@ import { botIdOf, type MeetingSession, parseRecallEvent } from '@eara/channels';
 import type {
   AddressChecker,
   LiveTranscriber,
-  QueryPlanner,
   Speaker,
   SpeechStream,
   Telemetry,
@@ -23,7 +22,6 @@ export interface MeetingDeps {
   session: MeetingSession;
   botName: string;
   reader: MemoryReader;
-  planner: QueryPlanner;
   addressChecker: AddressChecker;
   voiceAnswerer: VoiceAnswerer;
   transcriber: LiveTranscriber;
@@ -48,7 +46,6 @@ export function openMeeting(deps: MeetingDeps) {
   const room = createRoom({
     session: deps.session,
     reader: deps.reader,
-    planner: deps.planner,
     onNamesChanged: (names) => transcription.setKeyterms(names),
     log,
   });
@@ -62,6 +59,7 @@ export function openMeeting(deps: MeetingDeps) {
     voice: throughSpeaker(() => voice),
     page: throughPage(() => page),
     context: () => ({ recent: room.recent(), names: room.keyterms() }),
+    onAsked: room.asked,
     onFailed: (step, error) => log('model call failed', { step, ...errorKind(error) }),
     onAnswered: ({ text, found }) => {
       room.addLine({ speaker: botName, text, at: new Date() });

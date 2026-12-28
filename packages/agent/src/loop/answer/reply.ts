@@ -13,20 +13,18 @@ interface ReplyRun {
   evidence: Evidence;
   assistant: AssistantIdentity;
   wording: Wording;
-  /** Other people will read this, so we can't say "nobody has decided". */
-  shared: boolean;
   cite: Cite;
 }
 
 export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedReply> {
-  const { evidence, assistant, shared, cite } = run;
+  const { evidence, assistant, cite } = run;
   const { reply: wording, approval } = run.wording;
 
   switch (finish.kind) {
     case 'answer':
-      return checkCitations(evidence, finish.input, cite, { shared, wording });
+      return checkCitations(evidence, finish.input, cite, wording);
     case 'out_of_budget':
-      return checkCitations(evidence, NO_ANSWER, cite, { shared, wording });
+      return checkCitations(evidence, NO_ANSWER, cite, wording);
     case 'reply':
       return uncited(finish.text);
     case 'clarify':

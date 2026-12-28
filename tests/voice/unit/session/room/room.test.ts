@@ -1,6 +1,5 @@
 import type { Scope } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { plan } from '@support/mocks/models.ts';
 import { createRoom } from '@voice/session/room/room.ts';
 import { describe, expect, it } from 'vitest';
 
@@ -29,7 +28,6 @@ function setUp() {
       expiresAt: 0,
     },
     reader: reader as MemoryReader,
-    planner: { version: 'p', plan: async (question) => plan(question) },
     onNamesChanged: () => {},
     log: () => {},
   });

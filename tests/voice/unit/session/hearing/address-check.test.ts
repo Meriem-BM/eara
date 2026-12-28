@@ -1,6 +1,5 @@
 import type { AddressCheckInput, Turn } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { plan } from '@support/mocks/models.ts';
 import { openMeeting } from '@voice/session/meeting.ts';
 import { expect, it } from 'vitest';
 
@@ -18,7 +17,6 @@ it('answers a line the name was misheard in, joined with the name said just befo
     },
     botName: 'Eara',
     reader: {} as MemoryReader,
-    planner: { version: 'p', plan: async (question) => plan(question) },
     addressChecker: {
       version: 'a',
       check: async (input) => {
