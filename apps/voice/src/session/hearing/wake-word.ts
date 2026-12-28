@@ -51,6 +51,7 @@ export const isAsking = (text: string): boolean =>
 /** "Thanks, Eara", "not now Eara" */
 export function isDismissal(text: string): boolean {
   const words = wordsOf(text);
+  if (text.trim().endsWith('?')) return false;
   if (!words.includes(name) || words.length > DISMISSAL_MAX_WORDS) return false;
   const rest = words.filter((word) => word !== name).join(' ');
   return DISMISSALS.some((pattern) => pattern.test(rest));

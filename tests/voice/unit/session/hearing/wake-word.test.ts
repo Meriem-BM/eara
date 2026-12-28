@@ -1,4 +1,4 @@
-import { isAddressed } from '@voice/session/hearing/wake-word.ts';
+import { isAddressed, isDismissal } from '@voice/session/hearing/wake-word.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('addressing', () => {
@@ -32,4 +32,17 @@ describe('addressing', () => {
     expect(isAddressed('Is this the start of a new era?', true)).toBe(false);
     expect(isAddressed('Era of cheap models, they said.', true)).toBe(false);
   });
+});
+
+it('tells "okay, Eara" from a question that starts that way', () => {
+  for (const line of ['Okay, Eara.', 'Great, thanks Eara', 'Thanks, Eara, bye', 'Not now, Eara']) {
+    expect(isDismissal(line)).toBe(true);
+  }
+  for (const line of [
+    'Okay Eara, who owns billing?',
+    'Okay Eara, show me billing.',
+    'Thanks Eara, who owns billing?',
+  ]) {
+    expect(isDismissal(line)).toBe(false);
+  }
 });
