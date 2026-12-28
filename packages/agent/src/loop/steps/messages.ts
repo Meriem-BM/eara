@@ -87,10 +87,10 @@ type Shown = readonly { ref: string; receipt: CitableItem; flagged?: boolean }[]
 const TOO_MANY = 'More than fit: ask for less at a time (a narrower search or a shorter span).';
 
 /** A tool's result, as text for the model. */
-export function toolOutputText(output: ToolOutput, shown: Shown, omitted = 0): string {
+export function toolOutputText(data: ToolOutput['data'], shown: Shown, omitted = 0): string {
   const items = itemsFor(shown, (text) => text);
   const more = omitted === 0 ? {} : { omitted, note: TOO_MANY };
-  return JSON.stringify({ items, ...more, ...output.data });
+  return JSON.stringify({ items, ...more, ...data });
 }
 
 /** A shorter version for when space is tight. It keeps the refs and the first words. */

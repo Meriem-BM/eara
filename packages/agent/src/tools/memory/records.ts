@@ -63,6 +63,7 @@ export const getProjectStateTool = defineReadTool({
       data: {
         unresolvedConflicts: state.contradictions.map(({ a, b }) => [a.content, b.content]),
       },
+      alsoRead: state.contradictions.flatMap(({ a, b }) => [a.content, b.content]),
     };
   },
 });
@@ -100,6 +101,7 @@ export const getSourceTool = defineReadTool({
           quote,
         })),
       },
+      alsoRead: sources.flatMap(({ quote }) => quote ?? []),
     };
   },
 });

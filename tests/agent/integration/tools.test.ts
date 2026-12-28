@@ -157,6 +157,8 @@ describe('read tools', () => {
     expect(source.data).toMatchObject({
       sources: [{ quote: MOVED, speaker: 'Sara Lindqvist', when: '2026-11-19T13:00:10.000Z' }],
     });
+    // The loop checks the quotes as it does what can be cited.
+    expect(source.alsoRead).toEqual([MOVED]);
   });
 
   it("get_project_state gives the project's current records and open commitments", async () => {
