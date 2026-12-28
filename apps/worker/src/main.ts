@@ -1,12 +1,4 @@
-import { createAgent, createMayAsk, createMayLookUp, QUESTIONS_PER_MINUTE } from '@eara/agent';
-import { createMeetingJoiner } from '@eara/channels';
 import { logError, logInfo } from '@eara/config';
-import {
-  createCalendarBooking,
-  createCalendarReader,
-  createGithubReader,
-  createGithubWriter,
-} from '@eara/integrations';
 import {
   createModels,
   logModelCalls,
@@ -28,11 +20,8 @@ import {
   createPgMeetingInvites,
   createPgMemberDirectory,
   createPgModelUsage,
-  createPgPrivacyControls,
-  createPgQuestionCounter,
   createPgScopedStore,
   createPgTeamStore,
-  createPgWebLookupCounter,
 } from '@eara/storage';
 import {
   createPgAgentRunExpiry,
@@ -45,6 +34,7 @@ import {
   createPgSystemStore,
 } from '@eara/storage/system';
 import { connectLangfuseFromEnv } from '@eara/telemetry';
+import { buildAgent } from './agent.ts';
 import { createWatch } from './alerts/watch.ts';
 import type { ScheduleDeps } from './common/types/schedule.ts';
 import { finishedWithin } from './common/utils/time.ts';
@@ -56,15 +46,9 @@ import { calendarFinder, githubFinders, joinFinder, ownFinders } from './schedul
 import { repeat } from './schedule/repeat.ts';
 import { scheduledLoops } from './schedule/schedule.ts';
 import { connectAlerts } from './services/alerts.ts';
-import { connectCalendar } from './services/calendar.ts';
 import { connectClerk } from './services/clerk.ts';
-import { connectDiscord, listenToDiscord } from './services/discord.ts';
-import { connectGithub } from './services/github.ts';
-import { connectRecall, voiceConfig } from './services/recall.ts';
-import { connectResend } from './services/resend.ts';
-import { connectSlack } from './services/slack.ts';
-import { connectTelegram } from './services/telegram.ts';
-import { connectWeb } from './services/web.ts';
+import { listenToDiscord } from './services/discord.ts';
+import { connectServices } from './services.ts';
 
 // Composition root: everything the worker runs on is built and wired together here. An
 // outside service whose settings are missing is null, and its work waits or is left out.
@@ -115,27 +99,9 @@ const { embedder, extractor, resolver } = models;
 
 // ---- outside services ----------------------------------------------------
 
-const telegram = connectTelegram(env);
-const resend = connectResend(env);
-const recall = connectRecall(env);
-const slack = connectSlack(env, db);
-const discord = connectDiscord(env);
-const voice = voiceConfig(env);
-const web = connectWeb(env);
-const github = connectGithub(env, db, clock);
-const githubChanges = github && createGithubWriter(github);
-const google = connectCalendar(env, db);
-const calendarDeps = google && {
-  ...google,
-  assistants,
-  clock,
-  team,
-  assistantAddress: resend?.address ?? null,
-};
-const calendar = calendarDeps && createCalendarReader(calendarDeps);
-const calendarBooking = calendarDeps && createCalendarBooking(calendarDeps);
-
-const meetings = recall && voice && createMeetingJoiner({ ...voice, recall, assistants, clock });
+const services = connectServices(env, { db, assistants, team, clock });
+const { telegram, resend, recall, voice, slack, discord, githubChanges } = services;
+const { calendar, calendarBooking, meetings } = services;
 
 // ---- memory and the agent ------------------------------------------------
 
@@ -151,40 +117,18 @@ const write = createMemoryWriter({
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 const read = createMemoryReader({ scopedStore, embedder, clock });
-const mayAsk = createMayAsk(createPgQuestionCounter(db), clock, {
-  perMinute: QUESTIONS_PER_MINUTE,
-  perPerson: env.DAILY_QUESTIONS_PER_PERSON,
-  perCompany: env.DAILY_QUESTIONS_PER_COMPANY,
-  overall: env.DAILY_QUESTIONS_TOTAL,
-});
-const agent = createAgent({
-  model: models.agent,
-  replies: models.replies,
-  instructions: models.instructions,
-  reader: read,
+const agent = buildAgent(env, {
+  db,
+  models,
+  read,
   editor: createMemoryEditor({ scopedStore, systemStore, embedder, clock, ids }),
-  data: {
-    privacy: createPgPrivacyControls(db, ids),
-    team,
-    canEmail: resend !== null,
-  },
   log: agentLog,
   operations,
-  mayAsk,
+  team,
+  services,
+  telemetry: watch?.telemetry ?? null,
   clock,
   ids,
-  mayLookUp: createMayLookUp(
-    createPgWebLookupCounter(db),
-    clock,
-    env.DAILY_WEB_LOOKUPS_PER_COMPANY,
-  ),
-  ...(web === null ? {} : { web }),
-  ...(github === null ? {} : { github: createGithubReader(github) }),
-  ...(githubChanges === null ? {} : { githubChanges }),
-  ...(calendar === null ? {} : { calendar }),
-  ...(calendarBooking === null ? {} : { booking: calendarBooking }),
-  ...(meetings === null ? {} : { meetings }),
-  ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 
 // ---- jobs ----------------------------------------------------------------

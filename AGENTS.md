@@ -79,7 +79,8 @@ eara/
 │   │                        invitations), alerts/ (what counts as trouble), and in schedule/ itself expiry.ts
 │   │                        (erases what is due) and operations.ts (settles changes cut off halfway).
 │   │                        services/ connects each outside service from its settings (Langfuse connects from
-│   │                        @eara/telemetry); main.ts builds everything from them. common/ has the shared
+│   │                        @eara/telemetry), services.ts them all; agent.ts builds the agent, and
+│   │                        main.ts everything else. common/ has the shared
 │   │                        types (types/), helpers (utils/) and errors/
 │   └── api/                 Hono server. Wires adapters to the memory package. Thin.
 │       └── src/
@@ -137,7 +138,7 @@ eara/
 │   │                        (@eara/storage/system)
 │   │   └── src/generated/   kysely-codegen output. Never edit by hand.
 │   ├── agent/               Eara's agent, on runtime. loop/: machine.ts (Eara's finishes and which ones wait),
-│   │                        run.ts (drives it), perform.ts (what each state does), deps.ts; setup/ (before the first
+│   │                        run.ts (drives it), perform.ts (what each state does), finish.ts (how it ends), deps.ts; setup/ (before the first
 │   │                        step: a new run or a paused one, and what it may use), state/ (run state,
 │   │                        checkpoints), steps/ (a model step, what it reads, tool calls, their results
 │   │                        and failures), evaluate/ (is the request answered), actions/ (the gate and
