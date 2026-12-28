@@ -104,12 +104,6 @@ async function seedLaunchMovedPrivately() {
       recordedAt: later,
     });
   });
-  await withAdmin((client) =>
-    client.query(
-      `INSERT INTO entity_aliases (workspace_id, entity_id, alias) VALUES ($1, $2, 'FW')`,
-      [sys.workspace, r.entity],
-    ),
-  );
 }
 
 beforeAll(async () => {
@@ -224,14 +218,13 @@ describe('ScopedTx record search: current for the asker', () => {
     expect(await read(asLina, (tx) => tx.getRecords([r.v1], null))).toEqual([]);
   });
 
-  it('finds records by entity name or alias, ignoring case, only among visible records', async () => {
+  it('finds records by entity name, ignoring case, only among visible records', async () => {
     const byName = (names: string[]) => (tx: ScopedTx) =>
       tx
         .findRecordsByEntityNames({ names, asOf: null, limit: 10 })
         .then((records) => records.map((record) => record.id));
     expect(await read(asLina, byName(['fernway']))).toEqual([r.v1]);
-    expect(await read(asLina, byName(['fw']))).toEqual([r.v1]);
-    expect(await read(asSara, byName(['FW']))).toEqual([r.v2]);
+    expect(await read(asSara, byName(['FERNWAY']))).toEqual([r.v2]);
     expect(await read(outsiderInFernway, byName(['fernway']))).toEqual([]);
   });
 

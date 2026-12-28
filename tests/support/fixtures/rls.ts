@@ -180,11 +180,6 @@ export async function seedFixtures(): Promise<void> {
         ($1, $3, 'project', 'Payments rework'), ($2, $3, 'client', 'Fernway')`,
       [ids.privateEntity, ids.sharedEntity, ids.workspace],
     );
-    await q(
-      `INSERT INTO entity_aliases (workspace_id, entity_id, alias) VALUES
-        ($1, $2, 'the payments thing'), ($1, $3, 'FW')`,
-      [ids.workspace, ids.privateEntity, ids.sharedEntity],
-    );
     await q(`INSERT INTO record_entities (record_id, entity_id) VALUES ($1, $2), ($3, $4)`, [
       ids.privateRecord,
       ids.privateEntity,

@@ -18,7 +18,6 @@ export interface Entity {
   workspaceId: string;
   kind: EntityKind;
   canonicalName: string;
-  description: string | null;
   mergedInto: string | null;
   createdAt: Date;
 }

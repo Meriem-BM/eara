@@ -103,7 +103,7 @@ export async function removeLogin(personId: string) {
 
 export async function addEntity(
   workspaceId: string,
-  entity: { id: string; kind: EntityKind; name: string; aliases: string[] },
+  entity: { id: string; kind: EntityKind; name: string },
 ) {
   await owner
     .insertInto('entities')
@@ -114,14 +114,6 @@ export async function addEntity(
       canonical_name: entity.name,
     })
     .execute();
-  if (entity.aliases.length > 0) {
-    await owner
-      .insertInto('entity_aliases')
-      .values(
-        entity.aliases.map((alias) => ({ workspace_id: workspaceId, entity_id: entity.id, alias })),
-      )
-      .execute();
-  }
 }
 
 /**

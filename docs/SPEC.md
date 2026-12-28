@@ -107,7 +107,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `apps/web` | Next.js web app: sign-up, onboarding (six questions, invite link, first meeting or chat) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
 | `apps/voice` | Eara in a live meeting: answers when asked (§12). | Built (answers when asked) |
 | `packages/mcp` | Eara as an MCP server. Eara using other tools over MCP belongs in `packages/integrations`. | Later |
-| Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers (`raw_uri`). | Later |
+| Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers. | Later |
 
 ---
 
@@ -120,7 +120,7 @@ The schema lives in `db/migrations/` (Kysely migrations: three until launch, edi
 | Accounts and identity | `users`, `workspaces` (`personal` / `team`), `people`, `identities` | Built |
 | Access | `audience_sets`, `audience_set_members` | Built |
 | Raw sources | `connections`, `inbound_messages` (waiting to become memory), `threads`, `episodes` | Built |
-| Knowledge | `entities`, `entity_aliases`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
+| Knowledge | `entities`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
 | Trust | `feedback` (confirm, correct, wrong, delete, leak) | Later |
 | Agent | `agent_runs`, `agent_steps`, `agent_operations` (each change it proposed, and what came of it) | Built |
 | Assistant and worker | `assistants`, `jobs` | Built |
@@ -188,7 +188,7 @@ Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
    Prompt rules (`packages/llm/prompts/extract/`): only what someone actually said or agreed; a decision needs agreement or an owner deciding, a suggestion is a `claim` or `question`; relative dates resolved with the meeting date; fewer, cleaner records; small talk gives nothing.
 
    **Checked in code:** drop records whose `quote` isn't an exact substring of the episode, with `confidence < 0.5`, or whose `speaker` maps to no person. A due date that can't be read is left out, and the promise kept. A quote only someone else said is credited to them.
-7. **Entities.** Match to `entities` / `entity_aliases` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
+7. **Entities.** Match to `entities` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
 8. **Resolve against existing memory.** For each candidate, fetch up to 8 **current** records in the workspace that share an entity or have cosine similarity ≥ 0.75 (system scope, §10.3). The resolver classifies: `new | duplicate | supersedes | contradicts | refines | fulfills`, with a target and a reason.
 
    | Result | What happens |

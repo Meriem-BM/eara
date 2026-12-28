@@ -152,7 +152,7 @@ describe('threads and episodes', () => {
 });
 
 describe('entities', () => {
-  it('finds entities by canonical name or alias, ignoring case, and by similarity', async () => {
+  it('finds entities by canonical name, ignoring case, and by similarity', async () => {
     await store().withSystemScope(sys.workspace, (tx) =>
       tx.createEntity({
         id: id(8401),
@@ -162,18 +162,9 @@ describe('entities', () => {
         createdAt: at,
       }),
     );
-    await withAdmin((client) =>
-      client.query(
-        `INSERT INTO entity_aliases (workspace_id, entity_id, alias) VALUES ($1, $2, 'FW')`,
-        [sys.workspace, id(8401)],
-      ),
-    );
     await store().withSystemScope(sys.workspace, async (tx) => {
-      const byName = await tx.findEntitiesByName(['fernway', 'fw', 'Acme']);
-      expect(byName.map((m) => [m.name, m.entity.id]).sort()).toEqual([
-        ['fernway', id(8401)],
-        ['fw', id(8401)],
-      ]);
+      const byName = await tx.findEntitiesByName(['fernway', 'Acme']);
+      expect(byName.map((m) => [m.name, m.entity.id])).toEqual([['fernway', id(8401)]]);
       expect((await tx.findMostSimilarEntity(vector(0.95, 0.05), 0.85))?.id).toBe(id(8401));
       expect(await tx.findMostSimilarEntity(vector(0, 1), 0.85)).toBeNull();
     });

@@ -7,7 +7,7 @@ export interface MeetingRecordsQuery {
   seriesKey: string | null;
   /** Open commitments held by these people. */
   holderIds: readonly string[];
-  /** Entities with one of these names (canonical or alias), case-insensitive. */
+  /** Entities with one of these names, case-insensitive. */
   entityNames: readonly string[];
   limit: number;
 }

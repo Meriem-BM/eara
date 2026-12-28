@@ -36,7 +36,6 @@ const USER_DATA_TABLES = [
   'threads',
   'episodes',
   'entities',
-  'entity_aliases',
   'records',
   'record_sources',
   'record_entities',
@@ -143,10 +142,6 @@ describe('person scope', () => {
         (r) => r.canonical_name,
       );
       expect(entityNames).toEqual(['Fernway']);
-      const aliases = (await trx.selectFrom('entity_aliases').select('alias').execute()).map(
-        (r) => r.alias,
-      );
-      expect(aliases).toEqual(['FW']);
 
       const sets = (await trx.selectFrom('audience_sets').select('id').execute()).map((r) => r.id);
       expect(sets).toEqual([ids.sharedSet]);

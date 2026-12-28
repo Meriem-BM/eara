@@ -14,7 +14,6 @@ export const PERSON_COLUMNS = [
 export const THREAD_COLUMNS = [
   'id',
   'workspace_id',
-  'connection_id',
   'channel',
   'external_id',
   'title',
@@ -35,7 +34,6 @@ export const EPISODE_COLUMNS = [
   'ingested_at',
   'content',
   'content_hash',
-  'raw_uri',
   'start_ms',
   'end_ms',
   'meta',
@@ -47,7 +45,6 @@ export const ENTITY_COLUMNS = [
   'workspace_id',
   'kind',
   'canonical_name',
-  'description',
   'merged_into',
   'created_at',
 ] as const;

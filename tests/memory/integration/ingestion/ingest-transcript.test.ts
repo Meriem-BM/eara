@@ -279,20 +279,19 @@ describe('ingestTranscript: people', () => {
 });
 
 describe('ingestTranscript: entities', () => {
-  it('maps names and aliases to existing entities, ignoring case, and creates unknown ones once', async () => {
+  it('maps names to existing entities, ignoring case, and creates unknown ones once', async () => {
     const h = await writeHarness();
     await addEntity(workspaceId, {
       id: '00000000-0000-4000-8000-0000000000c1',
       kind: 'client',
       name: 'Fernway',
-      aliases: ['FW'],
     });
     h.extracts(
       said({
         quote: 'We launch on December 1.',
         speaker: 'Sara Lindqvist',
         entities: [
-          { name: 'fw', kind: 'client' },
+          { name: 'fernway', kind: 'client' },
           { name: 'Payments', kind: 'project' },
         ],
       }),

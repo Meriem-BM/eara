@@ -159,7 +159,7 @@ function searchableRecords(
 }
 
 /**
- * About something with one of these names, or known by it, or merged with it. The person has to
+ * About something with one of these names, or merged with it. The person has to
  * have heard of both names: finding more would tell them that the other one exists.
  */
 export const mentionsEntityNamed = (eb: RecordsExpression, names: readonly string[]) => {
@@ -167,18 +167,7 @@ export const mentionsEntityNamed = (eb: RecordsExpression, names: readonly strin
   const named = eb
     .selectFrom('entities as named')
     .select(realIdOf('named').as('id'))
-    .where((inner) =>
-      inner.or([
-        inner(inner.fn('lower', ['named.canonical_name']), 'in', lowered),
-        inner.exists(
-          inner
-            .selectFrom('entity_aliases as a')
-            .select('a.entity_id')
-            .whereRef('a.entity_id', '=', 'named.id')
-            .where((alias) => alias(alias.fn('lower', ['a.alias']), 'in', lowered)),
-        ),
-      ]),
-    );
+    .where((inner) => inner(inner.fn('lower', ['named.canonical_name']), 'in', lowered));
   return eb.exists(
     eb
       .selectFrom('record_entities as re')

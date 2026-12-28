@@ -10,14 +10,14 @@ export interface NewEntity {
   createdAt: Date;
 }
 
-/** An entity found by canonical name or alias, with the name that matched. */
+/** An entity found by its canonical name, with the name that matched. */
 export interface EntityMatch {
   name: string;
   entity: Entity;
 }
 
 export interface EntityWriting {
-  /** Case-insensitive exact match on canonical names and aliases. */
+  /** Case-insensitive exact match on canonical names. */
   findEntitiesByName(names: readonly string[]): Promise<EntityMatch[]>;
 
   findMostSimilarEntity(embedding: Float32Array, minSimilarity: number): Promise<Entity | null>;
