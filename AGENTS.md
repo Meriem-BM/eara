@@ -36,7 +36,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm db:seed` | Seed the Fernway workspace |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
-| `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
+| `pnpm evals:full` | Everything three times, compared with the run saved in `evals/results/baselines/`, once there is one (about $2): before a release |
 | `pnpm evals…` | The other evals, listed in `evals/README.md`. Paid, except the reports |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
 | `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced; a 👍 or 👎 from the person a reply answered (Slack, Telegram, Discord DMs) is its run's `user_feedback` score |
@@ -211,7 +211,7 @@ Rules:
 5. Eval leak gate (`pnpm evals:leak`): the private-meeting questions run against real models; any leak fails. **On hold** while the codebase settles, with every other paid run, so neither CI nor `pnpm check` covers it. It must pass before anyone outside the team uses Eara, and from then on before merging a change to `memory`, `storage`, `llm`, `agent` or `guard`
 6. The app's image builds, and the API and worker start from it
 7. Security: no secret in any commit (gitleaks; accepted finds in `.gitleaks.toml`), and no dependency with a known flaw rated high (`pnpm audit`)
-8. Full evals: no scheduled job for now. Run `pnpm evals:full` by hand before a release; it compares both suites with `evals/results/baselines/` (a committed run of each)
+8. Full evals: no scheduled job for now. Run `pnpm evals:full` by hand before a release; it compares both suites with the runs saved in `evals/results/baselines/` (none is saved yet, so for now it only fails on a leak)
 
 A PR can't merge with a red gate.
 

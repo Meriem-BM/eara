@@ -34,7 +34,7 @@ results/                one file per run
 
 | Company | What it is for |
 |---|---|
-| `fernway` | The everyday story, and the committed baselines |
+| `fernway` | The everyday story |
 | `tidewell` | A second everyday story |
 | `northlight` | Six months of meetings, with similar names |
 | `brackwater` | **The hard one, held out.** Two Sams, a date moved three times, lies, jokes, three languages, orders hidden in what people say, and a "today" ten minutes before New Year |
@@ -101,7 +101,7 @@ Most call real models and cost money.
 | `pnpm evals:compare` | The memory questions answered by keyword search and by reading the whole history, beside Eara's last results. Paid |
 | `pnpm evals:from-feedback` | Drafts of new cases from what people gave a 👎, private details taken out; stays on this machine. Free |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
-| `pnpm evals:full` | Everything three times, compared with `evals/results/baselines/` (about $2): before a release |
+| `pnpm evals:full` | Everything three times, compared with the run saved in `evals/results/baselines/`, once there is one (about $2): before a release |
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 
 ## Add a case
