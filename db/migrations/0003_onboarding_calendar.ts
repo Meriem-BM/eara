@@ -18,7 +18,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_create_company(p_email text, p_your_name text, p_company text)
       RETURNS TABLE (workspace_id uuid, person_id uuid, created boolean)
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
     #variable_conflict use_column
     DECLARE
@@ -57,7 +57,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_workspaces_for(p_email text)
       RETURNS TABLE (workspace_id uuid, name text, role text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT w.id, w.name, p.role
       FROM users u
@@ -71,7 +71,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_invite(p_now timestamptz)
       RETURNS TABLE (code text, expires_at timestamptz)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
     #variable_conflict use_column
     BEGIN
@@ -89,7 +89,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_invite_by_code(p_code text, p_now timestamptz)
       RETURNS TABLE (workspace_id uuid, owner_id uuid, expires_at timestamptz, emailed int)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT w.id, p.id, w.invite_expires_at, (
         SELECT count(*)::int FROM jobs j
@@ -105,7 +105,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_reset_invite(p_code text, p_now timestamptz)
       RETURNS TABLE (code text, expires_at timestamptz)
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
     #variable_conflict use_column
     BEGIN
@@ -126,7 +126,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_join_workspace(p_code text, p_email text, p_your_name text, p_now timestamptz)
       RETURNS TABLE (workspace_id uuid, person_id uuid)
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
     #variable_conflict use_column
     DECLARE
@@ -276,7 +276,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- invites teammates by these, never by an address a model wrote.
     CREATE FUNCTION app_member_addresses() RETURNS TABLE (person_id uuid, name text, email text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT p.id, p.display_name, lower(u.email)
       FROM people p JOIN users u ON u.id = p.user_id
@@ -304,7 +304,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_meeting_invites_to_book(p_now timestamptz)
       RETURNS TABLE (workspace_id uuid, invite_id uuid, inviter_id uuid, ics text, active boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT i.workspace_id, i.id, i.inviter_id, i.ics, i.active AND p.is_member
       FROM meeting_invites i JOIN people p ON p.id = i.inviter_id
@@ -317,7 +317,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_meeting_inviters(p_uid text)
       RETURNS TABLE (workspace_id uuid, inviter_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT i.workspace_id, i.inviter_id
       FROM meeting_invites i JOIN people p ON p.id = i.inviter_id
@@ -333,7 +333,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_sender_companies(p_email text, p_thread text, p_uid text)
       RETURNS TABLE (workspace_id uuid, name text, known boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT w.id, w.name,
              EXISTS (SELECT 1 FROM threads t WHERE t.workspace_id = w.id
@@ -380,7 +380,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_slack_install(p_team_id text)
       RETURNS TABLE (workspace_id uuid, installed_by uuid, bot_user_id text, bot_token_sealed text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT workspace_id, installed_by, bot_user_id, bot_token_sealed
       FROM slack_installs WHERE team_id = p_team_id
@@ -394,7 +394,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- The owner says how long conversations and answers are kept; null keeps them.
     CREATE FUNCTION app_set_keep_days(p_days int) RETURNS void
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
     BEGIN
       IF NOT app_is_workspace_owner() THEN
@@ -409,7 +409,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- member. Only ever about the asker's own sets.
     CREATE FUNCTION app_only_mine(p_set uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT EXISTS (
         SELECT 1 FROM audience_set_members m
@@ -428,7 +428,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- their sign-in address, for their export. No row for anyone who isn't another member.
     CREATE FUNCTION app_remove_member(p_person uuid, p_now timestamptz) RETURNS TABLE (email text)
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
     #variable_conflict use_column
     DECLARE
@@ -470,21 +470,21 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- What the worker has to erase, across every workspace: ids only.
     CREATE FUNCTION app_workspaces_that_expire() RETURNS TABLE (workspace_id uuid, keep_days int)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT id, keep_days FROM workspaces WHERE keep_days IS NOT NULL ORDER BY id
     $$;
     CREATE FUNCTION app_removed_before(p_before timestamptz)
       RETURNS TABLE (workspace_id uuid, person_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT workspace_id, id FROM people WHERE removed_at < p_before AND export_to IS NULL
       ORDER BY removed_at, id
     $$;
     CREATE FUNCTION app_owed_exports() RETURNS TABLE (workspace_id uuid, person_id uuid, email text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT workspace_id, id, export_to FROM people WHERE export_to IS NOT NULL
       ORDER BY removed_at, id
@@ -492,7 +492,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- They have it: the time until the rest is erased starts now.
     CREATE FUNCTION app_export_sent(p_workspace uuid, p_person uuid, p_now timestamptz) RETURNS void
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       UPDATE people SET export_to = NULL, removed_at = p_now
       WHERE workspace_id = p_workspace AND id = p_person AND export_to IS NOT NULL
@@ -504,7 +504,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       p_workspace uuid, p_person uuid, p_before timestamptz, p_limit int
     ) RETURNS int
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       WITH deleted AS (
         DELETE FROM agent_runs WHERE id IN (

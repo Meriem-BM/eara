@@ -19,7 +19,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       workspace_id  uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
       person_id     uuid NOT NULL REFERENCES people(id) ON DELETE CASCADE,
       surface       text NOT NULL,                    -- chat | email
-      origin        text NOT NULL,                    -- api | cli | telegram | eval
+      origin        text NOT NULL,                    -- api, slack, telegram, eval, ...
       channel_ref   text,                             -- the chat or email thread asked in
       -- Where the run is: going, paused for the asker, ended, or ended by its expiry.
       status        text NOT NULL
@@ -195,7 +195,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
         last_briefing_on date, telegram_chat_id text, telegram_linked_at timestamptz
       )
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT a.workspace_id, a.reports_to, a.timezone, a.briefing_hour, a.last_briefing_on,
              chat.external_ref, chat.created_at
@@ -212,7 +212,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
     CREATE FUNCTION app_mark_briefed(p_workspace_id uuid, p_on date) RETURNS void
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       UPDATE assistants SET last_briefing_on = p_on WHERE workspace_id = p_workspace_id
     $$;
@@ -265,7 +265,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       p_now timestamptz, p_queue text, p_conversation text
     ) RETURNS boolean
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
     BEGIN
       INSERT INTO jobs (id, kind, dedupe_key, workspace_id, payload, created_at, updated_at)
@@ -287,7 +287,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
     CREATE FUNCTION app_open_job(p_id uuid) RETURNS TABLE (kind text, payload jsonb, state jsonb)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT j.kind, j.payload, j.state FROM jobs j WHERE j.id = p_id AND j.status = 'pending'
     $$;
@@ -296,7 +296,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       p_id uuid, p_workspace_id uuid, p_state jsonb, p_now timestamptz
     ) RETURNS void
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       UPDATE jobs
       SET state = p_state, workspace_id = coalesce(p_workspace_id, workspace_id),
@@ -308,7 +308,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_settle_job(p_id uuid, p_status text, p_error text, p_now timestamptz)
     RETURNS void
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       UPDATE jobs
       SET status = p_status, last_error = p_error, payload = '{}', state = '{}',
@@ -321,7 +321,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- took its worker down each time), and must not keep what it carries.
     CREATE FUNCTION app_prune_jobs(p_before timestamptz) RETURNS int
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       WITH removed AS (DELETE FROM jobs WHERE updated_at < p_before RETURNING 1)
       SELECT count(*)::int FROM removed
@@ -332,7 +332,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- that holds state ends; without one, the runs past their expiry everywhere.
     CREATE FUNCTION app_expire_agent_runs(p_workspace uuid, p_now timestamptz) RETURNS int
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       WITH expired AS (
         UPDATE agent_runs SET status = 'expired', state = NULL, state_version = NULL
@@ -360,7 +360,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     )
     RETURNS int
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       WITH touched AS (
         SELECT r.id FROM agent_runs r
@@ -401,7 +401,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_stuck_operations(p_before timestamptz)
     RETURNS TABLE (id uuid, workspace_id uuid, person_id uuid, tool text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT id, workspace_id, person_id, tool FROM agent_operations
       WHERE status = 'executing' AND started_at < p_before
@@ -429,7 +429,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       p_now timestamptz, p_task text, p_model text, p_failed boolean, p_cost numeric
     ) RETURNS void
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       INSERT INTO model_usage AS u (day, task, model, calls, unpriced, failures, cost_usd)
       VALUES ((p_now AT TIME ZONE 'UTC')::date, p_task, p_model,
@@ -446,7 +446,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
                    cost_today float8, unpriced_today int,
                    answers int, failed_answers int, slow_answers int, unhelpful int)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT
         (SELECT min(created_at) FROM jobs WHERE status = 'pending'),
@@ -472,7 +472,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_failed_jobs(p_since timestamptz, p_until timestamptz)
     RETURNS TABLE (kind text, error text, count int)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT j.kind, coalesce(j.last_error, 'unknown'), count(*)::int FROM jobs j
       WHERE j.status = 'failed' AND j.updated_at > p_since AND j.updated_at <= p_until
@@ -492,7 +492,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_question_counts(p_now timestamptz)
     RETURNS TABLE (last_minute int, today int, company_today int, everyone_today int)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       WITH placed AS (
         SELECT created_at,
@@ -512,7 +512,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- who asked. Lookups that failed or were refused don't count.
     CREATE FUNCTION app_web_lookups(p_now timestamptz) RETURNS int
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT count(*)::int
       FROM agent_runs r

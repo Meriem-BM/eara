@@ -151,7 +151,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- app_user may read its own memberships, never others'.
     CREATE FUNCTION app_all_listeners_in(p_set uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT NOT EXISTS (
         SELECT 1 FROM unnest(app_listener_ids()) AS listener(id)
@@ -522,7 +522,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_member_for(p_workspace_id uuid, p_email text) RETURNS uuid
     LANGUAGE sql STABLE SECURITY DEFINER
     -- A definer function must not resolve names through the caller's search_path.
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT p.id
       FROM people p
@@ -576,7 +576,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_connection_for(p_channel channel_kind, p_external_ref text)
       RETURNS TABLE (connection_id uuid, workspace_id uuid, owner_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT c.id, c.workspace_id, c.owner_id
       FROM connections c
@@ -592,7 +592,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_member_for_handle(p_workspace_id uuid, p_kind identity_kind, p_value text)
       RETURNS uuid
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT p.id
       FROM identities i
@@ -608,7 +608,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_retire_connections(p_channel channel_kind, p_external_ref text)
       RETURNS int
     LANGUAGE sql VOLATILE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       WITH retired AS (
         UPDATE connections SET status = 'replaced'
@@ -624,7 +624,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CREATE FUNCTION app_ready_inbound(p_quiet_before timestamptz, p_max_batch int)
       RETURNS TABLE (workspace_id uuid, connection_id uuid, owner_id uuid, thread_external_id text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $$
       SELECT m.workspace_id, m.connection_id, c.owner_id, m.thread_external_id
       FROM inbound_messages m
