@@ -39,9 +39,10 @@ export async function checkCitations(
   evidence: Evidence,
   output: AnswerInput,
   cite: Cite,
-  { shared, wording }: { shared: boolean; wording: Wording['reply'] },
+  wording: Wording['reply'],
 ): Promise<CheckedReply> {
-  const unknown = { answer: abstention(evidence, shared, wording), abstained: true, citations: [] };
+  // Never "nobody has decided": someone may have, where the asker couldn't hear it.
+  const unknown = { answer: wording.nothingYet, abstained: true, citations: [] };
   if (output.abstained) return { ...unknown, rejected: 0, claims: [] };
 
   const cited = output.citations.map((citation) => ({
@@ -83,15 +84,4 @@ function claimsOf(cited: readonly Cited[], confirmed: readonly MemoryCitation[])
     claims.set(claim, valid || claims.get(claim) === true);
   }
   return [...claims].map(([claim, supported]) => ({ claim, supported }));
-}
-
-/**
- * We only say "nobody has decided" when the run found an open question and the asker is
- * alone. In a group, a decision may exist that some people there can't see.
- */
-function abstention(evidence: Evidence, shared: boolean, wording: Wording['reply']): string {
-  const openQuestion = evidence
-    .all()
-    .some((item) => item.type === 'record' && item.recordKind === 'question');
-  return openQuestion && !shared ? wording.notDecided : wording.nothingYet;
 }

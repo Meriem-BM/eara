@@ -9,7 +9,6 @@ export const fr: Wording = {
     introduction: (name, role, company) =>
       `Je m'appelle ${name}, je suis une IA et je travaille pour ${company} (${role}). Je retiens ce qui a été décidé et promis dans les conversations auxquelles vous avez accès, et je montre d'où vient chaque réponse. Demandez-moi une décision, une promesse ou une date.`,
     nothingYet: "Je n'ai encore rien à ce sujet.",
-    notDecided: "Personne n'a encore tranché.",
     stopped:
       "Je n'ai pas pu terminer : un service dont j'ai besoin ne répond pas en ce moment. Dites « réessaie » et je reprendrai où j'en étais.",
     foundSoFar: (found) =>

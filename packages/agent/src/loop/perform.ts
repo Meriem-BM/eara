@@ -194,7 +194,6 @@ async function finish(run: Run, asked: Finish): Promise<Performed> {
     evidence: state.evidence,
     assistant: run.assistant,
     wording: run.ctx.wording,
-    shared: scope.listenerIds !== undefined,
     cite: (cited) => deps.reader.cite(scope, cited),
   });
 

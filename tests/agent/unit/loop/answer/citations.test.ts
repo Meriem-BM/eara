@@ -55,7 +55,7 @@ describe('checkCitations', () => {
         ],
       },
       cite,
-      { shared: false, wording: en.reply },
+      en.reply,
     );
 
     expect(reply.abstained).toBe(false);
@@ -71,7 +71,7 @@ describe('checkCitations', () => {
       evidence,
       { answer: 'Next week.', abstained: false, citations: [{ ref, quote: 'next week' }] },
       cite,
-      { shared: false, wording: en.reply },
+      en.reply,
     );
 
     expect(reply).toMatchObject({
@@ -82,7 +82,7 @@ describe('checkCitations', () => {
     });
   });
 
-  it('says nobody has decided when an open question on it was found', async () => {
+  it('never says nobody has decided, even when it found an open question', async () => {
     const evidence = createEvidence();
     evidence.add([question]);
 
@@ -90,29 +90,7 @@ describe('checkCitations', () => {
       evidence,
       { answer: '', abstained: true, citations: [] },
       cite,
-      { shared: false, wording: en.reply },
-    );
-
-    expect(reply).toMatchObject({
-      answer: en.reply.notDecided,
-      abstained: true,
-      citations: [],
-      rejected: 0,
-    });
-  });
-
-  it('never says nobody has decided where others read along', async () => {
-    const evidence = createEvidence();
-    evidence.add([question]);
-
-    const reply = await checkCitations(
-      evidence,
-      { answer: '', abstained: true, citations: [] },
-      cite,
-      {
-        shared: true,
-        wording: en.reply,
-      },
+      en.reply,
     );
 
     expect(reply).toMatchObject({
@@ -134,13 +112,13 @@ describe('checkCitations', () => {
       evidence,
       { answer, abstained: false, citations: [{ ref, quote: 'Paylane payment review' }] },
       cite,
-      { shared: false, wording: en.reply },
+      en.reply,
     );
     const invented = await checkCitations(
       evidence,
       { answer, abstained: false, citations: [{ ref, quote: 'Stripe review' }] },
       cite,
-      { shared: false, wording: en.reply },
+      en.reply,
     );
 
     // Not a source to show, but checked and kept: nothing was rejected.
@@ -175,7 +153,7 @@ describe('checkCitations', () => {
           ],
         },
         cite,
-        { shared: false, wording: en.reply },
+        en.reply,
       );
       expect(reply.claims).toEqual([
         { claim: 'The launch is February 3.', supported: true },
@@ -198,7 +176,7 @@ describe('checkCitations', () => {
           ],
         },
         cite,
-        { shared: false, wording: en.reply },
+        en.reply,
       );
       expect(reply.claims).toEqual([
         { claim: `${ref}: we launch on February 3`, supported: true },
@@ -213,7 +191,7 @@ describe('checkCitations', () => {
         evidence,
         { answer: '', abstained: true, citations: [] },
         cite,
-        { shared: false, wording: en.reply },
+        en.reply,
       );
       expect(reply.claims).toEqual([]);
     });

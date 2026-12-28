@@ -82,11 +82,11 @@ describe('answers as each channel shows them', () => {
   it('a reply with no sources is just its words; an abstention keeps its own', () => {
     expect(formatAnswer(answer({ answer: 'Hi Sara!', citations: [] }), 'slack')).toBe('Hi Sara!');
     const undecided = answer({
-      answer: 'Nobody has decided that yet.',
+      answer: "I don't have anything on that yet.",
       abstained: true,
       citations: [],
     });
-    expect(formatAnswer(undecided, 'telegram')).toBe('Nobody has decided that yet.');
+    expect(formatAnswer(undecided, 'telegram')).toBe("I don't have anything on that yet.");
     const silent = answer({ answer: '', abstained: true, citations: [] });
     expect(formatAnswer(silent, 'slack')).toBe("I don't know: nothing I can see answers that.");
   });
