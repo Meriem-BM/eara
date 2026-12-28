@@ -102,6 +102,8 @@ export const channels = {
   failReplyRecords: 0,
   /** How many Telegram messages fail to go out next. */
   failSends: 0,
+  /** The next Telegram message to this chat fails to go out. */
+  failSendTo: null as string | null,
   /**
    * Runs the work the app queued (replies, mail, meetings), as the worker would. With
    * untilGivenUp, the clock moves an hour whenever nothing is due, so retries run too.
@@ -191,8 +193,9 @@ export function app(
       inviters: createPgMeetingInviteDirectory(appDb),
       telegram: {
         sendMessage: async (chatId, text) => {
-          if (channels.failSends > 0) {
-            channels.failSends -= 1;
+          if (channels.failSends > 0 || channels.failSendTo === chatId) {
+            channels.failSends = Math.max(channels.failSends - 1, 0);
+            channels.failSendTo = null;
             throw new EaraError('channel_unavailable', 'telegram is down');
           }
           sent.push({ chatId, text });
@@ -352,6 +355,7 @@ export async function seedWorkspace() {
   feedback.length = 0;
   channels.failReplyRecords = 0;
   channels.failSends = 0;
+  channels.failSendTo = null;
   meetings.created.length = 0;
   await admin
     .insertInto('users')

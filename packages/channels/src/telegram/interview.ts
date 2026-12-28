@@ -1,5 +1,10 @@
 import { type Connection, EaraError, type TelegramReplyJob } from '@eara/core';
-import { answeredInterview, currentQuestion, startInterview } from '../onboarding/interview.ts';
+import {
+  answeredInterview,
+  currentQuestion,
+  questionText,
+  startInterview,
+} from '../onboarding/interview.ts';
 import { INTERVIEW } from '../onboarding/questions.ts';
 import { interviewMessage } from '../onboarding/store.ts';
 import type { TelegramChat, TelegramMessage } from './events.ts';
@@ -75,7 +80,8 @@ export async function interviewAnswer(
     });
   } catch (error) {
     if (error !== ALREADY_STORED) throw error;
-    return { stored: 'duplicate', reply: null };
+    // This answer moved the interview to the question it is on now.
+    return { stored: 'duplicate', reply: reply(chat, questionText(state.step)) };
   }
   return { stored: 'buffered', reply: reply(chat, move.text) };
 }
