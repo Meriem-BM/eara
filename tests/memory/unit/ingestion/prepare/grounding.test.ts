@@ -83,14 +83,6 @@ describe('checkExtraction', () => {
     expect(accepted[0]?.heldBy).toBeNull();
   });
 
-  it('uses the validFrom the model found when it gave one', () => {
-    const { accepted } = checkExtraction(
-      [extracted({ validFrom: '2026-11-10T09:00:00Z' })],
-      context,
-    );
-    expect(accepted[0]?.validFrom.toISOString()).toBe('2026-11-10T09:00:00.000Z');
-  });
-
   it('drops and counts every record that fails a check', () => {
     const result = checkExtraction(
       [
@@ -109,6 +101,24 @@ describe('checkExtraction', () => {
       unknown_speaker: 1,
       unknown_holder: 1,
     });
+  });
+
+  it('keeps the longest sentence when a quote skips one, if the speaker said them all', () => {
+    const [chunk] = chunkTurns([
+      { speaker: 'Lina', startMs: 0, endMs: 1_000, text: 'Prices go up in May. Energy. For all.' },
+      { speaker: 'Sara', startMs: 1_000, endMs: 2_000, text: 'We expected that.' },
+    ]);
+    if (chunk === undefined) throw new Error('expected a chunk');
+    const { accepted, dropped } = checkExtraction(
+      [
+        extracted({ quote: 'Prices go up in May. For all.', speaker: 'Lina' }),
+        extracted({ quote: 'Prices go up in May. For some.', speaker: 'Lina' }),
+        extracted({ quote: 'Prices go up in May. We expected that.', speaker: 'Lina' }),
+      ],
+      { ...context, chunk },
+    );
+    expect(accepted.map(({ extracted: { quote } }) => quote)).toEqual(['Prices go up in May.']);
+    expect(dropped.quote_not_in_episode).toBe(2);
   });
 
   it('requires the quote to match exactly, case included', () => {

@@ -22,7 +22,6 @@ const ExtractWire = z.object({
       heldBy: z.string(),
       entities: z.array(z.object({ name: z.string(), kind: EntityKind })),
       dueDate: z.string().nullable(),
-      validFrom: z.string().nullable(),
       confidence: z.number(),
     }),
   ),
@@ -38,13 +37,16 @@ export const extractor = defineTask({ name: 'extract' }, (task): Extractor => {
   };
 });
 
-/** Drops a record with a bad date or an empty quote, and keeps the rest of the meeting. */
+/**
+ * Drops a record with an empty quote, and keeps the rest of the meeting. A due date we can't read
+ * is left out, because the promise still counts without it.
+ */
 function toExtractionOutput(wire: z.infer<typeof ExtractWire>): ExtractionOutput {
-  const records = wire.records.flatMap(({ dueDate, validFrom, ...record }) => {
+  const records = wire.records.flatMap(({ dueDate, ...record }) => {
+    const due = z.iso.date().safeParse(dueDate);
     const parsed = ExtractedRecord.safeParse({
       ...record,
-      ...(dueDate === null ? {} : { dueDate }),
-      ...(validFrom === null ? {} : { validFrom }),
+      ...(due.success ? { dueDate: due.data } : {}),
     });
     return parsed.success ? [parsed.data] : [];
   });

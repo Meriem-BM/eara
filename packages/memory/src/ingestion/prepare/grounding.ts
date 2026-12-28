@@ -17,6 +17,7 @@ export interface CheckedRecord {
   heldBy: string | null;
   charStart: number;
   charEnd: number;
+  /** When it was said. A date it starts on is in its words. */
   validFrom: Date;
 }
 
@@ -62,8 +63,9 @@ function checkRecord(
   if (claimed === undefined) return 'unknown_speaker';
 
   // It has to be in this episode, not in the one the model read as context.
-  const charStart = findQuote(record.quote, claimed, context);
-  if (charStart === -1) return 'quote_not_in_episode';
+  const found = findQuote(record.quote, claimed, context);
+  if (found === null) return 'quote_not_in_episode';
+  const { quote, charStart } = found;
   const speaker = turnAt(context.chunk, charStart)?.speaker;
   const assertedBy = (speaker && context.personIdFor(speaker)) ?? claimed;
 
@@ -76,29 +78,57 @@ function checkRecord(
   }
 
   return {
-    extracted: record,
+    extracted: { ...record, quote },
     assertedBy,
     heldBy,
     charStart,
-    charEnd: charStart + record.quote.length,
-    validFrom:
-      record.validFrom === undefined ? quoteTime(context, charStart) : new Date(record.validFrom),
+    charEnd: charStart + quote.length,
+    validFrom: quoteTime(context, charStart),
   };
+}
+
+interface FoundQuote {
+  quote: string;
+  charStart: number;
 }
 
 /**
  * Finds where the speaker said it. When only someone else did, finds that instead, because the
  * model can name the wrong speaker.
  */
-function findQuote(quote: string, speaker: string, context: ExtractionContext): number {
+function findQuote(quote: string, speaker: string, context: ExtractionContext): FoundQuote | null {
+  const spoken = findSpoken(quote, speaker, context) ?? longestSentence(quote, speaker, context);
+  if (spoken !== null) return spoken;
+  const charStart = context.chunk.content.indexOf(quote);
+  return charStart === -1 ? null : { quote, charStart };
+}
+
+function findSpoken(quote: string, speaker: string, context: ExtractionContext): FoundQuote | null {
   const { content, turns } = context.chunk;
   for (const turn of turns) {
     if (context.personIdFor(turn.speaker) !== speaker) continue;
     const { start, end } = speechOf(turn);
     const index = content.slice(start, end).indexOf(quote);
-    if (index !== -1) return start + index;
+    if (index !== -1) return { quote, charStart: start + index };
   }
-  return content.indexOf(quote);
+  return null;
+}
+
+/**
+ * The model sometimes leaves out a sentence in the middle. When the speaker said every sentence
+ * it did quote, the longest one is the quote.
+ */
+function longestSentence(
+  quote: string,
+  speaker: string,
+  context: ExtractionContext,
+): FoundQuote | null {
+  const sentences = quote.split(/(?<=[.!?])\s+/);
+  const found = sentences.flatMap((each) => findSpoken(each, speaker, context) ?? []);
+  if (found.length < sentences.length) return null;
+  return found.reduce((longest, each) =>
+    each.quote.length > longest.quote.length ? each : longest,
+  );
 }
 
 /** When the quote was said. */

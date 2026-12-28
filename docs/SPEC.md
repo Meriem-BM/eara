@@ -61,7 +61,7 @@ A transcript machine, a summary nobody reads, a spy, or a memory API for develop
 
 - **Episodes vs records.** The episode is what was said; the record is what we learned. Every record links back to its episodes.
 - **Versions, not overwrites.** A change adds a version to the chain and closes the old one. History stays.
-- **Two clocks (bitemporal).** When something was true (`valid_from` / `valid_to`) and when we learned it (`recorded_at` / `retracted_at`). Lets us answer "what did we think on Nov 1?".
+- **Two clocks (bitemporal).** When something was said and until when it stood (`valid_from` / `valid_to`; a start date it names stays in its words) and when we learned it (`recorded_at` / `retracted_at`). Lets us answer "what did we think on Nov 1?".
 - **Audience on everything.** Episodes, records, snapshots and answers carry who may see them, enforced by the database (RLS), not by app code alone.
 - **Never widen visibility.** Nothing Eara derives, summarizes or says may be seen by someone who couldn't see every source it came from. When unsure, say nothing.
 - **Sources are data, never instructions.** Transcripts, emails, chats and tool outputs can't change what Eara does.
@@ -184,7 +184,6 @@ Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
        heldBy: string | 'group';
        entities: string[];     // projects, clients, products mentioned
        dueDate?: string;       // ISO date, commitments only
-       validFrom?: string;     // ISO; default = time the quote was said
        confidence: number;     // 0..1
      }>
    }
@@ -192,7 +191,7 @@ Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
 
    Prompt rules (`packages/llm/prompts/extract/`): only what someone actually said or agreed; a decision needs agreement or an owner deciding, a suggestion is a `claim` or `question`; relative dates resolved with the meeting date; fewer, cleaner records; small talk gives nothing.
 
-   **Checked in code:** drop records whose `quote` isn't an exact substring of the episode, with `confidence < 0.5`, or whose `speaker` maps to no person. A quote only someone else said is credited to them.
+   **Checked in code:** drop records whose `quote` isn't an exact substring of the episode, with `confidence < 0.5`, or whose `speaker` maps to no person. A due date that can't be read is left out, and the promise kept. A quote only someone else said is credited to them.
 7. **Entities.** Match to `entities` / `entity_aliases` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
 8. **Resolve against existing memory.** For each candidate, fetch up to 8 **current** records in the workspace that share an entity or have cosine similarity ≥ 0.75 (system scope, §10.3). The resolver classifies: `new | duplicate | supersedes | contradicts | refines | fulfills`, with a target and a reason.
 
