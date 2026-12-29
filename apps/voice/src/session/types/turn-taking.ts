@@ -10,6 +10,8 @@ export type FloorEvent =
   /** From the page: this much sound over Eara. It may be a voice, or a noise. */
   | { kind: 'talkedOver'; voicedMs: number }
   | { kind: 'addressedByCheck'; speakerId: string }
+  /** Eara said something to this person, and waits for what they say next. */
+  | { kind: 'spokeTo'; speakerId: string }
   | { kind: 'agentSpeaking'; speaking: boolean }
   | { kind: 'tick' };
 

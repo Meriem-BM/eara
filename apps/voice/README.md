@@ -1,11 +1,12 @@
 # @eara/voice
 
 Eara in a live meeting. A Recall bot joins the call and shows our page as its camera. The page sends
-us the meeting's sound and plays Eara's voice. It answers when asked, in English only for now.
+us the meeting's sound and plays Eara's voice. It answers when asked, in English only for now. What takes
+longer goes to the agent in the background, while people keep talking.
 
 ## Where to start
 
-`src/main.ts` connects everything. `src/session/meeting.ts` is one meeting, from joining to leaving.
+`src/main.ts` connects everything, and `src/agent.ts` builds the agent it hands work to. `src/session/meeting.ts` is one meeting, from joining to leaving.
 
 | Folder in `src/` | What it does |
 |---|---|
@@ -14,6 +15,7 @@ us the meeting's sound and plays Eara's voice. It answers when asked, in English
 | `session/hearing/` | Was that for Eara? By name first, then a small model |
 | `session/turn-taking.ts` | When it may talk, and when it stops |
 | `session/answer/` | One answer: search memory, say "one sec" if it is slow, speak |
+| `session/background/` | Work that goes on meanwhile: waits for a pause, takes a yes, drops it when someone joins |
 | `session/room/` | Who is listening, and so what it may use from memory |
 | `common/constants/` | Every number, word list and phrase |
 
@@ -26,6 +28,8 @@ the meeting, when:
 - it came in midway, or the connection that says who joins was lost;
 - someone talks who was never announced.
 
-When someone joins, it forgets what was said before they came.
+When someone joins, it forgets what was said before they came, and drops what it was working on.
+
+It hands nothing over, sends nothing and notes nothing while memory is off.
 
 The log says `memory off` with the reason, and never what anyone said.

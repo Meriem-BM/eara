@@ -31,6 +31,24 @@ export const ANSWER = {
   dropAfterStopMs: 400,
 };
 
+export const BACKGROUND = {
+  tickMs: 200,
+  /** Quiet for this long is a pause, and not a breath. */
+  pauseMs: 1_000,
+  /** What Eara said is on its way to the meeting: it isn't quiet yet. */
+  soundWithinMs: 3_000,
+  /** No pause in this time: the answer goes to the chat instead. */
+  postAfterMs: 15_000,
+  /** After this, a "yes" is about something else. */
+  awaitReplyMs: 2 * 60_000,
+  maxPerPerson: 3,
+  /** How much of the meeting the agent reads with a request. */
+  recentLines: 40,
+};
+
+/** Voices heard this long before a turn is noticed may be part of it. */
+export const HEARD_BEFORE_TURN_MS = 1_500;
+
 export const ROOM = {
   /**
    * Recall connects within a second of starting to record. When a connection fails it waits

@@ -1,10 +1,11 @@
 import { botIdOf, parseRecallEvent } from '@eara/channels';
 import type { SpeechStream } from '@eara/core';
-import { ROOM } from '../common/constants/limits.ts';
-import { MEMORY_OFF, sourceLine, TIME_IS_UP } from '../common/constants/phrases.ts';
+import { BACKGROUND, ROOM } from '../common/constants/limits.ts';
+import { AFTERWARDS, MEMORY_OFF, sourceLine, TIME_IS_UP } from '../common/constants/phrases.ts';
 import { errorKind } from '../common/log.ts';
 import type { PageLink, PageMessage } from '../common/messages.ts';
 import { createAnswerFlow } from './answer/flow.ts';
+import { createBackground } from './background/tasks.ts';
 import { createConversation } from './conversation.ts';
 import { createRoom } from './room/room.ts';
 import type { Found, PlaybackDeps } from './types/answer.ts';
@@ -38,18 +39,53 @@ export function openMeeting(deps: MeetingDeps) {
     },
     voice: throughSpeaker(() => voice),
     page: throughPage(() => page),
-    context: () => ({ recent: room.recent(), names: room.keyterms() }),
+    context: (asker) => ({
+      recent: room.recent(),
+      names: room.keyterms(),
+      canHandOver: room.asker(asker) !== null,
+    }),
+    onHandedOver: (request) => {
+      noteSaid(AFTERWARDS.workingOn(request.topic));
+      background.handOver(request);
+    },
     onAsked: room.asked,
     onFailed: (step, error) => log('model call failed', { step, ...errorKind(error) }),
     onAnswered: ({ text, found }) => {
-      room.addLine({ speaker: botName, text, at: new Date() });
+      noteSaid(text);
       postSource(found);
     },
     onEnded: (timing) => telemetry?.recordSpokenAnswer({ ...timing, workspaceId, botId }),
   });
 
+  const background = createBackground({
+    run: ({ scope, channelRef, question, signal }) =>
+      counted(() =>
+        deps.askAgent({
+          scope,
+          surface: 'voice',
+          origin: 'voice',
+          channelRef,
+          question,
+          signal,
+          place: { kind: 'group', name: deps.session.title },
+          recentMessages: room.lastLines(BACKGROUND.recentLines),
+          meeting: { roomRef: roomRef(), title: deps.session.title },
+        }),
+      ),
+    asker: room.asker,
+    roomRef,
+    isQuiet: () => conversation.isQuiet(),
+    say,
+    post: (text) => {
+      noteSaid(text);
+      post(text);
+    },
+    log,
+  });
+
   const conversation = createConversation({
     answer,
+    background,
     addressChecker: {
       version: deps.addressChecker.version,
       check: (input) => counted(() => deps.addressChecker.check(input)),
@@ -72,6 +108,28 @@ export function openMeeting(deps: MeetingDeps) {
     await deps.sendChat(botId, TIME_IS_UP).catch(() => log('chat post failed'));
     await deps.leave(botId);
     clearInterval(timeCheck);
+  }
+
+  /** Every conversation of this meeting starts with the bot's id, which the worker looks for. */
+  function roomRef(): string {
+    return `${botId ?? 'unknown'}:${room.arrivals()}:`;
+  }
+
+  /** Out loud, or in the chat while Eara's page is gone. */
+  function say(text: string, to: string | null) {
+    noteSaid(text);
+    if (page === null) {
+      post(text);
+      return;
+    }
+    answer.announce(text);
+    conversation.expectSound();
+    if (to !== null) conversation.listenTo(to);
+  }
+
+  /** Kept with what was said, so the next question can be about it. */
+  function noteSaid(text: string) {
+    room.addLine({ speaker: botName, text, at: new Date() });
   }
 
   function onRecall(json: unknown) {
@@ -119,6 +177,7 @@ export function openMeeting(deps: MeetingDeps) {
   /** The answer in progress was for the people here before. */
   function startOver(roomReady: Promise<void> = Promise.resolve()) {
     answer.startOver(roomReady);
+    background.startOver();
     inBackground(roomReady);
   }
 
@@ -174,6 +233,7 @@ export function openMeeting(deps: MeetingDeps) {
 
     close: () => {
       clearInterval(timeCheck);
+      background.close();
       conversation.close();
       transcription.close();
       voice.close();

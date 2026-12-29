@@ -1,6 +1,6 @@
 import type { TurnEvent } from '@eara/core';
 import { ANSWER } from '../../common/constants/limits.ts';
-import { ONE_SEC, SORRY } from '../../common/constants/phrases.ts';
+import { HANDED_OVER, ONE_SEC, SORRY } from '../../common/constants/phrases.ts';
 import { sameWords, wordCount } from '../../common/text.ts';
 import { isSmallTalk } from '../hearing/small-talk.ts';
 import { withoutName } from '../hearing/wake-word.ts';
@@ -20,16 +20,19 @@ export function createAnswerFlow(deps: AnswerDeps) {
   const playback = createPlayback({ ...deps, onSound: () => current?.watch.sound() });
   let current: Answer | null = null;
   let timesSlow = 0;
+  let timesHandedOver = 0;
 
-  function start(turn: string, watch: Stopwatch, roomReady?: Promise<void>) {
+  function start(turn: string, asker: string, watch: Stopwatch, roomReady?: Promise<void>) {
     const question = withoutName(turn);
     if (wordCount(question) < ANSWER.minWords) return;
     cancel();
     const answer: Answer = {
       abort: new AbortController(),
       turn,
+      asker,
       fromMemory: !isSmallTalk(question),
       finished: false,
+      saidOneSec: false,
       tell: null,
       watch,
     };
@@ -48,13 +51,13 @@ export function createAnswerFlow(deps: AnswerDeps) {
   async function run(answer: Answer, question: string, roomReady?: Promise<void>) {
     if (roomReady !== undefined) await roomReady.catch(() => {});
     if (current !== answer) return;
-    const found = await lookUp(memory.search(question), answer.watch);
+    const found = await lookUp(memory.search(question), answer);
     if (current !== answer) return;
     answer.watch.found(answer.fromMemory ? found.text !== '' : null);
 
     let started = false;
-    const { text } = await deps.answerer.stream(
-      { question, found: found.text, ...deps.context() },
+    const { text, handOver } = await deps.answerer.stream(
+      { question, found: found.text, ...deps.context(answer.asker) },
       (piece) => {
         if (current !== answer) return;
         if (!started) playback.burst('answer');
@@ -67,15 +70,23 @@ export function createAnswerFlow(deps: AnswerDeps) {
     if (current !== answer) return;
     answer.finished = true;
     answer.watch.written();
-    const tell = () => deps.onAnswered({ question, text, found });
+    if (handOver !== null && !started && !answer.saidOneSec) {
+      playback.burst('answer');
+      playback.say(HANDED_OVER[timesHandedOver % HANDED_OVER.length] ?? HANDED_OVER[0]);
+      timesHandedOver += 1;
+    }
+    const tell = () =>
+      handOver === null
+        ? deps.onAnswered({ question, text, found })
+        : deps.onHandedOver({ asker: answer.asker, question, topic: handOver.topic });
     if (playback.isHeld()) answer.tell = tell;
     else tell();
   }
 
-  function answerNow(turn: string) {
+  function answerNow(turn: string, asker: string) {
     const prepared = current !== null && playback.isHeld() && sameWords(current.turn, turn);
     if (!prepared) {
-      start(turn, createStopwatch(Date.now(), deps.onEnded));
+      start(turn, asker, createStopwatch(Date.now(), deps.onEnded));
       return;
     }
     current?.watch.asked();
@@ -88,11 +99,12 @@ export function createAnswerFlow(deps: AnswerDeps) {
     if (wordCount(question) >= ANSWER.searchFromWords) memory.search(question);
   }
 
-  async function lookUp(search: Search, watch: Stopwatch): Promise<Found> {
+  async function lookUp(search: Search, answer: Answer): Promise<Found> {
     if (search.found !== null) return search.found;
     const inTime = await Promise.race([search.done, after(ANSWER.oneSecAfterMs)]);
     if (inTime !== null) return inTime;
-    watch.oneSec();
+    answer.saidOneSec = true;
+    answer.watch.oneSec();
     playback.burst('filler');
     playback.say(ONE_SEC[timesSlow % ONE_SEC.length] ?? ONE_SEC[0]);
     timesSlow += 1;
@@ -112,12 +124,12 @@ export function createAnswerFlow(deps: AnswerDeps) {
   }
 
   return {
-    turn: (event: TurnEvent, text: string) => {
+    turn: (event: TurnEvent, text: string, asker: string) => {
       if (event === 'Update') searchEarly(withoutName(text));
-      if (event === 'EagerEndOfTurn') start(text, createStopwatch(null, deps.onEnded));
+      if (event === 'EagerEndOfTurn') start(text, asker, createStopwatch(null, deps.onEnded));
       if (event === 'TurnResumed') cancel();
       if (event !== 'EndOfTurn') return;
-      answerNow(text);
+      answerNow(text, asker);
       deps.onAsked(withoutName(text));
     },
 
@@ -127,11 +139,31 @@ export function createAnswerFlow(deps: AnswerDeps) {
     startOver: (roomReady: Promise<void>) => {
       memory.forget();
       if (current === null || !current.fromMemory) return;
-      const { turn, finished, watch } = current;
+      const { turn, asker, finished, watch } = current;
       stop();
       // The same question, so the same stopwatch goes on.
-      if (!finished) start(turn, watch, roomReady);
+      if (!finished) start(turn, asker, watch, roomReady);
     },
+
+    /** Says something Eara wasn't just asked: what came of work in the background. */
+    announce: (text: string) => {
+      cancel();
+      current = {
+        abort: new AbortController(),
+        turn: '',
+        asker: '',
+        fromMemory: true,
+        finished: true,
+        saidOneSec: false,
+        tell: null,
+        watch: createStopwatch(null, () => {}),
+      };
+      playback.start(true);
+      playback.burst('answer');
+      playback.say(text);
+    },
+
+    isAnswering: () => current !== null && !current.finished,
 
     /** Fewer people are listening, so there may be more to find. */
     forgetSearch: memory.forget,

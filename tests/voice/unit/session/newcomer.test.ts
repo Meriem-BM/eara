@@ -47,9 +47,10 @@ function setUp(searchMs: number, connectedAfterMs = 700) {
         await new Promise<void>((resolve) => {
           finishAnswer = resolve;
         });
-        return { text: found };
+        return { text: found, handOver: null };
       },
     },
+    askAgent: async () => Promise.reject(new Error('not asked here')),
     transcriber: {
       open: (_names, onTurn) => {
         hear = (transcript) => onTurn({ event: 'EndOfTurn', transcript });

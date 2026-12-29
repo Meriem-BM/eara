@@ -1,3 +1,4 @@
+import { answerQuestion, type Question } from '@eara/agent';
 import { createRecallClient, meetingTimeIsUp } from '@eara/channels';
 import { logError, logInfo } from '@eara/config';
 import {
@@ -7,10 +8,17 @@ import {
   logModelFailures,
   readLlmEnv,
   readSpeechEnv,
+  requireAgentPrices,
 } from '@eara/llm';
 import { createMemoryReader } from '@eara/memory';
-import { createDatabase, createPgModelUsage, createPgScopedStore } from '@eara/storage';
+import {
+  createDatabase,
+  createPgAssistantStore,
+  createPgModelUsage,
+  createPgScopedStore,
+} from '@eara/storage';
 import { connectLangfuseFromEnv } from '@eara/telemetry';
+import { buildAgent } from './agent.ts';
 import { NAME } from './common/constants/words.ts';
 import { readVoiceEnv } from './config/env.ts';
 import { startVoiceServer } from './server/routes.ts';
@@ -23,11 +31,13 @@ import { openMeeting } from './session/meeting.ts';
 const STOP_MS = 5_000;
 
 const clock = { now: () => new Date() };
+const ids = { uuid: () => crypto.randomUUID() };
 
 // ---- settings ------------------------------------------------------------
 
 const env = readVoiceEnv(process.env);
 const llmEnv = readLlmEnv(process.env);
+requireAgentPrices(llmEnv);
 const speechEnv = readSpeechEnv(process.env);
 const watch = connectLangfuseFromEnv(env);
 
@@ -56,6 +66,12 @@ const reader = createMemoryReader({
   clock,
 });
 
+const telemetry = watch?.telemetry ?? null;
+const answering = {
+  agent: buildAgent(env, { db, models, reader, telemetry, clock, ids }),
+  assistants: createPgAssistantStore(db),
+};
+
 const recall = createRecallClient({
   apiKey: env.RECALL_API_KEY,
   region: env.RECALL_REGION,
@@ -67,6 +83,7 @@ const meeting = {
   reader,
   addressChecker: models.addressChecker,
   voiceAnswerer: models.voiceAnswerer,
+  askAgent: (question: Question) => answerQuestion(answering, question),
   transcriber,
   speaker,
   sendChat: recall.sendChat,

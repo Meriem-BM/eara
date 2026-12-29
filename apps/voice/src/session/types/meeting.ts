@@ -1,6 +1,8 @@
+import type { Question } from '@eara/agent';
 import type { MeetingSession } from '@eara/channels';
 import type {
   AddressChecker,
+  AgentReply,
   LiveTranscriber,
   Speaker,
   Telemetry,
@@ -15,6 +17,8 @@ export interface MeetingDeps {
   reader: MemoryReader;
   addressChecker: AddressChecker;
   voiceAnswerer: VoiceAnswerer;
+  /** Takes on what is more than a quick answer, in the background. */
+  askAgent(question: Question): Promise<AgentReply>;
   transcriber: LiveTranscriber;
   speaker: Speaker;
   sendChat(botId: string, message: string): Promise<void>;

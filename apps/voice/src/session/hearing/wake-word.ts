@@ -6,9 +6,11 @@ import {
   DISMISSALS,
   GREETINGS,
   NAME,
+  NEVER_MIND,
   SAYS_STOP,
   SOUNDS_LIKE_THE_NAME,
   STARTS_WITH_THE_NAME,
+  YES,
 } from '../../common/constants/words.ts';
 import { wordsOf } from '../../common/text.ts';
 
@@ -65,6 +67,11 @@ export function saysStop(text: string): boolean {
     words.every((word) => SAYS_STOP.has(word) || AROUND_STOP.has(word))
   );
 }
+
+/** "Actually, never mind" */
+export const isNeverMind = (text: string): boolean => NEVER_MIND.test(withoutName(text));
+
+export const isYes = (text: string): boolean => YES.test(text);
 
 /** "Malik, does that work for you?": said to someone else in the call. */
 export function isForAColleague(text: string, participantNames: ReadonlySet<string>): boolean {

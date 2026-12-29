@@ -87,6 +87,8 @@ export function createFloor(limits: FloorLimits, address: AddressOptions = {}) {
         case 'addressedByCheck':
           if (state.kind === 'hasFloor') return [];
           return open(event.speakerId, now);
+        case 'spokeTo':
+          return open(event.speakerId, now);
         case 'agentSpeaking':
           agentSpeaking = event.speaking;
           over = { sound: false, words: false };

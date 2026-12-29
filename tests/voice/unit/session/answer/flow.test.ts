@@ -21,7 +21,7 @@ function setUp(searchMs: number, failing = false) {
     stream: async (input, onPiece) => {
       answered.push(input.found);
       onPiece('Omar owns it.');
-      return { text: 'Omar owns it.' };
+      return { text: 'Omar owns it.', handOver: null };
     },
   };
   const flow = createAnswerFlow({
@@ -34,7 +34,8 @@ function setUp(searchMs: number, failing = false) {
     answerer,
     voice: { say: (text) => said.push(text), flush: () => {}, clear: () => said.push('<clear>') },
     page: { audio: (pcm) => heard.push(pcm), burst: () => {}, stop: () => {} },
-    context: () => ({ recent: [], names: [] }),
+    context: () => ({ recent: [], names: [], canHandOver: true }),
+    onHandedOver: () => {},
     onAsked: () => {},
     onAnswered: ({ question }) => told.push(question),
     onFailed: (step) => failed.push(step),
@@ -50,8 +51,8 @@ afterEach(() => vi.useRealTimers());
 describe('answering in a meeting', () => {
   it('searches on the early end of turn, once when the question is unchanged, and answers from what it found', async () => {
     const { flow, searches, answered } = setUp(200);
-    flow.turn('EagerEndOfTurn', 'Eara, who owns the billing migration?');
-    flow.turn('EndOfTurn', 'Eara, who owns the billing migration?');
+    flow.turn('EagerEndOfTurn', 'Eara, who owns the billing migration?', 'sara');
+    flow.turn('EndOfTurn', 'Eara, who owns the billing migration?', 'sara');
     await settle();
     expect(searches).toEqual(['who owns the billing migration?']);
     expect(answered).toEqual([FOUND.text]);
@@ -59,10 +60,10 @@ describe('answering in a meeting', () => {
 
   it('starts to search while the person is still talking', async () => {
     const { flow, searches, answered } = setUp(200);
-    flow.turn('Update', 'Eara, who owns');
-    flow.turn('Update', 'Eara, who owns the billing migration?');
+    flow.turn('Update', 'Eara, who owns', 'sara');
+    flow.turn('Update', 'Eara, who owns the billing migration?', 'sara');
     await vi.advanceTimersByTimeAsync(200);
-    flow.turn('EndOfTurn', 'Eara, who owns the billing migration?');
+    flow.turn('EndOfTurn', 'Eara, who owns the billing migration?', 'sara');
     await vi.advanceTimersByTimeAsync(0);
     expect(searches).toEqual(['who owns the billing migration?']);
     expect(answered).toEqual([FOUND.text]);
@@ -70,26 +71,26 @@ describe('answering in a meeting', () => {
 
   it('searches again when the question changed after the early end of turn', async () => {
     const { flow, searches } = setUp(0);
-    flow.turn('EagerEndOfTurn', 'Eara, who owns billing?');
-    flow.turn('EndOfTurn', 'Eara, who owns billing and the onboarding emails?');
+    flow.turn('EagerEndOfTurn', 'Eara, who owns billing?', 'sara');
+    flow.turn('EndOfTurn', 'Eara, who owns billing and the onboarding emails?', 'sara');
     await settle();
     expect(searches).toEqual(['who owns billing?', 'who owns billing and the onboarding emails?']);
   });
 
   it('prepares on an early end of turn, speaks once the turn ends, and drops it if the speaker goes on', async () => {
     const spoken = setUp(0);
-    spoken.flow.turn('EagerEndOfTurn', 'Eara, who owns billing?');
+    spoken.flow.turn('EagerEndOfTurn', 'Eara, who owns billing?', 'sara');
     await settle();
     spoken.flow.speech(new Uint8Array([1]));
     expect(spoken.heard).toEqual([]);
-    spoken.flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    spoken.flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     expect(spoken.heard).toEqual([new Uint8Array([1])]);
 
     const dropped = setUp(0);
-    dropped.flow.turn('EagerEndOfTurn', 'Eara, who owns billing?');
+    dropped.flow.turn('EagerEndOfTurn', 'Eara, who owns billing?', 'sara');
     await settle();
     dropped.flow.speech(new Uint8Array([1]));
-    dropped.flow.turn('TurnResumed', 'Eara, who owns billing');
+    dropped.flow.turn('TurnResumed', 'Eara, who owns billing', 'sara');
     dropped.flow.speech(new Uint8Array([2]));
     expect(dropped.heard).toEqual([]);
     expect(dropped.said.at(-1)).toBe('<clear>');
@@ -97,35 +98,35 @@ describe('answering in a meeting', () => {
 
   it('tells the meeting about a prepared answer only once it is heard', async () => {
     const { flow, told } = setUp(0);
-    flow.turn('EagerEndOfTurn', 'Eara, what did we agree with Fernway?');
+    flow.turn('EagerEndOfTurn', 'Eara, what did we agree with Fernway?', 'sara');
     await settle();
-    flow.turn('TurnResumed', 'Eara, what did we agree with Fernway');
+    flow.turn('TurnResumed', 'Eara, what did we agree with Fernway', 'sara');
     const question = 'Eara, what did we agree with Fernway about payments?';
-    flow.turn('EagerEndOfTurn', question);
+    flow.turn('EagerEndOfTurn', question, 'sara');
     await settle();
     expect(told).toEqual([]);
-    flow.turn('EndOfTurn', question);
+    flow.turn('EndOfTurn', question, 'sara');
     expect(told).toEqual(['what did we agree with Fernway about payments?']);
   });
 
   it('says "one sec" only when the search is still going 1.5 s after the question', async () => {
     const slow = setUp(2_000);
-    slow.flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    slow.flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     await settle();
     expect(slow.said).toHaveLength(2);
     expect(slow.said[1]).toBe('Omar owns it.');
 
     const quick = setUp(1_200);
-    quick.flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    quick.flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     await settle();
     expect(quick.said).toEqual(['Omar owns it.']);
   });
 
   it('does not say the same "one sec" line twice in a row', async () => {
     const slow = setUp(2_000);
-    slow.flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    slow.flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     await settle();
-    slow.flow.turn('EndOfTurn', 'Eara, and the emails?');
+    slow.flow.turn('EndOfTurn', 'Eara, and the emails?', 'sara');
     await settle();
     const fillers = slow.said.filter((line) => line !== 'Omar owns it.' && line !== '<clear>');
     expect(fillers).toHaveLength(2);
@@ -134,7 +135,7 @@ describe('answering in a meeting', () => {
 
   it('says nothing when it is stopped during the search', async () => {
     const { flow, answered, said } = setUp(1_000);
-    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     flow.cancel();
     await settle();
     expect(answered).toEqual([]);
@@ -143,7 +144,7 @@ describe('answering in a meeting', () => {
 
   it('says sorry and goes on when memory cannot be searched', async () => {
     const { flow, searches, said, heard, answered, failed } = setUp(200, true);
-    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     await settle();
     expect(answered).toEqual([]);
     expect(said).toHaveLength(1);
@@ -152,14 +153,14 @@ describe('answering in a meeting', () => {
     flow.speech(new Uint8Array([1]));
     expect(heard).toEqual([new Uint8Array([1])]);
 
-    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     await settle();
     expect(searches).toHaveLength(2);
   });
 
   it('answers thanks and goodbyes at once, with no search and no "one sec"', async () => {
     const { flow, searches, said, answered } = setUp(1_200);
-    flow.turn('EndOfTurn', 'Eara, thank you, bye.');
+    flow.turn('EndOfTurn', 'Eara, thank you, bye.', 'sara');
     await settle();
     expect(searches).toEqual([]);
     expect(answered).toEqual(['']);
@@ -168,9 +169,9 @@ describe('answering in a meeting', () => {
 
   it('times each question once, from its end to the first sound', async () => {
     const { flow, ended } = setUp(200);
-    flow.turn('EagerEndOfTurn', 'Eara, who owns billing?');
-    flow.turn('TurnResumed', 'Eara, who owns billing');
-    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.turn('EagerEndOfTurn', 'Eara, who owns billing?', 'sara');
+    flow.turn('TurnResumed', 'Eara, who owns billing', 'sara');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     // Someone joins, so it starts again for the same question.
     flow.startOver(Promise.resolve());
     await vi.advanceTimersByTimeAsync(900);
@@ -196,12 +197,12 @@ describe('answering in a meeting', () => {
 
   it('drops late audio after every stop, however close together they are', async () => {
     const { flow, heard } = setUp(0);
-    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     flow.cancel();
     await vi.advanceTimersByTimeAsync(300);
-    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     flow.cancel();
-    flow.turn('EndOfTurn', 'Eara, who owns billing?');
+    flow.turn('EndOfTurn', 'Eara, who owns billing?', 'sara');
     await vi.advanceTimersByTimeAsync(200);
     flow.speech(new Uint8Array([1]));
     expect(heard).toEqual([]);

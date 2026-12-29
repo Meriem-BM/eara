@@ -10,7 +10,9 @@ function setUp(check: () => Promise<boolean> = async () => false) {
     answer: {
       turn: (_event: TurnEvent, text: string) => void answered.push(text),
       cancel: () => void answered.push('<cancel>'),
+      isAnswering: () => false,
     },
+    background: { awaits: () => false, reply: () => false, neverMind: () => false },
     addressChecker: { version: 'a', check },
     participantNames: new Set(['Sara', 'Omar']),
     log: () => {},
@@ -93,6 +95,13 @@ describe('a conversation with Eara', () => {
       'Eara, what did we agree on with with Fernway about payments?',
       'And the launch?',
     ]);
+  });
+
+  it("never joins one person's question to another's", () => {
+    const { say, answered } = setUp();
+    say('sara', QUESTION);
+    say('omar', 'Eara, when do we launch?');
+    expect(answered.at(-1)).toBe('Eara, when do we launch?');
   });
 
   it('waits for the question when only the name was called', () => {

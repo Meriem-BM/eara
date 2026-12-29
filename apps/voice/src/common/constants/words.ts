@@ -22,6 +22,12 @@ export const DISMISSALS = [
 ];
 export const DISMISSAL_MAX_WORDS = 5;
 
+/** Drops what Eara is working on. "Thanks" doesn't. */
+export const NEVER_MIND =
+  /^(ok(ay)?,? |no,? |actually,? )*(never ?mind|forget (it|that)|cancel( that| it)?|don't bother)\b/i;
+
+export const YES = /^(yes|yeah|yep|sure|ok|okay|please|please do|go ahead|do it)\b/i;
+
 export const FILLER =
   /^(mm+|mm-?hm+|mhm+|hm+|uh-huh|yeah|yep|yes|ok|okay|right|sure|got it)[.!,]?$/i;
 

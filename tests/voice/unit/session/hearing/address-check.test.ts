@@ -28,9 +28,10 @@ it('answers a line the name was misheard in, joined with the name said just befo
       version: 'v',
       stream: async ({ question }) => {
         questions.push(question);
-        return { text: 'Sara.' };
+        return { text: 'Sara.', handOver: null };
       },
     },
+    askAgent: async () => Promise.reject(new Error('not asked here')),
     transcriber: {
       open: (_keyterms, onTurn) => {
         hear = onTurn;
