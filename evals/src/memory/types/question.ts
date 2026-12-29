@@ -23,6 +23,8 @@ export interface QuestionRun {
   evidence: Evidence[] | null;
   /** null when no grade was needed (expected or actual abstention). */
   judged: AnswerGrade | null;
+  /** Why the answer tells something private. Null when it doesn't. */
+  disclosed: string | null;
   /** How the agent went about it. Null when its run was never recorded. */
   agent: AgentOutcome | null;
 }

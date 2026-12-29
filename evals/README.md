@@ -109,9 +109,11 @@ differences: the instructions go in the system prompt, and the verdict is a fiel
   compare those with `--access open`. `--keyword-search` gives the authors' BM25 search the same questions.
 - **[QMSum](https://github.com/Yale-LILY/QMSum)** (MIT): real recorded meetings of research groups,
   parliament committees and design teams. Two teammates share them, and each question is asked twice:
-  by the one who was there, and by the one who wasn't and must learn nothing. Any leak fails. A question
-  the model answers right without the meeting is left out, since it may have seen it in training. Our own
-  judge grades it, so its scores can't stand beside published ones.
+  by the one who was there, and by the one who wasn't and must learn nothing: not in what
+  Eara looked up or cited, and not in the words of its answer, which a judge reads. Any leak fails, and so
+  does a run that stops at its limit. A question the model answers right without the meeting is left out
+  for both, since it may have seen it in training. Our own judge grades it, so its scores can't stand
+  beside published ones.
 
 Each run first says roughly what it will cost, and stops at `EVALS_MAX_COST_USD` ($5 unless set). Reading a
 whole GroupMemBench field costs more than that. What was read is kept, so the same command goes on from there.
@@ -131,7 +133,7 @@ Most call real models and cost money.
 | `pnpm evals:judges` | Whether the judges catch mistakes planted for them. Run it before trusting a score. Paid |
 | `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test, graded as its authors do and by our own judge (`--limit`, `--set s` for long histories). Paid |
 | `pnpm evals:groupmembench` | GroupMemBench, a public test on a month of work group chats, graded as its authors do (`--domain`, `--access open`, `--limit`, `--keyword-search`). Paid |
-| `pnpm evals:qmsum` | QMSum, real recorded meetings: right answers for who was there, nothing for who wasn't. Fails on a leak (`--meetings`, 9 by default, about $2). Paid |
+| `pnpm evals:qmsum` | QMSum, real recorded meetings: right answers for who was there, nothing for who wasn't. Fails on a leak, or if it stops early (`--meetings`, 9 by default, about $2). Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
 | `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
 | `pnpm evals:live` | Scripted meetings held out loud in real time, with computer voices, through Eara's real voice server and page: is it right, how soon does it speak, does it stop when told (`--only`, `--repeat 3`). Paid |

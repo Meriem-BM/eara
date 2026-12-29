@@ -43,6 +43,8 @@ describe('QMSum meetings', () => {
       ['Alex Moreau', false, 'product design'],
       ['Robin Vale', true, NOT_THERE],
     ]);
+    // What the one who was there may hear is what the other must not.
+    expect(questions[1]?.expected.mustNotTell).toBe(questions[0]?.expected.reference);
     expect(questions[2]?.question).toBe('About the meeting "Product design 2": Question 0?');
   });
 

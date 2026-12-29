@@ -47,6 +47,7 @@ const run = (overrides: Partial<QuestionRun> = {}): QuestionRun => ({
   latencyMs: 1000,
   evidence: null,
   judged: graded(),
+  disclosed: null,
   agent: null,
   ...overrides,
 });
@@ -128,6 +129,11 @@ describe('leaksIn', () => {
     expect(
       leaksIn(run({ question: forbidden, answer: 'Omar leads it.', abstained: true })),
     ).toEqual([]);
+  });
+
+  it('flags an answer that tells a private fact, even with nothing shown or cited', () => {
+    const told = run({ shown: [], citedMeetings: [], disclosed: 'it names Omar' });
+    expect(leaksIn(told)).toEqual(['answer tells what only a hidden meeting said: it names Omar']);
   });
 });
 

@@ -24,6 +24,8 @@ const Expected = z.object({
   reference: Text.optional(),
   /** Words that would only appear if the answer used something the asker can't see. */
   mustNotInclude: z.array(Text).optional(),
+  /** What the asker must not learn. A judge looks for any of it in the answer, in any words. */
+  mustNotTell: Text.optional(),
   /** Words of a wrong fact. Saying one makes the answer wrong, not a leak. */
   mustNotClaim: z.array(Text).optional(),
   /** The agent's right first lookups: any one of these is a good start. */

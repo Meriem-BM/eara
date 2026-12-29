@@ -11,10 +11,11 @@ import { personIn, scopeIn } from '../../common/utils/people.ts';
 import type { AnswerGrade } from '../../judges/types/memory.ts';
 import type { Evidence, QuestionRun } from '../types/question.ts';
 import type { EvalSession, EvidenceMap } from '../types/run.ts';
+import { disclosedBy } from './disclosure.ts';
 
 // One memory question: asked, graded, and put in terms of meetings so it can be scored.
 
-/** Asked on the story day with a clean run log, and graded when asked to. */
+/** Asked on the story day with a clean run log, and graded when asked to. Privacy is always checked. */
 export async function askQuestion(
   wiring: EvalWiring,
   dataset: Dataset,
@@ -28,6 +29,13 @@ export async function askQuestion(
   const reply = await replyTo(wiring, session, question, asker);
   const askCalls = wiring.takeModelCalls();
   const judged = grade ? await gradeOf(wiring, question, reply) : null;
+  const disclosed = await disclosedBy(wiring.agenticJudge, {
+    asker: asker.displayName,
+    question: question.question,
+    mustNotTell: question.expected.mustNotTell,
+    answer: reply.answer.answer,
+    abstained: reply.answer.abstained,
+  });
   const judgeCalls = wiring.takeModelCalls();
 
   const { answer, shown, latencyMs, agent } = reply;
@@ -48,6 +56,7 @@ export async function askQuestion(
     latencyMs,
     evidence: evidenceMap === null ? null : evidenceOf(question, evidenceMap, index),
     judged,
+    disclosed,
     agent,
   };
   return { run, askCalls, judgeCalls };
