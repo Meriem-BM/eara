@@ -8,6 +8,7 @@ const VoiceEnv = z
     /** The same secret the api signs meeting sessions with. */
     VOICE_SESSION_SECRET: services.VoicePage.shape.VOICE_SESSION_SECRET,
     ...services.Recall.shape,
+    ...services.MeetingLimits.shape,
     ...services.Langfuse.partial().shape,
     ...services.Tracing.shape,
   })

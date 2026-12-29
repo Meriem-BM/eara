@@ -16,5 +16,9 @@ export const MEMORY_OFF = {
   unsure: "I can't be sure who is listening, so I'm not using what I remember in this meeting.",
 } as const;
 
+/** Posted in the chat just before Eara leaves. */
+export const TIME_IS_UP =
+  "Your company has used all its meeting time for today, so I'm leaving now. I'll send the notes from what I heard. I can join meetings again after midnight UTC.";
+
 export const sourceLine = ({ threadTitle, occurredAt }: CitationSource): string =>
   `Source: ${threadTitle ?? 'a meeting'}, ${occurredAt.toISOString().slice(0, 10)}`;

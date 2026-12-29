@@ -11,6 +11,8 @@ export interface RecallClient {
   createBot(input: NewBot): Promise<{ botId: string }>;
   /** The bot made for this booking, if Recall has one. */
   findBot(bookingRef: string): Promise<{ botId: string } | null>;
+  /** When each of a company's bots was in its meeting. One that never got in is left out. */
+  callsSince(workspaceId: string, day: Date): Promise<Call[]>;
   /**
    * Takes back a scheduled bot (one already gone is fine). `invalid_input` when it's too
    * late: the bot is on its way in.
@@ -22,6 +24,12 @@ export interface RecallClient {
   transcript(botId: string): Promise<RecallTranscript>;
 }
 
+/** A bot's time in a meeting. `to` is null while it is still there. */
+export interface Call {
+  from: Date;
+  to: Date | null;
+}
+
 export interface RecallClientOptions extends HttpOptions {
   apiKey: string;
   /** e.g. us-east-1, eu-central-1 */
@@ -31,6 +39,19 @@ export interface RecallClientOptions extends HttpOptions {
 const CreatedBot = z.looseObject({ id: z.string().min(1) });
 
 const BotList = z.looseObject({ results: z.array(CreatedBot) });
+
+const BotTimes = z.looseObject({
+  next: z.string().nullable(),
+  results: z.array(
+    z.looseObject({
+      status_changes: z.array(
+        z.looseObject({ code: z.string(), created_at: z.iso.datetime({ offset: true }) }),
+      ),
+    }),
+  ),
+});
+const IN_CALL = new Set(['in_call_not_recording', 'in_call_recording']);
+const LEFT = new Set(['call_ended', 'done', 'fatal']);
 
 const Recording = z.looseObject({
   media_shortcuts: z
@@ -87,6 +108,17 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
       const { results } = parse(BotList, await jsonOf(await call('GET', url)));
       return results[0] === undefined ? null : { botId: results[0].id };
     },
+    callsSince: async (workspaceId, day) => {
+      const company = `metadata__workspace_id=${encodeURIComponent(workspaceId)}`;
+      const since = `join_at_after=${day.toISOString().slice(0, 10)}`;
+      const calls: Call[] = [];
+      for (let page = 1; ; page += 1) {
+        const url = `${bots}?${company}&${since}&page=${page}`;
+        const { next, results } = parse(BotTimes, await jsonOf(await call('GET', url)));
+        calls.push(...results.flatMap(({ status_changes }) => callOf(status_changes) ?? []));
+        if (next === null) return calls;
+      }
+    },
     deleteBot: async (botId) => {
       const response = await request(options, urlOf(botId), init('DELETE'));
       if (response?.ok || response?.status === 404) return;
@@ -113,6 +145,17 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
       return parse(RecallTranscript, await jsonOf(file));
     },
   };
+}
+
+function callOf(changes: ReadonlyArray<{ code: string; created_at: string }>): Call | null {
+  const firstOf = (codes: ReadonlySet<string>) => {
+    const times = changes
+      .filter(({ code }) => codes.has(code))
+      .map((c) => Date.parse(c.created_at));
+    return times.length === 0 ? null : new Date(Math.min(...times));
+  };
+  const from = firstOf(IN_CALL);
+  return from === null ? null : { from, to: firstOf(LEFT) };
 }
 
 const unavailable = (message: string) => new EaraError('channel_unavailable', message);

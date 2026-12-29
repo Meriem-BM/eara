@@ -2,9 +2,10 @@ import type { AssistantStore, Clock, MeetingJoiner } from '@eara/core';
 import { meetingLink } from '../calendar/meeting-link.ts';
 import { meetingBot, type VoiceConfig } from './bot.ts';
 import type { RecallClient } from './client.ts';
+import { meetingTimeIsUp } from './time.ts';
 
 export interface JoinerDeps extends VoiceConfig {
-  recall: Pick<RecallClient, 'createBot' | 'findBot'>;
+  recall: Pick<RecallClient, 'createBot' | 'findBot' | 'callsSince'>;
   assistants: Pick<AssistantStore, 'get'>;
   clock: Clock;
 }
@@ -17,6 +18,10 @@ export function createMeetingJoiner(deps: JoinerDeps): MeetingJoiner {
       const { name } = await deps.assistants.get(scope);
       const meeting = { scope, meetingUrl: link, botName: name, title, bookingRef: key };
       await deps.recall.createBot(meetingBot(deps, meeting, deps.clock.now()));
+    },
+    timeIsUp: async ({ workspaceId }) => {
+      const now = deps.clock.now();
+      return meetingTimeIsUp(deps, workspaceId, now, now);
     },
     joined: async (key) => (await deps.recall.findBot(key)) !== null,
   };

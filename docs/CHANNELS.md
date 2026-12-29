@@ -122,3 +122,6 @@ The bot opens a page that `pnpm voice` serves on :8790, so that needs a public a
 - `VOICE_SESSION_SECRET`: `openssl rand -base64 32`
 
 `pnpm voice` also needs `DEEPGRAM_API_KEY`, from deepgram.com, to hear and speak.
+
+`DAILY_MEETING_MINUTES_PER_COMPANY` (120) limits how long a company's meetings run in a day. The API, the
+worker and `pnpm voice` all read it, so give each the same number.

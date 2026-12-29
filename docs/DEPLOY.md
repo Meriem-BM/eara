@@ -59,7 +59,8 @@ settings are `DATABASE_ADMIN_URL`, `BUCKET`, `KEEP_DAYS`, and rclone's for the b
 (`RCLONE_CONFIG_STORE_TYPE`, `_PROVIDER`, `_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`,
 `_NO_CHECK_BUCKET`).
 
-To restore a copy, download it from the bucket, then into an empty database, as the owner:
+To restore a copy, download it from the bucket, then into an empty Postgres 18
+database with pgvector, as the owner:
 
 ```bash
 psql "$NEW_DATABASE_URL" -c 'CREATE ROLE app_user' -c 'CREATE ROLE memory_worker'

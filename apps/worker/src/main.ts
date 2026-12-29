@@ -183,6 +183,7 @@ const schedule: ScheduleDeps = {
       invites: inviters,
       bots: createPgMeetingBots(db),
       assistants,
+      jobs: queue,
       refused: new Set(),
       clock,
     },

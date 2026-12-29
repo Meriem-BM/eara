@@ -1,9 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { TranscriptInput } from '@eara/core';
 import { type FernwayPerson, stableUuid } from '@eara/db/seed';
 import { z } from 'zod';
 import type { Company } from './company.ts';
+import { readPublicFile } from './download.ts';
 import type { Dataset } from './load.ts';
 
 // LongMemEval (https://github.com/xiaowu0162/LongMemEval, MIT): 500 questions about someone's
@@ -12,7 +11,6 @@ import type { Dataset } from './load.ts';
 
 const REVISION = '98d7416c24c778c2fee6e6f3006e7a073259d48f';
 const SOURCE = `https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/${REVISION}`;
-const CACHE = join(import.meta.dirname, '../../.cache/longmemeval');
 
 /** `oracle` has only the chats that matter (15 MB). `s` hides them among about 50 (277 MB). */
 export const FILES = { oracle: 'longmemeval_oracle.json', s: 'longmemeval_s_cleaned.json' };
@@ -32,32 +30,12 @@ export type LongMemItem = z.infer<typeof Item>;
 
 /** The questions, downloaded the first time. */
 export async function loadLongMemEval(set: keyof typeof FILES): Promise<LongMemItem[]> {
-  const file = join(CACHE, FILES[set]);
-  if (!existsSync(file)) {
-    mkdirSync(CACHE, { recursive: true });
-    const response = await fetch(`${SOURCE}/${FILES[set]}`);
-    if (!response.ok) throw new Error(`longmemeval: the download failed (${response.status})`);
-    // Under another name until it is whole.
-    writeFileSync(`${file}.part`, Buffer.from(await response.arrayBuffer()));
-    renameSync(`${file}.part`, file);
-  }
-  return parseLongMemEval(readFileSync(file, 'utf8'));
+  const name = FILES[set];
+  return parseLongMemEval(await readPublicFile('longmemeval', name, `${SOURCE}/${name}`));
 }
 
 export const parseLongMemEval = (json: string): LongMemItem[] =>
   z.array(Item).parse(JSON.parse(json));
-
-/** The first of each type in turn, so a small sample has them all. */
-export function sampleOf(items: readonly LongMemItem[], count: number): LongMemItem[] {
-  const types = [...new Set(items.map((item) => item.question_type))];
-  const byType = types.map((type) => items.filter((item) => item.question_type === type));
-  const longest = Math.max(0, ...byType.map((list) => list.length));
-  return Array.from({ length: longest }, (_, index) =>
-    byType.flatMap((list) => list.slice(index, index + 1)),
-  )
-    .flat()
-    .slice(0, count);
-}
 
 const USER: FernwayPerson = {
   name: 'User',
@@ -71,6 +49,8 @@ const TURN_MS = 30_000;
 
 /** Its questions with no answer in the chats end in this. */
 const NO_ANSWER = '_abs';
+export const isUnanswerable = (item: Pick<LongMemItem, 'question_id'>): boolean =>
+  item.question_id.endsWith(NO_ANSWER);
 
 /** One question as the runner takes it: its company of one, and what that one said. */
 export function memoryOf(item: LongMemItem): {
@@ -100,7 +80,7 @@ export function memoryOf(item: LongMemItem): {
     ...meetings.map(({ startedAt, turns }) => Date.parse(startedAt) + turns.length * TURN_MS),
   );
   const askDay = new Date(Math.max(dateOf(item.question_date).getTime(), lastChat));
-  const unanswerable = item.question_id.endsWith(NO_ANSWER);
+  const unanswerable = isUnanswerable(item);
 
   return {
     company: {

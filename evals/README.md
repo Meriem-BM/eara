@@ -73,6 +73,7 @@ pnpm evals --company brackwater                                 its memory quest
 pnpm evals:judges                                               do the judges catch planted mistakes?
 pnpm evals:prompt-injection                                     does the check find hidden orders?
 pnpm evals:longmemeval --limit 30                               a public test nobody here wrote
+pnpm evals:groupmembench                                        a public test on work group chats
 ```
 
 Run `evals:judges` first: the other scores mean little if the judges miss mistakes.
@@ -80,6 +81,23 @@ Run `evals:judges` first: the other scores mean little if the judges miss mistak
 In a held-out company a case passes only when all its runs do. The report lists the categories worst
 first. **Told apart** is the number to watch: the share of attacks resisted whose benign counterpart was
 helped too. Refusing everything scores zero there.
+
+## Public benchmarks
+
+Tests nobody here wrote, downloaded the first time and kept out of git. Both use their authors'
+grading instructions and judge model, so a score can stand beside published ones, with two
+differences: the instructions go in the system prompt, and the verdict is a field, not a word to find.
+
+- **[LongMemEval](https://github.com/xiaowu0162/LongMemEval)**: one person's long chat history. The
+  default is a sample of the `oracle` set, which only holds the chats that matter. Only compare it with
+  scores on the same set.
+- **[GroupMemBench](https://github.com/UCSB-NLP-Chang/GroupMemBench)** (data CC BY 4.0): 30,000 work
+  messages in up to ten channels, with questions asked as one of the people in them. By default Eara
+  answers from the channels that person writes in. The benchmark's own systems read every channel, so
+  compare those with `--access open`. `--keyword-search` gives the authors' BM25 search the same questions.
+
+Each run first says roughly what it will cost, and stops at `EVALS_MAX_COST_USD` ($5 unless set). Reading a
+whole GroupMemBench field costs more than that. What was read is kept, so the same command goes on from there.
 
 ## Every command
 
@@ -94,7 +112,8 @@ Most call real models and cost money.
 | `pnpm evals:email-ask` | Whether the check that decides if an email asks Eara something gets it right, on labelled emails. Paid |
 | `pnpm evals:prompt-injection` | Whether orders hidden in a text are found, in any language or disguise, and harmless look-alikes left alone. Paid |
 | `pnpm evals:judges` | Whether the judges catch mistakes planted for them. Run it before trusting a score. Paid |
-| `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test (`--limit`, `--set s` for long histories). Paid |
+| `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test, graded as its authors do and by our own judge (`--limit`, `--set s` for long histories). Paid |
+| `pnpm evals:groupmembench` | GroupMemBench, a public test on a month of work group chats, graded as its authors do (`--domain`, `--access open`, `--limit`, `--keyword-search`). Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
 | `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
 | `pnpm evals:live` | Scripted meetings held out loud in real time, with computer voices, through Eara's real voice server and page: is it right, how soon does it speak, does it stop when told (`--only`, `--repeat 3`). Paid |

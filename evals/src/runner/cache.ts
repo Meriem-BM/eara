@@ -46,8 +46,9 @@ export interface IngestVersions {
 }
 
 export function ingestKey(
-  { meetings }: Pick<Dataset, 'meetings'>,
-  people: Company['people'],
+  /** What is read, in order: meetings, or a benchmark's chats. */
+  { meetings }: { meetings: readonly unknown[] },
+  people: Readonly<Company['people']>,
   versions: IngestVersions,
 ): string {
   const hash = createHash('sha256');

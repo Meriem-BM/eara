@@ -35,6 +35,7 @@ export { createRecallClient, type RecallClient } from './recall/client.ts';
 export { botIdOf, neverGotIn, parseRecallEvent, transcriptReady } from './recall/events.ts';
 export { createMeetingJoiner } from './recall/join.ts';
 export { type MeetingSession, signMeetingSession, verifyMeetingSession } from './recall/session.ts';
+export { meetingTimeIsUp } from './recall/time.ts';
 export { toTranscriptInput } from './recall/transcript.ts';
 export { createSlackAssistant, welcomeToSlack } from './slack/assistant.ts';
 export { createSlackApi, type SlackApi } from './slack/client.ts';

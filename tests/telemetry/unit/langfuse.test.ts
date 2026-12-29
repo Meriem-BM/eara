@@ -1,6 +1,6 @@
 import type { AgentRunTrace, IngestResult, MemorySave } from '@eara/core';
 import { connectLangfuse, type Score, type TraceContent } from '@eara/telemetry';
-import { InMemorySpanExporter, type ReadableSpan } from '@opentelemetry/sdk-trace-base';
+import { InMemorySpanExporter, type ReadableSpan } from '@opentelemetry/sdk-trace';
 import { describe, expect, it } from 'vitest';
 
 // What leaves the process for Langfuse, caught before it is sent.

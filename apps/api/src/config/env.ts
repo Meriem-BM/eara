@@ -45,6 +45,7 @@ const ApiEnv = z
     ...Core.shape,
     ...services.QuestionLimits.shape,
     ...services.WebLimits.shape,
+    ...services.MeetingLimits.shape,
     ...Channels.partial().shape,
     ...AssistantEmail.partial().shape,
     ...Meetings.partial().shape,

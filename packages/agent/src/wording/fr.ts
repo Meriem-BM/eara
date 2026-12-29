@@ -90,6 +90,8 @@ export const fr: Wording = {
     join: (link) => `Rejoindre ${link} maintenant.`,
     onMyWay: "J'arrive. Acceptez-moi quand je demande à entrer.",
     sendLink: 'Envoyez-moi le lien de la réunion et je la rejoins.',
+    noTimeLeft:
+      "Votre entreprise a utilisé tout son temps de réunion pour aujourd'hui, je ne peux donc pas venir. Redemandez-moi après minuit UTC.",
     untitled: 'votre réunion',
   },
 

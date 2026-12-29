@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { meetingBot } from '@eara/channels';
+import { meetingBot, meetingTimeIsUp } from '@eara/channels';
 import { type BookedOccurrence, isEaraError } from '@eara/core';
 import type { Booking, BookingDeps, UpcomingMeeting } from '../common/types/schedule.ts';
 
@@ -25,6 +25,7 @@ export async function addBots(
       if (claim === 'taken') continue;
     }
     const botId = await createBot(deps, booking, meeting, name);
+    if (botId === null) continue;
     await deps.bots.setBot(scope, inviteId, meeting.start, botId);
     added += 1;
   }
@@ -35,7 +36,7 @@ export async function addBots(
 export const bookingRefOf = (inviteId: string, start: Date, link: string): string =>
   createHash('sha256').update(`${inviteId} ${start.toISOString()} ${link}`).digest('hex');
 
-/** Claimed, but the worker stopped before it saved a bot. One Recall refused isn't. */
+/** Claimed, but the worker stopped before it saved a bot. One turned down isn't. */
 function wasCutOff(
   deps: BookingDeps,
   inviteId: string,
@@ -46,12 +47,13 @@ function wasCutOff(
   return !deps.refused.has(bookingRefOf(inviteId, start, link));
 }
 
+/** Null when the company has no meeting time left that day. */
 async function createBot(
   deps: BookingDeps,
   { scope, inviteId, now }: Booking,
   { start, title, link }: UpcomingMeeting,
   botName: string,
-): Promise<string> {
+): Promise<string | null> {
   const bookingRef = bookingRefOf(inviteId, start, link);
   const bot = meetingBot(
     deps,
@@ -62,6 +64,16 @@ async function createBot(
     // An earlier try may have made it and lost Recall's answer.
     const existing = await deps.recall.findBot(bookingRef);
     if (existing !== null) return existing.botId;
+    if (await meetingTimeIsUp(deps, scope.workspaceId, start, now)) {
+      deps.refused.add(bookingRef);
+      const { workspaceId } = scope;
+      const payload = { botId: bookingRef, scope, title, reason: 'no_time_left' as const };
+      await deps.jobs.enqueue(
+        { kind: 'meeting_missed', dedupeKey: bookingRef, workspaceId, payload },
+        now,
+      );
+      return null;
+    }
     const { botId } = await deps.recall.createBot(bot);
     return botId;
   } catch (error) {

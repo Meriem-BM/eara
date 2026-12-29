@@ -33,6 +33,8 @@ export async function joinMeeting(_: FormState, form: FormData): Promise<FormSta
     return failed(
       messageFor(error, {
         not_found: 'Meetings aren’t set up on this server yet.',
+        limit_reached:
+          'Your company has used its meeting time for today. There’s more after midnight UTC.',
         channel_unavailable: 'The meeting service didn’t take this link. Check it and try again.',
       }),
     );
