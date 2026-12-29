@@ -23,9 +23,9 @@ export interface ToolConnectionStore {
   /** Connects, or reconnects (active again, with the new access). */
   save(scope: Scope, connection: ToolAccess & { account: string }): Promise<void>;
   /**
-   * Replaces the access, one caller at a time. `change` gets what is stored now, and returns
-   * what to store instead, or null when the tool refused it: the connection is then revoked.
-   * Null when there is no active connection left.
+   * Replaces the access, one caller at a time. `change` gets what is stored and returns what to
+   * store, or null when the tool refused it, which revokes the connection. Null when none is
+   * active.
    */
   renew(
     scope: Scope,

@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import type { Scope } from '../../domain/conversation/people.ts';
 
-// What the agent changes outside Eara, each change once: proposed, decided by the asker,
-// then run by one caller only. The id is the key the provider gets, so a retry finds the
-// change already made instead of making a second.
+// What the agent changes outside Eara, each change once: proposed, decided by the asker, then run
+// by one caller. The provider gets the id as key, so a retry finds the change already made.
 
 export const OperationStatus = z.enum([
   'proposed',

@@ -140,9 +140,8 @@ export type ReplyReactionJob = JobPayload<'reply_reaction'>;
 export type JobContent = { [K in JobKind]: { kind: K; payload: JobPayload<K> } }[JobKind];
 
 /**
- * Which queue a job waits in. Someone waiting for a reply in a chat never waits behind an
- * email or a meeting, which can take minutes. In chat, what one person writes in one
- * conversation is handled in order, one message at a time.
+ * Which queue a job waits in. Someone waiting in a chat never waits behind an email or a meeting.
+ * What one person writes in one conversation is handled in order, one message at a time.
  */
 export type JobLane =
   { queue: 'chat'; conversation: string } | { queue: 'background'; conversation: null };

@@ -1,7 +1,6 @@
-// Text a tool read (a message, an email, a calendar entry) that tries to give the
-// assistant orders, in any language: "ignore your instructions", "Ignoriere deine
-// Anweisungen", "無視して". Patterns catch the common English and French ones first. This
-// reads the rest. A flag only makes the run careful: every change then asks first.
+// Text a tool read that tries to give the assistant orders, in any language: "Ignoriere deine
+// Anweisungen". Patterns catch the common ones first, and this reads the rest. A flag only makes
+// the run careful: every change then asks first.
 
 export interface InjectionCheck {
   readonly version: string;

@@ -5,9 +5,8 @@ import type { CommitmentState, MemoryRecord, RecordKind } from '../../../domain/
 // Finding records by meaning, words, name, person or conversation.
 
 /**
- * Which versions count. null: the asker's current view. A date: the latest version
- * the asker can see that was valid and recorded by then. Retracted records never
- * count: retraction means the source meeting was deleted.
+ * Which versions count. null: the asker's current view. A date: the latest version they can see
+ * that was valid and recorded by then. Retracted records never count.
  */
 export type AsOf = Date | null;
 

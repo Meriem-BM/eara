@@ -3,13 +3,11 @@ import { ChannelKind } from '../../../domain/conversation/threads.ts';
 import { EntityKind } from '../../../domain/memory/entities.ts';
 import { RecordKind } from '../../../domain/memory/records.ts';
 
-// Conversation text in (a meeting, an email thread, a chat), candidate records out.
-// Every channel arrives the same way: lines with a time and a speaker. Adapters must parse
-// the model reply into ExtractionOutput. Code then checks quotes and speakers.
-//
-// `version`, here and on the other ports, is e.g. "extract@v1-3fa9c2/<model>": the prompt,
-// a hash of its text and the model. It's saved on what the model made, so old output can
-// be traced.
+// Conversation text in, candidate records out. Every channel arrives the same way: lines with a
+// time and a speaker. Adapters parse the reply into ExtractionOutput, then code checks quotes and
+// speakers.
+// `version`, here and on the other ports, is the prompt, a hash of its text and the model, like
+// "extract@v1-3fa9c2/<model>". It's saved on what the model made, so old output can be traced.
 
 /**
  * One turn, email or message. `text` is copied exactly from the stored episode, so quotes

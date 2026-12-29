@@ -34,9 +34,8 @@ export const RecentConversations = z.array(
 export type RecentConversations = z.infer<typeof RecentConversations>;
 
 /**
- * How a run ended. `unavailable` is a source it needed being out of reach, and `declined`
- * is the asker saying no. The two `needs_` ones wait for the asker, and `escalated` hands
- * the request back to them.
+ * How a run ended. `unavailable`: a source it needed was out of reach. `declined`: the asker said
+ * no. The two `needs_` ones wait for the asker, and `escalated` hands the request back.
  */
 export const AgentOutcome = z.enum([
   'answered',

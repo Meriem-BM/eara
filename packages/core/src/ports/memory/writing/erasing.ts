@@ -41,9 +41,8 @@ export interface ErasingWriting {
   listRecordsWithSources(by: RecordsBy): Promise<RecordWithSources[]>;
 
   /**
-   * Takes a record out of memory for good: its words, sources and entity links go, and
-   * entities nothing else mentions with them. Duplicates of such an entity stay together.
-   * The row stays, so its version number does.
+   * Takes a record out of memory for good: its words, sources and entity links go, and entities
+   * nothing else mentions with them. The row stays, so its version number does.
    */
   retractRecord(recordId: string, at: Date): Promise<void>;
 
@@ -68,9 +67,8 @@ export interface ErasingWriting {
   ): Promise<string[]>;
 
   /**
-   * Erases the oldest episodes that came in before then, `limit` at most, and the quotes
-   * taken from them. The records stay, still tied to a source that is gone. Returns how
-   * many, and the threads with nothing left.
+   * Erases the oldest episodes that came in before then, `limit` at most, and the quotes taken from
+   * them. The records stay. Returns how many, and the threads with nothing left.
    */
   expireEpisodes(
     before: Date,
