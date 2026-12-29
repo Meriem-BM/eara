@@ -73,6 +73,21 @@ export const JOBS = {
     reason: z.enum(['not_let_in', 'could_not_join', 'no_time_left']),
   }),
 
+  /** A message someone in a meeting asked Eara to send a teammate, and said yes to. */
+  teammate_message: z.object({
+    /** Who asked. */
+    scope: Scope,
+    to: z.uuid(),
+    text: z.string().min(1),
+    meeting: z.string().min(1),
+  }),
+
+  /** A meeting ended: everyone who had something noted in it gets their own `personal_notes`. */
+  meeting_notes: z.object({ botId: z.string().min(1), scope: Scope, title: z.string().min(1) }),
+
+  /** What one person asked Eara to note in a meeting: told privately, then done where it can be. */
+  personal_notes: z.object({ botId: z.string().min(1), scope: Scope, title: z.string().min(1) }),
+
   /** The founder's briefing for one local day. */
   briefing: z.object({ scope: Scope, chatId: z.string().min(1), localDate: z.iso.date() }),
 
@@ -167,6 +182,9 @@ export function laneOf(job: JobContent): JobLane {
     case 'assistant_email':
     case 'meeting_transcript':
     case 'meeting_missed':
+    case 'teammate_message':
+    case 'meeting_notes':
+    case 'personal_notes':
     case 'briefing':
     case 'personal_export':
     case 'team_invitation':

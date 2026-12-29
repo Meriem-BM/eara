@@ -6,8 +6,11 @@ import type { MessageRef } from './conversation.ts';
 
 // Talking to Eara's agent: a question from some surface in, a checked reply out.
 
-/** Sets the agent's limits and tools: a chat waits a few seconds, an email can wait longer. */
-export type AgentSurface = 'chat' | 'email';
+/**
+ * Sets the agent's limits and tools: a chat waits a few seconds, an email can wait longer, and a
+ * live meeting goes on while the agent works.
+ */
+export type AgentSurface = 'chat' | 'email' | 'voice';
 
 /** Where the request came from, saved on the run. */
 export const AgentOrigin = z.enum([
@@ -17,6 +20,7 @@ export const AgentOrigin = z.enum([
   'slack',
   'discord',
   'email',
+  'voice',
   'briefing',
   'eval',
 ]);
@@ -82,6 +86,16 @@ export interface ChatContext {
   message?: MessageRef;
 }
 
+/** The live meeting a request came from. */
+export interface MeetingAskedIn {
+  /**
+   * The start of every `channelRef` used while the same people are in the room. Someone who
+   * joins starts a new one, so they never hear what was noted before they came.
+   */
+  roomRef: string;
+  title: string;
+}
+
 export interface AgentRequest {
   scope: Scope;
   surface: AgentSurface;
@@ -101,6 +115,10 @@ export interface AgentRequest {
   recentMessages?: readonly ChatLine[];
   /** See `ChatContext.repliesElsewhere`. */
   repliesElsewhere?: boolean;
+  /** Only when it was asked out loud in a meeting. */
+  meeting?: MeetingAskedIn;
+  /** Stops the run when its answer is no longer wanted. */
+  signal?: AbortSignal;
   /** See `ChatContext.message`. */
   message?: MessageRef;
   /**
