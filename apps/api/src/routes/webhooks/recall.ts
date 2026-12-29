@@ -40,6 +40,17 @@ export function meetingWebhook(deps: MeetingDeps): Hono {
       { kind: 'meeting_transcript', dedupeKey: botId, workspaceId: meeting.workspace_id, payload },
       deps.clock.now(),
     );
+    // On its own: what people had noted reaches them even if reading the transcript fails.
+    const notes = { botId, scope: payload.scope, title: meeting.title };
+    await deps.jobs.enqueue(
+      {
+        kind: 'meeting_notes',
+        dedupeKey: botId,
+        workspaceId: meeting.workspace_id,
+        payload: notes,
+      },
+      deps.clock.now(),
+    );
     logInfo('meeting finished', { botId, queued });
     return c.json({ ok: true });
   });

@@ -1,5 +1,6 @@
 import {
   type Agent,
+  ASKS_FIRST,
   createAgent,
   createMayAsk,
   createMayLookUp,
@@ -31,13 +32,21 @@ interface AgentParts {
   ids: Ids;
 }
 
-/** The agent that answers chats and emails. It only gets the tools whose service is set up. */
-export function buildAgent(env: WorkerEnv, parts: AgentParts): Agent {
+interface Agents {
+  agent: Agent;
+  notesAgent: Agent;
+}
+
+/**
+ * The agent that answers chats and emails, and the one that does what was noted in a meeting, which
+ * always asks before it changes anything. They only get the tools whose service is set up.
+ */
+export function buildAgents(env: WorkerEnv, parts: AgentParts): Agents {
   const { db, models, read, editor, log, operations, team, services, telemetry, clock, ids } =
     parts;
   const { resend, web, github, githubChanges, calendar, calendarBooking, meetings } = services;
 
-  return createAgent({
+  const deps: Parameters<typeof createAgent>[0] = {
     model: models.agent,
     replies: models.replies,
     instructions: models.instructions,
@@ -66,5 +75,9 @@ export function buildAgent(env: WorkerEnv, parts: AgentParts): Agent {
     ...(calendarBooking === null ? {} : { booking: calendarBooking }),
     ...(meetings === null ? {} : { meetings }),
     ...(telemetry === null ? {} : { telemetry }),
-  });
+  };
+  return {
+    agent: createAgent(deps),
+    notesAgent: createAgent({ ...deps, tools: ASKS_FIRST }),
+  };
 }
