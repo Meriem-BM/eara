@@ -22,7 +22,7 @@ export async function settleApproval(
 ): Promise<AgentReply | null> {
   if (!mayNeedSettling(deps, request, paused)) return null;
   const startedAt = deps.clock.now();
-  const deadline = createDeadline(deps.clock, LIMITS[request.surface]);
+  const deadline = createDeadline(deps.clock, LIMITS[request.surface], request.signal);
   try {
     const ctx = contextFor(deps, request, {
       asker: await deps.reader.member(request.scope),

@@ -97,6 +97,24 @@ export const en = {
     untitled: 'your meeting',
   },
 
+  teammates: {
+    propose: (name: string, text: string) => `I'll send ${name} this: “${text}”`,
+    sent: (name: string) => `It's on its way to ${name}.`,
+    unknown: (name: string) => `I can only write to people on the team, and I can't find ${name}.`,
+    which: (name: string) => `More than one person is called ${name}. Which one, by full name?`,
+  },
+
+  notes: {
+    note: (request: string) => `Note for after the meeting: “${request}”`,
+    willDo: (request: string) =>
+      `Noted for after the meeting, when I'll start on it in your private chat: “${request}”`,
+    willRemind: (request: string) =>
+      `Noted, though I can't do it myself. I'll send it to you after the meeting: “${request}”`,
+    drop: (request: string) => `Drop the note: “${request}”`,
+    dropped: (request: string) => `Dropped the note: “${request}”`,
+    missing: "I don't have that noted.",
+  },
+
   github: {
     createIssue: ({ repo, title, body, isPublic }: IssueWords) =>
       `Open this issue in ${repo}, in your name:\n\n“${title}”\n\n${body}${isPublic ? '\n\nThat repository is public: anyone can read it.' : ''}`,

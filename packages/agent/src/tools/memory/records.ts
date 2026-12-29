@@ -30,7 +30,7 @@ export const listCommitmentsTool = defineReadTool({
   description:
     'Promises people made, the newest first: by who owes them, project, due date or state. For "what did X promise", "what is overdue", "what is due this week".',
   input: CommitmentsInput,
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
   run: async (ctx, asked) => {
     const past = pointInTime(ctx, asked.asOf);
     const records = await ctx.reader.listRecords(ctx.scope, {
@@ -53,7 +53,7 @@ export const getProjectStateTool = defineReadTool({
     project: z.string().min(1).describe('The project, client or product, by name.'),
     asOf: PastDay,
   }),
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
   run: async (ctx, { project, asOf }) => {
     const past = pointInTime(ctx, asOf);
     const state = await ctx.reader.projectState(ctx.scope, project, past.asOf);
@@ -73,7 +73,7 @@ export const getRecordHistoryTool = defineReadTool({
   description:
     'Every version of a record the asker can see, oldest first: what it was, what it changed to, and when. For "what changed", "why", "originally".',
   input: RecordInput,
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
   run: async (ctx, { ref }) => {
     const { versions } = await ctx.reader.recordHistory(ctx.scope, recordBehind(ctx, ref).id);
     return { receipts: versions.map(recordReceipt) };
@@ -85,7 +85,7 @@ export const getSourceTool = defineReadTool({
   description:
     'Where a record comes from: the exact words, who said them, in which meeting, email or chat, and when.',
   input: RecordInput,
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
   run: async (ctx, { ref }) => {
     const record = recordBehind(ctx, ref);
     const { versions } = await ctx.reader.recordHistory(ctx.scope, record.id);

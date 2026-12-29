@@ -7,6 +7,8 @@ import { removeMemberTool } from './company/members.ts';
 import type { Service } from './constants/services.ts';
 import { closeIssueTool, commentTool, createIssueTool } from './github/change.ts';
 import { readGithubFileTool, readGithubTool, searchGithubTool } from './github/read.ts';
+import { sendMessageTool } from './meeting/message.ts';
+import { dropNoteTool, listNotesTool, noteForLaterTool } from './meeting/notes.ts';
 import { correctMemoryTool } from './memory/correct.ts';
 import { forgetConversationTool, forgetMemoryTool } from './memory/forget.ts';
 import { mergeDuplicatesTool, splitDuplicatesTool } from './memory/merge.ts';
@@ -41,6 +43,11 @@ export const TOOLS: readonly Tool[] = [
   bookMeetingTool,
   joinMeetingTool,
 
+  sendMessageTool,
+  noteForLaterTool,
+  listNotesTool,
+  dropNoteTool,
+
   searchWebTool,
   readPageTool,
 
@@ -61,6 +68,11 @@ export const TOOLS: readonly Tool[] = [
   introduceTool,
   clarifyTool,
 ];
+
+/** Without the changes made at once, for work nobody is there to stop. */
+export const ASKS_FIRST: readonly Tool[] = TOOLS.filter(
+  (tool) => tool.effect !== 'action' || tool.approval === 'ask',
+);
 
 /** Picks the tools a run may use. */
 export function toolsetFor(

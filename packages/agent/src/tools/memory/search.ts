@@ -31,7 +31,7 @@ export const searchMemoryTool = defineReadTool({
       .optional()
       .describe('Also the exact words: "what exactly did X say".'),
   }),
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
   run: async (ctx, input) => {
     const plan = {
       searchText: input.query,

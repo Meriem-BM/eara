@@ -4,6 +4,7 @@ import {
   ChatRef,
   ConversationChannel,
   DEFAULT_ASSISTANT,
+  type MeetingAskedIn,
 } from '@eara/core';
 import { SERVICES } from '../../tools/constants/services.ts';
 import { TOOLS, toolsetFor } from '../../tools/registry.ts';
@@ -58,11 +59,19 @@ export function contextFor(
         : { service: deps.web, mayLookUp: deps.mayLookUp ?? (async () => {}), words, found },
     github: deps.github ?? null,
     githubChanges: deps.githubChanges ?? null,
+    teammates: deps.teammates ?? null,
+    room: request.meeting === undefined ? null : roomOf(deps, request.meeting),
     changes: memoryChanges(deps, request, words),
     askedIn: askedIn(request),
     wording: wordingFor(assistantOf(request).languages),
   };
 }
+
+const roomOf = ({ operations }: AgentDeps, { roomRef, title }: MeetingAskedIn) => ({
+  ref: roomRef,
+  title,
+  operations,
+});
 
 /** Null where memory can't be changed. */
 function memoryChanges(

@@ -1,4 +1,5 @@
 import type {
+  AgentOperations,
   AgentSurface,
   CalendarBooking,
   CalendarReader,
@@ -10,6 +11,7 @@ import type {
   Person,
   PrivacyControls,
   Scope,
+  TeammateMessages,
   TeamStore,
   WebSearch,
 } from '@eara/core';
@@ -59,6 +61,14 @@ interface MeetingAccess {
   words: readonly string[];
 }
 
+/** The live meeting it was asked in, and what was noted there. */
+interface MeetingRoom {
+  /** The start of every conversation's ref since the last person joined. */
+  ref: string;
+  title: string;
+  operations: Pick<AgentOperations, 'appliedIn'>;
+}
+
 /** What every tool gets. It never gives more access than the asker has. */
 export interface ToolContext {
   scope: Scope;
@@ -75,6 +85,10 @@ export interface ToolContext {
   booking: CalendarBooking | null;
   /** Null when meetings aren't set up. */
   meetings: MeetingAccess | null;
+  /** Writes to teammates. Null outside a meeting. */
+  teammates: TeammateMessages | null;
+  /** Null outside a meeting. */
+  room: MeetingRoom | null;
   /** Null where memory can't be changed. */
   changes: MemoryChanges | null;
   /** Null where the company's data can't be managed. */

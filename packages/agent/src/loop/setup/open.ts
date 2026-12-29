@@ -34,7 +34,7 @@ export async function openRun(
   else if (paused !== null) startOver(state, paused, message);
 
   const limits = LIMITS[request.surface];
-  const deadline = createDeadline(deps.clock, limits);
+  const deadline = createDeadline(deps.clock, limits, request.signal);
   return {
     deps,
     request,

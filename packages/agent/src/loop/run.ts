@@ -109,6 +109,10 @@ async function drive(run: Run): Promise<Ended> {
   const { state } = run;
   const ended: Ended = { finish: null, reply: null };
   while (!isTerminal(state.machine)) {
+    // Nobody waits for the answer any more, so nothing else may start, least of all a change.
+    if (run.request.signal?.aborted && state.machine.phase !== 'finish') {
+      state.machine = { phase: 'finish', finish: { kind: 'declined' } };
+    }
     if (state.machine.phase === 'finish') {
       ended.finish = finishing(state, state.machine.finish);
     }
