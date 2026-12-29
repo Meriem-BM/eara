@@ -8,5 +8,5 @@ export { createGithubWriter } from './github/writer.ts';
 export { createCalendarBooking } from './google/calendar/booking.ts';
 export { createGoogleClient } from './google/calendar/client.ts';
 export { createCalendarReader } from './google/calendar/reader.ts';
-export type { GoogleClient } from './google/calendar/types.ts';
+export type { GoogleClient } from './google/calendar/types/calendar.ts';
 export { createTavilySearch } from './tavily/client.ts';

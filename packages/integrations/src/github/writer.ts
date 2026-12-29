@@ -1,30 +1,14 @@
 import { type HttpOptions, isFinal, jsonOf, request, send } from '@eara/connect';
 import { EaraError, type GithubChange, type GithubIssue, type GithubWriter } from '@eara/core';
 import { z } from 'zod';
-import { GITHUB_API, type GithubAccessDeps, githubHeaders, withAccess } from './access.ts';
+import { GITHUB_API, githubHeaders, withAccess } from './access.ts';
+import { Comment, Issue, Made, Repository } from './schemas/writer.ts';
+import type { GithubAccessDeps } from './types/access.ts';
 
 // Changes GitHub through its own API, not its MCP server: here a status code says for certain
 // whether something was posted. No error carries what GitHub answered.
 
 const REPOS = `${GITHUB_API}/repos`;
-
-const Repository = z.object({ private: z.boolean() });
-const Issue = z.object({
-  title: z.string(),
-  body: z.string().nullable(),
-  state: z.string(),
-  html_url: z.url(),
-  created_at: z.coerce.date(),
-  /** Only on a pull request, which GitHub also counts as an issue. */
-  pull_request: z.unknown().optional(),
-});
-const Comment = z.object({
-  body: z.string(),
-  html_url: z.url(),
-  created_at: z.coerce.date(),
-  user: z.object({ login: z.string() }).nullable(),
-});
-const Made = z.object({ html_url: z.url() });
 
 export function createGithubWriter(deps: GithubAccessDeps & HttpOptions): GithubWriter {
   /** What GitHub has there, or null when there is nothing they can see. Any other refusal, like a

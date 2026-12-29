@@ -1,22 +1,12 @@
 import { createMCPClient, MCPClientError } from '@ai-sdk/mcp';
 import { EaraError } from '@eara/core';
-import { z } from 'zod';
+import { File, Text } from './schemas/client.ts';
+import type { McpServer } from './types/client.ts';
 
 // Calls one tool on another company's MCP server. We name the tool and check its input
 // ourselves, so a server can't add tools or change what Eara is told about them.
 
 const TIMEOUT_MS = 12_000;
-
-/** A tool answers in texts, or with a file. Pictures are left out. */
-const Text = z.object({ type: z.literal('text'), text: z.string() });
-const File = z.object({ type: z.literal('resource'), resource: z.object({ text: z.string() }) });
-
-export interface McpServer {
-  url: string;
-  headers: Record<string, string>;
-  /** Tests pass their own. */
-  fetch: typeof fetch;
-}
 
 /**
  * The texts the tool returned. `forbidden` when the server refused the access, and no error

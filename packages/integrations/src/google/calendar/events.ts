@@ -1,31 +1,11 @@
 import { type HttpOptions, jsonOf } from '@eara/connect';
 import { EaraError } from '@eara/core';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { askGoogle, askGoogleOnce, unavailable } from '../api.ts';
-import type { GoogleEvent, NewEvent } from './types.ts';
+import { Events, Item, type When } from './schemas/events.ts';
+import type { GoogleEvent, NewEvent } from './types/calendar.ts';
 
 const EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
-
-const When = z.object({ dateTime: z.string().optional(), date: z.string().optional() });
-const Item = z.looseObject({
-  id: z.string().optional(),
-  status: z.string().optional(),
-  summary: z.string().optional(),
-  start: When.optional(),
-  end: When.optional(),
-  attendees: z
-    .array(
-      z.looseObject({
-        email: z.string().optional(),
-        displayName: z.string().optional(),
-        /** True for whoever's calendar this is. */
-        self: z.boolean().optional(),
-        responseStatus: z.string().optional(),
-      }),
-    )
-    .optional(),
-});
-const Events = z.object({ items: z.array(Item).default([]) });
 
 /**
  * The primary calendar's events starting in [from, to), and whole-day ones that cover any of it.

@@ -1,8 +1,8 @@
 import { jsonOf } from '@eara/connect';
 import { EaraError } from '@eara/core';
-import { z } from 'zod';
 import { askGoogle, unavailable } from '../api.ts';
-import type { GoogleClient, GoogleClientOptions } from './types.ts';
+import { Access, IdClaims, Refusal, Tokens } from './schemas/sign-in.ts';
+import type { GoogleClient, GoogleClientOptions } from './types/calendar.ts';
 
 // OAuth, offline: a refresh token that outlives the sign-in.
 
@@ -13,15 +13,6 @@ const READ_ONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonl
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
-
-const Tokens = z.object({
-  refresh_token: z.string().min(1),
-  id_token: z.string().min(1),
-  scope: z.string(),
-});
-const Access = z.object({ access_token: z.string().min(1) });
-const Refusal = z.object({ error: z.string() });
-const IdClaims = z.object({ email: z.string().min(3) });
 
 export function googleSignIn(
   options: GoogleClientOptions,
