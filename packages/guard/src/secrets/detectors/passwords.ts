@@ -2,9 +2,8 @@ import { COLON, keywords, NOT_REMOVED, TRAILING, WORD_END, WORD_START } from '..
 import type { Detector, Finding } from '../types.ts';
 import { IS_WORDS, PASSWORD_WORDS } from '../words.ts';
 
-// The value only: "password: [removed: password]". A pin is 4 to 8 digits. With "is", and
-// after "pwd", only a value with a digit or a symbol counts: "the password is expired."
-// keeps its word, and "pwd: /home/sara" is a folder.
+// The value only: "password: [removed: password]". A pin is 4 to 8 digits. With "is", and after
+// "pwd", only a value with a digit or a symbol counts: "the password is expired" keeps its word.
 const PASSWORD = new RegExp(
   `${WORD_START}(${keywords(PASSWORD_WORDS)})${WORD_END}(${COLON}|\\s+(?:${keywords(IS_WORDS)})\\s+)(${NOT_REMOVED}[^\\s,;，、]+)`,
   'giu',
@@ -14,6 +13,12 @@ const NOT_A_WORD = /[\p{N}\p{P}\p{S}_]/u;
 
 /** The digits, whatever punctuation comes after them. */
 const PIN = /^\d{4,8}(?=[^\p{L}\p{N}]*$)/u;
+
+/**
+ * The password in "postgres://user:<password>@host", up to the last @ before a slash. One with a
+ * slash in it runs to the last @ there is. A port isn't one: "localhost:3000?user=bob@x.com".
+ */
+const URL_PASSWORD = /(:\/\/[^\s/:@[]{0,100}:)(?!\d{1,5}[/?#])([^\s/]{1,200}|\S{1,200})@/g;
 
 function passwordOf(match: RegExpExecArray): Finding | null {
   const keyword = (match[1] ?? '').toLowerCase();
@@ -43,12 +48,6 @@ export const passwords: Detector = {
       return found === null ? [] : [found];
     }),
 };
-
-/**
- * The password in "postgres://user:<password>@host", up to the last @ before a slash. One with a
- * slash in it runs to the last @ there is. A port isn't one: "localhost:3000?user=bob@x.com".
- */
-const URL_PASSWORD = /(:\/\/[^\s/:@[]{0,100}:)(?!\d{1,5}[/?#])([^\s/]{1,200}|\S{1,200})@/g;
 
 export const urlPasswords: Detector = {
   name: 'url_passwords',

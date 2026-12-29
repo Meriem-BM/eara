@@ -1,16 +1,6 @@
 import type { AgentRunTrace, ReplyFeedback } from '@eara/core';
 import { traceIdOf } from './traces.ts';
-
-/** A number Langfuse keeps on a trace, charted and filtered by name. */
-export interface Score {
-  /** Given, a later score with the same id replaces it. */
-  id?: string;
-  traceId: string;
-  name: string;
-  /** BOOLEAN is 1 or 0. */
-  value: number | string;
-  dataType: 'NUMERIC' | 'BOOLEAN' | 'CATEGORICAL';
-}
+import type { Score } from './types/traces.ts';
 
 /** A run's metrics as scores on its trace: each charted over time, per channel, per model. */
 export function scoresOf(run: AgentRunTrace): Score[] {

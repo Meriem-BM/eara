@@ -1,5 +1,5 @@
-import type { SocketHandlers } from '@llm/speech/socket.ts';
 import { createSpeaker } from '@llm/speech/speaker.ts';
+import type { SocketHandlers } from '@llm/speech/types/socket.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 /** One fake connection per connect, opened by the test. */

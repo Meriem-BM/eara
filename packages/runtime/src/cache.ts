@@ -1,4 +1,4 @@
-import type { ToolCall } from './model.ts';
+import type { ToolCall } from './types/model.ts';
 
 /**
  * Remembers what a run's reads returned, so the same read isn't done twice. It lasts for one

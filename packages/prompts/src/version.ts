@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 
 /**
- * The version saved with what a prompt produces: `extract@v1-3fa9c2/<model>`. The short
- * hash of the prompt's text changes whenever the prompt is edited, so old output stays
- * traceable without anyone managing version numbers.
+ * The version saved with what a prompt produces: `extract@v1-3fa9c2/<model>`. The short hash
+ * changes with the prompt's text, so old output stays traceable.
  */
 export function versionLabel(
   name: string,

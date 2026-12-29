@@ -1,36 +1,15 @@
-import type { Telemetry } from '@eara/core';
 import { LangfuseClient } from '@langfuse/client';
 import { LangfuseSpanProcessor } from '@langfuse/otel';
 import { setLangfuseTracerProvider } from '@langfuse/tracing';
 import { type SpanExporter, TracerProvider } from '@opentelemetry/sdk-trace';
 import { recordModelCall, recordModelFailure } from './model-calls.ts';
 import { followSave } from './saves.ts';
-import { feedbackScore, type Score, scoresOf } from './scores.ts';
+import { feedbackScore, scoresOf } from './scores.ts';
 import { LIVE_MEETING, meetingSession, recordSpokenAnswer } from './spoken.ts';
 import { recordRun } from './traces.ts';
+import type { LangfuseConnection, LangfuseSettings } from './types/connection.ts';
+import type { Score } from './types/traces.ts';
 import { runWithin } from './within.ts';
-
-/** Whether traces carry words (questions, answers, what tools read) or only ids, counts and times. */
-export type TraceContent = 'full' | 'metadata';
-
-export interface LangfuseSettings {
-  publicKey: string;
-  secretKey: string;
-  baseUrl: string;
-  /** Lowercase: `dev`, `eval`, `production`. */
-  environment: string;
-  content: TraceContent;
-}
-
-export interface LangfuseConnection {
-  telemetry: Telemetry;
-  /** A score from outside the run, on its trace: an eval's checks and judges. */
-  score(score: Score): void;
-  /** Sends what is queued now. */
-  flush(): Promise<void>;
-  /** Sends what is queued and stops. A short-lived command calls it before exiting. */
-  shutdown(): Promise<void>;
-}
 
 /**
  * Sends runs and model calls to Langfuse, in the background. A run's trace id is its

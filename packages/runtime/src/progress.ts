@@ -1,4 +1,4 @@
-import type { ToolResult } from './model.ts';
+import type { ToolResult } from './types/model.ts';
 
 // Tells whether a run is getting anywhere.
 

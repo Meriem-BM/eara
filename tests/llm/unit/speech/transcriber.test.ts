@@ -1,5 +1,5 @@
-import type { SocketHandlers } from '@llm/speech/socket.ts';
 import { createTranscriber } from '@llm/speech/transcriber.ts';
+import type { SocketHandlers } from '@llm/speech/types/socket.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 const AUDIO = new Uint8Array(2);

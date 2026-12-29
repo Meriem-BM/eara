@@ -26,9 +26,8 @@ const NAMED_SECRET = new RegExp(
 const BEARER = /(?<![\p{L}\p{N}])bearer\s+((?!\[removed)[^\s,;"'<>]+)/giu;
 
 /**
- * A name, not a key: lowercase pieces of at most 15 characters, at least three, and most of
- * them plain words (at least two), numbers aside. A key's pieces are random: uppercase, long,
- * or letters and digits mixed (sk-ant-api03-…, a UUID, sk-or-v1-<64 hex>).
+ * A name, not a key: at least three lowercase pieces of at most 15 characters, most of them plain
+ * words, numbers aside. A key's pieces are random: uppercase, long, or letters and digits mixed.
  */
 function isName(body: string): boolean {
   const pieces = body.split(/[_-]/);

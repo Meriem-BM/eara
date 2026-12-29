@@ -1,26 +1,8 @@
 import WebSocket from 'ws';
+import type { Connect } from './types/socket.ts';
 
 const FIRST_WAIT_MS = 50;
 const LONGEST_WAIT_MS = 5_000;
-
-export interface SocketHandlers {
-  onOpen(): void;
-  /** Audio comes as bytes, everything else as text. */
-  onMessage(data: Uint8Array | string): void;
-  onClose(): void;
-}
-
-export interface Socket {
-  send(data: string | Uint8Array): void;
-  close(): void;
-}
-
-/** Tests pass their own, with no network. */
-export type Connect = (
-  url: string,
-  headers: Record<string, string>,
-  handlers: SocketHandlers,
-) => Socket;
 
 export const connectWebSocket: Connect = (url, headers, handlers) => {
   const socket = new WebSocket(url, { headers });

@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { SpanContext } from '@opentelemetry/api';
-import type { TraceFields } from './traces.ts';
+import type { TraceFields } from './types/traces.ts';
 
 /** What the code now running is part of, so the model calls it makes can be found from it. */
-export interface Within {
+interface Within {
   trace: Partial<TraceFields>;
   /** What to put a call inside. Without it, a call is its own trace. */
   parent?: SpanContext;

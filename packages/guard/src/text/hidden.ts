@@ -1,6 +1,5 @@
-// Characters a reader never sees and a model may still read. Only those with no use in
-// ordinary text go, so what is left can be stored and quoted: joiners stay in Persian and
-// Hindi, direction marks in Arabic, and an emoji keeps what it is built from.
+// Characters a reader never sees and a model may still read. Only those with no use in ordinary
+// text go: joiners stay in Persian and Hindi, direction marks in Arabic, and emoji stay whole.
 
 /** A word broken up: zero-width and soft-hyphen characters, and text shown backwards. */
 const INVISIBLE = /[\u00AD\u200B\u2060-\u2064\u206A-\u206F\u202D\u202E\uFEFF]/g;

@@ -1,9 +1,7 @@
-// How a random value differs from words, in any language: it is ASCII, and its characters
-// switch between lowercase, uppercase and digits often (lowercase words almost never do,
-// about 0 to 0.05 of the time, and random keys mostly 0.3 or more), or, with digits or capitals
-// in it, its characters are spread evenly (over 4 bits a character). A camelCase name
-// switches often too, so it reads as random: a false alarm costs a word. A key of lowercase
-// letters only reads as a word.
+// How a random value differs from words, in any language. It switches often between lowercase,
+// uppercase and digits (words almost never do, random keys mostly 0.3 of the time or more), or its
+// characters are spread evenly (over 4 bits each).
+// A camelCase name also reads as random, and a key of only lowercase letters reads as a word.
 
 const RANDOM = { minLength: 16, flipRate: 0.2, bitsPerChar: 4 };
 

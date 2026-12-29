@@ -1,4 +1,4 @@
-import type { ChatMessage, ToolResult } from './model.ts';
+import type { ChatMessage, ToolResult } from './types/model.ts';
 
 // Keeps what the model reads short. The full text is kept elsewhere, so a quote from a
 // shortened one can still be checked.
@@ -34,9 +34,8 @@ export function boundItems<Item extends { text: string }>(
 }
 
 /**
- * Shortens tool results, oldest first, until the rest fits. The latest one stays whole, because
- * the model just asked for it. What people wrote is never shortened. The run keeps its full
- * messages, and only this step reads the short ones.
+ * Shortens tool results, oldest first, until the rest fits. The latest stays whole, because the
+ * model just asked for it, and so does what people wrote. Only this step reads the short ones.
  */
 export function fitContext(
   messages: readonly ChatMessage[],

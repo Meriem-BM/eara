@@ -1,9 +1,9 @@
 import { LangfuseClient } from '@langfuse/client';
-import { CHARTS, type Chart, LIVE_ONLY } from './charts.ts';
+import { CHARTS, LIVE_ONLY } from './charts.ts';
+import type { Chart } from './types/chart.ts';
 
-// `pnpm observe:dashboard`: makes Eara's dashboard in Langfuse, or brings it up to date. Charts
-// are found by name, so running it again never makes a second one. It replaces what is on that
-// dashboard, so keep charts of your own on another.
+// `pnpm observe:dashboard`: makes Eara's dashboard in Langfuse, or brings it up to date. It
+// replaces what is on that dashboard, so keep charts of your own on another.
 
 const NAME = 'Eara';
 const PER_PAGE = 100;
