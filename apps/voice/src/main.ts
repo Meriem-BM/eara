@@ -1,4 +1,4 @@
-import { createRecallClient } from '@eara/channels';
+import { createRecallClient, meetingTimeIsUp } from '@eara/channels';
 import { logError, logInfo } from '@eara/config';
 import {
   createModels,
@@ -70,6 +70,12 @@ const meeting = {
   transcriber,
   speaker,
   sendChat: recall.sendChat,
+  leave: recall.leave,
+  timeIsUp: (workspaceId: string) => {
+    const now = clock.now();
+    const limit = { recall, dailyMinutes: env.DAILY_MEETING_MINUTES_PER_COMPANY };
+    return meetingTimeIsUp(limit, workspaceId, now, now);
+  },
   log: logInfo,
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
 };

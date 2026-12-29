@@ -92,6 +92,8 @@ export const en = {
     join: (link: string) => `Join ${link} now.`,
     onMyWay: "I'm on my way. Please let me in when I ask to join.",
     sendLink: "Send me the meeting's link and I'll join.",
+    noTimeLeft:
+      "Your company has used all its meeting time for today, so I can't join. Ask me again after midnight UTC.",
     untitled: 'your meeting',
   },
 

@@ -84,7 +84,7 @@ describe('toTranscriptInput', () => {
 });
 
 describe('creating a bot', () => {
-  it('asks for the 4-core page, participant events, an English live transcript, leaving once everyone has gone, and the recording deleted after 3 days', async () => {
+  it('asks for the 4-core page, participant events, an English live transcript, leaving once everyone has gone or the time is up, and the recording deleted after 3 days', async () => {
     const bodies: unknown[] = [];
     const client = createRecallClient({
       apiKey: 'key',
@@ -100,10 +100,14 @@ describe('creating a bot', () => {
       outputMediaUrl: 'https://voice.example/page?session=s',
       realtimeUrl: 'wss://voice.example/recall?session=s',
       metadata: {},
+      maxMinutes: 120,
     });
     expect(bodies[0]).toMatchObject({
       variant: { google_meet: 'web_4_core', zoom: 'web_4_core', microsoft_teams: 'web_4_core' },
-      automatic_leave: { everyone_left_timeout: { timeout: 30 } },
+      automatic_leave: {
+        everyone_left_timeout: { timeout: 30 },
+        in_call_recording_timeout: 7_200,
+      },
       recording_config: {
         retention: { type: 'timed', hours: 72 },
         participant_events: {},
@@ -120,6 +124,7 @@ it('says hello in the meeting chat, where people who come late see it too', () =
   const bot = meetingBot(
     {
       sessionSecret: 'a-session-secret-of-at-least-32-chars!',
+      dailyMinutes: 120,
       voice: { pageUrl: 'https://voice.example/page', realtimeUrl: 'wss://voice.example/recall' },
     },
     {
@@ -185,6 +190,7 @@ describe('scheduling a bot', () => {
       outputMediaUrl: 'https://voice.example/page?session=s',
       realtimeUrl: 'wss://voice.example/recall?session=s',
       metadata: {},
+      maxMinutes: 120,
       joinAt: new Date('2026-03-19T09:00:00Z'),
     });
     expect(bodies[0]).toMatchObject({ join_at: '2026-03-19T09:00:00.000Z', bot_name: 'Nova' });
@@ -257,6 +263,7 @@ describe('scheduling a bot', () => {
         outputMediaUrl: 'https://voice.example/page',
         realtimeUrl: 'wss://voice.example/recall',
         metadata: {},
+        maxMinutes: 120,
       }),
     ).rejects.toMatchObject({ code: 'channel_unavailable' });
     expect(calls).toBe(1);
@@ -276,6 +283,7 @@ describe('scheduling a bot', () => {
         outputMediaUrl: 'https://voice.example/page',
         realtimeUrl: 'wss://voice.example/recall',
         metadata: {},
+        maxMinutes: 120,
       }),
     ).rejects.toMatchObject({ code: 'invalid_input' });
   });

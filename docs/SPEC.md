@@ -339,7 +339,7 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | Email | 10 | 90 s | None yet |
 | Background jobs (Later) | more | minutes | Drafts only, a human approves |
 
-**Questions a day.** 100 a person, 300 a company, 1,000 on the whole server, and 10 a minute from one person; the daily ones are settings. Past a limit the asker is told when to ask again (`/ask` answers 429), and no model is called. A company turns up to 2,000 chat and email messages a day into memory; the rest wait for the next day. A day starts at midnight UTC. Live meetings aren't limited yet: that comes with the plans (§13).
+**Questions a day.** 100 a person, 300 a company, 1,000 on the whole server, and 10 a minute from one person; the daily ones are settings. Past a limit the asker is told when to ask again (`/ask` answers 429), and no model is called. A company turns up to 2,000 chat and email messages a day into memory; the rest wait for the next day. A day starts at midnight UTC. A company's live meetings may run 120 minutes a day, all together: past that Eara says so and leaves, or doesn't join and tells who asked. A meeting checks every two minutes, so it can go slightly over.
 
 ### 9.3 Tools
 

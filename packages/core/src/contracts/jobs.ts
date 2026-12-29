@@ -66,10 +66,11 @@ export const JOBS = {
 
   /** A meeting Eara was sent to and never got into. */
   meeting_missed: z.object({
+    /** Its booking's name when no bot was sent. */
     botId: z.string().min(1),
     scope: Scope,
     title: z.string().min(1),
-    reason: z.enum(['not_let_in', 'could_not_join']),
+    reason: z.enum(['not_let_in', 'could_not_join', 'no_time_left']),
   }),
 
   /** The founder's briefing for one local day. */

@@ -49,6 +49,7 @@ const WorkerEnv = z
     ...Core.shape,
     ...services.QuestionLimits.shape,
     ...services.WebLimits.shape,
+    ...services.MeetingLimits.shape,
     ...TelegramBot.partial().shape,
     ...Mail.partial().shape,
     ...Contact.partial().shape,

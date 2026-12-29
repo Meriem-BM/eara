@@ -6,6 +6,7 @@ import type {
   Clock,
   ExpiryDirectory,
   InboundQueue,
+  JobQueue,
   JobStore,
   MeetingBotStore,
   MeetingInviteDirectory,
@@ -100,7 +101,9 @@ export interface BookingDeps extends VoiceConfig {
   bots: MeetingBotStore;
   assistants: AssistantStore;
   recall: RecallClient;
-  /** Bookings Recall refused since the worker started: not asked for again and again. */
+  /** Where the email to an inviter whose meeting gets no bot is queued. */
+  jobs: Pick<JobQueue, 'enqueue'>;
+  /** Bookings turned down since the worker started: not tried again and again. */
   refused: Set<string>;
   clock: Clock;
 }

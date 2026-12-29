@@ -1,5 +1,6 @@
-import { meetingBot } from '@eara/channels';
+import { meetingBot, meetingTimeIsUp } from '@eara/channels';
 import { logInfo } from '@eara/config';
+import { EaraError } from '@eara/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { MeetingDeps } from '../../common/types/app.ts';
@@ -18,6 +19,9 @@ export function meetingRoutes(deps: MeetingDeps): Hono<ScopeEnv> {
     const body = await parseJsonBody(c, MeetingToJoin);
     const scope = c.get('scope');
     const now = deps.clock.now();
+    if (await meetingTimeIsUp(deps, scope.workspaceId, now, now)) {
+      throw new EaraError('limit_reached', 'The company has used its meeting time for today');
+    }
     const botName = (await deps.assistants.get(scope)).name;
     const bot = meetingBot(deps, { ...body, scope, botName }, now);
     const { botId } = await deps.recall.createBot(bot);

@@ -58,6 +58,9 @@ export const Recall = z.object({
   RECALL_REGION: z.string().regex(/^[a-z]+-[a-z]+-\d$/),
 });
 
+/** How long a company's meetings may run a day: every minute of one is paid for. */
+export const MeetingLimits = z.object({ DAILY_MEETING_MINUTES_PER_COMPANY: daily(120) });
+
 /** Hears that a meeting's transcript is ready. */
 export const RecallWebhook = z.object({ RECALL_WEBHOOK_SECRET: webhookSecret });
 

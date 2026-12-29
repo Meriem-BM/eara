@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 const LINK = 'https://meet.google.com/abc-defg-hij';
 
-function joining(words: string[]) {
+function joining(words: string[], timeIsUp = false) {
   const joined: unknown[] = [];
   const ctx = {
     scope: { workspaceId: 'w', personId: 'p' },
@@ -16,6 +16,7 @@ function joining(words: string[]) {
         linkIn: (text: string) => (text.includes(LINK) ? LINK : null),
         join: async (_: unknown, meeting: unknown) => void joined.push(meeting),
         joined: async () => false,
+        timeIsUp: async () => timeIsUp,
       },
     },
     wording: en,
@@ -40,5 +41,13 @@ it('asks for the link when they gave none', async () => {
   expect(await tool.check(ctx, {})).toMatchObject({
     ok: false,
     error: { message: en.meetings.sendLink },
+  });
+});
+
+it('says so when the company has no meeting time left today', async () => {
+  const { ctx, tool } = joining([`join ${LINK}`], true);
+  expect(await tool.check(ctx, {})).toMatchObject({
+    ok: false,
+    error: { message: en.meetings.noTimeLeft },
   });
 });

@@ -17,6 +17,7 @@ export function connectRecall(env: ApiEnv) {
     recall: createRecallClient({ apiKey, region, fetch }),
     webhookSecret,
     sessionSecret,
+    dailyMinutes: env.DAILY_MEETING_MINUTES_PER_COMPANY,
     voice: { pageUrl, realtimeUrl },
   };
 }

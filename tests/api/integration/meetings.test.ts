@@ -23,12 +23,13 @@ import { z } from 'zod';
 let api: Api;
 beforeEach(async () => {
   await seedWorkspace();
+  meetings.calls = [];
   api = app();
 });
 afterAll(closeDatabases);
 
-const join = async () => {
-  const response = await api.request('/meetings/join', {
+const askToJoin = async () =>
+  api.request('/meetings/join', {
     method: 'POST',
     headers: await headers(people.sara),
     body: JSON.stringify({
@@ -36,6 +37,9 @@ const join = async () => {
       title: 'Launch sync',
     }),
   });
+
+const join = async () => {
+  const response = await askToJoin();
   expect(response.status).toBe(200);
   return z.object({ botId: z.string() }).parse(await response.json()).botId;
 };
@@ -89,6 +93,13 @@ describe('meetings', () => {
       metadata: { workspace_id: W, joiner_id: people.sara, title: 'Launch sync' },
     });
     expect(botId).toBe(meetings.botId);
+  });
+
+  it('sends nobody once the company has no meeting time left today', async () => {
+    meetings.calls = [['2026-12-08T07:00:00Z', '2026-12-08T09:00:00Z']];
+    const before = meetings.created.length;
+    expect((await askToJoin()).status).toBe(429);
+    expect(meetings.created).toHaveLength(before);
   });
 
   it('the bot carries the assistant’s name', async () => {

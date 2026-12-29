@@ -39,6 +39,8 @@ it('answers a line the name was misheard in, joined with the name said just befo
     },
     speaker: { open: () => ({ say: () => {}, flush: () => {}, clear: () => {}, close: () => {} }) },
     sendChat: async () => {},
+    leave: async () => {},
+    timeIsUp: async () => false,
     log: () => {},
   });
   const say = async (transcript: string) => {

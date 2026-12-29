@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mergeInvitation, type NewBot, type RecallClient } from '@eara/channels';
-import { type Clock, EaraError } from '@eara/core';
+import { type Clock, EaraError, type NewJob } from '@eara/core';
 import {
   createPgAssistantStore,
   createPgMeetingBots,
@@ -45,6 +45,9 @@ let deleteFailures: EaraError[];
 let answerLost: boolean;
 /** The worker stops at this point of the next booking, before it can save anything more. */
 let stopsAt: 'createBot' | 'setBot' | null;
+/** When the company's bots were in a meeting. */
+let calls: Awaited<ReturnType<RecallClient['callsSince']>>;
+let queued: NewJob[];
 const recall: RecallClient = {
   createBot: async (bot) => {
     if (stopsAt === 'createBot') return cutOff();
@@ -70,6 +73,7 @@ const recall: RecallClient = {
   leave: async () => {},
   sendChat: async () => {},
   transcript: async () => [],
+  callsSince: async () => calls,
 };
 
 async function save(...names: string[]): Promise<void> {
@@ -106,6 +110,13 @@ const tickAt = (iso: string) => {
     recall,
     voice: { pageUrl: 'https://voice.test/page', realtimeUrl: 'wss://voice.test/rt' },
     sessionSecret: 'a-session-secret-of-at-least-32-chars!',
+    dailyMinutes: 120,
+    jobs: {
+      enqueue: async (job) => {
+        queued.push(job);
+        return 'queued';
+      },
+    },
     clock,
   });
 };
@@ -119,6 +130,8 @@ beforeEach(async () => {
   deleteFailures = [];
   answerLost = false;
   stopsAt = null;
+  calls = [];
+  queued = [];
   refused = new Set();
 });
 
@@ -237,6 +250,20 @@ describe('booking meeting bots', () => {
     await tickAt('2026-03-19T08:31:00Z');
     expect(attempts).toBe(1);
     expect(created).toEqual([]);
+  });
+
+  it('a company with no meeting time left gets no bot, and its inviter is told once', async () => {
+    await save('google-weekly');
+    calls = [{ from: new Date('2026-03-19T05:00:00Z'), to: new Date('2026-03-19T07:00:00Z') }];
+    expect(await tickAt('2026-03-19T08:30:00Z')).toEqual({ booked: 0, removed: 0 });
+    await tickAt('2026-03-19T08:31:00Z');
+    expect(created).toEqual([]);
+    expect(queued).toMatchObject([
+      {
+        kind: 'meeting_missed',
+        payload: { title: 'Weekly sync', reason: 'no_time_left', scope: scopeOf(people.sara) },
+      },
+    ]);
   });
 
   it('a Recall outage is tried again next pass, with one bot in the end', async () => {

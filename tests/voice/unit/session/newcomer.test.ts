@@ -63,6 +63,8 @@ function setUp(searchMs: number, connectedAfterMs = 700) {
       },
     },
     sendChat: async (_botId, message) => void posted.push(message),
+    leave: async () => {},
+    timeIsUp: async () => false,
     log: () => {},
   });
   meeting.recallConnected(new Date(RECORDING_STARTED + connectedAfterMs));

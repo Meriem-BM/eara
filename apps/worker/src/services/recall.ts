@@ -15,5 +15,6 @@ export function voiceConfig(env: WorkerEnv): VoiceConfig | null {
     VOICE_SESSION_SECRET: sessionSecret,
   } = env;
   if (!pageUrl || !realtimeUrl || !sessionSecret) return null;
-  return { voice: { pageUrl, realtimeUrl }, sessionSecret };
+  const dailyMinutes = env.DAILY_MEETING_MINUTES_PER_COMPANY;
+  return { voice: { pageUrl, realtimeUrl }, sessionSecret, dailyMinutes };
 }

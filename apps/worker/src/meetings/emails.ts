@@ -71,7 +71,8 @@ export function createMeetingEmails(
       await client.send(
         newEmail(await senderFor(scope), {
           to: asker.email,
-          subject: `I couldn't get into ${title}`,
+          subject:
+            reason === 'no_time_left' ? `I can't join ${title}` : `I couldn't get into ${title}`,
           text: `Hi ${firstName(asker.name)},\n\n${WHY_MISSED[reason]}`,
           idempotencyKey: `missed:${botId}`,
         }),
@@ -85,6 +86,8 @@ const WHY_MISSED: Record<JobPayload<'meeting_missed'>['reason'], string> = {
     'Nobody let me in, so I have no notes from it. Next time, look for my request to join and choose "Admit". If the meeting is still on, send me its link in a chat and I\'ll try again.',
   could_not_join:
     "The meeting didn't let me join, so I have no notes from it. The link may be wrong or out of date, or its settings may only allow people from your company or people who are signed in.",
+  no_time_left:
+    "Your company has used all its meeting time for today, so I won't be there and there will be no notes from me. There is more after midnight UTC.",
 };
 
 /** Null when nothing worth a note came out of it. */

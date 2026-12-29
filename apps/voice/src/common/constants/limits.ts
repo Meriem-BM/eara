@@ -39,6 +39,8 @@ export const ROOM = {
   connectedWithinMs: 2_500,
   /** What was said this long ago can still be asked about. */
   recentMs: 60 * 60_000,
+  /** How often a meeting checks that the company still has time left today. */
+  timeCheckMs: 2 * 60_000,
   /** The transcriber takes more, but each extra name weakens the others. */
   maxKeyterms: 100,
 };

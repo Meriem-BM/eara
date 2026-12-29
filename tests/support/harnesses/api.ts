@@ -260,6 +260,7 @@ export function app(
       recall,
       webhookSecret: meetings.webhookSecret,
       sessionSecret: 'voice-session-secret-for-tests-32ch',
+      dailyMinutes: 120,
       voice: {
         pageUrl: 'https://voice.eara.test/page',
         realtimeUrl: 'wss://voice.eara.test/recall',

@@ -28,6 +28,7 @@ export const joinMeetingTool = defineActionTool({
     const link = words.map(service.linkIn).find((found) => found !== null);
     const { meetings } = ctx.wording;
     if (link === undefined) return { refusal: meetings.sendLink };
+    if (await service.timeIsUp(ctx.scope)) return { refusal: meetings.noTimeLeft };
     return {
       description: meetings.join(link),
       change: { link, title: title ?? meetings.untitled },

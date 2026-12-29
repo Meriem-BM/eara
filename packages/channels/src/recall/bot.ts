@@ -12,10 +12,14 @@ export interface NewBot {
   metadata: Record<string, string>;
   /** Schedule it to join then, rather than now. */
   joinAt?: Date;
+  /** Recall takes it out after this long, even when our own server is down. */
+  maxMinutes: number;
 }
 
 export interface VoiceConfig {
   sessionSecret: string;
+  /** How long a company's meetings may run in a day, all together. */
+  dailyMinutes: number;
   voice: { pageUrl: string; realtimeUrl: string };
 }
 
@@ -60,6 +64,7 @@ export function meetingBot(config: VoiceConfig, meeting: MeetingToJoin, now: Dat
       started_at: (joinAt ?? now).toISOString(),
       ...(bookingRef === undefined ? {} : { booking_ref: bookingRef }),
     },
+    maxMinutes: config.dailyMinutes,
     ...(joinAt === undefined ? {} : { joinAt }),
   };
 }
@@ -94,7 +99,10 @@ export const botRequest = (bot: NewBot) => ({
   output_media: { camera: { kind: 'webpage', config: { url: bot.outputMediaUrl } } },
   // Pinned, or people who come later wouldn't see it.
   chat: { on_bot_join: { send_to: 'everyone', pin: true, message: greeting(bot.botName) } },
-  automatic_leave: { everyone_left_timeout: { timeout: 30 } },
+  automatic_leave: {
+    everyone_left_timeout: { timeout: 30 },
+    in_call_recording_timeout: bot.maxMinutes * 60,
+  },
   recording_config: {
     // Without this, Recall keeps them forever.
     retention: { type: 'timed', hours: KEEP_HOURS },

@@ -4,6 +4,8 @@ export const meetings = {
   webhookSecret: `whsec_${Buffer.from('recall-webhook-secret-for-tests').toString('base64')}`,
   botId: 'bot-test-1',
   created,
+  /** When the company's bots were in a meeting: from, to. */
+  calls: [] as Array<[string, string]>,
 };
 export const recallFetch = async (url: string, init: RequestInit): Promise<Response> => {
   const json = (body: unknown, status = 200) =>
@@ -12,6 +14,16 @@ export const recallFetch = async (url: string, init: RequestInit): Promise<Respo
   if (init.method === 'POST' && path === '/api/v1/bot/') {
     created.push(JSON.parse(String(init.body)));
     return json({ id: meetings.botId }, 201);
+  }
+  if (init.method === 'GET' && path === '/api/v1/bot/') {
+    const results = meetings.calls.map(([from, to]) => ({
+      id: 'an-earlier-bot',
+      status_changes: [
+        { code: 'in_call_recording', created_at: from },
+        { code: 'call_ended', created_at: to },
+      ],
+    }));
+    return json({ next: null, results });
   }
   if (path === `/api/v1/bot/${meetings.botId}/`) {
     return json({
