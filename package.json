@@ -32,6 +32,7 @@
     "evals:judges": "pnpm --filter @eara/evals run judges",
     "evals:longmemeval": "pnpm --filter @eara/evals run longmemeval",
     "evals:groupmembench": "pnpm --filter @eara/evals run groupmembench",
+    "evals:qmsum": "pnpm --filter @eara/evals run qmsum",
     "evals:review": "pnpm --filter @eara/evals run review",
     "evals:agreement": "pnpm --filter @eara/evals run agreement",
     "evals:agent": "pnpm --filter @eara/evals run agent",

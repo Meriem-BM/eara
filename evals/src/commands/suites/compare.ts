@@ -66,7 +66,7 @@ async function answer(
   const transcript = linesFor(asker, meetings, today);
   const read = way === 'keyword search' ? searchLines(question.question, transcript) : transcript;
   const asked = { asker, question: question.question, today };
-  const given = await answerFromTranscript(wiring.transcriptAnswerer, asked, read);
+  const given = await answerFromTranscript(wiring.answerers.transcript, asked, read);
 
   const { reference } = question.expected;
   if (given.abstained || reference === undefined) return { question, ...given, judged: null };

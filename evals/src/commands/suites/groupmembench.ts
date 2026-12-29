@@ -57,7 +57,7 @@ await withWiring(async (wiring) => {
   const graded: GradedAnswer[] = [];
   const finished = await untilLimit(async () => {
     const answer = byKeyword
-      ? createKeywordAnswerer(wiring.keywordAnswerer, channels)
+      ? createKeywordAnswerer(wiring.answerers.keyword, channels)
       : await eara(wiring);
     for (const question of asked) {
       const given = await answer(question);

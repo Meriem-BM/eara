@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { createPromptedModel, type LlmEnv, loadPrompt } from '@eara/llm';
+import { createPromptedModel, type LlmEnv, loadPrompt, type PromptedModel } from '@eara/llm';
 import type { CallLogger } from '@eara/prompts';
 import type { JudgeEnv } from '../config/env.ts';
 import { type AgenticJudge, createAgenticJudge } from './agentic.ts';
@@ -35,10 +35,6 @@ export async function connectJudge(env: JudgeEnv, llmEnv: LlmEnv, log: CallLogge
     memory: await model('judges/memory', oncePerIngest),
   });
 }
-
-/** Answers from transcript lines with one call and no tools: what Eara is compared with. */
-export const connectTranscriptAnswerer = (env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) =>
-  promptedModels(env, llmEnv, log)('answers/from-transcript', env.MODEL_AGENT);
 
 /** The judges of agent runs: the plan, the task, how the reply fits its place, and questions back. */
 export async function connectAgenticJudge(
@@ -80,6 +76,26 @@ export async function connectAuthorsJudges(
   });
 }
 
-/** Answers from what GroupMemBench's keyword search found, on Eara's own model to be fair. */
-export const connectKeywordAnswerer = (env: JudgeEnv, llmEnv: LlmEnv, log: CallLogger) =>
-  promptedModels(env, llmEnv, log)('answers/groupmembench', env.MODEL_AGENT);
+/** One call and no tools, on Eara's own model to be fair: what Eara is compared with. */
+export interface Answerers {
+  /** From lines of the meetings. */
+  transcript: PromptedModel;
+  /** From what GroupMemBench's keyword search found. */
+  keyword: PromptedModel;
+  /** From nothing, to see what the model already knew. */
+  closedBook: PromptedModel;
+}
+
+export async function connectAnswerers(
+  env: JudgeEnv,
+  llmEnv: LlmEnv,
+  log: CallLogger,
+): Promise<Answerers> {
+  const model = promptedModels(env, llmEnv, log);
+  const [transcript, keyword, closedBook] = await Promise.all([
+    model('answers/from-transcript', env.MODEL_AGENT),
+    model('answers/groupmembench', env.MODEL_AGENT),
+    model('answers/closed-book', env.MODEL_AGENT),
+  ]);
+  return { transcript, keyword, closedBook };
+}

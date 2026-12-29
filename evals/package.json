@@ -13,6 +13,7 @@
     "judges": "tsx --conditions=development --env-file-if-exists=../.env src/commands/checks/judges.ts",
     "longmemeval": "tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/longmemeval.ts",
     "groupmembench": "tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/groupmembench.ts",
+    "qmsum": "tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/qmsum.ts",
     "agent": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/agent.ts",
     "view": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo promptfoo view --port 15500 --yes",
     "spoken": "tsx --conditions=development --env-file-if-exists=../.env src/commands/suites/spoken.ts",

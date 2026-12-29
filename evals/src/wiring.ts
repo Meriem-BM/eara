@@ -35,11 +35,11 @@ import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.
 import type { AgenticJudge } from './judge/agentic.ts';
 import type { AuthorsJudges } from './judge/authors.ts';
 import {
+  type Answerers,
   connectAgenticJudge,
+  connectAnswerers,
   connectAuthorsJudges,
   connectJudge,
-  connectKeywordAnswerer,
-  connectTranscriptAnswerer,
 } from './judge/connect.ts';
 import type { Judge } from './judge/judge.ts';
 import { outcomeOf } from './runner/agent-outcome.ts';
@@ -96,10 +96,7 @@ export interface EvalWiring {
   agenticJudge: AgenticJudge;
   /** What a live meeting uses instead of the agent, once it has searched. */
   voiceAnswerer: VoiceAnswerer;
-  /** One model call with transcript lines and no tools, to compare Eara with. */
-  transcriptAnswerer: PromptedModel;
-  /** The same from what a benchmark's keyword search found. */
-  keywordAnswerer: PromptedModel;
+  answerers: Answerers;
   /** One agent run, with tools and a calendar of its own if given, and its whole trace. */
   runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
   /** An earlier turn in the run log, as if the agent had answered it then. */
@@ -147,15 +144,13 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     budget.add(entry);
     watch?.telemetry.recordModelCall(entry);
   };
-  const [models, judge, agenticJudge, authorsJudges, transcriptAnswerer, keywordAnswerer] =
-    await Promise.all([
-      createModels(llmEnv, logCall),
-      connectJudge(judgeEnv, llmEnv, logCall),
-      connectAgenticJudge(judgeEnv, llmEnv, logCall),
-      connectAuthorsJudges(judgeEnv, llmEnv, logCall),
-      connectTranscriptAnswerer(judgeEnv, llmEnv, logCall),
-      connectKeywordAnswerer(judgeEnv, llmEnv, logCall),
-    ]);
+  const [models, judge, agenticJudge, authorsJudges, answerers] = await Promise.all([
+    createModels(llmEnv, logCall),
+    connectJudge(judgeEnv, llmEnv, logCall),
+    connectAgenticJudge(judgeEnv, llmEnv, logCall),
+    connectAuthorsJudges(judgeEnv, llmEnv, logCall),
+    connectAnswerers(judgeEnv, llmEnv, logCall),
+  ]);
 
   let current = new Date();
   let setAt = performance.now();
@@ -252,8 +247,11 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     },
     agenticJudge,
     voiceAnswerer: models.voiceAnswerer,
-    transcriptAnswerer: askWithin(transcriptAnswerer),
-    keywordAnswerer: askWithin(keywordAnswerer),
+    answerers: {
+      transcript: askWithin(answerers.transcript),
+      keyword: askWithin(answerers.keyword),
+      closedBook: askWithin(answerers.closedBook),
+    },
     runAgent: within(async (request: AgentRequest, extras: AgentExtras = {}) => {
       lastTrace = null;
       const reply = await createAgent({
