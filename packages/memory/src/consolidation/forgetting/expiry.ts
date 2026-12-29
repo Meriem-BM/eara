@@ -1,4 +1,5 @@
 import type { WriteDeps } from '../../deps.ts';
+import type { ExpiryResult } from '../types/forgetting.ts';
 import { isWhole } from './conversation.ts';
 import { applyRemoval, planRemoval } from './removal.ts';
 
@@ -6,12 +7,6 @@ import { applyRemoval, planRemoval } from './removal.ts';
 // company keeps them, and what only someone who left could see.
 
 type Deps = Pick<WriteDeps, 'systemStore' | 'clock' | 'ids'>;
-
-export interface ExpiryResult {
-  episodes: number;
-  /** Questions people asked, with their answers. */
-  answers: number;
-}
 
 /** How many we erase at once, so a long history doesn't keep the database busy. */
 const AT_ONCE = 500;
@@ -45,8 +40,7 @@ export async function expireConversations(
 
 /**
  * Erases what only this person could see, and everything they asked. What others can see stays,
- * with their name on it. Returns false if they came back, if they left after `before`, or if it
- * was already done.
+ * with their name on it. False if they came back, left after `before`, or it was already done.
  */
 export function eraseRemovedMember(
   deps: Deps,

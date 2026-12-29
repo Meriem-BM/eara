@@ -1,29 +1,6 @@
 import type { ChannelKind, ConversationLine, Episode } from '@eara/core';
 import { speechOf } from '../../common/sources.ts';
-
-/** Where one turn is inside an episode's text. */
-export interface ChunkTurn {
-  speaker: string;
-  startMs: number;
-  endMs: number;
-  /** Where its `Speaker: text` line starts and ends. */
-  charStart: number;
-  charEnd: number;
-  /** The message's id in its channel. Meetings have none. */
-  messageId?: string;
-}
-
-export interface EpisodeChunk {
-  content: string;
-  startMs: number;
-  endMs: number;
-  turns: ChunkTurn[];
-}
-
-export interface ChunkLimits {
-  maxDurationMs: number;
-  maxTokens: number;
-}
+import type { ChunkLimits, ChunkTurn, EpisodeChunk, Turn } from '../types/chunks.ts';
 
 const MEETING_LIMITS: ChunkLimits = { maxDurationMs: 90_000, maxTokens: 1_200 };
 
@@ -39,15 +16,6 @@ export function chunkLimitsFor(channel: ChannelKind): ChunkLimits {
 
 /** A rough count, at about 4 characters per token. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
-
-/** One turn or message, timed in ms from the start of the batch. */
-export interface Turn {
-  speaker: string;
-  startMs: number;
-  endMs: number;
-  text: string;
-  messageId?: string;
-}
 
 /**
  * Groups turns into episodes. A turn is never cut, so a very long one is an episode of its own.

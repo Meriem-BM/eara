@@ -2,22 +2,9 @@ import type { MemoryRecord, RecordWithSources, SourceLocation } from '@eara/core
 import type { SystemTx } from '@eara/core/system-store';
 import { audienceHash, intersectAudiences } from '../../common/audience.ts';
 import type { WriteDeps } from '../../deps.ts';
+import type { RemovalPlan } from '../types/erasure.ts';
 
 // Updates records when some of their sources are erased.
-
-export interface RemovalPlan {
-  /** Records with no source left. They go too. */
-  retract: MemoryRecord[];
-  /** Records that still have another source. They stay without the erased ones. */
-  detach: {
-    record: MemoryRecord;
-    episodeIds: string[];
-    /** Who can see each source that is left. Only people who can see them all see the record. */
-    remainingAudienceSetIds: string[];
-  }[];
-  /** Records whose current version goes, so the version before it is current again. */
-  reopenChains: { chainId: string; version: number }[];
-}
 
 /** Decides what happens to each record. Changes nothing. */
 export function planRemoval(

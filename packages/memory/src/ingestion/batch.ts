@@ -1,37 +1,8 @@
-import type { ChannelKind, ConversationInput, TranscriptInput } from '@eara/core';
+import type { ConversationInput, TranscriptInput } from '@eara/core';
 import { nameKey } from '@eara/core';
 import { cleanInput } from '@eara/guard';
-import { collectParticipants, distinctPeople, type Participant } from './people/participants.ts';
-import type { Turn } from './prepare/chunks.ts';
-
-/** What one ingest adds to a thread, whatever the channel. */
-export interface Batch {
-  channel: ChannelKind;
-  externalId: string;
-  title: string | null;
-  seriesKey: string | null;
-  /** When the batch starts. Turns are timed in ms from here. */
-  base: Date;
-  turns: Turn[];
-  /** Everyone in it: who can see it, and who wrote. */
-  participants: Participant[];
-  /** Name keys of who can see it. For a meeting, everyone who took part. */
-  audience: 'everyone' | string[];
-  /** True when everyone who could see the thread before can see this too. */
-  keepEarlierAudience: boolean;
-  /**
-   * When it was received, if an earlier try failed. People who joined since can't see it, and
-   * newer memories aren't replaced by it.
-   */
-  lateFrom: Date | null;
-  /** True for company knowledge, which every member can see. */
-  sharedWithCompany: boolean;
-  /**
-   * A meeting arrives whole, so the same one again changes nothing. A chat or email thread
-   * arrives in parts, and the member it came in through can always see it.
-   */
-  arrives: 'whole' | 'in-parts';
-}
+import { collectParticipants, distinctPeople } from './people/participants.ts';
+import type { Batch } from './types/batch.ts';
 
 export function transcriptBatch(transcript: TranscriptInput): Batch {
   return {

@@ -1,17 +1,9 @@
 import type { Episode, SourceLocation } from '@eara/core';
 import { speechOf } from '../../common/sources.ts';
+import type { Span, SpansByEpisode } from '../types/erasure.ts';
 
 // Covers words in a conversation. They are covered and not cut out, so everything after them
 // stays in the same place and other quotes still point to the right words.
-
-/** Part of an episode's text. */
-export interface Span {
-  start: number;
-  end: number;
-}
-
-/** The parts to cover in each episode, by its id. */
-export type SpansByEpisode = ReadonlyMap<string, readonly Span[]>;
 
 const COVER = '█';
 

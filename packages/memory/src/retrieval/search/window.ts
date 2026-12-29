@@ -1,11 +1,5 @@
-import type { AsOf, QueryPlan } from '@eara/core';
-
-/** When a question is about: how things stood on a day, and the period it asks for. */
-export interface SearchWindow {
-  asOf: AsOf;
-  from: Date | null;
-  to: Date | null;
-}
+import type { QueryPlan } from '@eara/core';
+import type { SearchWindow } from '../types/search.ts';
 
 /** The caller's date comes before the plan's. One that isn't in the past means now. */
 export function searchWindow(

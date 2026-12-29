@@ -1,33 +1,18 @@
 import {
-  type CommitmentState,
   EaraError,
   type MemoryRecord,
-  type PeopleRef,
   type RecordCounts,
   type RecordHistory,
-  type RecordKind,
   type RecordView,
   type Scope,
   type ScopedTx,
 } from '@eara/core';
 import { describeSource, threadsOf } from '../common/sources.ts';
 import type { ReadDeps } from '../deps.ts';
+import type { RecordListFilter } from './types/filters.ts';
 
 /** The most records a list returns, the newest first. */
 const RECORD_LIST_LIMIT = 200;
-
-export interface RecordListFilter {
-  kind: RecordKind | null;
-  entityName: string | null;
-  includeHistory: boolean;
-  /** Held by one of these people (a commitment's owner). */
-  heldBy?: PeopleRef;
-  /** Due on or before this day. Records with no due date are left out. */
-  dueBy?: Date;
-  commitmentState?: CommitmentState;
-  /** How things stood then. Now, when it is left out. */
-  asOf?: Date;
-}
 
 type Deps = Pick<ReadDeps, 'scopedStore'>;
 

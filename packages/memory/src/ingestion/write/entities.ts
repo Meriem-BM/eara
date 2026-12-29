@@ -1,7 +1,7 @@
 import { nameKey } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import type { WriteDeps } from '../../deps.ts';
-import type { PreparedEntity } from '../prepare/prepare.ts';
+import type { PreparedEntity } from '../types/prepared.ts';
 
 /** From this similarity on, two names mean the same thing. */
 const ENTITY_SIMILARITY = 0.85;

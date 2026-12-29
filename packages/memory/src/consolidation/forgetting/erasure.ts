@@ -1,40 +1,12 @@
-import type { BufferedMessage, Episode, Person, RecordWithSources } from '@eara/core';
+import type { BufferedMessage, Episode, Person } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import type { EditDeps } from '../../deps.ts';
 import { sha256Hex } from '../../utils/hash.ts';
-import {
-  groupByEpisode,
-  isCovered,
-  isEmptied,
-  mask,
-  maskWords,
-  type Span,
-  spanOf,
-} from './masking.ts';
-import { applyRemoval, planRemoval, type RemovalPlan } from './removal.ts';
+import type { Chosen, Erasure } from '../types/erasure.ts';
+import { groupByEpisode, isCovered, isEmptied, mask, maskWords, spanOf } from './masking.ts';
+import { applyRemoval, planRemoval } from './removal.ts';
 
 // Finds every place where some words were kept, and erases them there.
-
-/** What the asker wants forgotten and is allowed to forget. */
-export interface Chosen {
-  records: RecordWithSources[];
-  /** Messages we haven't read yet. */
-  waiting: BufferedMessage[];
-  /** Messages we have already read, and where they are. */
-  messages: { episode: Episode; spans: Span[] }[];
-}
-
-/** Everything that has to change. */
-export interface Erasure {
-  removal: RemovalPlan;
-  rewrites: { episode: Episode; content: string }[];
-  /** Episodes with nothing left in them. */
-  emptied: Episode[];
-  /** Other records that quote the same words. They stay, without the quote. */
-  unquote: { recordId: string; episodeId: string }[];
-  waiting: BufferedMessage[];
-  words: string[];
-}
 
 /** Anyone could have written something shorter than this, so we don't search for it. */
 const TELLING_CHARS = 12;

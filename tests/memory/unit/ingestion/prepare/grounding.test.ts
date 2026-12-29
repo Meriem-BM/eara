@@ -1,7 +1,8 @@
 import type { ExtractedRecord } from '@eara/core';
 import { nameKey } from '@eara/core';
 import { chunkTurns, turnAt } from '@memory/ingestion/prepare/chunks.ts';
-import { checkExtraction, type ExtractionContext } from '@memory/ingestion/prepare/grounding.ts';
+import { checkExtraction } from '@memory/ingestion/prepare/grounding.ts';
+import type { ExtractionContext } from '@memory/ingestion/types/grounding.ts';
 import { describe, expect, it } from 'vitest';
 
 const [chunk] = chunkTurns([

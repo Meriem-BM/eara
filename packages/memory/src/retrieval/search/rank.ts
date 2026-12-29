@@ -1,5 +1,6 @@
-import type { MemoryRecord, QueryPlan, ScoredRecord } from '@eara/core';
-import { hasPeriod, inPeriod, type SearchWindow } from './window.ts';
+import type { QueryPlan } from '@eara/core';
+import type { RankedRecords, RecordHits, SearchWindow } from '../types/search.ts';
+import { hasPeriod, inPeriod } from './window.ts';
 
 /** How many records are kept. */
 export const TOP_RECORDS = 12;
@@ -12,22 +13,6 @@ export const RELEVANCE_MIN_SIMILARITY = 0.3;
 
 /** The usual value for this formula. A higher one makes the first places count less. */
 const RRF_K = 60;
-
-/** What each search found, best first. */
-export interface RecordHits {
-  vector: readonly ScoredRecord[];
-  text: readonly MemoryRecord[];
-  /** About something the question names. */
-  entity: readonly MemoryRecord[];
-  /** Said or held by someone the question names. */
-  people: readonly MemoryRecord[];
-}
-
-export interface RankedRecords {
-  top: MemoryRecord[];
-  /** The ones that have the words, or are close in meaning. */
-  relevantIds: Set<string>;
-}
 
 /**
  * Puts the searches together. A record found by several of them moves up, and so does one of a

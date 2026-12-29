@@ -2,16 +2,10 @@ import type { SystemTx } from '@eara/core/system-store';
 import { audienceHash } from '../common/audience.ts';
 import type { WriteDeps } from '../deps.ts';
 import { uniqueSorted } from '../utils/lists.ts';
+import type { ShareResult } from './types/sharing.ts';
 
 // Shows someone new what the whole company was told before they joined, like the founder's
 // interview.
-
-/** How many of each the person can see now and couldn't before. */
-export interface ShareResult {
-  threads: number;
-  episodes: number;
-  records: number;
-}
 
 type Deps = Pick<WriteDeps, 'systemStore' | 'ids'>;
 

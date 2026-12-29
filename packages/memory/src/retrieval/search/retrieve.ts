@@ -3,16 +3,13 @@ import type {
   Episode,
   MemoryRecord,
   Person,
-  QueryPlan,
   RecordEdge,
   ScopedTx,
-  SourceWithEpisode,
   TextQuery,
-  Thread,
 } from '@eara/core';
 import { threadsOf } from '../../common/sources.ts';
-import { fuseRankings, type RecordHits, rankRecords } from './rank.ts';
-import type { SearchWindow } from './window.ts';
+import type { RecordHits, Retrieval, RetrieveInput, SearchWindow } from '../types/search.ts';
+import { fuseRankings, rankRecords } from './rank.ts';
 
 /** How many hits each search returns, before they are put together. */
 const SEARCH_LIMIT = 30;
@@ -30,31 +27,6 @@ const TOP_EPISODES = 8;
 
 /** How a plan names the asker. */
 const ASKER = 'me';
-
-export interface RetrieveInput {
-  plan: QueryPlan;
-  window: SearchWindow;
-  embedding: Float32Array;
-  askerId: string;
-  /** Leaves out other kinds and dates, instead of only ranking them lower. */
-  strict: boolean;
-}
-
-/** What a search found. The asker can see all of it. */
-export interface Retrieval {
-  /** The best matches first. */
-  ranked: MemoryRecord[];
-  /** Linked to a match, or an earlier version of one. */
-  related: MemoryRecord[];
-  /** The matches that really fit the question. */
-  relevantIds: ReadonlySet<string>;
-  /** The links between the records above. */
-  edges: RecordEdge[];
-  episodes: Episode[];
-  sources: SourceWithEpisode[];
-  threads: ReadonlyMap<string, Thread>;
-  people: ReadonlyMap<string, Person>;
-}
 
 type SearchLimits = Omit<TextQuery, 'text'>;
 
@@ -171,9 +143,8 @@ async function addEarlierVersions(
 }
 
 /**
- * Marks a contradiction as resolved once one of its sides was replaced. This is worked out for
- * each asker and never saved. If the change was made in a meeting the asker wasn't in, a
- * resolved contradiction would tell them that something changed.
+ * Marks a contradiction as resolved once one side was replaced. Worked out for each asker and never
+ * saved, or it could tell them that something changed in a meeting they weren't in.
  */
 async function settleContradictions(
   tx: ScopedTx,

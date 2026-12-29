@@ -1,6 +1,6 @@
 import type { Episode, MemoryRecord, RecordEdge, RetrievedItem } from '@eara/core';
 import { capitalise, day } from '../../utils/text.ts';
-import type { Retrieval } from './retrieve.ts';
+import type { Retrieval } from '../types/search.ts';
 
 // The text a model reads for each thing found.
 

@@ -2,22 +2,11 @@ import type { MemoryRecord } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import { audienceHash, intersectAudiences } from '../../common/audience.ts';
 import type { WriteDeps } from '../../deps.ts';
-import { checkResolution, planResolution, type Resolution } from './decide.ts';
+import type { AppliedKind, RecordToApply, Resolution } from '../types/resolution.ts';
+import { checkResolution, planResolution } from './decide.ts';
 import { changeForThoseWhoMissed } from './missed.ts';
 
 // Saves a new record, after comparing it with the ones it resembles.
-
-export interface RecordToApply {
-  record: Omit<
-    Parameters<SystemTx['insertRecord']>[0],
-    'id' | 'chainId' | 'version' | 'audienceSetId' | 'recordedAt' | 'extractor'
-  >;
-  extracted: Parameters<WriteDeps['resolver']['classify']>[0]['candidate'];
-  /** Who was in the conversation it comes from. */
-  audience: { setId: string; memberIds: readonly string[] };
-}
-
-export type AppliedKind = Resolution['kind'];
 
 type Deps = Pick<WriteDeps, 'resolver' | 'ids' | 'clock' | 'extractor'>;
 
@@ -66,9 +55,9 @@ export async function applyRecord(
 }
 
 /**
- * Asks the model how the new record relates to the others. A repeat only joins a record that
- * the same people heard. Otherwise one group would see the other's conversation, so we leave
- * that record out and compare with the rest.
+ * Asks the model how the new record relates to the others. A repeat only joins a record the same
+ * people heard, or one group would see the other's conversation. So we leave that one out and
+ * compare again.
  */
 async function resolve(
   tx: SystemTx,
@@ -114,12 +103,10 @@ async function insertVersion(
 }
 
 /**
- * A kept promise gets a new, done version, so asking about an earlier date still shows it open.
- * Only people who were in both conversations see it done. For the others it stays open, because
- * that is all they know. If nobody was in both, there is no done version.
- *
- * Its only source is the conversation that said it was done. If that one is forgotten, the
- * promise is open again.
+ * A kept promise gets a new, done version, so an earlier date still shows it open. Only people who
+ * were in both conversations see it done. For the others it stays open, which is all they know.
+ * Its only source is the conversation that said it was done. If that is forgotten, it is open
+ * again.
  */
 async function insertDoneVersion(
   tx: SystemTx,

@@ -1,37 +1,17 @@
 import type { ExtractedRecord } from '@eara/core';
 import { nameKey } from '@eara/core';
 import { speechOf } from '../../common/sources.ts';
-import { type EpisodeChunk, turnAt } from './chunks.ts';
+import type {
+  CheckedRecord,
+  DropReason,
+  ExtractionCheck,
+  ExtractionContext,
+} from '../types/grounding.ts';
+import { turnAt } from './chunks.ts';
 
 // What the model says is checked here: the quote, who said it and who holds it.
 
 const MIN_CONFIDENCE = 0.5;
-
-export type DropReason =
-  'quote_not_in_episode' | 'low_confidence' | 'unknown_speaker' | 'unknown_holder';
-
-export interface CheckedRecord {
-  extracted: ExtractedRecord;
-  assertedBy: string;
-  /** Null when the whole group agreed on it. */
-  heldBy: string | null;
-  charStart: number;
-  charEnd: number;
-  /** When it was said. A date it starts on is in its words. */
-  saidAt: Date;
-}
-
-export interface ExtractionCheck {
-  accepted: CheckedRecord[];
-  dropped: Record<DropReason, number>;
-}
-
-export interface ExtractionContext {
-  chunk: EpisodeChunk;
-  batchStart: Date;
-  /** The person behind a name in the transcript, if we know them. */
-  knownKeyOf: (name: string) => string | undefined;
-}
 
 export function checkExtraction(
   records: readonly ExtractedRecord[],

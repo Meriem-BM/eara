@@ -1,17 +1,8 @@
-import { type ConversationChannel, EaraError, type Handle, type Scope } from '@eara/core';
+import { EaraError, type Handle, type Scope } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import { assertMember } from '../../common/members.ts';
 import type { WriteDeps } from '../../deps.ts';
-
-export interface LinkRequest {
-  channel: ConversationChannel;
-  /** The chat id, or the hash of an address token. */
-  externalRef: string;
-  /** True for a group or channel. It stays with the team when this member leaves. */
-  shared?: boolean;
-  /** The member's own handle on that channel, e.g. their Telegram user id. */
-  identity?: Handle;
-}
+import type { LinkRequest } from '../types/inbox.ts';
 
 /**
  * Links a chat or an address to the member's workspace, and removes any older link. If we knew

@@ -10,11 +10,14 @@ import type {
 import type { SystemTx } from '@eara/core/system-store';
 import { assertMember } from '../common/members.ts';
 import type { WriteDeps } from '../deps.ts';
-import { type Batch, conversationBatch, transcriptBatch, withoutSecrets } from './batch.ts';
-import { findKnownPeople, nameKnownSpeakers } from './people/matching.ts';
-import { type Viewing, viewersOf } from './people/viewers.ts';
+import { conversationBatch, transcriptBatch, withoutSecrets } from './batch.ts';
+import { findKnownPeople } from './people/matching.ts';
+import { nameKnownSpeakers } from './people/speaker-names.ts';
+import { viewersOf } from './people/viewers.ts';
 import { linesOfEpisode } from './prepare/chunks.ts';
 import { prepareBatch } from './prepare/prepare.ts';
+import type { Batch } from './types/batch.ts';
+import type { Viewing } from './types/viewing.ts';
 import { saveWithAnswers } from './write/answers.ts';
 import { saveBatch } from './write/save.ts';
 
