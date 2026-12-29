@@ -1,37 +1,17 @@
-import type { TurnEvent, VoiceAnswerer, VoiceAnswerInput } from '@eara/core';
+import type { TurnEvent } from '@eara/core';
 import { ANSWER } from '../../common/constants/limits.ts';
 import { ONE_SEC, SORRY } from '../../common/constants/phrases.ts';
 import { sameWords, wordCount } from '../../common/text.ts';
 import { isSmallTalk } from '../hearing/small-talk.ts';
 import { withoutName } from '../hearing/wake-word.ts';
-import { createPlayback, type PlaybackDeps } from './playback.ts';
-import { createSearch, type Found, type Search } from './search.ts';
-import { type AnswerTiming, createStopwatch, type Stopwatch } from './timing.ts';
+import type { Answer, AnswerDeps, Found, Search } from '../types/answer.ts';
+import { createPlayback } from './playback.ts';
+import { createSearch } from './search.ts';
+import type { Stopwatch } from './timing.ts';
+import { createStopwatch } from './timing.ts';
 
 // One answer at a time, as fast as a person would. It is prepared on the early end of
 // turn, and heard only once the turn is surely over.
-
-export interface AnswerDeps extends PlaybackDeps {
-  search(question: string): Promise<Found>;
-  answerer: VoiceAnswerer;
-  context(): Pick<VoiceAnswerInput, 'recent' | 'names'>;
-  /** A question Eara was surely asked, answered or not: the next one may lean on it. */
-  onAsked(question: string): void;
-  onAnswered(answer: { question: string; text: string; found: Found }): void;
-  onFailed(step: 'answer', error: unknown): void;
-  /** Every question that was asked, however its answer ended. */
-  onEnded(timing: AnswerTiming): void;
-}
-
-interface Answer {
-  abort: AbortController;
-  turn: string;
-  fromMemory: boolean;
-  finished: boolean;
-  /** Tells the meeting about an answer that is written but not heard yet. */
-  tell: (() => void) | null;
-  watch: Stopwatch;
-}
 
 export type AnswerFlow = ReturnType<typeof createAnswerFlow>;
 

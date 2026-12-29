@@ -1,5 +1,5 @@
-import type { Limits } from './budget.ts';
-import type { Clock } from './model.ts';
+import type { Limits } from './types/budget.ts';
+import type { Clock } from './types/model.ts';
 
 // Stops a run on time, and waits between retries.
 

@@ -4,8 +4,9 @@ import { CHANNEL_NAMES, type ChannelName, type ChannelSetup } from '@eara/core';
 // What the API needs to offer each channel. The keys that send replies are the worker's
 // alone, so they aren't looked for here. Only names: a value is never read.
 
-const keys = (...schemas: Array<{ shape: object }>) => schemas.flatMap((s) => Object.keys(s.shape));
 const LINK = 'CHANNEL_LINK_SECRET';
+
+const keys = (...schemas: Array<{ shape: object }>) => schemas.flatMap((s) => Object.keys(s.shape));
 
 const NEEDS: Record<ChannelName, string[]> = {
   telegram: [...keys(services.TelegramWebhook), LINK],

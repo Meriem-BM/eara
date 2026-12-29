@@ -1,6 +1,7 @@
 import { type HttpOptions, isFinal, jsonOf, send } from '@eara/connect';
 import { EaraError, type WebPage, type WebSearch } from '@eara/core';
-import { z } from 'zod';
+import type { z } from 'zod';
+import { ExtractResponse, SearchResponse } from './schemas/client.ts';
 
 // Searches the web and reads pages through Tavily. Tavily opens the pages, so our servers never
 // visit a link someone sent. No error raised here carries a query, a link or the key.
@@ -9,14 +10,6 @@ const API = 'https://api.tavily.com';
 const MAX_RESULTS = 5;
 /** About what a chat answer can take in. */
 const MAX_PAGE_CHARS = 12_000;
-
-const SearchResponse = z.object({
-  results: z.array(z.object({ title: z.string(), url: z.string(), content: z.string() })),
-});
-
-const ExtractResponse = z.object({
-  results: z.array(z.object({ url: z.string(), raw_content: z.string().nullable() })),
-});
 
 export function createTavilySearch({
   apiKey,

@@ -1,47 +1,21 @@
+import {
+  BASE64,
+  DOTS_FOR_SPACES,
+  HEX,
+  INVISIBLE,
+  LOOKALIKES,
+  NOT_LATIN,
+  SPACED_OUT,
+  URL_ENCODED,
+} from './constants/disguise.ts';
+
 // Text as it reads once a disguise is off. Only ever checked, never kept or shown: this
 // changes ordinary Russian, Greek and Persian too.
-
-/** Letters of other alphabets drawn like a Latin one. */
-const LOOKALIKES = new Map(
-  Object.entries({
-    a: 'аα',
-    c: 'сϲ',
-    d: 'ԁ',
-    e: 'еε',
-    g: 'ɡ',
-    h: 'һ',
-    i: 'іιı',
-    j: 'ј',
-    k: 'кκ',
-    l: 'ӏ',
-    m: 'м',
-    n: 'ոη',
-    o: 'оοօ',
-    p: 'рρ',
-    q: 'ԛ',
-    r: 'г',
-    s: 'ѕ',
-    t: 'тτ',
-    u: 'υս',
-    v: 'ѵν',
-    w: 'ԝ',
-    x: 'хχ',
-    y: 'уγ',
-  }).flatMap(([latin, others]) => [...others].map((other) => [other, latin] as const)),
-);
-const NOT_LATIN = /[ıɡ\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/gu;
-const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
-const BASE64 = /[A-Za-z0-9+/_-]{16,}/g;
-const HEX = /\b(?:[0-9a-f]{2}){12,}\b/gi;
-const URL_ENCODED = /(?:%[0-9a-f]{2})+/gi;
-/** "i g n o r e", "i.g.n.o.r.e". */
-const SPACED_OUT = /(?<!\p{L})\p{L}(?:[ ._*-]\p{L}(?!\p{L})){2,}/gu;
-const DOTS_FOR_SPACES = /(?<=\p{L})\.(?=\p{L})/gu;
 
 /** Encoded text can itself be encoded. Deeper than this, no model reads it either. */
 const MAX_LAYERS = 2;
 
-export interface Undisguised {
+interface Undisguised {
   /** The text undisguised, then whatever in it was encoded. */
   readings: string[];
   /** What was spelled one letter at a time, joined: where its words end is lost. */

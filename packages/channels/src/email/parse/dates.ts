@@ -1,42 +1,8 @@
-// The date a mail client writes above a forwarded message, in the sender's language:
-// "Mon, Nov 30, 2026 at 4:15 PM", "lun. 30 nov. 2026 à 16:15", "30. November 2026 um 16:15",
-// "2026年11月30日 16:15". Month names come from the runtime's own locale data, not a list.
+import { AM, CJK, LOCALES, MONTH_STYLES, PM, TIME, YEAR } from './constants/dates.ts';
+// The date above a forwarded message, in the sender's language: "lun. 30 nov. 2026 à 16:15",
+// "2026年11月30日 16:15". Month names come from the runtime's own locale data.
 
 import { foldCase } from '@eara/core';
-
-/** Languages whose month names are read. Any locale the runtime knows can be added. */
-const LOCALES = [
-  'en',
-  'fr',
-  'de',
-  'es',
-  'it',
-  'pt',
-  'nl',
-  'sv',
-  'da',
-  'nb',
-  'fi',
-  'pl',
-  'cs',
-  'sk',
-  'hu',
-  'ro',
-  'tr',
-  'el',
-  'ru',
-  'uk',
-  'bg',
-  'ar',
-  'he',
-  'hi',
-  'id',
-  'ms',
-  'vi',
-  'th',
-];
-
-const MONTH_STYLES: ReadonlyArray<'long' | 'short'> = ['long', 'short'];
 
 /** A month name as it is compared: folded, accents and a closing dot dropped ("déc." = "dec"). */
 const fold = (text: string) => foldCase(text).replace(/\p{M}/gu, '').replace(/\.$/, '');
@@ -64,17 +30,9 @@ const MONTHS: ReadonlyMap<string, number> = (() => {
   return new Map([...seen].filter(([, index]) => index !== -1));
 })();
 
-const TIME = /(?<!\d)(\d{1,2})[:h.](\d{2})(?::\d{2})?\s*([ap])?\.?\s*m?\b/iu;
-/** Afternoon and morning, in the scripts that write it apart from the time ("下午4:15"). */
-const PM = /下午|午後|오후|μ\.\s?μ\.|(?<!\p{L})م(?!\p{L})/u;
-const AM = /上午|午前|오전|π\.\s?μ\.|(?<!\p{L})ص(?!\p{L})/u;
-const YEAR = /(?<!\d)(\d{4})(?!\d)/u;
-const CJK = /(\d{4})\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})/u;
-
 /**
- * A zone, when the date gives one in a form the runtime reads (+0100, GMT), is used. A local
- * time without one ("16:15", "16:15 MEZ") is read as UTC, so the result never depends on the
- * server's zone. Null when it can't be read: the caller has the forward's own time.
+ * Read as UTC when it names no zone, so the result never depends on the server's. Null when it
+ * can't be read.
  */
 export function readDate(value: string): Date | null {
   if (/[+-]\d{4}\b|\bGMT\b|\bUTC\b|Z$/.test(value)) {

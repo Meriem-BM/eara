@@ -16,9 +16,9 @@ export interface PrivacyControls {
    */
   sendExport(scope: Scope, now: Date, askedIn: ChatRef | null): Promise<'queued' | 'duplicate'>;
   /**
-   * Owner only. They lose access at once and are emailed their data. What only they could
-   * see is erased some time after that was sent. Groups they linked go on in the owner's
-   * name. `not_found` for anyone who isn't another member.
+   * Owner only. They lose access at once and are emailed their data. What only they could see is
+   * erased some time later. Groups they linked go on in the owner's name. `not_found` for anyone
+   * else.
    */
   removeMember(scope: Scope, personId: string, now: Date, askedIn: ChatRef | null): Promise<void>;
 }

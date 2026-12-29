@@ -1,17 +1,20 @@
 import { type Connection, EaraError, type TelegramReplyJob } from '@eara/core';
+import { INTERVIEW } from '../onboarding/constants/questions.ts';
 import {
   answeredInterview,
   currentQuestion,
   questionText,
   startInterview,
 } from '../onboarding/interview.ts';
-import { INTERVIEW } from '../onboarding/questions.ts';
 import { interviewMessage } from '../onboarding/store.ts';
-import type { TelegramChat, TelegramMessage } from './events.ts';
-import { connectReplies, ownerScope, REPLIES, reply } from './replies.ts';
-import type { Handled, TelegramBotDeps } from './types.ts';
+import { REPLIES } from './constants/replies.ts';
+import { connectReplies, ownerScope, reply } from './replies.ts';
+import type { Handled, TelegramBotDeps } from './types/bot.ts';
+import type { TelegramChat, TelegramMessage } from './types/events.ts';
 
 // The interview in the founder's 1:1 chat.
+
+const ALREADY_STORED = new EaraError('conflict', 'This answer was already stored');
 
 /** /onboard: starts it, or resumes it. */
 export async function runInterview(
@@ -46,12 +49,9 @@ async function open(deps: TelegramBotDeps, chat: TelegramChat) {
   return { scope, view: await deps.interview.load(scope) };
 }
 
-const ALREADY_STORED = new EaraError('conflict', 'This answer was already stored');
-
 /**
- * While the founder is being interviewed, a message is their answer: company
- * knowledge, stored with the question it answers, and the next question follows. The
- * agent never sees it. Null when no interview is running here.
+ * While the interview runs, a message is the founder's answer to it, and the agent never sees it.
+ * Null when none is running here.
  */
 export async function interviewAnswer(
   deps: TelegramBotDeps,

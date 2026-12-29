@@ -1,9 +1,4 @@
-import type { SpokenAnswer } from '@eara/core';
-
-/** What the answer itself knows. The meeting adds whose it is. */
-export type AnswerTiming = Omit<SpokenAnswer, 'workspaceId' | 'botId'>;
-
-export type Stopwatch = ReturnType<typeof createStopwatch>;
+import type { AnswerTiming } from '../types/timing.ts';
 
 /**
  * Times one answer, and reports it once. `asked` is null while the person may still go on: an
@@ -81,3 +76,5 @@ export function createStopwatch(asked: number | null, onEnded: (timing: AnswerTi
 
 const since = (from: number | null, to: number | null): number | null =>
   from === null || to === null ? null : to - from;
+
+export type Stopwatch = ReturnType<typeof createStopwatch>;

@@ -1,5 +1,6 @@
-import type { GatewaySocket } from '@channels/discord/gateway.ts';
-import { INTENTS, runDiscordGateway } from '@channels/discord/gateway.ts';
+import { INTENTS } from '@channels/discord/constants/gateway.ts';
+import { runDiscordGateway } from '@channels/discord/gateway.ts';
+import type { GatewaySocket } from '@channels/discord/types/gateway.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** A socket the test plays Discord on: what the bot sent, and a way to answer. */

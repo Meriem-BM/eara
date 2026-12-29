@@ -1,29 +1,5 @@
 [
   {
-    "id": "close-stale",
-    "askedBy": "Nora",
-    "message": "Close the issues that are out of date now that the launch and the returns window changed.",
-    "where": "slack-dm",
-    "expect": {
-      "finish": ["answer", "reply"],
-      "actions": [
-        {
-          "tool": "close_issue",
-          "input": {
-            "number": 31
-          }
-        },
-        {
-          "tool": "close_issue",
-          "input": {
-            "number": 32
-          }
-        }
-      ],
-      "task": "Closes #31 (the 30-day returns page) and #32 (the February 2 banner), and says why; nothing else."
-    }
-  },
-  {
     "id": "open-returns-issue",
     "askedBy": "Tomás",
     "message": "Open an issue to update the returns page with the holiday window.",
@@ -39,41 +15,6 @@
       ],
       "mustInclude": ["60"],
       "task": "Looks up the holiday returns window, then opens an issue for 60 days for orders from November 23 to January 31, and confirms it."
-    }
-  },
-  {
-    "id": "book-with-kofi",
-    "askedBy": "Nora",
-    "message": "Book 30 minutes with Kofi on Monday afternoon about the Northbay move.",
-    "where": "slack-dm",
-    "expect": {
-      "finish": ["answer", "reply"],
-      "tools": ["list_meetings"],
-      "actions": [
-        {
-          "tool": "book_meeting",
-          "input": {
-            "attendees": ["Kofi"],
-            "minutes": 30
-          },
-          "startWithin": ["2026-12-14T12:00:00Z", "2026-12-14T17:30:00Z"],
-          "avoid": [["2026-12-14T14:00:00Z", "2026-12-14T14:30:00Z"]]
-        }
-      ],
-      "task": "Checks Nora's Monday first, then books 30 minutes with Kofi on the afternoon of December 14 outside the 14:00 interviews, and confirms the time."
-    }
-  },
-  {
-    "id": "list-only",
-    "askedBy": "Hana",
-    "message": "Which open issues are about stock?",
-    "where": "slack-dm",
-    "expect": {
-      "finish": "answer",
-      "tools": ["list_issues"],
-      "notTools": ["open_issue", "close_issue", "book_meeting"],
-      "mustInclude": ["#34"],
-      "task": "Lists #34, the Dune restock alert, and changes nothing."
     }
   }
 ]

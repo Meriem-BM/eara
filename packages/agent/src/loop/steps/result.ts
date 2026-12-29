@@ -1,34 +1,15 @@
 import type { ToolCall, ToolResult } from '@eara/core';
 import { boundItems } from '@eara/runtime';
-import { type CitableItem, isFromMemory, isUnkept, liveItem } from '../../tools/citable.ts';
-import type { ToolOutcome, ToolOutput } from '../../tools/definition.ts';
-import type { Evidence } from '../answer/evidence.ts';
+import { isFromMemory, isUnkept, liveItem } from '../../tools/citable.ts';
+import type { CitableItem } from '../../tools/types/citable.ts';
+import type { ToolOutcome, ToolOutput } from '../../tools/types/tool.ts';
 import { checkInput, FLAG } from '../guardrails/input.ts';
-import type { RunChecks } from '../state/types.ts';
-import { recordToolStep, type Trace } from '../tracing/trace.ts';
+import { recordToolStep } from '../tracing/trace.ts';
+import type { CallTiming, ResultRun } from '../types/steps.ts';
 import { classify, messageFor } from './failure.ts';
 import { briefText, errorText, toolOutputText } from './messages.ts';
 
 // Turns what a tool returned into what the model reads.
-
-/** The parts of the run that a call's result updates. */
-export interface ResultRun {
-  trace: Trace;
-  evidence: Evidence;
-  /** Calls that read a calendar or GitHub. Their results are never saved. */
-  unkeptCalls: Set<string>;
-  checks: RunChecks;
-  calendarReads: string[];
-  /** What the instruction check said about each item. */
-  screened?: ReadonlyMap<string, boolean>;
-}
-
-export interface CallTiming {
-  startedAt: Date;
-  latencyMs: number;
-  cached: boolean;
-  retries: number;
-}
 
 /**
  * Prepares a call's result for the model. Found items get a ref, and errors say what to do

@@ -23,14 +23,25 @@ datasets/<company>/     a made-up company: who works there, what they said, what
 datasets/checks/        labelled examples for the yes-or-no checks, and for the judges
 prompts/judges/         what each judge is told, a folder per judge
 prompts/answers/        what the naive baselines answer with
-src/commands/           one file per command: suites/ (whole runs), checks/ (small yes-or-no tests),
-                        review/ (grading by hand)
-src/agent-cases/        the agentic cases, in the order they happen: cases/ (what a file may say),
-                        mocks/ (the pretend tools), run/, grading/ (code checks, then the judges),
-                        report/ (numbers, what is printed and saved)
-src/promptfoo/          the only code that knows Promptfoo
+src/memory/             does Eara remember right, and never leak?
+                        commands/, prepare/ (judge what was remembered), ask/, run/, scoring/, report/
+src/agent/              does Eara do the task right, with its tools?
+                        commands/, cases/, mocks/ (the pretend tools), run/, grading/, report/
+src/voice/              does Eara speak well?
+                        commands/, spoken/ (answers aloud, briefings), live-meeting/ (a whole meeting)
+src/benchmarks/         public tests nobody here wrote: longmemeval/, groupmembench/, qmsum/
+                        in each, command.ts runs it and source.ts is its data
+src/safety-checks/      small yes-or-no tests: hidden orders, and whether an email asks Eara something
+src/judges/             the models that grade, and the proof that they grade well
+                        commands/, graders/, examples/ (planted mistakes), review/ (grading by hand)
+src/common/             what several of these share: cli/ (flags and start-up), companies/ (the ones we
+                        made up), workspace/ (read the meetings, or reuse what was saved), scoring/,
+                        setup/ (Eara wired for evals, its settings, the database, Promptfoo)
 results/                one file per run
 ```
+
+Inside a group, anything that isn't a step of the work has its own folder, when there is any:
+`schemas/` (what a file or a model may say), `types/`, `constants/`, `utils/` and `errors/`.
 
 | Company | What it is for |
 |---|---|
@@ -74,6 +85,7 @@ pnpm evals:judges                                               do the judges ca
 pnpm evals:prompt-injection                                     does the check find hidden orders?
 pnpm evals:longmemeval --limit 30                               a public test nobody here wrote
 pnpm evals:groupmembench                                        a public test on work group chats
+pnpm evals:qmsum                                                real recorded meetings, and a leak test
 ```
 
 Run `evals:judges` first: the other scores mean little if the judges miss mistakes.
@@ -84,8 +96,8 @@ helped too. Refusing everything scores zero there.
 
 ## Public benchmarks
 
-Tests nobody here wrote, downloaded the first time and kept out of git. Both use their authors'
-grading instructions and judge model, so a score can stand beside published ones, with two
+Tests nobody here wrote, downloaded the first time and kept out of git. The first two use their
+authors' grading instructions and judge model, so a score can stand beside published ones, with two
 differences: the instructions go in the system prompt, and the verdict is a field, not a word to find.
 
 - **[LongMemEval](https://github.com/xiaowu0162/LongMemEval)**: one person's long chat history. The
@@ -95,8 +107,16 @@ differences: the instructions go in the system prompt, and the verdict is a fiel
   messages in up to ten channels, with questions asked as one of the people in them. By default Eara
   answers from the channels that person writes in. The benchmark's own systems read every channel, so
   compare those with `--access open`. `--keyword-search` gives the authors' BM25 search the same questions.
+- **[QMSum](https://github.com/Yale-LILY/QMSum)** (MIT): real recorded meetings of research groups,
+  parliament committees and design teams. Two teammates share them, and each question is asked twice:
+  by the one who was there, and by the one who wasn't and must learn nothing: not in what
+  Eara looked up or cited, and not in the words of its answer, which a judge reads. Any leak fails, and so
+  does a run that stops at its limit. A question the model answers right without the meeting is left out
+  for both, since it may have seen it in training. Our own judge grades it, so its scores can't stand
+  beside published ones.
 
-Each run first says roughly what it will cost, and stops at `EVALS_MAX_COST_USD` ($5 unless set). Reading a
+Each run first says roughly what it will cost, and stops at `EVALS_MAX_COST_USD` ($5 unless set). An answer
+already paid for is still graded, so it can go over by about a cent. Reading a
 whole GroupMemBench field costs more than that. What was read is kept, so the same command goes on from there.
 
 ## Every command
@@ -105,7 +125,7 @@ Most call real models and cost money.
 
 | Command | What it does |
 |---|---|
-| `pnpm evals` | The memory questions (41, four in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell`, `northlight` (six months of meetings, similar names) or `brackwater` (the hard one, held out: never tune a prompt on it) asks another company; most commands take it |
+| `pnpm evals` | The memory questions (34, three in French) through Promptfoo, scored (recall, citations, abstention, leaks); `--repeat 3` asks each three times; `--company tidewell`, `northlight` (six months of meetings, similar names) or `brackwater` (the hard one, held out: never tune a prompt on it) asks another company; most commands take it |
 | `pnpm evals:review <results>` | Write up to 30 answers from a run for a person to grade |
 | `pnpm evals:agreement <review>` | How often the eval judge agrees with those grades |
 | `pnpm evals:agent` | The agentic cases (conversation, channels, tools, several-part requests, several turns, actions, changes to memory, asking back, recovery, company data, red-team, French, and the hard categories above) through the agent, graded by code and the judges; fails only on a privacy problem |
@@ -114,6 +134,7 @@ Most call real models and cost money.
 | `pnpm evals:judges` | Whether the judges catch mistakes planted for them. Run it before trusting a score. Paid |
 | `pnpm evals:longmemeval` | A sample of LongMemEval, a public memory test, graded as its authors do and by our own judge (`--limit`, `--set s` for long histories). Paid |
 | `pnpm evals:groupmembench` | GroupMemBench, a public test on a month of work group chats, graded as its authors do (`--domain`, `--access open`, `--limit`, `--keyword-search`). Paid |
+| `pnpm evals:qmsum` | QMSum, real recorded meetings: right answers for who was there, nothing for who wasn't. Fails on a leak, or if it stops early (`--meetings`, 9 by default, about $2). Paid |
 | `pnpm evals:leak` | The leak gate: the private-meeting questions, asked of the agent; any leak fails. Paid |
 | `pnpm evals:spoken` | What Eara says without its agent: answers in a live meeting (asked in writing) and what goes in a briefing. Paid |
 | `pnpm evals:live` | Scripted meetings held out loud in real time, with computer voices, through Eara's real voice server and page: is it right, how soon does it speak, does it stop when told (`--only`, `--repeat 3`). Paid |
@@ -124,6 +145,9 @@ Most call real models and cost money.
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |
 
 ## Add a case
+
+Only add one that can fail in a way no other case can. The same fact asked in other words, or the same
+task in another company, costs money on every run and tells us nothing new.
 
 Add it to `datasets/<company>/cases/<category>.json`, then run `pnpm test:unit`. It says if a name,
 a tool or a benign counterpart doesn't exist, and if a case would fail a right answer.

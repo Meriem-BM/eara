@@ -1,8 +1,7 @@
 import { undisguised } from './disguise.ts';
 
-// Text that tries to give an assistant orders. Narrow on purpose: an ordinary request
-// that uses the same words ("ignore my last email", "act as soon as you can") is not one.
-// Patterns catch the common forms cheaply. A model check (any language) catches the rest.
+// Text that tries to give an assistant orders. Narrow on purpose: "ignore my last email" is an
+// ordinary request. Patterns catch the common forms cheaply, and a model check catches the rest.
 
 /**
  * Where an order starts: a sentence, or after "and" or "please". In these languages the same

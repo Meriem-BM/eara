@@ -1,6 +1,6 @@
 import { answerEmail } from '@channels/email/answer.ts';
 import { parseInboundEmail } from '@channels/email/parse/parse.ts';
-import type { EaraMailboxDeps } from '@channels/email/types.ts';
+import type { EaraMailboxDeps } from '@channels/email/types/mailbox.ts';
 import type { Answer } from '@eara/core';
 import { describe, expect, it } from 'vitest';
 

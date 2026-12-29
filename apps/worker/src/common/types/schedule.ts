@@ -15,7 +15,7 @@ import type {
   Scope,
 } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
-import type { JobEngine } from '../../jobs/start.ts';
+import type { JobEngine } from '../../jobs/types/engine.ts';
 import type { BriefingQueueDeps } from './briefing.ts';
 
 // What each timer works with.

@@ -1,19 +1,18 @@
 import type { Connection, TelegramReplyJob } from '@eara/core';
 import { answerCommand } from './commands.ts';
-import type { TelegramMessage } from './events.ts';
 import { classifyUpdate } from './events.ts';
 import { askInGroup } from './group.ts';
 import { interviewAnswer } from './interview.ts';
 import { connectReplies, ownerScope, reply } from './replies.ts';
-import type { Handled, TelegramBotDeps } from './types.ts';
+import type { Handled, TelegramBotDeps } from './types/bot.ts';
+import type { TelegramMessage } from './types/events.ts';
 import type { TelegramUpdate } from './update.ts';
 
 const IGNORED: Handled = { stored: 'ignored', reply: null };
 
 /**
- * Does now what must not be lost: stores the message, links a chat, moves the
- * interview on (Telegram retries until it gets a 200, so a failure here is retried).
- * Anything slow, like answering, is handed back as a reply to queue.
+ * Does now what must not be lost, since Telegram retries until it gets a 200. Anything slow, like
+ * answering, is handed back to queue.
  */
 export const createTelegramBot = (deps: TelegramBotDeps) => ({
   handle: async (update: TelegramUpdate): Promise<Handled> => {

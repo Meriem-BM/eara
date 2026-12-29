@@ -1,7 +1,7 @@
 import type { Episode, MemoryRecord, RecordEdge, Thread } from '@eara/core';
 import { verifyCitations } from '@memory/retrieval/citations.ts';
 import { buildItems } from '@memory/retrieval/search/items.ts';
-import type { Retrieval } from '@memory/retrieval/search/retrieve.ts';
+import type { Retrieval } from '@memory/retrieval/types/search.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';
 

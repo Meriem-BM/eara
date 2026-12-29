@@ -1,16 +1,22 @@
 import EmailForwardParser, { type EmailForwardMailbox } from 'email-forward-parser';
 import { readDate } from './dates.ts';
 import { stripQuotedHistory } from './quotes.ts';
-import type { EmailPerson, ForwardedPart } from './types.ts';
+import type { EmailPerson, ForwardedPart } from './types/email.ts';
 
-// A forwarded email carries the original inside its body, under a block the mail client
-// writes, in the sender's language (Gmail, Outlook, Apple Mail, Thunderbird, …). The
-// subject helps: Outlook marks a forward only there ("TR:", "WG:", "Fwd:"). Given a subject,
-// the parser also requires it to be a forward's. A block forwarded inside a "Re:" thread is
-// read from the body alone, but only under a forward's own marker: Outlook quotes a reply
-// in the same header block, and that is history, not a forward.
+// Mail clients put the original under a block of their own, in the sender's language. Outlook marks
+// a forward only in the subject, and quotes a reply in the same kind of block, so a block alone
+// isn't proof of a forward.
 
 const forwards = new EmailForwardParser();
+
+/**
+ * What stands above a forward in any language: dashes around words (Gmail, Thunderbird), or a line
+ * ending in a colon right above the headers (Apple Mail).
+ */
+const FORWARD_MARKERS = [
+  /^[ \t]*-{3,}[^\n-][^\n]*-{3,}[ \t]*$/m,
+  /^[^\n:]{6,80}:[ \t]*\n(?:[ \t]*\n)?[^\n:]{1,30}:/m,
+];
 
 /** The note the forwarder wrote, and the forwarded message, if there is one. */
 export function splitForwarded(
@@ -39,15 +45,6 @@ export function splitForwarded(
   };
 }
 
-/**
- * The line a mail client writes above a forward, in any language: dashes around words
- * (Gmail, Thunderbird: "---------- Message transféré ---------"), or a line ending in a
- * colon right above the headers (Apple Mail: "Anfang der weitergeleiteten Nachricht:").
- */
-const FORWARD_MARKERS = [
-  /^[ \t]*-{3,}[^\n-][^\n]*-{3,}[ \t]*$/m,
-  /^[^\n:]{6,80}:[ \t]*\n(?:[ \t]*\n)?[^\n:]{1,30}:/m,
-];
 const hasForwardMarker = (body: string) => FORWARD_MARKERS.some((marker) => marker.test(body));
 
 /** Null when the block doesn't say who wrote it. */

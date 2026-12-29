@@ -18,6 +18,12 @@ interface Accounts {
   github: GithubStatus | null;
 }
 
+const NOT_SET_UP: Plugin = { status: 'not_set_up', detail: null };
+
+const AVAILABLE: Plugin = { status: 'available', detail: null };
+
+const DISCONNECTED: Plugin = { status: 'broken', detail: 'Disconnected. Add it again.' };
+
 /** Each plugin as this member has it. */
 export function pluginsOf({ calendar, github }: Accounts): Record<PluginId, Plugin> {
   return {
@@ -48,7 +54,3 @@ function githubPlugin({ github, repositoriesUrl }: GithubStatus): Plugin {
     settings: { label: 'Choose repositories', url: repositoriesUrl },
   };
 }
-
-const NOT_SET_UP: Plugin = { status: 'not_set_up', detail: null };
-const AVAILABLE: Plugin = { status: 'available', detail: null };
-const DISCONNECTED: Plugin = { status: 'broken', detail: 'Disconnected. Add it again.' };

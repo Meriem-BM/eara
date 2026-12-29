@@ -1,6 +1,6 @@
 import type { OutgoingEmail } from '@eara/core';
-import type { ParsedEmail } from './parse/types.ts';
-import type { ContactInbox } from './types.ts';
+import type { ParsedEmail } from './parse/types/email.ts';
+import type { ContactInbox } from './types/mailbox.ts';
 
 /**
  * An email to the contact address, passed on to whoever runs Eara. An answer goes straight

@@ -10,23 +10,19 @@ import { stripHidden } from '@eara/guard';
 import { z } from 'zod';
 import type { Wording } from '../../wording/wording.ts';
 import { liveItem } from '../citable.ts';
-import {
-  AskerError,
-  defineActionTool,
-  serviceOf,
-  type ToolContext,
-  type ToolOutput,
-} from '../definition.ts';
+import { AskerError, defineActionTool, serviceOf } from '../definition.ts';
+import type { ToolContext, ToolOutput } from '../types/tool.ts';
 
 // Changes GitHub as the asker. They see the exact words and say yes first, because everyone who
 // can open the repository will read them.
 
 const Repo = GithubRepo.describe('The repository, as owner/name.');
 const Num = z.number().int().positive();
+const SEEN = 'The asker is shown exactly what will be posted and says yes first.';
+
 /** Nothing is posted that the asker couldn't see when they said yes. */
 const Words = (max: number) => z.string().max(max).overwrite(stripHidden).trim().min(1);
 const Body = Words(4_000);
-const SEEN = 'The asker is shown exactly what will be posted and says yes first.';
 
 const offered = {
   surfaces: ['chat'],

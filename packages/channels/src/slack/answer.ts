@@ -1,10 +1,11 @@
 import type { Answer, Scope, SlackMessageJob } from '@eara/core';
-import { COULD_NOT_ANSWER, formatAnswer } from '../common/formatters.ts';
-import { CANT_SHARE_HERE, placeAnswer, replyRef, SENT_PRIVATELY } from '../common/replies.ts';
+import { COULD_NOT_ANSWER, formatAnswer } from '../common/format-answer.ts';
+import { CANT_SHARE_HERE, placeAnswer, SENT_PRIVATELY } from '../common/place-answer.ts';
+import { replyRef } from '../common/reactions.ts';
 import { contextOf } from './conversation.ts';
 import { listenersOf } from './people.ts';
 import { readableText } from './text.ts';
-import type { Asked, SlackAssistantDeps, SlackOutcome } from './types.ts';
+import type { Asked, SlackAssistantDeps, SlackOutcome } from './types/assistant.ts';
 
 const HELLO = 'Hi! What can I do for you?';
 

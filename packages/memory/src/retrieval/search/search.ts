@@ -2,8 +2,9 @@ import type { CitationSource, Findings, QueryPlan, Receipt, Scope } from '@eara/
 import { assertMember } from '../../common/members.ts';
 import { describeSource } from '../../common/sources.ts';
 import type { ReadDeps } from '../../deps.ts';
+import type { Retrieval } from '../types/search.ts';
 import { buildItems } from './items.ts';
-import { type Retrieval, retrieve } from './retrieve.ts';
+import { retrieve } from './retrieve.ts';
 import { searchWindow } from './window.ts';
 
 // Searches memory for a question. Every read is limited to what the asker can see.

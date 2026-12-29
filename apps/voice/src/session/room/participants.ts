@@ -1,10 +1,5 @@
 import type { Scope } from '@eara/core';
-
-export interface Participant {
-  id: string;
-  name: string;
-  email: string | null;
-}
+import type { Participant } from '../types/room.ts';
 
 export function createParticipants() {
   const people = new Map<string, Participant>();
@@ -36,9 +31,8 @@ export function createParticipants() {
 }
 
 /**
- * The scope Eara reads in for this room: the member who brought it, narrowed to
- * everyone listening. Anyone unknown could be anyone, so memory is off (null) and
- * Eara answers only from what was said in this meeting.
+ * The scope Eara reads in for this room: the member who brought it, narrowed to everyone listening.
+ * With anyone unknown, memory is off (null) and Eara answers only from this meeting.
  */
 export function roomScope(
   workspaceId: string,

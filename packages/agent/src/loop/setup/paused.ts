@@ -1,26 +1,15 @@
 import type { AgentReply, AgentRequest, SavedRun } from '@eara/core';
 import type { AgentDeps } from '../deps.ts';
 import { readTryAgain } from '../intent/read.ts';
+import { CHECKPOINT_VERSION } from '../schemas/saved-state.ts';
 import { fromCheckpoint } from '../state/checkpoint.ts';
-import { CHECKPOINT_VERSION } from '../state/schema.ts';
-import type { RunState } from '../state/types.ts';
+import type { ContinuedBy, Paused } from '../types/paused.ts';
+import type { RunState } from '../types/state.ts';
 
 // Finds an earlier run that this message continues, and what was saved of it.
 
 /** After this long, a paused run can't be continued. */
 const PAUSED_FOR_MS = 24 * 60 * 60_000;
-
-/** Whether the message answers a question, answers a proposed change, or asks to try again. */
-type ContinuedBy = 'answer' | 'approval' | 'try_again';
-
-/** The paused run, and how this message continues it. */
-export interface Paused {
-  id: string;
-  /** Null when it wasn't saved or can't be used. */
-  state: RunState | null;
-  question: string;
-  kind: ContinuedBy;
-}
 
 /** Finds the paused run this message continues, or null when it starts something new. */
 export async function pausedRun(deps: AgentDeps, request: AgentRequest): Promise<Paused | null> {

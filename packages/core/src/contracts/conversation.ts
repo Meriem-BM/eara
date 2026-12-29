@@ -45,9 +45,8 @@ export const ConversationInput = z.object({
    */
   audience: z.array(ConversationParticipant),
   /**
-   * A group chat only shows who writes, so its audience grows: when set, everyone
-   * who could see the thread before can see this too. Email names its audience in
-   * full each time, so it leaves this unset.
+   * A group chat only shows who writes, so its audience grows: when set, everyone who could see the
+   * thread before can see this too. Email names everyone each time, so it leaves this unset.
    */
   keepEarlierAudience: z.boolean().optional(),
   /**

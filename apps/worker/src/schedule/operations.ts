@@ -9,9 +9,14 @@ import {
 } from '@eara/core';
 import type { FindByKey, ReconcileDeps } from '../common/types/schedule.ts';
 
-// A change whose call was cut off (the provider didn't answer) stays executing: nobody
-// knows whether it happened. The provider is asked, by the operation's key, and the
-// operation settled from what it says. Never called again: only looked up.
+// A change whose call was cut off stays executing: nobody knows whether it happened. The provider
+// is asked by the operation's key, never called again, and the operation settled from what it says.
+
+/** Our clock and GitHub's may differ by this much. */
+const CLOCK_DRIFT_MS = 60_000;
+
+/** An operation executing this long has had its call time out. */
+const STUCK_AFTER_MS = 5 * 60_000;
 
 /** A booking's event, kept as the item the booking itself would have returned. */
 export function calendarFinder(booking: Pick<CalendarBooking, 'findByKey'>): FindByKey {
@@ -31,9 +36,6 @@ export function joinFinder(meetings: Pick<MeetingJoiner, 'joined'>): FindByKey {
     return { receipt: { receipts: [{ type: 'live', id: key, text }] } };
   };
 }
-
-/** Our clock and GitHub's may differ by this much. */
-const CLOCK_DRIFT_MS = 60_000;
 
 /**
  * An issue or a comment, by what the asker said yes to and when. GitHub keeps no key of ours,
@@ -59,9 +61,8 @@ export function githubFinders(
 const untold: FindByKey = async () => null;
 
 /**
- * A change to Eara's own data cut off halfway: it was saved whole or not at all, and
- * nothing says which. It is closed rather than looked for again and again. If asked again,
- * Eara looks at how things are by then.
+ * A change to Eara's own data, cut off halfway: saved whole or not at all, and nothing says which.
+ * So it is closed. If asked again, Eara looks at how things are by then.
  */
 export const ownFinders: Readonly<Record<string, FindByKey>> = {
   correct_memory: untold,
@@ -73,9 +74,6 @@ export const ownFinders: Readonly<Record<string, FindByKey>> = {
   send_my_data: untold,
   remove_member: untold,
 };
-
-/** An operation executing this long has had its call time out. */
-const STUCK_AFTER_MS = 5 * 60_000;
 
 export async function reconcileOperations(
   deps: ReconcileDeps,
@@ -102,9 +100,8 @@ export async function reconcileOperations(
 }
 
 /**
- * Undefined when the provider can't say now, or refused this one lookup: asked again next
- * time, and the other operations still go on. Null when it never can (the calendar's
- * sign-in was taken back): nothing will be found, so it settles as failed.
+ * Undefined when the provider can't say now: asked again next time, and the others still go on.
+ * Null when it never can, like a calendar that was disconnected, so it settles as failed.
  */
 async function lookUp(find: FindByKey, scope: Scope, key: string) {
   try {

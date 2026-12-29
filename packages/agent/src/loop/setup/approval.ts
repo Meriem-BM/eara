@@ -1,12 +1,13 @@
 import type { AgentReply, AgentRequest } from '@eara/core';
 import { createDeadline } from '@eara/runtime';
-import { LIMITS } from '../../limits.ts';
-import type { ToolContext } from '../../tools/definition.ts';
-import { type Settled, settleLate, settlePaused } from '../actions/settle.ts';
+import { LIMITS } from '../../constants/limits.ts';
+import type { ToolContext } from '../../tools/types/tool.ts';
+import { settleLate, settlePaused } from '../actions/settle.ts';
 import type { AgentDeps } from '../deps.ts';
 import { mayBeDecision } from '../intent/read.ts';
+import type { Settled } from '../types/actions.ts';
+import type { Paused } from '../types/paused.ts';
 import { contextFor, toolsetOf } from './context.ts';
-import type { Paused } from './paused.ts';
 
 // Answers a yes or no straight away when no run can continue with it.
 

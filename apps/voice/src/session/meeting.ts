@@ -1,38 +1,14 @@
-import { botIdOf, type MeetingSession, parseRecallEvent } from '@eara/channels';
-import type {
-  AddressChecker,
-  LiveTranscriber,
-  Speaker,
-  SpeechStream,
-  Telemetry,
-  VoiceAnswerer,
-} from '@eara/core';
-import type { MemoryReader } from '@eara/memory';
+import { botIdOf, parseRecallEvent } from '@eara/channels';
+import type { SpeechStream } from '@eara/core';
 import { ROOM } from '../common/constants/limits.ts';
 import { MEMORY_OFF, sourceLine, TIME_IS_UP } from '../common/constants/phrases.ts';
-import { errorKind, type MeetingLog } from '../common/log.ts';
+import { errorKind } from '../common/log.ts';
 import type { PageLink, PageMessage } from '../common/messages.ts';
 import { createAnswerFlow } from './answer/flow.ts';
-import type { PlaybackDeps } from './answer/playback.ts';
-import type { Found } from './answer/search.ts';
 import { createConversation } from './conversation.ts';
 import { createRoom } from './room/room.ts';
-
-export interface MeetingDeps {
-  session: MeetingSession;
-  botName: string;
-  reader: MemoryReader;
-  addressChecker: AddressChecker;
-  voiceAnswerer: VoiceAnswerer;
-  transcriber: LiveTranscriber;
-  speaker: Speaker;
-  sendChat(botId: string, message: string): Promise<void>;
-  leave(botId: string): Promise<void>;
-  /** Whether the company has used all its meeting time for today. */
-  timeIsUp(workspaceId: string): Promise<boolean>;
-  log: MeetingLog;
-  telemetry?: Pick<Telemetry, 'inMeeting' | 'recordSpokenAnswer'>;
-}
+import type { Found, PlaybackDeps } from './types/answer.ts';
+import type { MeetingDeps } from './types/meeting.ts';
 
 export function openMeeting(deps: MeetingDeps) {
   const { botName, log, telemetry } = deps;

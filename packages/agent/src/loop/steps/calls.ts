@@ -1,20 +1,16 @@
 import type { Clock, ToolCall, ToolResult } from '@eara/core';
-import type { ActionTool, Tool } from '../../tools/definition.ts';
 import { planTool } from '../../tools/run/plan.ts';
-import { type ActionDeps, gateAction, type Proposal } from '../actions/gate.ts';
+import type { ActionTool, Tool } from '../../tools/types/tool.ts';
+import { gateAction } from '../actions/gate.ts';
 import { PROPOSED_OUTPUT, recordToolStep } from '../tracing/trace.ts';
-import { type CallResult, type ReadRun, runRead } from './reads.ts';
-import { type CallTiming, type ResultRun, resultFor } from './result.ts';
+import type { Proposal } from '../types/actions.ts';
+import type { CallResult, CallTiming, ToolRun } from '../types/steps.ts';
+import { runRead } from './reads.ts';
+import { resultFor } from './result.ts';
 import { verdictOn } from './tool-policy.ts';
 
 // Runs the tool calls of one step at the same time. The model gets the results in the order
 // it asked.
-
-export interface ToolRun extends ReadRun, Omit<ResultRun, 'screened'> {
-  actions: ActionDeps;
-  /** The longest result we show the model. */
-  resultChars: number;
-}
 
 /** A call that ran, was refused, or is waiting for a yes. */
 interface Finished extends CallTiming {

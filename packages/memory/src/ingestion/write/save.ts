@@ -2,19 +2,21 @@ import type { Episode, IngestResult, NewEpisode, RecordAttrs, Thread } from '@ea
 import { nameKey } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
 import { audienceHash } from '../../common/audience.ts';
-import { type AppliedKind, applyRecord } from '../../consolidation/resolution/apply.ts';
+import { applyRecord } from '../../consolidation/resolution/apply.ts';
+import type { AppliedKind } from '../../consolidation/types/resolution.ts';
 import type { WriteDeps } from '../../deps.ts';
 import { uniqueSorted } from '../../utils/lists.ts';
-import type { Batch } from '../batch.ts';
 import { resolveParticipants } from '../people/matching.ts';
-import { type Viewing, viewersOf } from '../people/viewers.ts';
-import type { CheckedRecord } from '../prepare/grounding.ts';
-import type { PreparedBatch, PreparedEpisode, PreparedRecord } from '../prepare/prepare.ts';
+import { viewersOf } from '../people/viewers.ts';
+import type { Batch } from '../types/batch.ts';
+import type { CheckedRecord } from '../types/grounding.ts';
+import type { PreparedBatch, PreparedEpisode, PreparedRecord } from '../types/prepared.ts';
+import type { Viewing } from '../types/viewing.ts';
 import { resolveEntities } from './entities.ts';
 
 // Saves a prepared batch. It runs in the caller's transaction, under the workspace lock.
 
-export interface SaveInput extends Viewing {
+interface SaveInput extends Viewing {
   prepared: PreparedBatch;
 }
 

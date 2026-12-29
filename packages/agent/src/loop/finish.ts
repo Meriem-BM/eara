@@ -1,15 +1,11 @@
 import { outcomeOf } from './answer/outcome.ts';
 import { replyFor } from './answer/reply.ts';
-import {
-  assessCompletion,
-  type Completion,
-  needsRepair,
-  repairMessage,
-} from './evaluate/completion.ts';
+import { assessCompletion, needsRepair, repairMessage } from './evaluate/completion.ts';
 import type { Finish } from './machine.ts';
-import type { PendingChange, RunState } from './state/types.ts';
 import { errorText, resultsOfLastStep } from './steps/messages.ts';
-import type { Performed, Run } from './types.ts';
+import type { Completion } from './types/goal.ts';
+import type { Performed, Run } from './types/run.ts';
+import type { PendingChange, RunState } from './types/state.ts';
 
 // How a request ends: with a reply, a question back, or a change to approve.
 

@@ -26,6 +26,8 @@ interface SignInReturnProps extends ReturnPageProps {
   taken?: string;
 }
 
+const TOO_LATE = 'This took too long or was started by someone else. Connect it again.';
+
 /** Where another service sends the browser back after its sign-in. */
 export async function SignInReturn(props: SignInReturnProps) {
   const { searchParams, service, title, connectPath, next, refused, taken = refused } = props;
@@ -49,8 +51,6 @@ export async function SignInReturn(props: SignInReturnProps) {
       return <NotConnected title={title} why={refused} />;
   }
 }
-
-const TOO_LATE = 'This took too long or was started by someone else. Connect it again.';
 
 /** A sign-in to another service came back without access. */
 function NotConnected({ title, why }: { title: string; why: string }) {

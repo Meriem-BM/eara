@@ -1,36 +1,7 @@
 import type { ConversationMessage, ConversationParticipant, ReplyReactionJob } from '@eara/core';
-import { helpfulFrom, replyRef } from '../common/replies.ts';
+import { helpfulFrom, replyRef } from '../common/reactions.ts';
+import type { CommandName, TelegramChat, TelegramEvent } from './types/events.ts';
 import type { ForwardOrigin, TelegramUpdate, TelegramUser } from './update.ts';
-
-export interface TelegramChat {
-  id: string;
-  /** A 1:1 chat with the bot: what is said there is only the sender's. */
-  private: boolean;
-}
-
-export type CommandName = 'start' | 'link' | 'help' | 'ask' | 'onboard' | 'stop';
-
-export interface TelegramCommand {
-  kind: 'command';
-  name: CommandName;
-  arg: string;
-  chat: TelegramChat;
-  from: ConversationParticipant;
-}
-
-export interface TelegramMessage {
-  kind: 'message';
-  chat: TelegramChat;
-  from: ConversationParticipant;
-  threadExternalId: string;
-  title: string;
-  message: ConversationMessage;
-  /** What someone in a group asks Eara by tagging it, without the tag. Null when it isn't tagged. */
-  asked: string | null;
-}
-
-/** What an update means for us. */
-export type TelegramEvent = { kind: 'ignore' } | TelegramCommand | TelegramMessage;
 
 const COMMANDS: readonly CommandName[] = ['start', 'link', 'help', 'ask', 'onboard', 'stop'];
 

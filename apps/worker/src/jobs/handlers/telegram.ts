@@ -8,8 +8,9 @@ import {
 } from '@eara/channels';
 import type { AgentLog, TelegramReplyJob } from '@eara/core';
 import type { JobHandler } from '../../common/types/jobs.ts';
-import { alreadySent, type Delivery, trackDelivery } from '../delivery.ts';
+import { alreadySent, trackDelivery } from '../delivery.ts';
 import { orLimitReached } from '../limits.ts';
+import type { Delivery } from '../types/delivery.ts';
 
 type Asked = Extract<TelegramReplyJob, { ask: unknown }>;
 

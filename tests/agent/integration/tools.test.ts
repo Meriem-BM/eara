@@ -1,4 +1,5 @@
-import { createEvidence, type Evidence } from '@agent/loop/answer/evidence.ts';
+import { createEvidence } from '@agent/loop/answer/evidence.ts';
+import type { Evidence } from '@agent/loop/types/answer.ts';
 import { en } from '@agent/wording/en.ts';
 import { type ReadTool, TOOLS, type ToolContext, type ToolOutput } from '@eara/agent';
 import { EaraError } from '@eara/core';

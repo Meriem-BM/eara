@@ -5,9 +5,10 @@ import { goalFrom } from './evaluate/goal.ts';
 import { progressNote } from './evaluate/progress.ts';
 import { finish } from './finish.ts';
 import type { MachineEvent } from './machine.ts';
-import { executeCalls, type ToolRun } from './steps/calls.ts';
+import { executeCalls } from './steps/calls.ts';
 import { takeStep } from './steps/step.ts';
-import type { Performed, Run } from './types.ts';
+import type { Performed, Run } from './types/run.ts';
+import type { ToolRun } from './types/steps.ts';
 
 // Does the work of each state and returns what happened as an event.
 

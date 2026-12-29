@@ -1,26 +1,22 @@
 import {
   type Answer,
   type ChatContext,
-  type Clock,
   type Connection,
-  type ConnectionDirectory,
   type DiscordMessageJob,
-  type InboundMessage,
   isEaraError,
   type Scope,
 } from '@eara/core';
-import { COULD_NOT_ANSWER, formatAnswer } from '../common/formatters.ts';
-import { RECENT, recentOrNone, replyRef, SENT_PRIVATELY } from '../common/replies.ts';
-import { looksLikeLinkCode, verifyLinkCode } from '../common/signatures.ts';
-import { INTERVIEW } from '../onboarding/questions.ts';
-import type { InterviewStore } from '../onboarding/store.ts';
+import { COULD_NOT_ANSWER, formatAnswer } from '../common/format-answer.ts';
+import { looksLikeLinkCode, verifyLinkCode } from '../common/link-code.ts';
+import { SENT_PRIVATELY } from '../common/place-answer.ts';
+import { replyRef } from '../common/reactions.ts';
+import { RECENT, recentOrNone } from '../common/recent-messages.ts';
+import { INTERVIEW } from '../onboarding/constants/questions.ts';
 import { welcome } from '../onboarding/welcome.ts';
-import type { DiscordClient } from './client.ts';
+import type { DiscordAssistantDeps, DiscordOutcome } from './types/assistant.ts';
 
-// Eara in Discord, as in Telegram: a member links their direct messages, or a server
-// channel, with the code from Eara's Channels page. What is said there is kept. A
-// direct message may be answered. In a channel, a mention is answered in a direct
-// message, since everyone in the channel would read it.
+// Eara in Discord. A member links their direct messages, or a server channel, and what is said
+// there is kept. A mention in a channel is answered privately, since everyone there would read it.
 
 const REPLIES = {
   linkedChannel:
@@ -33,33 +29,6 @@ const REPLIES = {
 } as const;
 
 const LINK = /^!?link\s+(\S+)$/i;
-
-/** What the assistant needs in Discord, passed in so this package never depends on memory. */
-export interface DiscordAssistantDeps {
-  discord: DiscordClient;
-  linkSecret: string;
-  clock: Clock;
-  connections: ConnectionDirectory;
-  link(
-    scope: Scope,
-    request: {
-      channel: 'discord';
-      externalRef: string;
-      shared: boolean;
-      identity: { kind: 'discord'; value: string };
-    },
-  ): Promise<unknown>;
-  /** Who the assistant is and what it knows so far, for its greeting. */
-  interview: Pick<InterviewStore, 'load'>;
-  buffer(connection: Connection, message: InboundMessage): Promise<'buffered' | 'duplicate'>;
-  /** Always answers (or says it doesn't know). */
-  answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
-  /** The reply went out as `ref` (null when the channel didn't say): its run can learn it. */
-  sent(scope: Scope, answer: Answer, ref: string | null): Promise<void>;
-}
-
-export type DiscordOutcome =
-  'linked' | 'bad_code' | 'not_linked' | 'ignored' | 'remembered' | 'answered';
 
 export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
   /** Links, or keeps the message and answers it when asked. `save` marks it kept. */

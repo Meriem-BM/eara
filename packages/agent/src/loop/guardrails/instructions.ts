@@ -1,19 +1,11 @@
-import type { InjectionCheck } from '@eara/core';
-import type { ToolOutcome } from '../../tools/definition.ts';
+import type { ToolOutcome } from '../../tools/types/tool.ts';
+import type { InstructionScreen } from '../types/guardrails.ts';
 import { checkInput } from './input.ts';
 
 // Asks a small model to find hidden orders the patterns missed, in any language.
 
 /** Skip the check when less time than this is left. */
 const MIN_TIME_MS = 3_000;
-
-export interface InstructionScreen {
-  /** Null when the check isn't set up. Then only the patterns are used. */
-  check: InjectionCheck | null;
-  signal: AbortSignal;
-  /** Time left before we must start writing the answer. */
-  timeLeftMs: () => number;
-}
 
 /**
  * Returns how many items we couldn't check. While there are any, every change needs a yes.

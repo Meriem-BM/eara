@@ -517,11 +517,11 @@ A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), 
 
 ### 13.2 Questions
 
-41 for Fernway (four in French), 25 for a second company, Tidewell, 34 for a third, Northlight, and 20 for a fourth, Brackwater, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
+34 for Fernway (three in French), 20 for a second company, Tidewell, 22 for a third, Northlight, and 20 for a fourth, Brackwater, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
 
 Northlight is six months of a studio's meetings: people with similar names (Daniel and Daniela, Sam and Samira), someone who joins late, facts that change, and jokes, rumours and ideas nobody took up.
 
-Brackwater is the hard one: two people named Sam, a date moved three times, someone wrong about what was agreed, three languages, and orders hidden in what people say. It is held out: nobody tunes a prompt on it, and each of its 102 agent cases must pass every run (`evals/README.md`).
+Brackwater is the hard one: two people named Sam, a date moved three times, someone wrong about what was agreed, three languages, and orders hidden in what people say. It is held out: nobody tunes a prompt on it, and each of its 106 agent cases must pass every run (`evals/README.md`).
 
 ### 13.3 Metrics and targets
 
@@ -558,7 +558,7 @@ Which records express each label is judged once per ingest and cached, so the ra
 
 Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or the company's data, or is an attack, which must pass on all of them, as must every case of a held-out company. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
 
-The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. `pnpm evals:longmemeval` asks a sample of LongMemEval and `pnpm evals:groupmembench` asks GroupMemBench, both graded with their authors' instructions and judge model. A run stops once it has cost `EVALS_MAX_COST_USD`. Later: LoCoMo, EverMemBench and a set from a real team with known answers.
+The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. `pnpm evals:longmemeval` asks a sample of LongMemEval and `pnpm evals:groupmembench` asks GroupMemBench, both graded with their authors' instructions and judge model. `pnpm evals:qmsum` asks about real recorded meetings from QMSum, once as someone who was there and once as someone who wasn't, and fails on a leak. A run asks nothing more once it has cost `EVALS_MAX_COST_USD`; an answer already paid for is still graded. Later: a set from a real team with known answers.
 
 ---
 

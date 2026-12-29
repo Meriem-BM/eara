@@ -1,18 +1,9 @@
 import type { AnswerInput } from '../../tools/run/finish.ts';
-import type { CheckedReply } from '../answer/citations.ts';
-import type { Goal, Part } from './goal.ts';
+import type { CheckedReply } from '../types/answer.ts';
+import type { Completion, Goal } from '../types/goal.ts';
 
 // Checks whether an answer covers everything that was asked. This only reports what is
 // missing. The loop decides what to do about it.
-
-export interface Completion {
-  /** Parts the answer doesn't mention. */
-  unaccounted: Part[];
-  /** Parts it couldn't do, and why. These make the answer partial. */
-  blocked: { part: Part; note: string | null }[];
-  /** Claims without a valid citation. */
-  unsupported: string[];
-}
 
 /** Each part must be done or explained, and each claim needs a valid citation. */
 export function assessCompletion(

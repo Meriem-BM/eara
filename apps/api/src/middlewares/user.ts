@@ -1,7 +1,7 @@
 import { EaraError } from '@eara/core';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import type { TokenVerifier } from '../auth/token.ts';
+import type { TokenVerifier } from '../auth/types/auth.ts';
 import type { UserEnv } from '../common/types/context.ts';
 
 const BEARER = /^Bearer\s+(\S+)$/i;

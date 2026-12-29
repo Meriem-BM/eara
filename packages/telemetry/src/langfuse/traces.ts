@@ -6,6 +6,7 @@ import {
   startObservation,
 } from '@langfuse/tracing';
 import type { Attributes, SpanContext } from '@opentelemetry/api';
+import type { TraceFields, Words } from './types/traces.ts';
 import { usageOf } from './usage.ts';
 
 // A run as one Langfuse trace: the agent at its root, a generation per model step and a
@@ -17,20 +18,6 @@ const DETACHED_PARENT = '0000000000000001';
 
 /** A run's trace id: its run id without dashes, so each is found from the other. */
 export const traceIdOf = (runId: string): string => runId.replaceAll('-', '');
-
-export type Words = <T>(value: T) => T | undefined;
-
-// What the whole trace is about, set on each of its observations. (The SDK's
-// propagateAttributes would need a global context manager to do the same.)
-export interface TraceFields {
-  name: string;
-  tags: string[];
-  /** Also a tag, which is what the dashboard can be filtered by. */
-  workspaceId?: string;
-  userId?: string;
-  sessionId?: string;
-  metadata?: Record<string, string>;
-}
 
 export const traceAttributes = ({ workspaceId, ...fields }: TraceFields): Attributes => ({
   [Key.TRACE_NAME]: fields.name,

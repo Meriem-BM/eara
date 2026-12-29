@@ -1,13 +1,14 @@
 import type { AddressChecker, Turn, TurnEvent } from '@eara/core';
 import { FLOOR, NAME_AFTER_WITHIN_MS } from '../common/constants/limits.ts';
-import type { MeetingLog } from '../common/log.ts';
+import type { MeetingLog } from '../common/types/log.ts';
 import type { AnswerFlow } from './answer/flow.ts';
 import { createAddressCheck } from './hearing/address-check.ts';
 import { isFiller } from './hearing/small-talk.ts';
 import { isAsking, isForAColleague, isOnlyTheName, saysStop } from './hearing/wake-word.ts';
-import { createFloor, type FloorAction, type FloorEvent } from './turn-taking.ts';
+import { createFloor } from './turn-taking.ts';
+import type { FloorAction, FloorEvent } from './types/turn-taking.ts';
 
-export interface ConversationDeps {
+interface ConversationDeps {
   answer: Pick<AnswerFlow, 'turn' | 'cancel'>;
   addressChecker: AddressChecker;
   participantNames: ReadonlySet<string>;

@@ -1,5 +1,4 @@
 import {
-  type ConversationChannel,
   EaraError,
   type Entity,
   type MemoryRecord,
@@ -17,20 +16,10 @@ import { toView } from '../retrieval/records.ts';
 import { sha256Hex } from '../utils/hash.ts';
 import { at } from '../utils/lists.ts';
 import { assertAllowed, recordRefusal, seesNewerVersion } from './permission.ts';
+import type { Correction } from './types/correction.ts';
 
 // Corrects a memory when someone says it is wrong. The same people get a new version, and the
 // person who corrected it is its source. The old version stays as history.
-
-export interface Correction {
-  /** The memories that are wrong. */
-  recordIds: readonly string[];
-  /** What they should say, in one sentence. */
-  content: string;
-  /** A promise's new due day (YYYY-MM-DD). Left out when it doesn't change. */
-  dueDate?: string;
-  /** Where the person said it. */
-  channel: ConversationChannel;
-}
 
 /** What the person said. */
 interface Statement {
@@ -194,9 +183,8 @@ async function replace(
 }
 
 /**
- * Checks, now that nothing else can change, that the asker may still correct it. Returns
- * whether people who join later may see the correction. They may only if everything behind the
- * old version was for the whole company.
+ * Checks, with everything locked, that the asker may still correct it. Returns whether people who
+ * join later may see the correction: only if all behind the old version was for the whole company.
  */
 async function checkTarget(tx: SystemTx, asker: Person, target: MemoryRecord): Promise<boolean> {
   const [found] = await tx.listRecordsWithSources({ recordIds: [target.id] });

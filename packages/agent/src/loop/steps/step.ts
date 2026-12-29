@@ -1,6 +1,5 @@
 import type { ChatModel, Clock, StepOutput, ToolCall } from '@eara/core';
 import { fitContext, type Limits, type Spent } from '@eara/runtime';
-import type { Tool } from '../../tools/definition.ts';
 import {
   AnswerInput,
   answerTool,
@@ -11,20 +10,12 @@ import {
   replyTool,
 } from '../../tools/run/finish.ts';
 import type { Finish } from '../machine.ts';
-import type { RunState } from '../state/types.ts';
 import { recordModelStep } from '../tracing/trace.ts';
+import type { RunState } from '../types/state.ts';
+import type { Toolset } from '../types/steps.ts';
 import { isLookup, offeredFinishes } from './tool-policy.ts';
 
 // Takes one step with the model.
-
-/** The tools for this request. */
-export interface Toolset {
-  tools: readonly Tool[];
-  byName: ReadonlyMap<string, Tool>;
-  finishing: readonly string[];
-  /** The tools that change something. */
-  actions: ReadonlySet<string>;
-}
 
 interface StepOptions {
   toolset: Toolset;
@@ -33,6 +24,29 @@ interface StepOptions {
   finishOnly: boolean;
   signal: AbortSignal;
 }
+
+/**
+ * Reads how the run should end from each finishing tool. Returns null when the input is
+ * invalid.
+ */
+const FINISHES: Readonly<Record<string, (call: ToolCall) => Finish | null>> = {
+  [introduceTool.name]: (call) =>
+    introduceTool.input.safeParse(call.input).success ? { kind: 'introduce' } : null,
+  [replyTool.name]: (call) => {
+    const parsed = ReplyInput.safeParse(call.input);
+    return parsed.success ? { kind: 'reply', text: parsed.data.text } : null;
+  },
+  [clarifyTool.name]: (call) => {
+    const parsed = ClarifyInput.safeParse(call.input);
+    return parsed.success
+      ? { kind: 'clarify', question: parsed.data.question, callId: call.id }
+      : null;
+  },
+  [answerTool.name]: (call) => {
+    const parsed = AnswerInput.safeParse(call.input);
+    return parsed.success ? { kind: 'answer', input: parsed.data, callId: call.id } : null;
+  },
+};
 
 /**
  * Asks the model what to do next. The run ends if it picked a valid way to finish. Otherwise
@@ -78,29 +92,6 @@ function addToSpent(spent: Spent, output: StepOutput): void {
   spent.outputTokens += output.outputTokens;
   if (output.costUsd !== null) spent.costUsd = (spent.costUsd ?? 0) + output.costUsd;
 }
-
-/**
- * Reads how the run should end from each finishing tool. Returns null when the input is
- * invalid.
- */
-const FINISHES: Readonly<Record<string, (call: ToolCall) => Finish | null>> = {
-  [introduceTool.name]: (call) =>
-    introduceTool.input.safeParse(call.input).success ? { kind: 'introduce' } : null,
-  [replyTool.name]: (call) => {
-    const parsed = ReplyInput.safeParse(call.input);
-    return parsed.success ? { kind: 'reply', text: parsed.data.text } : null;
-  },
-  [clarifyTool.name]: (call) => {
-    const parsed = ClarifyInput.safeParse(call.input);
-    return parsed.success
-      ? { kind: 'clarify', question: parsed.data.question, callId: call.id }
-      : null;
-  },
-  [answerTool.name]: (call) => {
-    const parsed = AnswerInput.safeParse(call.input);
-    return parsed.success ? { kind: 'answer', input: parsed.data, callId: call.id } : null;
-  },
-};
 
 /** The first valid finishing call ends the run. Other calls in that step are ignored. */
 function finishingCall(calls: readonly ToolCall[], offered: readonly string[]): Finish | null {

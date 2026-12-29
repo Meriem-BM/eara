@@ -1,6 +1,5 @@
-// Untrusted text in a prompt, inside a tag the prompt describes, so the model reads it as
-// data. As JSON, with "<" and ">" escaped (still valid JSON, read the same way), so nothing
-// in it can close its tag or open one that looks like the prompt's own.
+// Untrusted text in a prompt, inside a tag, so the model reads it as data. As JSON with "<" and ">"
+// escaped, so nothing in it can close its tag or open another.
 
 const NAME = /^[a-z][a-z0-9_-]*$/i;
 

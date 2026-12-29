@@ -1,34 +1,18 @@
-import {
-  type Clock,
-  EaraError,
-  isEaraError,
-  type Scope,
-  type ToolAccess,
-  type ToolConnectionStore,
-} from '@eara/core';
+import { EaraError, isEaraError, type Scope, type ToolAccess } from '@eara/core';
+import type { GithubAccessDeps, WithAccess } from './types/access.ts';
 
 // Calling GitHub as one member. Their access lasts eight hours, and is renewed when they next
 // ask something.
 
 export const GITHUB_API = 'https://api.github.com';
 
+/** Renewed this long before it ends, so it can't end halfway through a request. */
+const MARGIN_MS = 5 * 60_000;
+
 export const githubHeaders = (authorization: string) => ({
   accept: 'application/vnd.github+json',
   authorization,
 });
-
-/** Renewed this long before it ends, so it can't end halfway through a request. */
-const MARGIN_MS = 5 * 60_000;
-
-export interface GithubAccessDeps {
-  connections: ToolConnectionStore;
-  /** Gives null when GitHub refuses the refresh token. */
-  signIn: { renew(refreshToken: string): Promise<ToolAccess | null> };
-  clock: Clock;
-}
-
-export type WithAccess<T> =
-  { status: 'not_connected' | 'revoked' } | { status: 'connected'; value: T };
 
 /** Runs `call` with the member's own access. When GitHub refuses it, they have to reconnect. */
 export async function withAccess<T>(

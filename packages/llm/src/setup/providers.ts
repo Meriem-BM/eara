@@ -11,7 +11,7 @@ import {
 import type { LlmEnv, ModelRef } from './config.ts';
 
 /** Written out because the build can't name the SDK's own model types. */
-export interface Providers {
+interface Providers {
   languageModel(ref: ModelRef): LanguageModel;
   embeddingModel(ref: ModelRef): EmbeddingModel;
   /** The same models, on the route that starts to answer sooner. */
@@ -19,6 +19,9 @@ export interface Providers {
 }
 
 type Keys = Pick<LlmEnv, 'AI_GATEWAY_API_KEY' | 'OPENAI_API_KEY'>;
+
+/** Only through providers that keep nothing of what we send. With none, the call is refused. */
+const PRIVATELY = { providerOptions: { gateway: { zeroDataRetention: true } } };
 
 /** The gateway when it has a key. Live meetings stay on OpenAI directly when that has one too. */
 export function connectProviders(keys: Keys): Providers {
@@ -44,9 +47,6 @@ function connectOpenAI(apiKey: string): Providers {
     realtimeLanguageModel: (ref) => openai.chat(modelOf(ref)),
   };
 }
-
-/** Only through providers that keep nothing of what we send. With none, the call is refused. */
-const PRIVATELY = { providerOptions: { gateway: { zeroDataRetention: true } } };
 
 function connectGateway(apiKey: string): Providers {
   const gateway = createGateway({ apiKey });

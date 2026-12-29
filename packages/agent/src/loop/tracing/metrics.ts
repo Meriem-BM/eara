@@ -4,8 +4,8 @@ import type { z } from 'zod';
 import { AnswerInput, answerTool, clarifyTool } from '../../tools/run/finish.ts';
 import { PlanInput, planTool } from '../../tools/run/plan.ts';
 import { OUTPUT_CHECK } from '../guardrails/output.ts';
-import type { RunChecks } from '../state/types.ts';
 import { isLookup, refused } from '../steps/tool-policy.ts';
+import type { RunChecks } from '../types/guardrails.ts';
 import { PROPOSED_OUTPUT } from './trace.ts';
 
 // Measures how a run went, from its steps. The metrics hold no text, so we keep them for every

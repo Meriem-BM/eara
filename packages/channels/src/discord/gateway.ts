@@ -1,70 +1,20 @@
-import { z } from 'zod';
+import {
+  FATAL_CLOSES,
+  FIRST_WAIT_MS,
+  GATEWAY_URL,
+  GAVE_UP,
+  HANDLERS,
+  HELLO_MS,
+  INTENTS,
+  MAX_WAIT_MS,
+  OP,
+  STOPPED,
+} from './constants/gateway.ts';
+import { Hello, Payload, Ready } from './schemas/gateway.ts';
+import type { DiscordGatewayOptions, Session } from './types/gateway.ts';
 
-// Discord's Gateway: one WebSocket the bot keeps open to hear messages. Hello gives
-// the heartbeat, and Identify says who we are and what we listen to. A heartbeat Discord
-// doesn't acknowledge, or any close, starts a new session after a wait. Messages
-// written while it reconnects are missed.
-
-/** The little of a WebSocket the Gateway uses. Node's own WebSocket fits. */
-export interface GatewaySocket {
-  send(data: string): void;
-  close(code?: number): void;
-  onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: ((event: { code: number }) => void) | null;
-}
-
-export interface DiscordGatewayOptions {
-  token: string;
-  connect(url: string): GatewaySocket;
-  /** A message was written where the bot can read it. `botUserId` is the bot's own. */
-  onMessage(data: unknown, botUserId: string): Promise<void> | void;
-  /** Someone reacted to a message the bot can read. */
-  onReaction(data: unknown, botUserId: string): Promise<void> | void;
-  log(message: string, fields: Record<string, string | number>): void;
-  /** What someone has to look at: Eara no longer hears Discord, or missed something. */
-  logError(message: string, fields: Record<string, string | number>): void;
-}
-
-const GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
-
-/** Servers, their messages, direct messages and reactions to them, and what messages say. */
-export const INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 13) | (1 << 15);
-
-/** Bad token, or intents not allowed: reconnecting can't fix these. */
-const FATAL_CLOSES = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
-
-const FIRST_WAIT_MS = 2_000;
-const MAX_WAIT_MS = 60_000;
-/** Discord greets a new connection at once, so without a hello it's dead. */
-const HELLO_MS = 30_000;
-
-/** Our own close codes: stopped on purpose, or given up on. */
-const STOPPED = 1000;
-const GAVE_UP = 4000;
-
-const Payload = z.object({
-  op: z.number(),
-  d: z.unknown(),
-  s: z.number().nullable().optional(),
-  t: z.string().nullable().optional(),
-});
-const Hello = z.object({ heartbeat_interval: z.number().positive() });
-const Ready = z.object({ user: z.object({ id: z.string() }) });
-
-/** The events handed on, and to which option. */
-const HANDLERS: Partial<Record<string, 'onMessage' | 'onReaction'>> = {
-  MESSAGE_CREATE: 'onMessage',
-  MESSAGE_REACTION_ADD: 'onReaction',
-};
-
-const OP = { dispatch: 0, heartbeat: 1, identify: 2, reconnect: 7, invalid: 9, hello: 10, ack: 11 };
-
-/** One connection to Discord, from opening it to its end. */
-interface Session {
-  /** The close code, once it's over. */
-  ended: Promise<number>;
-  end(code: number): void;
-}
+// Discord's Gateway: the WebSocket the bot keeps open to hear messages. A missed heartbeat, or any
+// close, starts a new session after a wait. Messages written in between are missed.
 
 /** Keeps a session open until stopped, and hands on each message and reaction. */
 export function runDiscordGateway(options: DiscordGatewayOptions): { stop(): Promise<void> } {

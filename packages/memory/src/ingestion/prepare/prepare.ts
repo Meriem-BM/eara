@@ -1,60 +1,28 @@
-import type {
-  ConversationLine,
-  Embedder,
-  EntityKind,
-  ExtractionOutput,
-  Extractor,
-} from '@eara/core';
+import type { ConversationLine, Embedder, ExtractionOutput, Extractor } from '@eara/core';
 import { nameKey } from '@eara/core';
 import { buildEmbedText, embedAll } from '../../common/embedding.ts';
 import type { WriteDeps } from '../../deps.ts';
 import { sha256Hex } from '../../utils/hash.ts';
 import { at } from '../../utils/lists.ts';
-import type { Batch } from '../batch.ts';
-import type { Participant } from '../people/participants.ts';
-import { chunkLimitsFor, chunkTurns, type EpisodeChunk, linesOf } from './chunks.ts';
-import { type CheckedRecord, checkExtraction } from './grounding.ts';
+import type { Batch } from '../types/batch.ts';
+import type { EpisodeChunk } from '../types/chunks.ts';
+import type { Participant } from '../types/people.ts';
+import type {
+  FoundRecord,
+  HashedChunk,
+  NamedEntity,
+  PreparedBatch,
+  PreparedEntity,
+  PreparedEpisode,
+  PreparedRecord,
+} from '../types/prepared.ts';
+import { chunkLimitsFor, chunkTurns, linesOf } from './chunks.ts';
+import { checkExtraction } from './grounding.ts';
 
 // Everything that calls a model happens here, before a transaction is open.
 
 /** Keeps a long meeting from using the whole model budget at once. */
 const MAX_PARALLEL_EXTRACTIONS = 4;
-
-interface HashedChunk {
-  chunk: EpisodeChunk;
-  contentHash: string;
-}
-
-export interface PreparedEpisode extends HashedChunk {
-  embedding: Float32Array;
-}
-
-interface FoundRecord {
-  /** Its people are name keys here. They become person ids when it is saved. */
-  checked: CheckedRecord;
-  episodeIndex: number;
-}
-
-export interface PreparedRecord extends FoundRecord {
-  embedText: string;
-  embedding: Float32Array;
-}
-
-interface NamedEntity {
-  name: string;
-  kind: EntityKind;
-}
-
-export interface PreparedEntity extends NamedEntity {
-  embedding: Float32Array;
-}
-
-export interface PreparedBatch {
-  participants: Participant[];
-  episodes: PreparedEpisode[];
-  records: PreparedRecord[];
-  entities: PreparedEntity[];
-}
 
 /** Cuts a batch into episodes, finds the records in them, and embeds both. */
 export async function prepareBatch(

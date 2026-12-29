@@ -4,7 +4,8 @@ import { logInfo } from '@eara/config';
 import type { AgentLog, AssistantStore, Clock } from '@eara/core';
 import type { ChatDeps, JobHandler } from '../../common/types/jobs.ts';
 import { chatAnswering, runChatJob } from '../chat.ts';
-import { alreadySent, type ReplySent, SENDS_NOTHING } from '../delivery.ts';
+import { alreadySent, SENDS_NOTHING } from '../delivery.ts';
+import type { ReplySent } from '../types/delivery.ts';
 
 /** A message in Discord: a link code, or remembered and answered when asked. */
 export function discordMessageHandler(

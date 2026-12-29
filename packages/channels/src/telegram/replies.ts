@@ -1,13 +1,5 @@
 import type { Connection, Scope, TelegramReplyJob } from '@eara/core';
-import type { TelegramChat } from './events.ts';
-
-export const REPLIES = {
-  linkedGroup:
-    'Linked this group to Eara. I only see commands and messages that mention me, unless you make me an admin.',
-  takenAccount: "This link can't be used with this Telegram account.",
-  askHow: 'Ask like this: /ask when is the offsite?',
-  interviewPrivately: 'Let us do the interview in a private chat.',
-} as const;
+import type { TelegramChat } from './types/events.ts';
 
 /** What sends someone to the Channels page: only the link there says whose chat this is. */
 export const connectReplies = (channelsUrl: string) => ({

@@ -19,9 +19,8 @@ export interface MeetingInviteStore {
   get(scope: Scope, uid: string): Promise<{ id: string; ics: string } | null>;
   save(scope: Scope, invitation: SavedInvitation): Promise<{ id: string }>;
   /**
-   * Reads what is stored for the UID and saves what `change` makes of it, one update of
-   * a UID at a time: two emails about one meeting never overwrite each other. `change`
-   * returning null saves nothing. An invitation whose inviter left reads as not stored.
+   * Reads what is stored for the UID and saves what `change` makes of it, one update at a time.
+   * `change` returning null saves nothing. An invitation whose inviter left reads as not stored.
    */
   update(
     scope: Scope,

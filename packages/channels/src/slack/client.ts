@@ -1,76 +1,18 @@
 import { type HttpOptions, jsonOf, request } from '@eara/connect';
 import { EaraError } from '@eara/core';
-import { z } from 'zod';
+import type { z } from 'zod';
+import { ChannelInfo, Members, Messages, Ok, Opened, Posted, UserInfo } from './schemas/client.ts';
 import { escapedText } from './text.ts';
+import type { SlackApi, SlackUser } from './types/client.ts';
 
 // Slack's Web API: form-encoded calls, answered 200 with { ok, error } either way.
 // Tokens go in the Authorization header, and no error raised here names one.
-
-export interface SlackUser {
-  name: string;
-  /** Null for a bot, or when Slack doesn't share it. */
-  email: string | null;
-  bot: boolean;
-}
-
-/** A message as Slack lists it. `user` is null for a bot or app that isn't a person. */
-export interface SlackLine {
-  user: string | null;
-  text: string;
-  ts: string;
-}
-
-/** What Eara does in a Slack, with that Slack's bot token. */
-export interface SlackApi {
-  user(token: string, userId: string): Promise<SlackUser>;
-  channelName(token: string, channel: string): Promise<string | null>;
-  /** Everyone in the channel, or null when there are more than `limit`. */
-  members(token: string, channel: string, limit: number): Promise<string[] | null>;
-  /** The message's ts, its id in the channel, or null when Slack's reply didn't say. */
-  post(
-    token: string,
-    message: { channel: string; text: string; threadTs?: string },
-  ): Promise<string | null>;
-  /** The direct message channel with this user. */
-  openDm(token: string, userId: string): Promise<string>;
-  /**
-   * The latest messages before `before`, oldest first: the thread's replies when
-   * `threadTs` is set, else the channel's own.
-   */
-  history(
-    token: string,
-    channel: string,
-    query: { before: string; threadTs?: string; limit: number },
-  ): Promise<SlackLine[]>;
-}
 
 const API = 'https://slack.com/api';
 
 /** As many as Slack recommends asking for at once. */
 const PAGE_SIZE = 200;
 const MAX_THREAD_PAGES = 10;
-
-const Ok = z.object({ ok: z.boolean() });
-const Posted = z.object({ ts: z.string().min(1).optional() });
-const UserInfo = z.object({
-  user: z.object({
-    name: z.string(),
-    is_bot: z.boolean().optional(),
-    profile: z.object({ real_name: z.string().optional(), email: z.string().optional() }),
-  }),
-});
-const ChannelInfo = z.object({ channel: z.object({ name: z.string().optional() }) });
-const Members = z.object({
-  members: z.array(z.string()),
-  response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
-});
-const Opened = z.object({ channel: z.object({ id: z.string().min(1) }) });
-const Messages = z.object({
-  messages: z.array(
-    z.object({ user: z.string().optional(), text: z.string().default(''), ts: z.string() }),
-  ),
-  response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
-});
 
 export function createSlackApi(http: HttpOptions): SlackApi {
   return {

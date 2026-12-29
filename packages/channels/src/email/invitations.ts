@@ -9,15 +9,16 @@ import type {
   MailProgress,
   MemberEmail,
   OutsiderEmail,
-} from './types.ts';
+} from './types/mailbox.ts';
 
 export const NO_MEETING_LINK =
   "I can only join video meetings (Google Meet, Zoom or Teams), and I couldn't find a link in this invitation.";
 
+const YEAR_MS = 365 * 24 * 60 * 60_000;
+
 /**
- * Saves a member's meeting invitation, every update merged into what was stored for its
- * UID. A new one is answered with when Eara will be there, or that it has no video link.
- * Null when the email carries no invitation it can read: then it's an ordinary email.
+ * Saves a member's invitation or an update to it, and answers a new one. Null when the email
+ * carries no invitation, so it's an ordinary email.
  */
 export async function saveInvitation(
   deps: EaraMailboxDeps,
@@ -56,8 +57,6 @@ export async function saveInvitation(
   return 'invited';
 }
 
-const YEAR_MS = 365 * 24 * 60 * 60_000;
-
 /** Says when Eara will be there. Nothing for a meeting that is over, or was cancelled. */
 async function confirm(
   { meetings, clock, sender }: EaraMailboxDeps,
@@ -92,9 +91,8 @@ function whenText(at: Date, timeZone: string): string {
 }
 
 /**
- * A verified sender in no company, about a meeting members already invited the
- * assistant to: applied (in each inviter's name, in each company that has it) only if
- * they organize it. They can't add a meeting, and get no reply either way.
+ * A change to a meeting from someone in no company. It's applied only if they organize it, and they
+ * get no reply either way.
  */
 export async function applyOutsiderUpdate(
   deps: EaraMailboxDeps,

@@ -1,12 +1,12 @@
 import type { SlackMessageJob, SlackWelcomeJob } from '@eara/core';
-import { INTERVIEW } from '../onboarding/questions.ts';
-import type { InterviewStore } from '../onboarding/store.ts';
+import { INTERVIEW } from '../onboarding/constants/questions.ts';
+import type { InterviewStore } from '../onboarding/types/store.ts';
 import { welcome } from '../onboarding/welcome.ts';
 import { answerDirect, answerMention, apologizeFor } from './answer.ts';
 import { remember } from './conversation.ts';
 import { memberOf, namesIn, reactorOf } from './people.ts';
 import { readableText } from './text.ts';
-import type { SlackAssistantDeps, SlackOutcome, SlackProgress } from './types.ts';
+import type { SlackAssistantDeps, SlackOutcome, SlackProgress } from './types/assistant.ts';
 
 // Eara in a company's Slack. Everything people write where it is invited is kept. A direct
 // message may be answered, and in a channel, only a message that mentions it.

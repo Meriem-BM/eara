@@ -1,7 +1,7 @@
 import { EaraError, type IngestResult, type MemorySave } from '@eara/core';
 import { startObservation } from '@langfuse/tracing';
-import type { Score } from './scores.ts';
 import { traceAttributes } from './traces.ts';
+import type { Score } from './types/traces.ts';
 import { runWithin } from './within.ts';
 
 // A meeting, chat or email becoming memory, as one trace with its model calls inside.

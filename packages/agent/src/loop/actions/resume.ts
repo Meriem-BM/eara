@@ -1,11 +1,12 @@
 import type { ConfirmationReader, ToolCall } from '@eara/core';
-import type { Tool, ToolContext } from '../../tools/definition.ts';
+import type { Tool, ToolContext } from '../../tools/types/tool.ts';
 import { readDecision } from '../intent/read.ts';
 import type { MachineState } from '../machine.ts';
-import type { RunState } from '../state/types.ts';
 import { askerReply } from '../steps/messages.ts';
 import { resultFor } from '../steps/result.ts';
-import { applyDecision, DECLINED, type DecisionDeps } from './decide.ts';
+import type { DecisionDeps } from '../types/actions.ts';
+import type { RunState } from '../types/state.ts';
+import { applyDecision, DECLINED } from './decide.ts';
 
 // Continues a paused run once the asker has answered its proposed change.
 

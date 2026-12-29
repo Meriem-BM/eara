@@ -1,7 +1,7 @@
 import type { LiveMeeting, SpokenAnswer } from '@eara/core';
 import { startObservation } from '@langfuse/tracing';
-import type { Score } from './scores.ts';
 import { traceAttributes } from './traces.ts';
+import type { Score } from './types/traces.ts';
 
 export const LIVE_MEETING = 'live meeting';
 

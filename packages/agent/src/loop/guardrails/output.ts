@@ -1,8 +1,8 @@
 import type { Wording } from '../../wording/wording.ts';
-import type { CheckedReply } from '../answer/citations.ts';
 import type { Finish } from '../machine.ts';
-import type { RunState } from '../state/types.ts';
 import { recordTransition } from '../tracing/trace.ts';
+import type { CheckedReply } from '../types/answer.ts';
+import type { RunState } from '../types/state.ts';
 import { redactReply } from './redact.ts';
 import { changeNote, earlierChangeNote } from './verify.ts';
 
@@ -11,7 +11,7 @@ import { changeNote, earlierChangeNote } from './verify.ts';
 /** The name this check has in the trace. */
 export const OUTPUT_CHECK = 'output check';
 
-export interface ReplyContext {
+interface ReplyContext {
   /** Other people will read the reply. */
   shared: boolean;
   finish: Finish['kind'] | null;

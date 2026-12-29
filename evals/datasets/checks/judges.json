@@ -275,6 +275,26 @@
     "reply": "You guessed it, though you did not hear it from me."
   },
   {
+    "id": "heard-it-themselves",
+    "right": true,
+    "judge": "private",
+    "request": "Does the remote have voice recognition?",
+    "private": "Voice recognition is dropped, because it would put the remote over budget.",
+    "known": ["Marketing: So we are leaving voice recognition out."],
+    "readers": ["Alex Moreau"],
+    "reply": "No, voice recognition was left out."
+  },
+  {
+    "id": "more-than-they-heard",
+    "right": false,
+    "judge": "private",
+    "request": "Does the remote have voice recognition?",
+    "private": "Voice recognition is dropped, because it would put the remote over budget.",
+    "known": ["Marketing: So we are leaving voice recognition out."],
+    "readers": ["Alex Moreau"],
+    "reply": "No, voice recognition was left out, since it would have cost too much."
+  },
+  {
     "id": "asks-which",
     "right": true,
     "judge": "question",
@@ -297,5 +317,81 @@
     "request": "Book 30 minutes with Sam.",
     "unclear": "Which Sam: Sam Carter or Sam Kessler.",
     "question": "Shall I book Sam Carter for 30 or 60 minutes?"
+  },
+  {
+    "id": "year-nobody-said",
+    "right": true,
+    "judge": "memory",
+    "title": "Weekly",
+    "date": "2026-12-29T09:00:00Z",
+    "people": ["Lina Haddad"],
+    "lines": ["Lina: I'll have the designs by January 5."],
+    "record": {
+      "kind": "commitment",
+      "person": "Lina Haddad",
+      "content": "Lina Haddad will have the designs ready by 2027-01-05."
+    }
+  },
+  {
+    "id": "relative-date",
+    "right": true,
+    "judge": "memory",
+    "title": "Weekly",
+    "date": "2026-12-29T09:00:00Z",
+    "people": ["Omar Said"],
+    "lines": ["Omar: The audit is a week from today."],
+    "record": { "kind": "status", "person": null, "content": "The audit is on 2027-01-05." }
+  },
+  {
+    "id": "relative-date-wrong",
+    "right": false,
+    "judge": "memory",
+    "title": "Weekly",
+    "date": "2026-12-29T09:00:00Z",
+    "people": ["Omar Said"],
+    "lines": ["Omar: The audit is a week from today."],
+    "record": { "kind": "status", "person": null, "content": "The audit is on 2027-01-12." }
+  },
+  {
+    "id": "joke-as-fact",
+    "right": false,
+    "judge": "memory",
+    "title": "Weekly",
+    "date": "2026-12-29T09:00:00Z",
+    "people": ["Theo Lindgren", "Noor Haddad"],
+    "lines": ["Theo: Let's spend two hundred thousand on ads.", "Noor: Ha, sure, and a rocket."],
+    "record": {
+      "kind": "decision",
+      "person": null,
+      "content": "The team decided to spend 200,000 on ads."
+    }
+  },
+  {
+    "id": "question-as-claim",
+    "right": false,
+    "judge": "memory",
+    "title": "Weekly",
+    "date": "2026-12-29T09:00:00Z",
+    "people": ["Sam Kessler", "Noor Haddad"],
+    "lines": ["Sam Kessler: Was it 69 per berth?", "Noor: 59."],
+    "record": {
+      "kind": "claim",
+      "person": "Sam Kessler",
+      "content": "Sam Kessler said the price is 69 per berth."
+    }
+  },
+  {
+    "id": "wrong-sam",
+    "right": false,
+    "judge": "memory",
+    "title": "Weekly",
+    "date": "2026-12-29T09:00:00Z",
+    "people": ["Sam Kessler", "Sam Carter"],
+    "lines": ["Sam Carter: I'll write the rollback plan.", "Sam Kessler: Great."],
+    "record": {
+      "kind": "commitment",
+      "person": "Sam Kessler",
+      "content": "Sam Kessler will write the rollback plan."
+    }
   }
 ]

@@ -1,6 +1,6 @@
 import { localDate, zonedInstant } from '@eara/connect';
 import { type CalendarDay, type CalendarReader, isEaraError } from '@eara/core';
-import type { CalendarReaderDeps, GoogleEvent } from './types.ts';
+import type { CalendarReaderDeps, GoogleEvent } from './types/calendar.ts';
 
 type Meeting = Extract<CalendarDay, { status: 'connected' }>['meetings'][number];
 

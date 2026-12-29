@@ -7,7 +7,7 @@ import {
   membersCalled,
   type Scope,
 } from '@eara/core';
-import type { CalendarBookingDeps, GoogleEvent } from './types.ts';
+import type { CalendarBookingDeps, GoogleEvent } from './types/calendar.ts';
 
 // Booking on a member's own Google Calendar. Who is invited comes from the members' own
 // sign-in addresses. The operation's key becomes the event id, so it is made once.

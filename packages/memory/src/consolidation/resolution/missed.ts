@@ -1,6 +1,7 @@
 import type { MemoryRecord } from '@eara/core';
 import type { SystemTx } from '@eara/core/system-store';
-import { canBeFulfilled, type Resolution } from './decide.ts';
+import type { Resolution } from '../types/resolution.ts';
+import { canBeFulfilled } from './decide.ts';
 
 // A change made in a small meeting is announced to more people later. For those who weren't
 // there, the old version is still the current one, so the announcement has to change it for them.

@@ -2,11 +2,11 @@ import type { BookedEvent, Booking, BookResult, CalendarBooking } from '@eara/co
 import { z } from 'zod';
 import { dayAndTime, instantIn } from '../../utils/dates.ts';
 import type { Wording } from '../../wording/wording.ts';
-import { AskerError, defineActionTool, type ToolContext } from '../definition.ts';
+import { AskerError, defineActionTool } from '../definition.ts';
+import type { ToolContext } from '../types/tool.ts';
 
-// Books a meeting on the asker's own calendar. Only team members can be invited. The asker
-// sees the exact details and says yes first. Google uses our id for the event, so a retry
-// never books it twice.
+// Books a meeting on the asker's own calendar, after they see the details and say yes. Only team
+// members can be invited. Our id for the event means a retry never books twice.
 
 /** The exact booking they say yes to: these people, at this moment. */
 const BookingChange = z.object({

@@ -1,6 +1,5 @@
-// A short reply to something the assistant asked, read in any language: a yes or no to a
-// change it proposed ("sí", "ja", "はい"), or a request to go on with a run that stopped
-// ("réessaie", "nochmal"). Code reads the plain ones first, and this reads the rest.
+// A short reply to something the assistant asked, in any language: a yes or no to a change ("sí",
+// "はい"), or a request to go on ("réessaie"). Code reads the plain ones first, and this the rest.
 
 /** What the reply means. `other` for anything else, or anything with a condition. */
 export type Confirmation = 'yes' | 'no' | 'try_again' | 'other';

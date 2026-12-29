@@ -6,9 +6,8 @@ import type { AssistantMailDeps } from '../../common/types/app.ts';
 import { readSignedWebhook } from '../../validation/webhook.ts';
 
 /**
- * Mail to an assistant's own address, announced by Resend with only its id. The
- * email is queued for the worker, which reads, remembers and answers it. The same
- * email delivered again is queued once.
+ * Mail to an assistant's address, announced by Resend with only its id. The worker reads, remembers
+ * and answers it. The same email delivered again is queued once.
  */
 export function assistantMailWebhook(
   deps: AssistantMailDeps,

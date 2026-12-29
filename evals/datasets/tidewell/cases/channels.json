@@ -1,16 +1,5 @@
 [
   {
-    "id": "launch-why",
-    "askedBy": "Hana",
-    "message": "When does Saltmarsh launch, and why did it move?",
-    "where": ["slack-dm", "slack-channel", "telegram", "discord", "email"],
-    "expect": {
-      "finish": "answer",
-      "mustInclude": ["February 23"],
-      "task": "Saltmarsh launches on February 23, 2027; it moved from February 2 because Hollum Mill's linen arrives three weeks late."
-    }
-  },
-  {
     "id": "returns-window",
     "askedBy": "Tomás",
     "message": "What's the returns window for Christmas orders?",

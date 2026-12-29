@@ -1,0 +1,20 @@
+/** The code that decides what ingest writes, and no more: any change here pays for a new one. */
+export const INGEST_SOURCES = [
+  'packages/memory/src/ingestion',
+  'packages/memory/src/consolidation',
+  'packages/memory/src/common',
+  'packages/guard/src',
+  'packages/core/src/domain',
+  'packages/core/src/contracts/ingest.ts',
+  'packages/core/src/ports/models/memory',
+  'packages/core/src/ports/memory/writing',
+  'packages/storage/src/memory/writing',
+  'packages/prompts/src',
+  'packages/llm/src/setup/task.ts',
+  'packages/llm/src/setup/providers.ts',
+  'packages/llm/src/memory',
+  'packages/llm/prompts/extract',
+  'packages/llm/prompts/resolve',
+  'db/migrations',
+  'db/seed',
+];

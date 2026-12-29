@@ -1,16 +1,10 @@
 import type { BriefingFacts, RecordEdge, RecordView, Scope } from '@eara/core';
 import type { ReadDeps } from '../deps.ts';
 import { toView } from './records.ts';
+import type { BriefingQuery } from './types/filters.ts';
 
 /** Far more than a briefing shows. */
 const FACTS_LIMIT = 100;
-
-export interface BriefingQuery {
-  /** Promises due on this day or before it. */
-  dueBy: Date;
-  /** Decisions that changed since then. */
-  changedSince: Date;
-}
 
 /** Reads what a briefing is made of, as far as the person it is for can see. */
 export function briefingFacts(

@@ -17,6 +17,9 @@ export interface RetryOptions {
   signal?: AbortSignal | undefined;
 }
 
+/** The SDK swaps the gateway's error for one of these when the key is wrong, with no status. */
+const BAD_GATEWAY_KEY = ['GatewayAuthenticationError', 'GatewayError'];
+
 /**
  * Tries again only what could pass (a timeout, a provider error the SDK marks retryable),
  * each attempt with a fresh timeout, so a stalled request doesn't sink the next.
@@ -65,9 +68,6 @@ function failureOf(error: unknown, options: RetryOptions): unknown {
   }
   return error;
 }
-
-/** The SDK swaps the gateway's error for one of these when the key is wrong, with no status. */
-const BAD_GATEWAY_KEY = ['GatewayAuthenticationError', 'GatewayError'];
 
 /** OpenAI answers 429 both for too many calls and for an account with no credit left. */
 const NoCredit = z.object({ error: z.object({ code: z.literal('insufficient_quota') }) });

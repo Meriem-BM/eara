@@ -1,9 +1,8 @@
 import { openToken, signToken } from '@eara/connect';
 import { z } from 'zod';
 
-// The bot opens our page and streams events to our socket. Both URLs carry this
-// signed session, so the voice worker knows whose meeting it is and in which
-// workspace, and nobody else can open a session in a member's name.
+// Both URLs the bot opens carry this signed session. It says whose meeting it is, and nobody else
+// can open one in a member's name.
 
 const MeetingSession = z.object({
   workspaceId: z.uuid(),

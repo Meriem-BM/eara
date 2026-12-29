@@ -2,7 +2,7 @@ import { EaraError, type Receipt, type RecordView } from '@eara/core';
 import { z } from 'zod';
 import { day, dayEnd } from '../../utils/dates.ts';
 import { isFromMemory } from '../citable.ts';
-import type { MemoryChanges, ToolContext } from '../definition.ts';
+import type { MemoryChanges, ToolContext } from '../types/tool.ts';
 
 // What the memory tools share: their common inputs, and records as items the model can cite.
 

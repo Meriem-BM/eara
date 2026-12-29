@@ -2,9 +2,9 @@ import type { PriceTable } from '@eara/prompts';
 import { type LlmEnv, smallModelOf } from './config.ts';
 
 /**
- * US dollars per million tokens. A call to a model that isn't here is logged without a cost.
- * Standard list prices, checked on OpenAI's pricing page on 2026-12-23. The last two only judge
- * public benchmarks, and were checked on the AI Gateway's list on 2026-12-29.
+ * US dollars per million tokens, from the public price lists on 2026-12-23. A call to a model that
+ * isn't here is logged without a cost. The last two only judge public benchmarks, and were checked
+ * on 2026-12-29.
  */
 export const MODEL_PRICES: PriceTable = {
   'openai:gpt-6.2-astra': { inputPerMillion: 8, cachedInputPerMillion: 0.4, outputPerMillion: 40 },

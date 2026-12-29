@@ -11,6 +11,8 @@ import { requireMembership } from '@web/data/membership.ts';
 
 export const metadata: Metadata = { title: 'First meeting' };
 
+const SAY_HI = 'Pick where you already work. That’s where you’ll talk to Eara from now on.';
+
 /** The last step: into a real meeting, or a real chat where Eara greets them. */
 export default async function MeetingPage() {
   const first = await getFirstChannels(await requireMembership());
@@ -37,8 +39,6 @@ export default async function MeetingPage() {
     </Screen>
   );
 }
-
-const SAY_HI = 'Pick where you already work. That’s where you’ll talk to Eara from now on.';
 
 const howToInvite = ({ emailAddress }: FirstChannels['assistant']): string =>
   emailAddress === null

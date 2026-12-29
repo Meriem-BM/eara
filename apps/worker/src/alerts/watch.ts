@@ -1,25 +1,16 @@
-import type { Clock, HealthStore } from '@eara/core';
 import { before, DAY_MS, MINUTE_MS } from '../common/utils/time.ts';
-import { failedJobsText, OVER, type ProblemKind, problemsIn } from './problems.ts';
+import { failedJobsText, OVER, problemsIn } from './problems.ts';
+import type { ProblemKind, WatchDeps } from './types/alerts.ts';
 
 /** How often the worker looks for trouble. */
 export const WATCH_EVERY_MS = 5 * MINUTE_MS;
 const FAILURE_WINDOW_MS = 15 * MINUTE_MS;
 const REMIND_AFTER_MS = DAY_MS;
 
-export interface WatchDeps {
-  health: HealthStore;
-  /** Tells the person who runs Eara. Any channel will do. */
-  send: (text: string) => Promise<void>;
-  /** A day's model cost worth an alert. */
-  dailyCostUsd: number;
-  clock: Clock;
-}
-
 /**
- * One look for trouble. A problem is told when it starts, once a day while it lasts, and
- * when it is over. What was told is only remembered once it was sent, so an alert that
- * couldn't go out is tried again. A restart forgets it, and may repeat one.
+ * One look for trouble. A problem is told when it starts, once a day while it lasts, and when it is
+ * over. It is only remembered once sent, so an alert that couldn't go out is tried again. A restart
+ * may repeat one.
  */
 export function createWatch({ health, send, dailyCostUsd, clock }: WatchDeps): () => Promise<void> {
   const told = new Map<ProblemKind, Date>();

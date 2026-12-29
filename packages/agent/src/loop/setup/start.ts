@@ -2,9 +2,9 @@ import type { AgentRequest, Person } from '@eara/core';
 import { NOTHING_SPENT } from '@eara/runtime';
 import { createEvidence } from '../answer/evidence.ts';
 import type { AgentDeps } from '../deps.ts';
-import type { RunState } from '../state/types.ts';
 import { firstMessage, whereOf } from '../steps/messages.ts';
 import { createTrace } from '../tracing/trace.ts';
+import type { RunState } from '../types/state.ts';
 import { assistantOf } from './context.ts';
 
 // Starts a new run.

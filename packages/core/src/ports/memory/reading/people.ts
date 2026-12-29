@@ -38,9 +38,8 @@ export interface PeopleReading {
   describePeople(personIds: readonly string[]): Promise<KnownPerson[]>;
 
   /**
-   * The person each meeting participant is, in order: by email, else by a name only one person
-   * has (their own, or one heard in a meeting). Null when we can't tell, as for a guest with
-   * someone's name and an email we don't know.
+   * The person each participant is, in order: by email, else by a name only one person has. Null
+   * when we can't tell, as for a guest with someone's name and an email we don't know.
    */
   matchParticipants(participants: readonly MeetingParticipant[]): Promise<(string | null)[]>;
 

@@ -1,11 +1,10 @@
 import type { ConversationParticipant, InboundMessage, Scope } from '@eara/core';
-import type { EmailPerson, ParsedEmail } from './parse/types.ts';
-import type { EaraMailboxDeps } from './types.ts';
+import type { EmailPerson, ParsedEmail } from './parse/types/email.ts';
+import type { EaraMailboxDeps } from './types/mailbox.ts';
 
 /**
- * Buffers the email in the member's name and drains its thread now, so the answer can
- * use it. A message buffered before (a retry, or the same email reaching us twice) is
- * kept once, and the drain then has nothing new.
+ * Stores the email in the member's name and reads it into memory now, so the answer can use it. The
+ * same email twice is kept once.
  */
 export async function remember(
   deps: EaraMailboxDeps,
@@ -25,9 +24,8 @@ export async function remember(
 }
 
 /**
- * The buffered messages for one email: everyone on it can see it (memory adds the
- * member who forwarded it). Only a verified sender carries their address, so a
- * forged From: never matches the person it names.
+ * Everyone on the email can see it. Only a verified sender carries their address, so a forged From:
+ * never matches the person it names.
  */
 export function emailToInbound(email: ParsedEmail): InboundMessage[] {
   const first = email.messages[0];

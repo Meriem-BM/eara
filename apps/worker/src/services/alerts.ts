@@ -1,6 +1,6 @@
 import type { TelegramClient } from '@eara/channels';
 import { logError } from '@eara/config';
-import type { WatchDeps } from '../alerts/watch.ts';
+import type { WatchDeps } from '../alerts/types/alerts.ts';
 import type { WorkerEnv } from '../config/env.ts';
 
 /** Where alerts go: a Telegram chat, or only the log until one is set. */

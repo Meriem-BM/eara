@@ -1,21 +1,9 @@
-import { type CitableItem, isUnkept } from '../../tools/citable.ts';
+import { isUnkept } from '../../tools/citable.ts';
+import type { CitableItem } from '../../tools/types/citable.ts';
+import type { Evidence, EvidenceItem } from '../types/answer.ts';
 
 // The numbered list of everything this run found. The model sees short refs like m1 and m2
 // instead of ids, so it can't cite something it never saw.
-
-export interface Evidence {
-  /** The same item always keeps its first ref. */
-  add(items: readonly CitableItem[]): { ref: string; receipt: CitableItem }[];
-  get(ref: string): CitableItem | undefined;
-  all(): CitableItem[];
-  /** In ref order, for saving. What we never keep is left out, but their numbers stay taken. */
-  entries(): EvidenceItem[];
-}
-
-export interface EvidenceItem {
-  ref: string;
-  item: CitableItem | null;
-}
 
 export const createEvidence = (): Evidence => restoreEvidence([]);
 

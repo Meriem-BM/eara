@@ -1,8 +1,9 @@
 import type { Speaker, SpeechStream } from '@eara/core';
 import { deepgramAuth, deepgramUrl } from './deepgram.ts';
-import { type Connect, connectWebSocket, createReconnectWait, type Socket } from './socket.ts';
+import { connectWebSocket, createReconnectWait } from './socket.ts';
+import type { Connect, Socket } from './types/socket.ts';
 
-export interface SpeakerOptions {
+interface SpeakerOptions {
   apiKey: string;
   /** A Deepgram voice: an Aura one (aura-2-andromeda-en) or a Flux one (flux-hannah-en). */
   voice: string;

@@ -12,6 +12,9 @@ interface MoreMenuProps {
   children: ReactNode;
 }
 
+const ITEM =
+  'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[14px] hover:bg-white/6';
+
 /** A ⋯ button that opens a small menu. A click outside or Escape closes it. */
 export function MoreMenu({ label, up = false, children }: MoreMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -34,9 +37,6 @@ export function MoreMenu({ label, up = false, children }: MoreMenuProps) {
     </details>
   );
 }
-
-const ITEM =
-  'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[14px] hover:bg-white/6';
 
 /** A row in a MoreMenu. `danger` is for actions that take something away. */
 export function MenuItem({

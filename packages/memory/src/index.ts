@@ -1,22 +1,16 @@
-export type { Correction } from './consolidation/correct.ts';
-export type { DeleteResult } from './consolidation/forgetting/conversation.ts';
-export type { ExpiryResult } from './consolidation/forgetting/expiry.ts';
+export type { Correction } from './consolidation/types/correction.ts';
 export type {
+  DeleteResult,
+  ExpiryResult,
   ForgetPreview,
   ForgetRequest,
   ForgetResult,
-} from './consolidation/forgetting/forget.ts';
-export type { MergePair, MergePreview, MergeRequest } from './consolidation/merging.ts';
-export type { ShareResult } from './consolidation/sharing.ts';
+} from './consolidation/types/forgetting.ts';
+export type { MergePair, MergePreview, MergeRequest } from './consolidation/types/merging.ts';
+export type { ShareResult } from './consolidation/types/sharing.ts';
 export type { EditDeps, ReadDeps, WriteDeps } from './deps.ts';
-export type { LinkRequest } from './ingestion/inbox/link.ts';
-export type { RecordListFilter } from './retrieval/records.ts';
+export type { LinkRequest } from './ingestion/types/inbox.ts';
 export { namesIn, planFromWords } from './retrieval/search/spoken.ts';
-export {
-  createMemoryEditor,
-  createMemoryReader,
-  createMemoryWriter,
-  type MemoryEditor,
-  type MemoryReader,
-  type MemoryWriter,
-} from './service.ts';
+export type { RecordListFilter } from './retrieval/types/filters.ts';
+export { createMemoryEditor, createMemoryReader, createMemoryWriter } from './service.ts';
+export type { MemoryEditor, MemoryReader, MemoryWriter } from './types/service.ts';

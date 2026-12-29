@@ -1,19 +1,6 @@
-import type { CitationSource } from '@eara/core';
 import { sameWords } from '../../common/text.ts';
 import { isSmallTalk } from '../hearing/small-talk.ts';
-
-export interface Found {
-  text: string;
-  source: CitationSource | null;
-  /** Why memory wasn't used: a guest is here, or we can't tell who is. */
-  memoryOff?: 'guest' | 'unsure';
-}
-
-export interface Search {
-  question: string;
-  found: Found | null;
-  done: Promise<Found>;
-}
+import type { Found, Search } from '../types/answer.ts';
 
 const NOTHING: Found = { text: '', source: null };
 

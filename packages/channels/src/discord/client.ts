@@ -1,38 +1,19 @@
 import { type HttpOptions, jsonOf, request } from '@eara/connect';
-import { type ChatLine, EaraError } from '@eara/core';
-import { z } from 'zod';
-import { splitText } from '../common/formatters.ts';
-import { DiscordUser, nameOf, readableText } from './text.ts';
+import { EaraError } from '@eara/core';
+import { splitText } from '../common/utils/text.ts';
+import { Channel, Messages, SentMessage } from './schemas/client.ts';
+import { DiscordUser } from './schemas/user.ts';
+import { nameOf, readableText } from './text.ts';
+import type { DiscordClient } from './types/client.ts';
 
 // Discord's REST API, as the bot. The token is in the Authorization header, and no
 // error raised here carries it, the response or the text.
-
-/** Writing as the bot. */
-export interface DiscordClient {
-  /** Sends it (in parts when long). Gives the last part's message id, or null when Discord didn't say. */
-  send(channelId: string, text: string): Promise<string | null>;
-  /** The direct message channel with this user. */
-  openDm(userId: string): Promise<string>;
-  /** The latest messages before `before` (a message id), oldest first. */
-  history(channelId: string, query: { before: string; limit: number }): Promise<ChatLine[]>;
-}
 
 const API = 'https://discord.com/api/v10';
 /** Discord refuses a longer message. */
 const MAX_LENGTH = 2000;
 /** A preview would open the link before anyone chose to, and tell its site what is in it. */
 const NO_PREVIEWS = 1 << 2;
-
-const Channel = z.object({ id: z.string().min(1) });
-const SentMessage = z.object({ id: z.string().min(1) });
-const Messages = z.array(
-  z.object({
-    content: z.string(),
-    timestamp: z.iso.datetime({ offset: true }),
-    author: DiscordUser,
-    mentions: z.array(DiscordUser).default([]),
-  }),
-);
 
 export function createDiscordClient(options: HttpOptions & { token: string }): DiscordClient {
   const call = (path: string, body: object) =>

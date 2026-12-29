@@ -1,43 +1,18 @@
-import { EaraError, type KnownPerson, type Scope, type ScopedTx } from '@eara/core';
+import { EaraError, type Scope } from '@eara/core';
 import { assertMember } from '../common/members.ts';
 import type { EditDeps } from '../deps.ts';
+import {
+  ambiguous,
+  type Candidate,
+  called,
+  mergedWith,
+  pairOf,
+  realOnes,
+} from './merge-candidates.ts';
+import type { MergeKind, MergePair, MergePreview, MergeRequest } from './types/merging.ts';
 
-// The owner says that two people, or two topics, are the same, or that they aren't after all.
-// Only the link between them changes. A person then sees what their duplicate was part of, so
-// it is never done from a guess. Topics never show anyone a memory or a name they hadn't heard.
-
-export type MergeKind = 'people' | 'topics';
-
-/** Two people or two topics, as the owner named them. When merging, the real one comes last. */
-export interface MergeRequest {
-  kind: MergeKind;
-  names: readonly [string, string];
-}
-
-/** Exactly which two, so that nothing else changes once the owner says yes. */
-export interface MergePair {
-  kind: MergeKind;
-  duplicateId: string;
-  realId: string;
-}
-
-/** What would change, shown to the owner before they say yes. */
-export interface MergePreview {
-  pair: MergePair;
-  duplicate: string;
-  real: string;
-  /** The real one can sign in, so what they see changes. */
-  realIsMember: boolean;
-}
-
-interface Candidate {
-  id: string;
-  realId: string;
-  label: string;
-  isMember: boolean;
-  beingErased: boolean;
-  createdAt: Date;
-}
+// The owner says that two people, or two topics, are the same, or aren't after all. Only the link
+// between them changes. A person then sees what their duplicate was part of, so it's never a guess.
 
 const CHANGED = 'That changed in the meantime: look at who or what they are again.';
 
@@ -131,88 +106,9 @@ function assertNotSelf({ personId }: Scope, { kind, realId }: Pick<MergePair, 'k
   }
 }
 
-/** Everyone or everything a name can mean, as far as the asker has heard of it. */
-async function called(tx: ScopedTx, kind: MergeKind, name: string): Promise<Candidate[]> {
-  const found =
-    kind === 'people'
-      ? (await tx.findPeopleCalled(name)).map(asCandidate)
-      : (await tx.findEntitiesCalled(name)).map(({ id, mergedInto, canonicalName, createdAt }) => ({
-          id,
-          realId: mergedInto ?? id,
-          label: canonicalName,
-          isMember: false,
-          beingErased: false,
-          createdAt,
-        }));
-  if (found.length === 0) {
-    const what = kind === 'people' ? 'Nobody you know' : 'No topic they have heard of';
-    throw new EaraError('not_found', `${what} is called ${name}.`);
-  }
-  return found;
-}
-
-const asCandidate = ({ name, email, ...person }: KnownPerson): Candidate => ({
-  ...person,
-  label: email === null ? name : `${name} (${email})`,
-});
-
-/**
- * Who these really are, each once. A topic stays as the asker named it, because they may not
- * have heard the name it was merged into.
- */
-async function realOnes(
-  tx: ScopedTx,
-  kind: MergeKind,
-  found: readonly Candidate[],
-): Promise<Candidate[]> {
-  const byReal = new Map(found.map((candidate) => [candidate.realId, candidate]));
-  if (kind === 'topics') return [...byReal.values()];
-  return (await tx.describePeople([...byReal.keys()])).map(asCandidate);
-}
-
-/**
- * Works out which two are meant, and which one is real: a member, else the one named last. When
- * both have the same name, it is the one known for longer.
- */
-function pairOf(
-  first: readonly Candidate[],
-  second: readonly Candidate[],
-): { duplicate: Candidate; real: Candidate } {
-  const isIn = (among: readonly Candidate[], { realId }: Candidate) =>
-    Number(among.some((each) => each.realId === realId));
-  const likelihood = (each: Candidate) =>
-    (each.isMember ? 10 : 0) + isIn(second, each) - isIn(first, each);
-
-  const both = [...new Map([...first, ...second].map((each) => [each.realId, each])).values()];
-  const [real, duplicate, ...others] = both.sort(
-    (a, b) => likelihood(b) - likelihood(a) || a.createdAt.getTime() - b.createdAt.getTime(),
-  );
-  if (real === undefined || duplicate === undefined) {
-    throw new EaraError('invalid_input', 'Those are one already.');
-  }
-  if (others.length > 0) throw ambiguous(both);
-  return { duplicate, real };
-}
-
-/** Those among `found` that were merged with one of `others`. */
-const mergedWith = (found: readonly Candidate[], others: readonly Candidate[]) =>
-  found.flatMap((duplicate) => {
-    if (duplicate.realId === duplicate.id) return [];
-    const other = others.find(
-      ({ id, realId }) => id !== duplicate.id && realId === duplicate.realId,
-    );
-    return other === undefined ? [] : [{ duplicate, other }];
-  });
-
 const previewOf = (kind: MergeKind, duplicate: Candidate, real: Candidate): MergePreview => ({
   pair: { kind, duplicateId: duplicate.id, realId: real.id },
   duplicate: duplicate.label,
   real: real.label,
   realIsMember: real.isMember,
 });
-
-const ambiguous = (candidates: readonly Candidate[]) =>
-  new EaraError(
-    'invalid_input',
-    `That can mean more than two: ${candidates.map(({ label }) => label).join(', ')}. Ask which ones, by full name or address.`,
-  );

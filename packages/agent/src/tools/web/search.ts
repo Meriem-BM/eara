@@ -1,7 +1,7 @@
 import { EaraError, type WebPage } from '@eara/core';
 import { z } from 'zod';
-import type { OutsideItem } from '../citable.ts';
 import { defineReadTool, serviceOf } from '../definition.ts';
+import type { OutsideItem } from '../types/citable.ts';
 import { knownLink, repeatsPrivate } from './allowed.ts';
 
 // Looks things up on the public web. The query and the link leave Eara, so both are checked

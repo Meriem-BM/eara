@@ -1,22 +1,10 @@
 import type { DiscordMessageJob, ReplyReactionJob } from '@eara/core';
-import { z } from 'zod';
-import { helpfulFrom, replyRef } from '../common/replies.ts';
-import { DiscordUser, nameOf, readableText } from './text.ts';
+import { helpfulFrom, replyRef } from '../common/reactions.ts';
+import { Created, ReactionAdded } from './schemas/events.ts';
+import { nameOf, readableText } from './text.ts';
 
 // A message the Gateway announced, as the worker queues it: who wrote what, where,
 // and whether it called on Eara. Bots, Eara included, are never taken as anyone.
-
-const Created = z.object({
-  id: z.string().min(1),
-  channel_id: z.string().min(1),
-  guild_id: z.string().optional(),
-  author: DiscordUser,
-  content: z.string(),
-  /** Whoever the text mentions. */
-  mentions: z.array(DiscordUser).default([]),
-  timestamp: z.string(),
-  webhook_id: z.string().optional(),
-});
 
 /** The message to queue, or null for one that isn't a person's. */
 export function discordMessageOf(data: unknown, botUserId: string): DiscordMessageJob | null {
@@ -38,14 +26,6 @@ export function discordMessageOf(data: unknown, botUserId: string): DiscordMessa
     mentionsEara: new RegExp(mention).test(content),
   };
 }
-
-const ReactionAdded = z.object({
-  user_id: z.string().min(1),
-  channel_id: z.string().min(1),
-  message_id: z.string().min(1),
-  guild_id: z.string().optional(),
-  emoji: z.object({ name: z.string().nullable() }),
-});
 
 /**
  * A 👍 or 👎 in a direct message, where all of Eara's answers go: there, only the person

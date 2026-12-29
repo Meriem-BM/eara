@@ -1,5 +1,5 @@
 import type { TracedStep } from '@eara/core';
-import type { Tool } from '../../tools/definition.ts';
+import type { Tool } from '../../tools/types/tool.ts';
 import { plans } from '../guardrails/verify.ts';
 import { PROPOSED_OUTPUT } from './trace.ts';
 

@@ -4,27 +4,14 @@ import {
   nameKey,
   type TranscriptInput,
 } from '@eara/core';
-
-/** Someone who took part in a conversation, as the source names them. */
-export interface Participant {
-  name: string;
-  /** Their email or account ids, with emails in lower case. */
-  handles: Handle[];
-  /**
-   * True for meetings, where the meeting tool gives the names. In chats and emails anyone can
-   * type any name, so only a handle says who they are.
-   */
-  matchByName: boolean;
-  /** Set when we already know them and gave them the name we know them by. */
-  personId?: string;
-}
+import type { Participant } from '../types/people.ts';
 
 export const handleKey = ({ kind, value }: Handle): string => `${kind}:${value}`;
 
 /**
  * Lists everyone in a meeting once: who was invited, and who spoke without being listed. Two
- * people invited as "Alex" with different emails are "Alex (1)" and "Alex (2)". The transcript
- * can't say which of them spoke, so that "Alex" is someone we don't know.
+ * invited as "Alex" become "Alex (1)" and "Alex (2)". We can't tell which of them spoke, so that
+ * "Alex" is someone we don't know.
  */
 export function collectParticipants(transcript: TranscriptInput): Participant[] {
   const invited = new Map<string, Participant[]>();
@@ -65,9 +52,8 @@ const numbered = (called: readonly Participant[]): readonly Participant[] =>
       }));
 
 /**
- * Lists everyone in a chat or email once, each under their own name. Two people called Alex
- * become "Alex" and "Alex (2)". People who share a handle are the same person. Without a
- * handle, they are the same person only when the name is the same.
+ * Lists everyone in a chat or email once. Two people called Alex become "Alex" and "Alex (2)". The
+ * same handle is the same person. Without a handle, the same name is.
  */
 export function distinctPeople(entries: readonly ConversationParticipant[]) {
   const participants: Participant[] = [];

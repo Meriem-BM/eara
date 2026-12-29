@@ -5,10 +5,8 @@ import type { CitationSource } from './ask.ts';
 // Browsing memory (GET /records, /records/:id/history): records as an asker sees them.
 
 /**
- * A record as shown to an asker. Leaves out what could reveal memory they can't
- * see: valid_to (a private meeting may have closed the version), the version
- * number (gaps show hidden versions) and the audience. `current` is computed from
- * the versions the asker can see.
+ * A record as shown to an asker, without what could reveal memory they can't see: valid_to, the
+ * version number and the audience. `current` is computed from the versions they can see.
  */
 export const RecordView = z.object({
   id: z.uuid(),

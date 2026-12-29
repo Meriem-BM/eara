@@ -15,6 +15,12 @@ interface ExportDeps {
   clock: Clock;
 }
 
+const NOT_SENT =
+  "I'm sorry, I couldn't email you your data just now. Could you ask me again a bit later?";
+
+const ASKED =
+  "Here's your data, as you asked. The file has what only you can see, what you said to others, and what you asked me.";
+
 /** Emails someone their own data. It is read as they see it, so it holds nothing more. */
 export function exportHandler(
   { read, assistants, agentLog, owedExports, clock }: ExportDeps,
@@ -50,14 +56,8 @@ export function exportHandler(
   };
 }
 
-const NOT_SENT =
-  "I'm sorry, I couldn't email you your data just now. Could you ask me again a bit later?";
-
 const notSentTo = (address: string) =>
   `I couldn't email ${address} their data yet. I'll try again every day, and I won't erase anything of theirs until it's sent.`;
-
-const ASKED =
-  "Here's your data, as you asked. The file has what only you can see, what you said to others, and what you asked me.";
 
 const farewell = (company: string) =>
   `You no longer have access to ${company} here, so I'm sending you what is yours: what only you could see, what you said to others, and what you asked me.\n\nKeep the file if you want it. In ${ERASE_REMOVED_AFTER_DAYS} days I erase what only you could see. What the team shared stays with ${company}.`;

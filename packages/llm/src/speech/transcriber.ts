@@ -1,9 +1,10 @@
 import type { LiveTranscriber, LiveTranscription, Turn } from '@eara/core';
 import { z } from 'zod';
 import { deepgramAuth, deepgramUrl } from './deepgram.ts';
-import { type Connect, connectWebSocket, createReconnectWait, type Socket } from './socket.ts';
+import { connectWebSocket, createReconnectWait } from './socket.ts';
+import type { Connect, Socket } from './types/socket.ts';
 
-export interface TranscriberOptions {
+interface TranscriberOptions {
   apiKey: string;
   /** A Deepgram Flux model, like flux-general-en. */
   model: string;

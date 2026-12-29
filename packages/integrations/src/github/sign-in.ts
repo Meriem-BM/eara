@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { type HttpOptions, isFinal, jsonOf, request, send } from '@eara/connect';
 import { type Clock, EaraError, type ToolAccess } from '@eara/core';
-import { z } from 'zod';
 import { GITHUB_API, githubHeaders } from './access.ts';
+import { Granted, Refused, User } from './schemas/sign-in.ts';
 
 // Signing a member in to our GitHub App. No error here carries a token, a code or what
 // GitHub answered.
@@ -10,16 +10,7 @@ import { GITHUB_API, githubHeaders } from './access.ts';
 const AUTH_URL = 'https://github.com/login/oauth/authorize';
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
 
-/** GitHub refuses with a 200 and an `error`, so what was granted decides. */
-const Granted = z.object({
-  access_token: z.string().min(1),
-  expires_in: z.number().positive(),
-  refresh_token: z.string().min(1),
-});
-const Refused = z.object({ error: z.string() });
-const User = z.object({ login: z.string().min(1) });
-
-export interface GithubSignInOptions extends HttpOptions {
+interface GithubSignInOptions extends HttpOptions {
   clientId: string;
   clientSecret: string;
   /** Where GitHub sends the browser back: the web app's callback page. */

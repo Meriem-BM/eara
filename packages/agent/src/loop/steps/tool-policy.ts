@@ -1,8 +1,8 @@
 import type { ToolCall, TracedStep, TracedToolStep } from '@eara/core';
 import { z } from 'zod';
-import type { ActionTool, ReadTool, Tool } from '../../tools/definition.ts';
 import { answerTool, clarifyTool, introduceTool, replyTool } from '../../tools/run/finish.ts';
 import { planTool } from '../../tools/run/plan.ts';
+import type { ActionTool, ReadTool, Tool } from '../../tools/types/tool.ts';
 import { REFUSED } from './failure.ts';
 
 // Decides what is allowed at each step. That means which tools can end the run, and which
@@ -23,7 +23,7 @@ interface Refusal {
 }
 
 /** What has happened so far, before the model's next step. */
-export interface StepState {
+interface StepState {
   /** The last step may only finish, so a run always ends with a reply. */
   last: boolean;
   /** The model has seen something from memory. */
@@ -51,7 +51,7 @@ export function offeredFinishes(finishing: readonly string[], step: StepState): 
 }
 
 /** The tool to run, or why we refuse. */
-export type CallVerdict = { run: ReadTool | ActionTool } | { refuse: Refusal };
+type CallVerdict = { run: ReadTool | ActionTool } | { refuse: Refusal };
 
 export function verdictOn(
   tool: Tool | undefined,

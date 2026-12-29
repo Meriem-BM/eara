@@ -4,12 +4,11 @@ import { passedOn } from './contact.ts';
 import { applyOutsiderUpdate, saveInvitation } from './invitations.ts';
 import { openEmail } from './open.ts';
 import { remember } from './remember.ts';
-import type { EaraMailboxDeps, MailOutcome, MailProgress } from './types.ts';
+import type { EaraMailboxDeps, MailOutcome, MailProgress } from './types/mailbox.ts';
 
-// Eara's one mailbox, shared by every company. A member's email to it (To, CC or Bcc) is
-// filed with their company and remembered first. Then, if its new text asks Eara
-// something, it's answered. Mail from anyone else is neither stored nor answered, so nobody
-// can fill a company's memory by writing to Eara. Mail to the contact address is only passed on.
+// Eara's one mailbox, shared by every company. A member's email is remembered, then answered if it
+// asks something. Mail from anyone else is neither stored nor answered, so nobody can fill a
+// company's memory by writing to Eara.
 
 export const NOT_STARTED: MailProgress = {
   remembered: false,
@@ -19,9 +18,8 @@ export const NOT_STARTED: MailProgress = {
 
 export const createEaraMailbox = (deps: EaraMailboxDeps) => ({
   /**
-   * Remembers the email, then answers it if it asks something. Each step done is
-   * saved through `save`, so a retry after a failure starts at the next one. Emails
-   * carry idempotency keys, so it never mails anyone twice.
+   * Each step done is saved, so a retry starts at the next one and nobody gets the same email
+   * twice.
    */
   receive: async (
     emailId: string,

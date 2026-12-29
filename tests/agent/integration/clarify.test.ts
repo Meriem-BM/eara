@@ -1,4 +1,4 @@
-import { LIMITS } from '@agent/limits.ts';
+import { LIMITS } from '@agent/constants/limits.ts';
 import { defineReadTool } from '@eara/agent';
 import type { AgentRequest, ChatModel, StepInput } from '@eara/core';
 import { EaraError } from '@eara/core';

@@ -2,7 +2,7 @@ import { EaraError, type MemberDirectory } from '@eara/core';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
-import type { TokenVerifier } from '../auth/token.ts';
+import type { TokenVerifier } from '../auth/types/auth.ts';
 import type { ScopeEnv } from '../common/types/context.ts';
 import { signedInEmail } from './user.ts';
 

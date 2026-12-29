@@ -1,22 +1,24 @@
 import type { AgentReply, AgentRequest, RunFinish } from '@eara/core';
 import { isTerminal } from '@eara/runtime';
 import { resumeWithAnswer } from './actions/resume.ts';
-import type { CheckedReply } from './answer/citations.ts';
 import type { AgentDeps } from './deps.ts';
 import { finishing } from './finish.ts';
-import { type CheckedRequest, checkRequest } from './guardrails/input.ts';
+import { checkRequest } from './guardrails/input.ts';
 import { checkReply } from './guardrails/output.ts';
 import { type Finish, type MachineEvent, type MachineState, next } from './machine.ts';
 import { keepLastStep, perform } from './perform.ts';
 import { settleApproval } from './setup/approval.ts';
 import { openRun } from './setup/open.ts';
-import { type Paused, pausedRun, resumable, savedReply } from './setup/paused.ts';
+import { pausedRun, resumable, savedReply } from './setup/paused.ts';
 import { countSideCosts } from './setup/side-costs.ts';
 import { toCheckpoint } from './state/checkpoint.ts';
 import { askedToChangeMemory, forgot } from './tracing/memory.ts';
 import { recordRun } from './tracing/save.ts';
 import { recordTransition } from './tracing/trace.ts';
-import type { Run } from './types.ts';
+import type { CheckedReply } from './types/answer.ts';
+import type { CheckedRequest } from './types/guardrails.ts';
+import type { Paused } from './types/paused.ts';
+import type { Run } from './types/run.ts';
 
 // Drives a run from start to finish. `next` decides each move, and this file does the work,
 // records it and saves the progress.
@@ -35,9 +37,8 @@ interface Ended {
 }
 
 /**
- * Answers one request, reading everything with the asker's own access. When the same request
- * is sent again, it continues the earlier run or returns its reply. An unexpected error fails
- * the run and is thrown, so the model never sees it.
+ * Answers one request, with the asker's own access. The same request sent again continues the
+ * earlier run or returns its reply. An unexpected error fails the run and is thrown.
  */
 export async function runAgent(given: AgentDeps, received: AgentRequest): Promise<AgentReply> {
   const { deps, countOn } = countSideCosts(given);

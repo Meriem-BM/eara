@@ -1,5 +1,5 @@
 import { repeatsVerbatim } from '@eara/guard';
-import type { CitableItem } from '../citable.ts';
+import type { CitableItem } from '../types/citable.ts';
 
 // What may leave Eara in a web lookup. Code decides this, so a hidden order can't.
 

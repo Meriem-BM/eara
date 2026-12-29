@@ -2,25 +2,14 @@ import { EaraError, type Scope } from '@eara/core';
 import { assertMember } from '../../common/members.ts';
 import type { EditDeps } from '../../deps.ts';
 import { assertAllowed, threadRefusal } from '../permission.ts';
+import type { DeleteResult } from '../types/forgetting.ts';
 import { applyRemoval, planRemoval } from './removal.ts';
 
 // Forgets a whole conversation, and every memory that came only from it.
 
-export interface DeleteResult {
-  threadId: string;
-  episodes: number;
-  /** Memories that are gone. */
-  retracted: number;
-  /** Memories that stay, because they were also said somewhere else. */
-  detached: number;
-  /** Earlier versions that are current again. */
-  reopened: number;
-}
-
 /**
- * Someone who can't see the conversation gets the same answer as if it didn't exist, so they
- * never learn about a private meeting. The empty thread stays, so if the same meeting is sent
- * again, nothing is added.
+ * Someone who can't see the conversation gets the same answer as if it didn't exist, so they never
+ * learn about a private meeting. The empty thread stays, so sending the meeting again adds nothing.
  */
 export async function deleteThread(
   deps: EditDeps,

@@ -1,6 +1,5 @@
 import {
   generateText,
-  type LanguageModel,
   type LanguageModelUsage,
   NoObjectGeneratedError,
   NoOutputGeneratedError,
@@ -8,27 +7,10 @@ import {
 } from 'ai';
 import type { z } from 'zod';
 import { PromptError } from './errors.ts';
-import type { PriceTable } from './prices.ts';
-import { type CallLogger, recordCall } from './record.ts';
-import { type RetryOptions, withRetries } from './retry.ts';
-
-export interface PromptCall<S extends z.ZodType> extends RetryOptions {
-  task: string;
-  model: LanguageModel;
-  modelRef: string;
-  /** Instructions only: never source text. */
-  system: string;
-  /** The source material, delimited. The prompt treats it as data. */
-  userMessage: string;
-  /** The model-facing schema (an object, every field required). */
-  schema: S;
-  /** Left to the provider's default when unset. */
-  temperature?: number | undefined;
-  /** Left to the model's default when unset, or 'none' where thinking costs the moment. */
-  reasoningEffort?: 'none' | 'low' | undefined;
-  /** Told what the call cost, when the model's price is known, even if its output is refused. */
-  onCost?: ((costUsd: number) => void) | undefined;
-}
+import { recordCall } from './record.ts';
+import { withRetries } from './retry.ts';
+import type { CallLogger, PromptCall } from './types/calls.ts';
+import type { PriceTable } from './types/prices.ts';
 
 /** One structured call. The SDK checks the output against the schema, and we check it again. */
 export async function callPrompt<S extends z.ZodType>(

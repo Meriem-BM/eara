@@ -103,7 +103,7 @@ memory, agent and llm) and `prompts` (model calls on the AI SDK: used by llm).
 | `apps/web` | `core` (types and schemas) | every other package: it only calls the API |
 
 - A new type goes where it belongs in `core`: a business concept in `domain/`, an input or output of the system in `contracts/`, a port's own parameters next to that port in `ports/`. One concept per file; never a catch-all file.
-- Callers use memory only through `MemoryWriter`, `MemoryReader` and `MemoryEditor` (`createMemoryWriter(deps)` and so on), built once in a composition root (`apps/api/src/main.ts`, `evals/src/wiring.ts`). Routes, evals and agent tools depend on those interfaces, never on the adapters behind them. The reader never holds the system store.
+- Callers use memory only through `MemoryWriter`, `MemoryReader` and `MemoryEditor` (`createMemoryWriter(deps)` and so on), built once in a composition root (`apps/api/src/main.ts`, `evals/src/common/setup/wiring.ts`). Routes, evals and agent tools depend on those interfaces, never on the adapters behind them. The reader never holds the system store.
 - Adding to it:
   - **an agent tool**: in the file of its subject under `packages/agent/src/tools/<area>/` (`memory/records.ts`), with its input schema, or a new file for a new subject. Register it in `tools/registry.ts` and test which surfaces may use it.
   - **a job**: its data in `JOBS` (`packages/core/src/contracts/jobs.ts`), its queue in `laneOf` below it, a handler in `apps/worker/src/jobs/handlers/`, and a line in `jobs/handlers.ts`;
@@ -154,7 +154,7 @@ These rules live in `.dependency-cruiser.cjs` and fail CI when broken. Don't loo
 
 ### Database
 
-- All SQL goes through `storage`. No SQL strings in other packages, except owner-role code the app never runs: `db/` and `evals/src/database/`.
+- All SQL goes through `storage`. No SQL strings in other packages, except owner-role code the app never runs: `db/` and `evals/src/common/setup/database/`.
 - User-data queries only run inside `withScope(scope, fn)`, which opens a transaction and sets `app.workspace_id` / `app.person_id` with `SET LOCAL`. The app connects as `app_user`, never as the table owner.
 - Until launch there are three migrations: a schema change edits the one it belongs to, then `pnpm db:types`. A database already migrated doesn't pick the edit up: recreate it, or run the same change on it by hand. From launch on, each change is a new numbered migration, and a merged one is never edited.
 - Every new table with user data gets RLS enabled, a policy, and an RLS test in the same PR.
@@ -228,7 +228,7 @@ Run this on every change, whether you or an AI wrote it.
 
 **Does it keep the borders?**
 - [ ] No new imports that break the layer table above
-- [ ] No SQL outside `storage` (and owner-role `db/`, `evals/src/database/`), no vendor SDK outside `llm` / `storage`
+- [ ] No SQL outside `storage` (and owner-role `db/`, `evals/src/common/setup/database/`), no vendor SDK outside `llm` / `storage`
 - [ ] No logic in `apps/api` beyond validate → call → map
 
 **Is it safe?**

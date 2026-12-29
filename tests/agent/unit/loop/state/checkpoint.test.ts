@@ -1,8 +1,8 @@
 import { createEvidence } from '@agent/loop/answer/evidence.ts';
+import { CHECKPOINT_VERSION } from '@agent/loop/schemas/saved-state.ts';
 import { fromCheckpoint, toCheckpoint } from '@agent/loop/state/checkpoint.ts';
-import { CHECKPOINT_VERSION } from '@agent/loop/state/schema.ts';
-import type { RunState } from '@agent/loop/state/types.ts';
 import { createTrace, recordTransition } from '@agent/loop/tracing/trace.ts';
+import type { RunState } from '@agent/loop/types/state.ts';
 import { NOTHING_SPENT } from '@eara/runtime';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';

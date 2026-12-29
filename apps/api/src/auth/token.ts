@@ -2,20 +2,7 @@ import { EaraError } from '@eara/core';
 import { Jwt } from 'hono/utils/jwt';
 import type { JWTPayload } from 'hono/utils/jwt/types';
 import { z } from 'zod';
-import type { KeySource } from './jwks.ts';
-
-export interface VerifiedUser {
-  email: string;
-}
-
-/** Checks a sign-in token from the identity provider and says whose it is. */
-export type TokenVerifier = (token: string) => Promise<VerifiedUser>;
-
-export interface TokenVerifierConfig {
-  keys: KeySource;
-  issuer: string;
-  audience: string;
-}
+import type { KeySource, TokenVerifier, TokenVerifierConfig } from './types/auth.ts';
 
 // Asymmetric only: the API holds the provider's public keys, never a shared secret.
 const ALGORITHMS = ['RS256', 'ES256'] as const;

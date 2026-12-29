@@ -1,35 +1,8 @@
-import type { EdgeKind, MemoryRecord, ResolveOutput } from '@eara/core';
+import type { MemoryRecord, ResolveOutput } from '@eara/core';
+import type { Resolution, ResolutionPlan } from '../types/resolution.ts';
 
 // Decides what a new record does to the ones it resembles. The model suggests, and this code
 // checks it.
-
-export type Resolution =
-  | { kind: 'new' }
-  | {
-      kind: 'supersedes';
-      target: MemoryRecord;
-      /** Other records it also replaces. */
-      alsoReplace: MemoryRecord[];
-      /** Records that are newer than it, so they replace it. */
-      replacedBy: MemoryRecord[];
-    }
-  /**
-   * It would replace the target, but the target is newer. This happens when an old meeting
-   * arrives late, so the target replaces it instead.
-   */
-  | { kind: 'outdated'; alsoReplace: MemoryRecord[]; replacedBy: MemoryRecord[] }
-  | { kind: 'duplicate'; target: MemoryRecord }
-  | { kind: 'contradicts' | 'refines' | 'fulfills'; target: MemoryRecord };
-
-/** What to write for a new record. A duplicate has no plan, because nothing new is written. */
-export interface ResolutionPlan {
-  /** The record it is the next version of, or null when it starts a history of its own. */
-  replaces: MemoryRecord | null;
-  /** Links from the new record to others. */
-  links: { kind: EdgeKind; toId: string }[];
-  /** Newer records that replace it. Each gets a link to it. */
-  replacedBy: string[];
-}
 
 const FULFILLABLE = new Set(['open', 'overdue']);
 

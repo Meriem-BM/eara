@@ -1,21 +1,7 @@
 import type { Receipt } from '@eara/core';
+import type { CitableItem, OutsideItem } from './types/citable.ts';
 
 // What an answer can be based on.
-
-/**
- * Something a tool found or did outside memory. An answer can use it, and only a web page is
- * shown as a source.
- * - `calendar`, `github`: from an account only the asker can open.
- * - `live`: what a tool did, like a booking.
- * - `web`: a public page. The id is its link.
- */
-export interface OutsideItem {
-  type: 'calendar' | 'github' | 'live' | 'web';
-  id: string;
-  text: string;
-}
-
-export type CitableItem = Receipt | OutsideItem;
 
 /** Read from an account only the asker can open, so we keep nothing of it. */
 export const isUnkept = ({ type }: CitableItem): boolean =>
