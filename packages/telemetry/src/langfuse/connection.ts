@@ -2,7 +2,7 @@ import type { Telemetry } from '@eara/core';
 import { LangfuseClient } from '@langfuse/client';
 import { LangfuseSpanProcessor } from '@langfuse/otel';
 import { setLangfuseTracerProvider } from '@langfuse/tracing';
-import { BasicTracerProvider, type SpanExporter } from '@opentelemetry/sdk-trace-base';
+import { type SpanExporter, TracerProvider } from '@opentelemetry/sdk-trace';
 import { recordModelCall, recordModelFailure } from './model-calls.ts';
 import { followSave } from './saves.ts';
 import { feedbackScore, type Score, scoresOf } from './scores.ts';
@@ -47,7 +47,7 @@ export function connectLangfuse(
     environment: settings.environment,
     ...(options.exporter === undefined ? {} : { exporter: options.exporter }),
   });
-  const provider = new BasicTracerProvider({ spanProcessors: [processor] });
+  const provider = new TracerProvider({ spanProcessors: [processor] });
   setLangfuseTracerProvider(provider);
   const client =
     options.sendScore === undefined
