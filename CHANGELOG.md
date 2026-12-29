@@ -14,7 +14,7 @@ This will be the first release.
 - **History:** what changed and when, and how things stood on an earlier date.
 - **Privacy:** each person only gets what they may see, enforced by the database.
 - **Channels:** Slack, Telegram, Discord and email.
-- **Meetings:** Eara joins, answers out loud when asked, and sends each person a recap. In English for now.
+- **Meetings:** Eara joins, answers out loud when asked, and sends each person a recap. Harder questions are worked on while you keep talking. It can message a teammate for you, and notes what has to wait until after the call. In English for now.
 - **Briefings:** a daily message with what needs your attention.
 - **Actions:** booking meetings and opening or closing GitHub issues, always after a yes.
 - **Web search**, for questions your team's memory can't answer.

@@ -140,7 +140,8 @@ is settled from the operation alone.
 ## 4. A question in a live meeting
 
 Someone says "Eara, when do we ship SSO?" in a call. An answer has to start within a second or two,
-so this path skips the agent: one search, then one model call that writes the answer.
+so this path skips the agent: one search, then one model call that writes the answer. What takes
+longer is handed to the agent, and the meeting goes on.
 
 1. **Joined.** `apps/worker/src/meetings/book.ts` books a Recall bot up to an hour before the meeting.
    The bot opens our page as its camera, and `apps/voice/src/server/routes.ts` checks its signed session.
@@ -156,6 +157,22 @@ so this path skips the agent: one search, then one model call that writes the an
    when someone really talks over it, not for an "mm-hm".
 
 ![Live voice: from the bot to the spoken answer, what is prepared early, and who may hear what](images/architecture-voice.png)
+
+**When it takes longer** ("how did the price change, and why?", "tell Lina the launch moved"), the voice
+model writes no answer: it calls `hand_over`.
+
+1. **Taken on.** Eara says it will come back, and `session/background/tasks.ts` asks the agent, as the
+   person who asked, with only what everyone in the call may see. The agent has 20 seconds, and fewer
+   tools: memory, the web, `send_message` and notes (`packages/agent/src/tools/meeting/`).
+2. **Told at a pause.** The answer waits until nobody talks. After 15 seconds without a pause, it goes to
+   the meeting's chat.
+3. **A message** is read out first. Only a yes from the person who asked sends it, and only when no other
+   voice was heard with it. The worker delivers it (`teammate_message`): in their private chat, or by email.
+4. **What it can't do there** is noted, as a change of the asker's own in `agent_operations`. When the
+   meeting ends, `meeting_notes` queues one `personal_notes` job per person. It sends them their own
+   notes, then asks the agent to start on what it can do, where every change needs a yes again.
+
+Someone who joins hears none of this: running work is dropped, and an earlier yes can no longer be given.
 
 After the call, the transcript becomes memory as in section 2.
 
