@@ -7,9 +7,8 @@ import { before, DAY_MS } from '../common/utils/time.ts';
 export const ERASE_REMOVED_AFTER_DAYS = 30;
 
 /**
- * Erases what is due: conversations past their company's limit, then what people who left
- * leave behind, once they were sent it. One that fails is tried again next time, and holds
- * up no other.
+ * Erases what is due: conversations past their company's limit, then what people who left leave
+ * behind, once they were sent it. One that fails is tried again, and holds up no other.
  */
 export async function eraseWhatIsDue({ directory, write, exports, clock }: ExpiryDeps) {
   const now = clock.now();

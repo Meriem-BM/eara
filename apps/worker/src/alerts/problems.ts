@@ -1,5 +1,6 @@
 import type { FailedJobs, Health } from '@eara/core';
 import { HOUR_MS, MINUTE_MS } from '../common/utils/time.ts';
+import type { Problem, ProblemKind } from './types/alerts.ts';
 
 // What counts as trouble, and how it is said. Counts, kinds and codes only: an alert
 // leaves Eara, so it never says whose job or message it is.
@@ -12,14 +13,6 @@ const FEW_ANSWERS = 3;
 const TOO_MANY_FAIL = 0.2;
 const TOO_MANY_SLOW = 0.5;
 
-export type ProblemKind =
-  'jobs' | 'messages' | 'models' | 'cost' | 'failing' | 'slow' | 'unhelpful';
-
-export interface Problem {
-  kind: ProblemKind;
-  text: string;
-}
-
 /** What is said when a problem ends. Null where only the day ended. */
 export const OVER: Record<ProblemKind, string | null> = {
   jobs: 'Over: jobs are no longer piling up.',
@@ -31,43 +24,54 @@ export const OVER: Record<ProblemKind, string | null> = {
   unhelpful: null,
 };
 
-export function problemsIn(
-  health: Health,
-  {
-    now,
-    recentFailures,
-    dailyCostUsd,
-  }: { now: Date; recentFailures: number; dailyCostUsd: number },
-): Problem[] {
+interface Now {
+  now: Date;
+  recentFailures: number;
+  dailyCostUsd: number;
+}
+
+export const problemsIn = (health: Health, current: Now): Problem[] => [
+  ...waitingProblems(health, current.now),
+  ...modelProblems(health, current),
+  ...answerProblems(health),
+];
+
+function waitingProblems({ oldestJob, oldestMessage }: Health, now: Date): Problem[] {
   const problems: Problem[] = [];
-  const jobWaited = waited(health.oldestJob, now);
+  const jobWaited = waited(oldestJob, now);
   if (jobWaited > JOB_WAITS_MS) {
     const minutes = Math.floor(jobWaited / MINUTE_MS);
-    problems.push({
-      kind: 'jobs',
-      text: `Jobs are piling up: the oldest has waited ${minutes} minutes.`,
-    });
+    const text = `Jobs are piling up: the oldest has waited ${minutes} minutes.`;
+    problems.push({ kind: 'jobs', text });
   }
-  const messageWaited = waited(health.oldestMessage, now);
+  const messageWaited = waited(oldestMessage, now);
   if (messageWaited > MESSAGE_WAITS_MS) {
     const hours = Math.floor(messageWaited / HOUR_MS);
-    problems.push({
-      kind: 'messages',
-      text: `Messages aren't becoming memory: the oldest has waited ${hours} hours.`,
-    });
+    const text = `Messages aren't becoming memory: the oldest has waited ${hours} hours.`;
+    problems.push({ kind: 'messages', text });
   }
+  return problems;
+}
+
+function modelProblems(
+  { costToday, unpricedToday }: Health,
+  { recentFailures, dailyCostUsd }: Now,
+): Problem[] {
+  const problems: Problem[] = [];
   if (recentFailures >= MANY_FAILURES) {
-    problems.push({
-      kind: 'models',
-      text: `The model keeps failing: ${recentFailures} failed calls in the last 15 minutes.`,
-    });
+    const text = `The model keeps failing: ${recentFailures} failed calls in the last 15 minutes.`;
+    problems.push({ kind: 'models', text });
   }
-  if (health.costToday >= dailyCostUsd) {
-    const cost = `Models have cost $${health.costToday.toFixed(2)} today; the alert is set at $${dailyCostUsd}.`;
-    const missing = ` Not counted: ${health.unpricedToday} calls to a model without a known price.`;
-    problems.push({ kind: 'cost', text: health.unpricedToday === 0 ? cost : cost + missing });
+  if (costToday >= dailyCostUsd) {
+    const cost = `Models have cost $${costToday.toFixed(2)} today; the alert is set at $${dailyCostUsd}.`;
+    const missing = ` Not counted: ${unpricedToday} calls to a model without a known price.`;
+    problems.push({ kind: 'cost', text: unpricedToday === 0 ? cost : cost + missing });
   }
-  const { answers, failedAnswers, slowAnswers, unhelpful } = health;
+  return problems;
+}
+
+function answerProblems({ answers, failedAnswers, slowAnswers, unhelpful }: Health): Problem[] {
+  const problems: Problem[] = [];
   if (failedAnswers >= FEW_ANSWERS && failedAnswers / answers >= TOO_MANY_FAIL) {
     const text = `Answers are failing: ${failedAnswers} of ${answers} in the last hour.`;
     problems.push({ kind: 'failing', text });

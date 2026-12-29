@@ -14,7 +14,7 @@ import { dateText } from '../common/utils/time.ts';
 
 // What Eara emails after a meeting: its notes, or that it never got in.
 
-export interface MeetingEmailDeps {
+interface MeetingEmailDeps {
   read: Pick<MemoryReader, 'matchParticipants' | 'meetingRecap'>;
   team: Pick<TeamStore, 'memberAddresses'>;
   assistants: Pick<AssistantStore, 'get'>;
@@ -28,6 +28,15 @@ interface FinishedMeeting {
 }
 
 export type MeetingEmails = ReturnType<typeof createMeetingEmails>;
+
+const WHY_MISSED: Record<JobPayload<'meeting_missed'>['reason'], string> = {
+  not_let_in:
+    'Nobody let me in, so I have no notes from it. Next time, look for my request to join and choose "Admit". If the meeting is still on, send me its link in a chat and I\'ll try again.',
+  could_not_join:
+    "The meeting didn't let me join, so I have no notes from it. The link may be wrong or out of date, or its settings may only allow people from your company or people who are signed in.",
+  no_time_left:
+    "Your company has used all its meeting time for today, so I won't be there and there will be no notes from me. There is more after midnight UTC.",
+};
 
 export function createMeetingEmails(
   { read, team, assistants }: MeetingEmailDeps,
@@ -80,15 +89,6 @@ export function createMeetingEmails(
     },
   };
 }
-
-const WHY_MISSED: Record<JobPayload<'meeting_missed'>['reason'], string> = {
-  not_let_in:
-    'Nobody let me in, so I have no notes from it. Next time, look for my request to join and choose "Admit". If the meeting is still on, send me its link in a chat and I\'ll try again.',
-  could_not_join:
-    "The meeting didn't let me join, so I have no notes from it. The link may be wrong or out of date, or its settings may only allow people from your company or people who are signed in.",
-  no_time_left:
-    "Your company has used all its meeting time for today, so I won't be there and there will be no notes from me. There is more after midnight UTC.",
-};
 
 /** Null when nothing worth a note came out of it. */
 function recapText(name: string, title: string, recap: MeetingRecap): string | null {

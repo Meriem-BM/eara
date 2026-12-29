@@ -1,14 +1,5 @@
 import { ANSWER } from '../../common/constants/limits.ts';
-
-export interface PlaybackDeps {
-  voice: { say(text: string): void; flush(): void; clear(): void };
-  page: {
-    audio(pcm: Uint8Array): void;
-    /** A new piece of speech starts: the page may play it (after a stop it drops audio). */
-    burst(label: 'filler' | 'answer'): void;
-    stop(): void;
-  };
-}
+import type { PlaybackDeps } from '../types/answer.ts';
 
 export function createPlayback({
   voice,

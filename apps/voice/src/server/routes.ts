@@ -2,33 +2,11 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { type MeetingSession, verifyMeetingSession } from '@eara/channels';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
-import type { PageLink, PageMessage } from '../common/messages.ts';
 import { pageFile } from './page.ts';
+import type { MeetingHandle, VoiceServerOptions } from './types/server.ts';
 
-// The bot opens GET /page as its camera, the page opens /page as a WebSocket, and Recall
-// streams its events to /recall. All three carry the signed meeting session: the only
-// way in, and the only source of whose meeting it is.
-
-export interface MeetingHandle {
-  page(link: PageLink): {
-    audio(pcm: Uint8Array): void;
-    message(message: PageMessage): void;
-    closed(): void;
-  };
-  recallConnected(at: Date): void;
-  recall(json: unknown): void;
-  recallLost(): void;
-  close(): void;
-}
-
-export interface VoiceServerOptions {
-  port: number;
-  sessionSecret: string;
-  now: () => Date;
-  /** A connection silent for two of these is closed. */
-  pingEveryMs?: number;
-  openMeeting(session: MeetingSession): MeetingHandle;
-}
+// The bot opens GET /page as its camera, the page opens /page as a WebSocket, and Recall streams
+// its events to /recall. All three carry the signed meeting session, which is the only way in.
 
 const PING_EVERY_MS = 15_000;
 

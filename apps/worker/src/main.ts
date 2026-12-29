@@ -50,9 +50,8 @@ import { connectClerk } from './services/clerk.ts';
 import { listenToDiscord } from './services/discord.ts';
 import { connectServices } from './services.ts';
 
-// Composition root: everything the worker runs on is built and wired together here. An
-// outside service whose settings are missing is null, and its work waits or is left out.
-// Settings and prompts are checked before anything starts: bad config stops startup.
+// Everything the worker runs on is built and wired together here. An outside service whose settings
+// are missing is null, and its work waits or is left out. Bad settings or prompts stop startup.
 
 /** To finish the work in progress, then to send the last traces: under Docker's 30 seconds. */
 const FINISH_MS = 20_000;

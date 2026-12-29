@@ -2,24 +2,24 @@ import type { MeetingSession } from '@eara/channels';
 import type { MeetingRecord, Scope } from '@eara/core';
 import { type MemoryReader, planFromWords } from '@eara/memory';
 import { ROOM } from '../../common/constants/limits.ts';
-import type { MeetingLog } from '../../common/log.ts';
-import type { Found } from '../answer/search.ts';
+import type { MeetingLog } from '../../common/types/log.ts';
+import type { Found } from '../types/answer.ts';
+import type { Participant } from '../types/room.ts';
 import { keytermsFor } from './keyterms.ts';
-import { createParticipants, type Participant, roomScope } from './participants.ts';
+import { createParticipants, roomScope } from './participants.ts';
 import { createTopic } from './topic.ts';
 
-// Who is listening, and what Eara may say to all of them. When someone comes, everything
-// kept for the room is dropped at once, so nothing they may not see is said while we find
-// out who they are. All of it lives in this process only, until the meeting ends.
+// Who is listening, and what Eara may say to all of them. When someone comes, everything kept for
+// the room is dropped at once, before we know who they are. All of it lives in this process only.
 
-export interface RoomDeps {
+interface RoomDeps {
   session: MeetingSession;
   reader: MemoryReader;
   onNamesChanged(keyterms: string[]): void;
   log: MeetingLog;
 }
 
-export interface Line {
+interface Line {
   speaker: string;
   text: string;
   at: Date;

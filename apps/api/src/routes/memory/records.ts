@@ -1,20 +1,9 @@
-import { EaraError, RecordKind } from '@eara/core';
+import { EaraError } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import { Hono } from 'hono';
-import { z } from 'zod';
 import type { ScopeEnv } from '../../common/types/context.ts';
 import { parseQuery } from '../../validation/request.ts';
-
-const RecordsQuery = z.object({
-  kind: RecordKind.optional(),
-  entity: z.string().trim().min(1).max(200).optional(),
-  includeHistory: z.enum(['true', 'false']).optional(),
-});
-
-/** The asker's calendar day: only they know their timezone. */
-const CountsQuery = z.object({ today: z.iso.date() });
-
-const RecordId = z.uuid();
+import { CountsQuery, RecordId, RecordsQuery } from './schemas/records.ts';
 
 /** GET /records, GET /records/counts, GET /records/:id/history. Validate → call memory → map. */
 export function recordRoutes(memory: MemoryReader): Hono<ScopeEnv> {

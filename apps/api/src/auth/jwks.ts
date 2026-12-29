@@ -2,9 +2,7 @@ import { logError } from '@eara/config';
 import { EaraError } from '@eara/core';
 import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 import { z } from 'zod';
-
-/** The provider's signing keys, including the one named `kid` if it has it. */
-export type KeySource = (kid: string | undefined) => Promise<HonoJsonWebKey[]>;
+import type { KeySource } from './types/auth.ts';
 
 const FETCH_TIMEOUT_MS = 5_000;
 const MAX_AGE_MS = 10 * 60_000;

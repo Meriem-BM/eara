@@ -4,7 +4,8 @@ import { createPgJobQueue } from '@eara/storage';
 import { createPgJobStore } from '@eara/storage/system';
 import { openDatabases, testEnv } from '@support/db.ts';
 import type { JobHandlers } from '@worker/common/types/jobs.ts';
-import { type JobEngine, startJobs } from '@worker/jobs/start.ts';
+import { startJobs } from '@worker/jobs/start.ts';
+import type { JobEngine } from '@worker/jobs/types/engine.ts';
 import { sql } from 'kysely';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

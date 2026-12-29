@@ -9,7 +9,8 @@ import { logInfo } from '@eara/config';
 import type { AgentLog, AssistantStore, MemberDirectory, Scope, SlackDirectory } from '@eara/core';
 import type { ChatDeps, JobHandler } from '../../common/types/jobs.ts';
 import { chatAnswering, runChatJob } from '../chat.ts';
-import { alreadySent, type ReplySent, SENDS_NOTHING } from '../delivery.ts';
+import { alreadySent, SENDS_NOTHING } from '../delivery.ts';
+import type { ReplySent } from '../types/delivery.ts';
 
 /**
  * A message in a Slack: remembered, then answered when it was asked. Also says who a

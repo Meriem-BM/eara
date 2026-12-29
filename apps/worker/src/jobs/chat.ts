@@ -2,15 +2,15 @@ import { type Answering, answerQuestion } from '@eara/agent';
 import type { AgentLog, Answer, ChatContext, OpenJob, Scope } from '@eara/core';
 import { z } from 'zod';
 import type { JobProgress } from '../common/types/jobs.ts';
-import { type ReplySent, trackDelivery } from './delivery.ts';
+import { trackDelivery } from './delivery.ts';
 import { orLimitReached } from './limits.ts';
+import type { ReplySent } from './types/delivery.ts';
 
-// What Slack and Discord messages share in the worker: how a question goes to whoever
-// answers, and how a job picks up where an earlier try stopped. A Telegram job carries one
-// reply and no message to remember, so its handler doesn't use these.
+// What Slack and Discord messages share in the worker: how a question reaches whoever answers, and
+// how a job picks up where an earlier try stopped.
 
 /** What a chat assistant asks with. */
-export interface ChatAnswering {
+interface ChatAnswering {
   answer(scope: Scope, question: string, context: ChatContext): Promise<Answer>;
 }
 
@@ -35,12 +35,12 @@ export function chatAnswering(
 }
 
 /** Where a chat job's earlier try got to. */
-export interface ChatProgress {
+interface ChatProgress {
   remembered: boolean;
 }
 
 /** What a chat assistant's `handle` is given for one job. */
-export interface ChatJobRun {
+interface ChatJobRun {
   progress: ChatProgress;
   save: (progress: ChatProgress, workspaceId: string) => Promise<void>;
   /** For building the assistant: what it sends is tracked with this job. */

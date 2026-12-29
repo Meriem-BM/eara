@@ -8,18 +8,16 @@ import { addBots } from './add.ts';
 import { removeBots } from './remove.ts';
 
 /**
- * Bots are booked late on purpose: a recurring meeting never has to be expanded far
- * ahead, a change made before then needs no call to Recall, and the bot's signed
- * session (a day) is still valid when it joins.
+ * Bots are booked late on purpose: a change made before then needs no call to Recall, and the bot's
+ * signed session (a day) is still valid when it joins.
  */
 const AHEAD_MS = HOUR_MS;
 /** A meeting that started this recently still gets a bot (the worker was down). */
 const LATE_MS = 15 * MINUTE_MS;
 
 /**
- * Sends bots to the meetings the assistant was invited to, and takes back those whose
- * meeting moved or was cancelled, or whose inviter left. An invitation that fails doesn't
- * hold up the others.
+ * Sends bots to the meetings the assistant was invited to, and takes back those that moved, were
+ * cancelled, or whose inviter left. One that fails doesn't hold up the others.
  */
 export async function bookMeetings(deps: BookingDeps): Promise<Bookings> {
   const now = deps.clock.now();

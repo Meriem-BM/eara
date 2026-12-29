@@ -48,9 +48,8 @@ import { connectSlack } from './services/slack.ts';
 import { connectWeb } from './services/web.ts';
 import { finishRequests } from './shutdown.ts';
 
-// Composition root: everything the app runs on is built and wired together here. An
-// outside service whose settings are missing is null, and its routes don't exist.
-// Env and prompts are checked before anything listens: bad config stops startup.
+// Everything the API runs on is built and wired together here. An outside service whose settings
+// are missing is null, and its routes don't exist. Bad settings or prompts stop startup.
 
 /** Longer than a chat answer may take. docker-compose.yml allows a little more. */
 const FINISH_REQUESTS_MS = 25_000;

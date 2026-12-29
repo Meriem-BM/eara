@@ -1,33 +1,10 @@
-import { type AgentLog, type Answer, type OpenJob, Scope } from '@eara/core';
-import { z } from 'zod';
+import type { AgentLog, OpenJob } from '@eara/core';
 import type { JobProgress } from '../common/types/jobs.ts';
-
-/** What a channel calls once an answer is out: `ref` is the message it went out as. */
-export type ReplySent = (scope: Scope, answer: Answer, ref: string | null) => Promise<void>;
+import { Delivered, type Sent, State } from './schemas/delivery.ts';
+import type { Delivery, ReplySent } from './types/delivery.ts';
 
 /** For what answers nothing: an apology, or finding who reacted. */
 export const SENDS_NOTHING: ReplySent = async () => {};
-
-/** One chat job's sending: a retry never sends again what already went out. */
-export interface Delivery {
-  /** The job's progress, keeping what the delivery saved alongside the channel's own. */
-  progress: JobProgress;
-  sent: ReplySent;
-  /** True when this job's answer already went out: its run is told now, and that's all. */
-  resume(): Promise<boolean>;
-}
-
-const State = z.record(z.string(), z.unknown());
-const Delivered = z.object({
-  // No run when a limit was reached, and no ref when the channel didn't say.
-  delivered: z.object({
-    scope: Scope,
-    runId: z.uuid().nullable(),
-    ref: z.string().min(1).nullable(),
-  }),
-});
-
-type Sent = z.infer<typeof Delivered>['delivered'];
 
 /** Whether an earlier try already sent the answer: then there is nothing to be sorry for. */
 export const alreadySent = (job: OpenJob): boolean => Delivered.safeParse(job.state).success;
