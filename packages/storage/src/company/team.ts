@@ -1,4 +1,4 @@
-import type { Members, MyChannels, TeamStore } from '@eara/core';
+import { ChatRef, type Members, type MyChannels, type TeamStore } from '@eara/core';
 import { sql } from 'kysely';
 import type { Database } from '../database/connect.ts';
 import { runInScope } from '../database/scope.ts';
@@ -33,6 +33,22 @@ export function createPgTeamStore(db: Database): TeamStore {
           you: row.id === scope.personId,
           joinedAt: row.created_at.toISOString(),
         }));
+      }),
+
+    privateChat: (scope) =>
+      runInScope(db, scope, async (trx) => {
+        const row = await trx
+          .selectFrom('connections')
+          .select(['channel', 'external_ref as ref'])
+          .where('workspace_id', '=', scope.workspaceId)
+          .where('owner_id', '=', scope.personId)
+          .where('channel', 'in', ['telegram', 'slack', 'discord'])
+          .where('status', '=', 'active')
+          .where('shared', '=', false)
+          .orderBy('created_at', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        return row === undefined ? null : ChatRef.parse(row);
       }),
 
     memberAddresses: (scope) =>
