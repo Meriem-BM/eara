@@ -1,4 +1,4 @@
-import { DEFAULT_COMPANY } from '../../datasets/company.ts';
+import { DEFAULT_COMPANY } from '../../datasets/company/company.ts';
 
 // The options several commands take, read the same way in each.
 

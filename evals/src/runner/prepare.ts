@@ -1,7 +1,7 @@
 import type { CallLog } from '@eara/prompts';
 import { indexMeetings, type MeetingIndex, type MeetingRecord } from '../database/meetings.ts';
-import type { Company } from '../datasets/company.ts';
-import type { Dataset } from '../datasets/load.ts';
+import type { AskedCompany } from '../datasets/company/company.ts';
+import type { Dataset } from '../datasets/company/dataset.ts';
 import type { RecordCheck } from '../judge/judge.ts';
 import type { EvalWiring } from '../wiring.ts';
 import {
@@ -35,7 +35,7 @@ export interface EvalSession {
 export async function prepareEval(
   wiring: EvalWiring,
   dataset: Dataset,
-  company: Pick<Company, 'workspace' | 'askDay' | 'people'>,
+  company: AskedCompany,
   options: { recall: boolean; freshIngest: boolean },
 ): Promise<EvalSession> {
   const workspace = await prepareWorkspace(wiring, dataset, company, options.freshIngest);

@@ -1,7 +1,7 @@
 import { defineActionTool, defineReadTool, type OutsideItem, type Tool } from '@eara/agent';
 import { EaraError } from '@eara/core';
 import { z } from 'zod';
-import type { Company } from '../../datasets/company.ts';
+import type { Company } from '../../datasets/company/company.ts';
 import type { RunTool } from './fault-injection.ts';
 
 // A small issue tracker, with the shape GitHub's will have. No action here asks first: a case

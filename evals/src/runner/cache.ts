@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { z } from 'zod';
+import { CACHE_DIR } from '../config/paths.ts';
 import type { WorkspaceSnapshot } from '../database/snapshot.ts';
-import type { Company } from '../datasets/company.ts';
-import type { Dataset } from '../datasets/load.ts';
+import type { Company } from '../datasets/company/company.ts';
+import type { Dataset } from '../datasets/company/dataset.ts';
 import type { RecordCheck } from '../judge/judge.ts';
 
 // Ingesting the dataset is two thirds of a run's cost, and its result only changes
@@ -12,7 +13,6 @@ import type { RecordCheck } from '../judge/judge.ts';
 // model and prompt versions, and the code and schema that write the records.
 
 const ROOT = join(import.meta.dirname, '../../..');
-const CACHE_DIR = join(import.meta.dirname, '../../.cache');
 
 /**
  * Code and schema that decide what ingest writes, and nothing more: a change to the

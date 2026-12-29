@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
-import { companyOf, loadQmSum, NOT_THERE } from '../../datasets/qmsum.ts';
-import type { EvalQuestion } from '../../datasets/questions.ts';
+import type { EvalQuestion } from '../../datasets/company/questions.ts';
+import { companyOf, NOT_THERE } from '../../datasets/public/qmsum/company.ts';
+import { loadQmSum } from '../../datasets/public/qmsum/source.ts';
 import { askQuestion } from '../../runner/ask.ts';
 import { estimateUsd, printEstimate } from '../../runner/budget.ts';
 import { knownBefore } from '../../runner/closed-book.ts';

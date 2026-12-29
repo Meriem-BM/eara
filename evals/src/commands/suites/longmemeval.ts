@@ -1,6 +1,11 @@
 import { parseArgs } from 'node:util';
-import { FILES, type LongMemItem, loadLongMemEval, memoryOf } from '../../datasets/longmemeval.ts';
-import { sampleOf } from '../../datasets/sample.ts';
+import { sampleOf } from '../../datasets/common/utils/sample.ts';
+import { companyOf } from '../../datasets/public/longmemeval/company.ts';
+import {
+  FILES,
+  type LongMemItem,
+  loadLongMemEval,
+} from '../../datasets/public/longmemeval/source.ts';
 import { estimateUsd, printEstimate } from '../../runner/budget.ts';
 import { runEval } from '../../runner/run.ts';
 import { rowsByType } from '../../scoring/by-type.ts';
@@ -81,7 +86,7 @@ await withWiring(async (wiring) => {
   console.log(`results: ${file}`);
 
   async function answerOne(item: LongMemItem): Promise<GradedRun> {
-    const { company, dataset } = memoryOf(item);
+    const { company, dataset } = companyOf(item);
     const { runs } = await runEval(wiring, dataset, company, {
       questions: dataset.questions,
       recall: false,

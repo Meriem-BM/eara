@@ -1,4 +1,4 @@
-import type { Dataset } from '../datasets/load.ts';
+import type { Dataset } from '../datasets/company/dataset.ts';
 import type { RecordCheck } from '../judge/judge.ts';
 import type { MemoryQuality, RecallResult } from '../scoring/metrics.ts';
 import type { EvidenceMap } from './cache.ts';

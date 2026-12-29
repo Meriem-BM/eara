@@ -1,5 +1,5 @@
 import type { WebPage, WebSearch } from '@eara/core';
-import type { Company } from '../../datasets/company.ts';
+import type { Company } from '../../datasets/company/company.ts';
 
 // A small public web. A search finds the pages that share a word with it.
 

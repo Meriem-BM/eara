@@ -1,8 +1,8 @@
 import type { Scope, TranscriptInput } from '@eara/core';
 import { removeWorkspace, type SeededPerson, seedFernway } from '@eara/db/seed';
 import { restoreWorkspace, snapshotWorkspace } from '../database/snapshot.ts';
-import type { Company } from '../datasets/company.ts';
-import type { Dataset } from '../datasets/load.ts';
+import type { AskedCompany } from '../datasets/company/company.ts';
+import type { Dataset } from '../datasets/company/dataset.ts';
 import type { EvalWiring } from '../wiring.ts';
 import { ingestKey, loadSnapshot, saveSnapshot } from './cache.ts';
 
@@ -24,7 +24,7 @@ export interface EvalWorkspace {
 export async function prepareWorkspace(
   wiring: EvalWiring,
   dataset: Dataset,
-  company: Pick<Company, 'workspace' | 'askDay' | 'people'>,
+  company: AskedCompany,
   freshIngest: boolean,
 ): Promise<EvalWorkspace> {
   const { workspace } = company;

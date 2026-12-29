@@ -1,6 +1,6 @@
 import type { CallLog } from '@eara/prompts';
-import type { Dataset } from '../datasets/load.ts';
-import type { EvalQuestion } from '../datasets/questions.ts';
+import type { Dataset } from '../datasets/company/dataset.ts';
+import type { EvalQuestion } from '../datasets/company/questions.ts';
 import { askQuestion } from '../runner/ask.ts';
 import type { EvalSession } from '../runner/prepare.ts';
 import {

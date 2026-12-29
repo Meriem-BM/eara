@@ -1,6 +1,10 @@
 import type { PromptedModel } from '@eara/llm';
 import { z } from 'zod';
-import type { Channels, GroupMessage, GroupQuestion } from '../datasets/groupmembench.ts';
+import type {
+  Channels,
+  GroupMessage,
+  GroupQuestion,
+} from '../datasets/public/groupmembench/source.ts';
 
 // GroupMemBench's own keyword search (BM25), written again from the authors' code: the ten
 // best messages of every channel, whoever asks, and one model call to answer from them.

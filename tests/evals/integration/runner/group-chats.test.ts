@@ -1,6 +1,7 @@
 import { removeWorkspace } from '@eara/db/seed';
 import { createMemoryReader, createMemoryWriter } from '@eara/memory';
-import { channelsIn, chatsOf, type GroupMessage, peopleOf } from '@evals/datasets/groupmembench.ts';
+import { chatsOf, peopleOf } from '@evals/datasets/public/groupmembench/chats.ts';
+import { channelsIn, type GroupMessage } from '@evals/datasets/public/groupmembench/source.ts';
 import { readGroupChats } from '@evals/runner/group-chats.ts';
 import { scopeIn } from '@evals/runner/workspace.ts';
 import { ownerUrl } from '@support/db.ts';

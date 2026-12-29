@@ -25,6 +25,8 @@ prompts/judges/         what each judge is told, a folder per judge
 prompts/answers/        what the naive baselines answer with
 src/commands/           one file per command: suites/ (whole runs), checks/ (small yes-or-no tests),
                         review/ (grading by hand)
+src/datasets/           reads all of the above: company/ (the ones we made up), public/ (tests nobody here
+                        wrote: source.ts is their data, the file beside it is how Eara takes it), checks.ts
 src/agent-cases/        the agentic cases, in the order they happen: cases/ (what a file may say),
                         mocks/ (the pretend tools), run/, grading/ (code checks, then the judges),
                         report/ (numbers, what is printed and saved)

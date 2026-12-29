@@ -1,5 +1,5 @@
 import type { GithubAnswer, GithubReader } from '@eara/core';
-import type { Company } from '../../datasets/company.ts';
+import type { Company } from '../../datasets/company/company.ts';
 
 // The issues on everyone's GitHub. There are no comments, pull requests or files.
 

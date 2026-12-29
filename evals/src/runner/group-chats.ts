@@ -1,7 +1,8 @@
 import { type FernwayPerson, type SeededPerson, seedFernway, stableUuid } from '@eara/db/seed';
 import { clearAgentRuns } from '../database/agent-runs.ts';
 import { lastReadIn } from '../database/chats.ts';
-import type { ChatBatch, GroupQuestion } from '../datasets/groupmembench.ts';
+import type { ChatBatch } from '../datasets/public/groupmembench/chats.ts';
+import type { GroupQuestion } from '../datasets/public/groupmembench/source.ts';
 import type { EvalWiring } from '../wiring.ts';
 import { ingestKey } from './cache.ts';
 import { scopeIn } from './workspace.ts';

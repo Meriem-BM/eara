@@ -2,13 +2,14 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadFernwayPeople } from '@eara/db/seed';
-import { loadDataset } from '@evals/datasets/load.ts';
-import { isLeakQuestion } from '@evals/datasets/questions.ts';
+import { loadCompany } from '@evals/datasets/company/company.ts';
+import { loadDataset } from '@evals/datasets/company/dataset.ts';
+import { isLeakQuestion } from '@evals/datasets/company/questions.ts';
 import { describe, expect, it } from 'vitest';
 
 // The dataset is hand-written: these checks catch a typo before a paid eval run does.
 
-const dataset = loadDataset();
+const dataset = loadDataset(loadCompany().dir);
 const people = loadFernwayPeople();
 const meetingIds = new Set(dataset.meetings.map((meeting) => meeting.externalId));
 
@@ -95,7 +96,7 @@ describe('Fernway dataset', () => {
 
   it('rejects a question naming a label that does not exist', () => {
     const dir = mkdtempSync(join(tmpdir(), 'eara-dataset-'));
-    cpSync(join(import.meta.dirname, '../../../../evals/datasets/fernway'), dir, {
+    cpSync(join(import.meta.dirname, '../../../../../evals/datasets/fernway'), dir, {
       recursive: true,
     });
     const file = join(dir, 'questions.json');

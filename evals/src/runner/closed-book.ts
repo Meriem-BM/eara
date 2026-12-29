@@ -1,6 +1,6 @@
 import { asData } from '@eara/guard';
 import { z } from 'zod';
-import type { EvalQuestion } from '../datasets/questions.ts';
+import type { EvalQuestion } from '../datasets/company/questions.ts';
 import type { EvalWiring } from '../wiring.ts';
 
 const Recalled = z.object({ found: z.boolean(), answer: z.string() });

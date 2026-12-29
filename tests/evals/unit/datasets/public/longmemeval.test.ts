@@ -1,5 +1,6 @@
-import { memoryOf, parseLongMemEval } from '@evals/datasets/longmemeval.ts';
-import { sampleOf } from '@evals/datasets/sample.ts';
+import { sampleOf } from '@evals/datasets/common/utils/sample.ts';
+import { companyOf } from '@evals/datasets/public/longmemeval/company.ts';
+import { parseLongMemEval } from '@evals/datasets/public/longmemeval/source.ts';
 import { describe, expect, it } from 'vitest';
 
 const item = (id: string, type: string, asked = '2023/04/12 (Wed) 09:00') => ({
@@ -23,7 +24,7 @@ describe('LongMemEval questions', () => {
   it('become a memory of one person, the oldest chat first', () => {
     const [one] = parsed(item('a', 'multi-session'));
     if (one === undefined) throw new Error('nothing parsed');
-    const { company, dataset } = memoryOf(one);
+    const { company, dataset } = companyOf(one);
     expect(dataset.meetings.map((meeting) => meeting.startedAt)).toEqual([
       '2023-04-10T17:50:00.000Z',
       '2023-04-11T10:00:00.000Z',
@@ -39,7 +40,7 @@ describe('LongMemEval questions', () => {
   it('are asked after the last chat, and may go unanswered when the answer was never said', () => {
     const [early] = parsed(item('b_abs', 'multi-session', '2023/04/11 (Tue) 06:00'));
     if (early === undefined) throw new Error('nothing parsed');
-    const { company, dataset } = memoryOf(early);
+    const { company, dataset } = companyOf(early);
     expect(company.askDay).toBe('2023-04-11T10:00:30.000Z');
     expect(dataset.questions[0]?.expected.abstain).toBe('either');
   });

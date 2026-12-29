@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
-import { loadCompany } from '../../datasets/company.ts';
-import { loadDataset } from '../../datasets/load.ts';
-import { selectQuestions } from '../../datasets/select.ts';
+import { loadCompany } from '../../datasets/company/company.ts';
+import { loadDataset } from '../../datasets/company/dataset.ts';
+import { selectQuestions } from '../../datasets/company/questions.ts';
 import { evaluateSuite } from '../../promptfoo/harness.ts';
 import { memorySuite } from '../../promptfoo/memory-suite.ts';
 import { prepareEval } from '../../runner/prepare.ts';

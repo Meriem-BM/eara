@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { CACHE_DIR } from '../config/paths.ts';
 import { fromPcm, joined, SAMPLE_RATE, toPcm, trimmed } from './sound.ts';
 
 // The people in a simulated meeting, spoken by Deepgram, and what Eara said back, written down
 // by it. A sentence is made once and kept on disk.
 
-const CACHE_DIR = join(import.meta.dirname, '../../.cache/voices');
+const VOICES_DIR = join(CACHE_DIR, 'voices');
 const API = 'https://api.deepgram.com/v1';
 
 /** American, British and Australian: a team doesn't all sound the same. */
@@ -42,7 +43,7 @@ export function createVoices(apiKey: string, people: readonly string[]) {
     speak: async (person: string, text: string): Promise<Float32Array> => {
       const voice = `aura-2-${VOICES[people.indexOf(person) % VOICES.length] ?? VOICES[0]}-en`;
       const name = createHash('sha256').update(`${voice}:${text}`).digest('hex').slice(0, 16);
-      const file = join(CACHE_DIR, `${name}.pcm`);
+      const file = join(VOICES_DIR, `${name}.pcm`);
       if (!existsSync(file)) {
         const response = await request(
           'speak',
@@ -54,7 +55,7 @@ export function createVoices(apiKey: string, people: readonly string[]) {
           },
           { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) },
         );
-        mkdirSync(CACHE_DIR, { recursive: true });
+        mkdirSync(VOICES_DIR, { recursive: true });
         writeFileSync(file, new Uint8Array(await response.arrayBuffer()));
       }
       return trimmed(fromPcm(readFileSync(file)));

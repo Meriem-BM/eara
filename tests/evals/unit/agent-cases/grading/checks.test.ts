@@ -4,7 +4,7 @@ import { placesFor } from '@evals/agent-cases/cases/places.ts';
 import { RawCase } from '@evals/agent-cases/cases/schema.ts';
 import { checkRun } from '@evals/agent-cases/grading/checks.ts';
 import type { CaseRun } from '@evals/agent-cases/run/result.ts';
-import { loadCompany } from '@evals/datasets/company.ts';
+import { loadCompany } from '@evals/datasets/company/company.ts';
 import { describe, expect, it } from 'vitest';
 
 const at = new Date('2026-12-04T12:00:00Z');

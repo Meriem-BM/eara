@@ -1,7 +1,7 @@
 import type { CallLog } from '@eara/prompts';
-import type { Company } from '../datasets/company.ts';
-import type { Dataset } from '../datasets/load.ts';
-import type { EvalQuestion } from '../datasets/questions.ts';
+import type { AskedCompany } from '../datasets/company/company.ts';
+import type { Dataset } from '../datasets/company/dataset.ts';
+import type { EvalQuestion } from '../datasets/company/questions.ts';
 import type { MemoryQuality, QuestionRun, RecallResult } from '../scoring/metrics.ts';
 import type { EvalWiring } from '../wiring.ts';
 import { askQuestion } from './ask.ts';
@@ -38,7 +38,7 @@ export interface RunOutput {
 export async function runEval(
   wiring: EvalWiring,
   dataset: Dataset,
-  company: Pick<Company, 'workspace' | 'askDay' | 'people'>,
+  company: AskedCompany,
   options: RunOptions,
 ): Promise<RunOutput> {
   const session = await prepareEval(wiring, dataset, company, options);

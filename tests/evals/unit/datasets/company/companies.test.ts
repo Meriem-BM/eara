@@ -3,14 +3,14 @@ import { join } from 'node:path';
 import { TOOLS } from '@eara/agent';
 import { loadCases } from '@evals/agent-cases/cases/load.ts';
 import { createMockWorld } from '@evals/agent-cases/mocks/world.ts';
-import { loadCompany } from '@evals/datasets/company.ts';
-import { loadDataset } from '@evals/datasets/load.ts';
-import { loadWithoutAgent } from '@evals/datasets/without-agent.ts';
+import { loadCompany } from '@evals/datasets/company/company.ts';
+import { loadDataset } from '@evals/datasets/company/dataset.ts';
+import { loadSpokenAndBriefings } from '@evals/datasets/company/spoken.ts';
 import { describe, expect, it } from 'vitest';
 
 // Every company the evals ask in is hand-written: these catch a typo before a paid run.
 
-const DATASETS = join(import.meta.dirname, '../../../../evals/datasets');
+const DATASETS = join(import.meta.dirname, '../../../../../evals/datasets');
 const slugs = readdirSync(DATASETS).filter((name) =>
   existsSync(join(DATASETS, name, 'company.json')),
 );
@@ -24,7 +24,7 @@ describe.each(slugs)('the %s dataset', (slug) => {
     const names = new Set(company.people.map((person) => person.name));
     for (const question of dataset.questions) expect(names).toContain(question.askedBy);
     expect(loadCases(company).length).toBeGreaterThan(0);
-    expect(() => loadWithoutAgent(company)).not.toThrow();
+    expect(() => loadSpokenAndBriefings(company)).not.toThrow();
   });
 
   it('name only tools that exist', () => {

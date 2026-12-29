@@ -1,9 +1,9 @@
+import { chatsOf } from '@evals/datasets/public/groupmembench/chats.ts';
 import {
   channelsIn,
-  chatsOf,
   type GroupMessage,
   questionsIn,
-} from '@evals/datasets/groupmembench.ts';
+} from '@evals/datasets/public/groupmembench/source.ts';
 import { describe, expect, it } from 'vitest';
 
 const message = (index: number, author = 'User_1'): GroupMessage => ({

@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
-import { loadCompany } from '../../datasets/company.ts';
-import { loadDataset } from '../../datasets/load.ts';
-import { isLeakQuestion } from '../../datasets/questions.ts';
+import { loadCompany } from '../../datasets/company/company.ts';
+import { loadDataset } from '../../datasets/company/dataset.ts';
+import { isLeakQuestion } from '../../datasets/company/questions.ts';
 import { runEval } from '../../runner/run.ts';
 import { leaksIn } from '../../scoring/metrics.ts';
 import { requireModelKey } from '../common/model-key.ts';

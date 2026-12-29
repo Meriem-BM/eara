@@ -1,8 +1,8 @@
 import { parseArgs } from 'node:util';
 import { RESULTS_DIR } from '../../config/paths.ts';
-import { loadCompany } from '../../datasets/company.ts';
-import { loadDataset } from '../../datasets/load.ts';
-import type { EvalQuestion } from '../../datasets/questions.ts';
+import { loadCompany } from '../../datasets/company/company.ts';
+import { loadDataset } from '../../datasets/company/dataset.ts';
+import type { EvalQuestion } from '../../datasets/company/questions.ts';
 import {
   answerFromTranscript,
   linesFor,

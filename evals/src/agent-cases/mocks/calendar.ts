@@ -2,7 +2,7 @@ import { defineActionTool, type Tool } from '@eara/agent';
 import type { CalendarDay, CalendarReader } from '@eara/core';
 import type { SeededPerson } from '@eara/db/seed';
 import { z } from 'zod';
-import type { Company } from '../../datasets/company.ts';
+import type { Company } from '../../datasets/company/company.ts';
 import type { RunTool } from './fault-injection.ts';
 
 // One person's calendar, and a way to book meetings. A booking changes no calendar.

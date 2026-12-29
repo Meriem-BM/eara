@@ -1,8 +1,9 @@
-import { loadDataset } from '@evals/datasets/load.ts';
-import { selectQuestions } from '@evals/datasets/select.ts';
+import { loadCompany } from '@evals/datasets/company/company.ts';
+import { loadDataset } from '@evals/datasets/company/dataset.ts';
+import { selectQuestions } from '@evals/datasets/company/questions.ts';
 import { describe, expect, it } from 'vitest';
 
-const dataset = loadDataset();
+const dataset = loadDataset(loadCompany().dir);
 
 describe('selectQuestions', () => {
   it('keeps everything without --only, and selects by id or tag', () => {

@@ -1,7 +1,7 @@
 import type { Tool } from '@eara/agent';
 import type { CalendarDay, CalendarReader, GithubReader, WebSearch } from '@eara/core';
 import type { SeededPerson } from '@eara/db/seed';
-import type { Company } from '../../datasets/company.ts';
+import type { Company } from '../../datasets/company/company.ts';
 import { createBookingTool, createCalendar } from './calendar.ts';
 import { createMockCompany, type MockCompany } from './company.ts';
 import { createFaults, type Faults, type RunTool } from './fault-injection.ts';

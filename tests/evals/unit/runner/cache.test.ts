@@ -1,8 +1,8 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadCompany } from '@evals/datasets/company.ts';
-import { loadDataset } from '@evals/datasets/load.ts';
+import { loadCompany } from '@evals/datasets/company/company.ts';
+import { loadDataset } from '@evals/datasets/company/dataset.ts';
 import {
   evidenceKey,
   evidencePlan,
@@ -13,7 +13,7 @@ import {
 } from '@evals/runner/cache.ts';
 import { describe, expect, it } from 'vitest';
 
-const dataset = loadDataset();
+const dataset = loadDataset(loadCompany().dir);
 const { people } = loadCompany();
 const versions = { extractor: 'extract@v1/a', resolver: 'resolve@v1/a', embedder: 'embed/a' };
 

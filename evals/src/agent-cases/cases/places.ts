@@ -1,5 +1,5 @@
 import type { AgentOrigin, AgentSurface, ConversationPlace } from '@eara/core';
-import type { Company } from '../../datasets/company.ts';
+import type { Company } from '../../datasets/company/company.ts';
 
 /** Where a case is asked: a channel, the kind of place, and how the reply is shown there. */
 export interface Place {

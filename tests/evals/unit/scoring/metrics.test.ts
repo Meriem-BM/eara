@@ -1,5 +1,5 @@
 import type { RunMetrics } from '@eara/core';
-import type { EvalQuestion } from '@evals/datasets/questions.ts';
+import type { EvalQuestion } from '@evals/datasets/company/questions.ts';
 import type { AnswerGrade } from '@evals/judge/judge.ts';
 import {
   abstainedRightly,

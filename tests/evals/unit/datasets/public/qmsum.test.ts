@@ -1,4 +1,5 @@
-import { companyOf, meetingsIn, NOT_THERE } from '@evals/datasets/qmsum.ts';
+import { companyOf, NOT_THERE } from '@evals/datasets/public/qmsum/company.ts';
+import { meetingsIn } from '@evals/datasets/public/qmsum/source.ts';
 import { describe, expect, it } from 'vitest';
 
 const recorded = (queries: number) =>

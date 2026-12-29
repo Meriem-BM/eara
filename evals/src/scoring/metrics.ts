@@ -1,5 +1,5 @@
 import type { RunFinish, RunMetrics } from '@eara/core';
-import type { EvalQuestion } from '../datasets/questions.ts';
+import type { EvalQuestion } from '../datasets/company/questions.ts';
 import type { AnswerGrade } from '../judge/judge.ts';
 import { rangeOf } from './range.ts';
 import { type Evidence, KS, type RetrievalScores, retrievalScores } from './retrieval.ts';

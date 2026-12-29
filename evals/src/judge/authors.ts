@@ -1,6 +1,6 @@
 import type { PromptedModel } from '@eara/llm';
 import { z } from 'zod';
-import { isUnanswerable, type LongMemItem } from '../datasets/longmemeval.ts';
+import { isUnanswerable, type LongMemItem } from '../datasets/public/longmemeval/source.ts';
 import { askAgain } from './judge.ts';
 
 // The public benchmarks graded as their authors do: their instructions, their layout and their

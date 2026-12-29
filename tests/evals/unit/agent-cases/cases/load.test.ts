@@ -1,5 +1,5 @@
 import { loadCases, pickCases } from '@evals/agent-cases/cases/load.ts';
-import { loadCompany } from '@evals/datasets/company.ts';
+import { loadCompany } from '@evals/datasets/company/company.ts';
 import { describe, expect, it } from 'vitest';
 
 // The cases are hand-written: these checks catch a typo before a paid run does.

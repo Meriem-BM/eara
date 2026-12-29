@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Company } from '../datasets/company.ts';
+import type { Company } from '../datasets/company/company.ts';
 
 // A scripted meeting: who is there, what they say and when, and what Eara should do about it.
 

@@ -1,5 +1,5 @@
 import type { PromptedModel } from '@eara/llm';
-import type { LongMemItem } from '@evals/datasets/longmemeval.ts';
+import type { LongMemItem } from '@evals/datasets/public/longmemeval/source.ts';
 import { createAuthorsJudges } from '@evals/judge/authors.ts';
 import { describe, expect, it } from 'vitest';
 

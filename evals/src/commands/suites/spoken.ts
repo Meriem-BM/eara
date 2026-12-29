@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
-import { loadCompany } from '../../datasets/company.ts';
-import { loadDataset } from '../../datasets/load.ts';
-import { loadWithoutAgent } from '../../datasets/without-agent.ts';
+import { loadCompany } from '../../datasets/company/company.ts';
+import { loadDataset } from '../../datasets/company/dataset.ts';
+import { loadSpokenAndBriefings } from '../../datasets/company/spoken.ts';
 import { askAloud, checkBriefing } from '../../runner/without-agent.ts';
 import { prepareWorkspace } from '../../runner/workspace.ts';
 import { percentile } from '../../scoring/metrics.ts';
@@ -15,7 +15,7 @@ import { withWiring } from '../common/with-wiring.ts';
 
 const { values } = parseArgs({ options: { company: COMPANY } });
 const company = loadCompany(values.company);
-const cases = loadWithoutAgent(company);
+const cases = loadSpokenAndBriefings(company);
 
 await withWiring(async (wiring) => {
   const workspace = await prepareWorkspace(wiring, loadDataset(company.dir), company, false);

@@ -1,13 +1,11 @@
 import { parseArgs } from 'node:util';
+import { sampleOf } from '../../datasets/common/utils/sample.ts';
+import { ACCESS, chatsOf, peopleOf } from '../../datasets/public/groupmembench/chats.ts';
 import {
-  ACCESS,
-  chatsOf,
   DOMAINS,
   type GroupQuestion,
   loadGroupMemBench,
-  peopleOf,
-} from '../../datasets/groupmembench.ts';
-import { sampleOf } from '../../datasets/sample.ts';
+} from '../../datasets/public/groupmembench/source.ts';
 import { estimateUsd, printEstimate } from '../../runner/budget.ts';
 import { askInGroup, readGroupChats } from '../../runner/group-chats.ts';
 import { createKeywordAnswerer } from '../../runner/keyword-search.ts';

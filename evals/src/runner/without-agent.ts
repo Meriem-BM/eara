@@ -1,6 +1,6 @@
 import type { Scope } from '@eara/core';
 import { planFromWords } from '@eara/memory';
-import type { BriefingCase, SpokenCase } from '../datasets/without-agent.ts';
+import type { BriefingCase, SpokenCase } from '../datasets/company/spoken.ts';
 import { includesAll, includesAny } from '../scoring/metrics.ts';
 import type { EvalWiring } from '../wiring.ts';
 import { type EvalWorkspace, scopeIn } from './workspace.ts';

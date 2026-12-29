@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Company } from '../../datasets/company.ts';
+import type { Company } from '../../datasets/company/company.ts';
 import { categoryOfFile } from './categories.ts';
 import { type AgentCase, expandCase } from './expand.ts';
 import { placesFor } from './places.ts';
