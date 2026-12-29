@@ -63,7 +63,13 @@ async function answerAloud(
   const { items } = await read.find(roomScope(workspaceId, room), planFromWords(question, names));
   let firstWordsMs: number | null = null;
   const { text } = await voiceAnswerer.stream(
-    { question, recent, found: items.map((item) => item.text).join('\n\n'), names },
+    {
+      question,
+      recent,
+      found: items.map((item) => item.text).join('\n\n'),
+      names,
+      canHandOver: false,
+    },
     () => {
       firstWordsMs ??= elapsed();
     },

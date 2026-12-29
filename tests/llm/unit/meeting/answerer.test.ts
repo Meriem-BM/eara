@@ -11,7 +11,13 @@ const DOWN = new APICallError({
   requestBodyValues: { input: 'private talk' },
 });
 
-const INPUT = { question: 'When do we launch?', recent: [], found: '', names: [] };
+const INPUT = {
+  question: 'When do we launch?',
+  recent: [],
+  found: '',
+  names: [],
+  canHandOver: true,
+};
 
 /** Says one sentence, then the provider fails. */
 const failingMidway = () =>
@@ -53,7 +59,45 @@ function answererOn(model: MockLanguageModelV4) {
   return { answerer, failures };
 }
 
+/** Hands the request over instead of answering. */
+const handingOver = () =>
+  new MockLanguageModelV4({
+    modelId: 'mock-model',
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: [
+          { type: 'stream-start', warnings: [] },
+          {
+            type: 'tool-call',
+            toolCallId: '1',
+            toolName: 'hand_over',
+            input: JSON.stringify({ topic: 'the Fernway price' }),
+          },
+          {
+            type: 'finish',
+            finishReason: { unified: 'tool-calls', raw: 'tool_calls' },
+            usage: {
+              inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 5, text: 5, reasoning: 0 },
+            },
+          },
+        ],
+      }),
+    }),
+  });
+
 describe('spoken answer', () => {
+  it('hands over what takes longer, and is only offered that when it may', async () => {
+    const model = handingOver();
+    const { answerer } = answererOn(model);
+    const signal = new AbortController().signal;
+    const answer = await answerer.stream(INPUT, () => {}, signal);
+    expect(answer).toEqual({ text: '', handOver: { topic: 'the Fernway price' } });
+    await answerer.stream({ ...INPUT, canHandOver: false }, () => {}, signal).catch(() => {});
+    const offered = model.doStreamCalls.map(({ tools }) => tools?.length ?? 0);
+    expect(offered).toEqual([1, 0]);
+  });
+
   it('fails, counted and without printing anything, when the provider does', async () => {
     const printed = vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const model of [refusing(), failingMidway()]) {
