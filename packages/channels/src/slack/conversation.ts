@@ -6,11 +6,11 @@ import type {
   Scope,
   SlackMessageJob,
 } from '@eara/core';
-import { RECENT, recentOrNone } from '../common/replies.ts';
-import type { SlackUser } from './client.ts';
+import { RECENT, recentOrNone } from '../common/recent-messages.ts';
 import { namesIn } from './people.ts';
 import { readableText } from './text.ts';
-import type { Asked, SlackAssistantDeps } from './types.ts';
+import type { Asked, SlackAssistantDeps } from './types/assistant.ts';
+import type { SlackUser } from './types/client.ts';
 
 // A chat in Slack: how Eara names it, what is kept of it, and what was just said there.
 

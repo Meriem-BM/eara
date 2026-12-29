@@ -5,6 +5,12 @@ import { meetingLink } from './meeting-link.ts';
 // Reading iCalendar text (RFC 5545). A meeting is one or more events with the same UID:
 // the series itself, and the occurrences someone edited.
 
+/** A meeting always has a title: its bot and its transcript are refused without one. */
+const UNTITLED = 'Untitled meeting';
+
+/** The key of the series itself. */
+export const SERIES = '';
+
 /** The calendar in the text, or null when it isn't one. */
 export function parseCalendar(ics: string): ICAL.Component | null {
   try {
@@ -31,9 +37,6 @@ export function textOf(component: ICAL.Component, name: string): string | null {
 export const methodOf = (calendar: ICAL.Component): string | undefined =>
   textOf(calendar, 'method')?.toUpperCase();
 
-/** A meeting always has a title: its bot and its transcript are refused without one. */
-const UNTITLED = 'Untitled meeting';
-
 export const titleOf = (event: ICAL.Component): string => textOf(event, 'summary') ?? UNTITLED;
 
 /** The link from the conference field, then the location, then the description. */
@@ -49,9 +52,6 @@ export function sequenceOf(event: ICAL.Component): number {
 
 export const isCancelled = (event: ICAL.Component): boolean =>
   textOf(event, 'status')?.toUpperCase() === 'CANCELLED';
-
-/** The key of the series itself. */
-export const SERIES = '';
 
 /**
  * SERIES, or the instant of the occurrence the event edits: clients write the same

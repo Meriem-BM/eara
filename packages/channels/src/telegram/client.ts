@@ -1,7 +1,7 @@
 import { type HttpOptions, jsonOf, request } from '@eara/connect';
 import { EaraError } from '@eara/core';
 import { z } from 'zod';
-import { splitText } from '../common/formatters.ts';
+import { splitText } from '../common/utils/text.ts';
 
 // Replies go out through the Bot API. The token is part of the URL, so no error
 // raised here carries the URL, the response or the text.
@@ -14,7 +14,7 @@ export interface TelegramClient {
   sendMessage(chatId: string, text: string): Promise<string | null>;
 }
 
-export interface TelegramClientOptions extends HttpOptions {
+interface TelegramClientOptions extends HttpOptions {
   token: string;
 }
 

@@ -1,7 +1,7 @@
 import type { HttpOptions } from '@eara/connect';
 import { EaraError, type SlackInstall } from '@eara/core';
-import { z } from 'zod';
 import { callSlack } from './client.ts';
+import { Installed, Revoked } from './schemas/sign-in.ts';
 
 /** Adding Eara to a Slack: the owner's consent screen, and what Slack gives back. */
 export interface SlackSignIn {
@@ -15,7 +15,7 @@ export interface SlackSignIn {
   revoke(botToken: string): Promise<void>;
 }
 
-export interface SlackSignInOptions extends HttpOptions {
+interface SlackSignInOptions extends HttpOptions {
   clientId: string;
   clientSecret: string;
   /** The web app's /slack/callback, as set on the Slack app. */
@@ -38,15 +38,6 @@ const BOT_SCOPES = [
   'users:read',
   'users:read.email',
 ];
-
-const Installed = z.object({
-  access_token: z.string().min(1),
-  bot_user_id: z.string().min(1),
-  team: z.object({ id: z.string().min(1), name: z.string() }),
-  authed_user: z.object({ id: z.string().min(1) }).optional(),
-});
-
-const Revoked = z.object({});
 
 export function createSlackSignIn(options: SlackSignInOptions): SlackSignIn {
   const { clientId, clientSecret, redirectUrl } = options;

@@ -1,39 +1,20 @@
-import type { Scope } from '@eara/core';
 import { signMeetingSession } from './session.ts';
+import type { MeetingToJoin, NewBot, VoiceConfig } from './types/bot.ts';
 
-export interface NewBot {
-  meetingUrl: string;
-  botName: string;
-  /** Our page the bot opens: it carries meeting audio to the voice agent and back. */
-  outputMediaUrl: string;
-  /** Where the bot streams live transcript and participant events. */
-  realtimeUrl: string;
-  /** Returned on every webhook about this bot. */
-  metadata: Record<string, string>;
-  /** Schedule it to join then, rather than now. */
-  joinAt?: Date;
-  /** Recall takes it out after this long, even when our own server is down. */
-  maxMinutes: number;
-}
+/**
+ * How long Recall keeps a meeting's recording and transcript. The transcript is fetched as
+ * soon as it's ready: the rest is time to notice a failure and try again.
+ */
+const KEEP_HOURS = 72;
 
-export interface VoiceConfig {
-  sessionSecret: string;
-  /** How long a company's meetings may run in a day, all together. */
-  dailyMinutes: number;
-  voice: { pageUrl: string; realtimeUrl: string };
-}
-
-/** A meeting the assistant should join. */
-export interface MeetingToJoin {
-  scope: Scope;
-  meetingUrl: string;
-  botName: string;
-  title: string;
-  seriesKey?: string | undefined;
-  joinAt?: Date;
-  /** Names the booking, so its bot can be found again. */
-  bookingRef?: string;
-}
+const REALTIME_EVENTS = [
+  'transcript.data',
+  'transcript.partial_data',
+  'participant_events.join',
+  'participant_events.leave',
+  'participant_events.speech_on',
+  'participant_events.speech_off',
+];
 
 /**
  * The bot to send to a meeting, now or at `joinAt`. Its session is signed now, and the
@@ -68,21 +49,6 @@ export function meetingBot(config: VoiceConfig, meeting: MeetingToJoin, now: Dat
     ...(joinAt === undefined ? {} : { joinAt }),
   };
 }
-
-/**
- * How long Recall keeps a meeting's recording and transcript. The transcript is fetched as
- * soon as it's ready: the rest is time to notice a failure and try again.
- */
-const KEEP_HOURS = 72;
-
-const REALTIME_EVENTS = [
-  'transcript.data',
-  'transcript.partial_data',
-  'participant_events.join',
-  'participant_events.leave',
-  'participant_events.speech_on',
-  'participant_events.speech_off',
-];
 
 /** Posted in the meeting's chat when Eara comes in, so everyone knows what it is. */
 const greeting = (name: string) =>

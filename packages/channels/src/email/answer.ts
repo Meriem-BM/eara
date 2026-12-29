@@ -1,7 +1,7 @@
-import { formatAnswer } from '../common/formatters.ts';
-import { CANT_SHARE_HERE, placeAnswer } from '../common/replies.ts';
+import { formatAnswer } from '../common/format-answer.ts';
+import { CANT_SHARE_HERE, placeAnswer } from '../common/place-answer.ts';
 import { privateReply, replyAll } from './compose.ts';
-import type { EaraMailboxDeps, MemberEmail } from './types.ts';
+import type { EaraMailboxDeps, MemberEmail } from './types/mailbox.ts';
 
 const COULD_NOT_ANSWER = "I couldn't answer this just now. Please ask me again.";
 

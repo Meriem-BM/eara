@@ -1,10 +1,11 @@
 import type { AssistantStore, Clock, MeetingJoiner } from '@eara/core';
 import { meetingLink } from '../calendar/meeting-link.ts';
-import { meetingBot, type VoiceConfig } from './bot.ts';
-import type { RecallClient } from './client.ts';
-import { meetingTimeIsUp } from './time.ts';
+import { meetingBot } from './bot.ts';
+import { meetingTimeIsUp } from './time-limit.ts';
+import type { VoiceConfig } from './types/bot.ts';
+import type { RecallClient } from './types/client.ts';
 
-export interface JoinerDeps extends VoiceConfig {
+interface JoinerDeps extends VoiceConfig {
   recall: Pick<RecallClient, 'createBot' | 'findBot' | 'callsSince'>;
   assistants: Pick<AssistantStore, 'get'>;
   clock: Clock;

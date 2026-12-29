@@ -1,4 +1,5 @@
 import type { Answer, Citation, MemoryCitation } from '@eara/core';
+import { listed } from './utils/text.ts';
 
 // How what Eara says is written out: answers with their sources, lists and long messages.
 
@@ -9,7 +10,7 @@ const DONT_KNOW = "I don't know: nothing I can see answers that.";
 export const COULD_NOT_ANSWER = "I couldn't answer that just now. Please ask me again.";
 
 /** How a channel shows text: its own markup, and how much room sources get. */
-export type AnswerStyle = 'slack' | 'discord' | 'telegram' | 'email';
+type AnswerStyle = 'slack' | 'discord' | 'telegram' | 'email';
 
 const DATE = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -18,11 +19,7 @@ const DATE = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-/**
- * The answer, then where it comes from. A chat names each conversation once, in a
- * short line in its own markup, and each web page by its link. An email lists every quote,
- * with who said it.
- */
+/** The answer, then where it comes from: a short line in a chat, every quote in an email. */
 export function formatAnswer(answer: Answer, style: AnswerStyle): string {
   if (answer.abstained) return answer.answer.trim() === '' ? DONT_KNOW : answer.answer;
   if (answer.citations.length === 0) return answer.answer;
@@ -74,42 +71,4 @@ function conversations(
   if (style === 'slack') return `_${line}_`;
   if (style === 'discord') return `-# ${line}`;
   return line;
-}
-
-/** "A", "A and B", "A, B and C". */
-export function listed(items: readonly string[]): string {
-  if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
-}
-
-/**
- * The text in messages of at most `maxLength`: split at line breaks, a too-long line cut.
- * Never an empty one, since the chat apps refuse it.
- */
-export function splitText(text: string, maxLength: number): string[] {
-  const [first = '', ...rest] = text.split('\n').flatMap((line) => cut(line, maxLength));
-  const parts: string[] = [];
-  let current = first;
-  for (const line of rest) {
-    if (current.length + 1 + line.length <= maxLength) {
-      current = `${current}\n${line}`;
-    } else {
-      parts.push(current);
-      current = line;
-    }
-  }
-  return [...parts, current].filter((part) => part.trim() !== '');
-}
-
-function cut(line: string, maxLength: number): string[] {
-  const pieces: string[] = [];
-  let from = 0;
-  do {
-    const piece = line.slice(from, from + maxLength);
-    // Half an emoji at the end goes to the next piece, with its other half.
-    const whole = from + piece.length < line.length ? piece.replace(/[\uD800-\uDBFF]$/, '') : piece;
-    pieces.push(whole);
-    from += whole.length;
-  } while (from < line.length);
-  return pieces;
 }

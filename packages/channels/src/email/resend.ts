@@ -1,29 +1,11 @@
-import { type HttpOptions, jsonOf, retry, send } from '@eara/connect';
-import { EaraError, type EmailSender, type OutgoingEmail } from '@eara/core';
-import { z } from 'zod';
+import { jsonOf, retry, send } from '@eara/connect';
+import { EaraError, type OutgoingEmail } from '@eara/core';
+import type { z } from 'zod';
+import { EmailReceived, Received, Refusal, Sent } from './schemas/resend.ts';
+import type { ReceivedEmail, Reply, ResendClient, ResendClientOptions } from './types/resend.ts';
 
 // Resend's REST API: receiving Eara's mail and sending it. The key goes in a header,
 // and no error raised here carries a URL, a response body or an email's content.
-
-export interface ReceivedEmail {
-  /** The message as it arrived (RFC 822), for the email parser. */
-  raw: Buffer;
-  /** Resend's DMARC verdict: the From domain is the one that sent it. */
-  dmarcPass: boolean;
-  /**
-   * Who it was delivered for, lowercased bare addresses: Received headers' "for"
-   * first, then To, CC and Bcc (Resend doesn't say where a Bcc lands).
-   */
-  recipients: string[];
-}
-
-export interface ResendClient extends EmailSender {
-  receivedEmail(id: string): Promise<ReceivedEmail>;
-}
-
-export interface ResendClientOptions extends HttpOptions {
-  apiKey: string;
-}
 
 const API = 'https://api.resend.com';
 /** Resend refuses requests without one. */
@@ -38,19 +20,6 @@ const RETRYABLE = new Set([
 ]);
 /** The key went out before with another body: a retry of ours wrote the email again. */
 const ALREADY_SENT = 'invalid_idempotent_request';
-
-const Received = z.looseObject({
-  raw: z.looseObject({ download_url: z.url() }).nullable(),
-  authentication: z.looseObject({ dmarc: z.string() }).nullable(),
-  to: z.array(z.string()),
-  cc: z.array(z.string()).optional(),
-  bcc: z.array(z.string()).optional(),
-  received_for: z.array(z.string()).optional(),
-});
-const Sent = z.looseObject({ id: z.string().min(1) });
-const Refusal = z.looseObject({ name: z.string() });
-
-type Reply = { ok: true; body: unknown } | { ok: false; refusal: string; final: boolean };
 
 export function createResendClient(options: ResendClientOptions): ResendClient {
   async function callOnce(path: string, init: RequestInit): Promise<Reply> {
@@ -141,11 +110,6 @@ const emailRequest = (email: OutgoingEmail) => ({
 
 // Resend's webhooks carry metadata only: for a received email, its id. The message
 // itself is fetched with that id.
-
-const EmailReceived = z.looseObject({
-  type: z.literal('email.received'),
-  data: z.looseObject({ email_id: z.string().min(1) }),
-});
 
 /** The id of the email an email.received event announces, or null for any other event. */
 export function receivedEmailId(json: unknown): string | null {

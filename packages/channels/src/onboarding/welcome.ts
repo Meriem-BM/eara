@@ -1,10 +1,10 @@
-import type { InterviewView } from './interview.ts';
-import { firstQuestion, INTERVIEW } from './questions.ts';
+import { INTERVIEW } from './constants/questions.ts';
+import { firstQuestion } from './interview.ts';
+import type { InterviewView } from './types/interview.ts';
 
 /**
- * What Eara says the first time someone opens a private chat with it: who it is, and
- * something real to try right there. Only a finished interview gives it something to
- * answer from. Before that, the owner is sent to `interviewAt` to finish it.
+ * What Eara says when someone first opens a private chat with it. Until the interview is finished
+ * it has nothing to answer from, so the owner is sent there.
  */
 export function welcome(view: InterviewView, interviewAt: string): string {
   const { name, role, company } = view.assistant;

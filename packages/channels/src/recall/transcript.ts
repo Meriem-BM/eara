@@ -1,17 +1,17 @@
 import type { TranscriptInput } from '@eara/core';
-import { nameOf, type RecallTranscript, textOf } from './schemas.ts';
+import type { RecallTranscript } from './schemas/transcript.ts';
+import { nameOf, textOf } from './utils/text.ts';
 
 /** What a finished meeting's transcript doesn't say itself. */
-export interface MeetingMeta {
+interface MeetingMeta {
   title: string;
   startedAt: Date;
   seriesKey: string | null;
 }
 
 /**
- * The meeting as memory ingests it. The bot id is the meeting's external id, so a
- * second delivery of the same transcript changes nothing. Turns are timed from the
- * first word.
+ * The meeting as memory takes it. The bot's id is the meeting's, so the same transcript twice
+ * changes nothing.
  */
 export function toTranscriptInput(
   botId: string,

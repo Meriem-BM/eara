@@ -1,26 +1,9 @@
 import type { InterviewState } from '@eara/core';
-import { INTERVIEW, STEPS } from './questions.ts';
+import { INTERVIEW, STEPS } from './constants/questions.ts';
+import type { InterviewMove, InterviewProgress, InterviewView } from './types/interview.ts';
 
-// The onboarding interview: the founder introduces the company, one question at a
-// time, in their Telegram chat or in the web app. Each answer becomes company
-// knowledge. Pure: the caller stores answers and saves the state each move returns.
-// Both surfaces share that state, so the founder can switch between them.
-
-export interface InterviewView {
-  /** Whether the person in the chat owns the workspace: only they run the interview. */
-  canEdit: boolean;
-  assistant: { name: string; role: string; company: string };
-  state: InterviewState;
-}
-
-/** The interview moves on: the next question to ask, or the end. */
-export interface InterviewProgress {
-  kind: 'ask' | 'done';
-  next: InterviewState;
-  text: string;
-}
-
-export type InterviewMove = InterviewProgress | { kind: 'refuse'; text: string };
+// The onboarding interview: the founder introduces the company, one question at a time, on Telegram
+// or in the web app. Pure: the caller stores the answers and saves the state.
 
 const total = INTERVIEW.questions.length;
 
@@ -51,3 +34,7 @@ export function answeredInterview(state: InterviewState): InterviewProgress {
     ? { kind: 'ask', next: { step, active: true }, text: questionText(step) }
     : { kind: 'done', next: { step, active: false }, text: INTERVIEW.done };
 }
+
+/** What to ask Eara first, or null while the interview hasn't told it enough to answer. */
+export const firstQuestion = ({ step }: InterviewState): string | null =>
+  step < STEPS.length ? null : INTERVIEW.firstQuestion;

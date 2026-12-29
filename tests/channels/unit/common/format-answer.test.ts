@@ -1,4 +1,4 @@
-import { splitText } from '@channels/common/formatters.ts';
+import { splitText } from '@channels/common/utils/text.ts';
 import { formatAnswer } from '@eara/channels';
 import type { Answer, MemoryCitation } from '@eara/core';
 import { describe, expect, it } from 'vitest';

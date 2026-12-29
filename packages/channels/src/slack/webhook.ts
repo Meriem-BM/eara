@@ -1,49 +1,21 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { ReplyReactionJob, SlackMessageJob } from '@eara/core';
-import { z } from 'zod';
-import { helpfulFrom, replyRef } from '../common/replies.ts';
+import type { z } from 'zod';
+import { helpfulFrom, replyRef } from '../common/reactions.ts';
+import { Callback, Challenge, Message, Reaction } from './schemas/webhook.ts';
 
 // What Slack posts to the webhook: the one-time URL check, or an event. Only what
 // people write is kept, so edits, joins and other bots' messages are not.
 
 /** What a Slack request to our webhook is. */
-export type SlackEvent =
+type SlackEvent =
   | { kind: 'challenge'; challenge: string }
   | { kind: 'message'; eventId: string; message: SlackMessageJob }
   | { kind: 'reaction'; eventId: string; reaction: ReplyReactionJob }
   | { kind: 'ignore' };
 
-const Challenge = z.object({ type: z.literal('url_verification'), challenge: z.string() });
-
-const Message = z.object({
-  type: z.literal('message'),
-  subtype: z.string().optional(),
-  bot_id: z.string().optional(),
-  user: z.string().min(1),
-  text: z.string(),
-  channel: z.string().min(1),
-  channel_type: z.enum(['im', 'channel', 'group', 'mpim']),
-  ts: z.string().min(1),
-  thread_ts: z.string().optional(),
-});
-
 /** What a person writes: a plain message, one with a file, or a thread reply also sent to the channel. */
 const WRITTEN = new Set([undefined, 'file_share', 'thread_broadcast']);
-
-/** Someone reacted to a message. Only a 👍 or 👎 on one of Eara's replies is feedback. */
-const Reaction = z.object({
-  type: z.literal('reaction_added'),
-  user: z.string().min(1),
-  reaction: z.string().min(1),
-  item: z.object({ type: z.literal('message'), channel: z.string().min(1), ts: z.string().min(1) }),
-});
-
-const Callback = z.object({
-  type: z.literal('event_callback'),
-  team_id: z.string().min(1),
-  event_id: z.string().min(1),
-  event: z.unknown(),
-});
 
 const MAX_AGE_SECONDS = 5 * 60;
 
@@ -97,9 +69,8 @@ function reactionEvent(
 }
 
 /**
- * Slack signs each request with the app's signing secret: v0=HMAC-SHA256 of
- * "v0:<timestamp>:<body>". An old timestamp is refused, so a request seen once can't
- * be sent again later.
+ * Slack signs "v0:<timestamp>:<body>" with the app's secret. An old timestamp is refused, so a
+ * request can't be sent again later.
  */
 export function slackSignatureValid(
   secret: string,

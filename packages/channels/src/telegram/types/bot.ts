@@ -6,7 +6,7 @@ import type {
   Scope,
   TelegramReplyJob,
 } from '@eara/core';
-import type { InterviewStore } from '../onboarding/store.ts';
+import type { InterviewStore } from '../../onboarding/types/store.ts';
 
 /** What the bot needs from memory, passed in so this package never depends on it. */
 export interface TelegramBotDeps {

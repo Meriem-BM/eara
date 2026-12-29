@@ -1,69 +1,16 @@
-import { type HttpOptions, isFinal, jsonOf, request, retry, send } from '@eara/connect';
+import { isFinal, jsonOf, request, retry, send } from '@eara/connect';
 import { EaraError } from '@eara/core';
-import { z } from 'zod';
-import { botRequest, type NewBot } from './bot.ts';
-import { RecallTranscript } from './schemas.ts';
+import type { z } from 'zod';
+import { botRequest } from './bot.ts';
+import { BotList, BotTimes, CreatedBot, RecordedBot } from './schemas/client.ts';
+import { RecallTranscript } from './schemas/transcript.ts';
+import type { Call, RecallClient, RecallClientOptions } from './types/client.ts';
 
 // Recall's REST API (v1). The key goes in a header, and no error raised here carries a
 // URL, a response body or meeting content.
 
-export interface RecallClient {
-  createBot(input: NewBot): Promise<{ botId: string }>;
-  /** The bot made for this booking, if Recall has one. */
-  findBot(bookingRef: string): Promise<{ botId: string } | null>;
-  /** When each of a company's bots was in its meeting. One that never got in is left out. */
-  callsSince(workspaceId: string, day: Date): Promise<Call[]>;
-  /**
-   * Takes back a scheduled bot (one already gone is fine). `invalid_input` when it's too
-   * late: the bot is on its way in.
-   */
-  deleteBot(botId: string): Promise<void>;
-  leave(botId: string): Promise<void>;
-  sendChat(botId: string, message: string): Promise<void>;
-  /** The final transcript, once Recall has made it (after bot.done). */
-  transcript(botId: string): Promise<RecallTranscript>;
-}
-
-/** A bot's time in a meeting. `to` is null while it is still there. */
-export interface Call {
-  from: Date;
-  to: Date | null;
-}
-
-export interface RecallClientOptions extends HttpOptions {
-  apiKey: string;
-  /** e.g. us-east-1, eu-central-1 */
-  region: string;
-}
-
-const CreatedBot = z.looseObject({ id: z.string().min(1) });
-
-const BotList = z.looseObject({ results: z.array(CreatedBot) });
-
-const BotTimes = z.looseObject({
-  next: z.string().nullable(),
-  results: z.array(
-    z.looseObject({
-      status_changes: z.array(
-        z.looseObject({ code: z.string(), created_at: z.iso.datetime({ offset: true }) }),
-      ),
-    }),
-  ),
-});
 const IN_CALL = new Set(['in_call_not_recording', 'in_call_recording']);
 const LEFT = new Set(['call_ended', 'done', 'fatal']);
-
-const Recording = z.looseObject({
-  media_shortcuts: z
-    .looseObject({
-      transcript: z
-        .looseObject({ data: z.looseObject({ download_url: z.url() }) })
-        .nullable()
-        .optional(),
-    })
-    .optional(),
-});
-const RecordedBot = CreatedBot.extend({ recordings: z.array(Recording).optional() });
 
 /** Recall refuses a longer chat message. */
 const MAX_CHAT_LENGTH = 4096;

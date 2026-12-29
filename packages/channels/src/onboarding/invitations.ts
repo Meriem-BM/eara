@@ -1,7 +1,8 @@
 import { type HttpOptions, jsonOf, request } from '@eara/connect';
 import { EaraError, type OutgoingEmail } from '@eara/core';
 import { z } from 'zod';
-import { type BrandedEmail, brandedEmail } from '../email/branded.ts';
+import { brandedEmail } from '../email/branded.ts';
+import type { BrandedEmail } from '../email/types/branded.ts';
 
 // Inviting someone by email. Sign-up can be closed to everyone but the invited, so the link
 // comes from Clerk, which then lets that address in. Clerk's own email isn't sent: Eara writes.
@@ -12,6 +13,11 @@ export interface SignUpInvitations {
 }
 
 const Invitation = z.looseObject({ url: z.url({ protocol: /^https$/ }) });
+
+const PRIVATE = {
+  title: 'Private by default.',
+  text: 'Memory belongs to the people who were there. Even the account owner can’t open a conversation they weren’t part of.',
+};
 
 export function createClerkInvitations(
   options: HttpOptions & { secretKey: string },
@@ -43,11 +49,6 @@ export function createClerkInvitations(
 type Envelope = Pick<BrandedEmail, 'to' | 'address' | 'appUrl' | 'idempotencyKey'> & {
   /** Where the button goes. */
   link: string;
-};
-
-const PRIVATE = {
-  title: 'Private by default.',
-  text: 'Memory belongs to the people who were there. Even the account owner can’t open a conversation they weren’t part of.',
 };
 
 /** To someone whose company is about to start with Eara. */

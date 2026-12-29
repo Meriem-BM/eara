@@ -1,8 +1,8 @@
-import type { RecallClient } from './client.ts';
+import type { RecallClient } from './types/client.ts';
 
 // How long a company's meetings may run in a day. Recall keeps the times, so none are saved here.
 
-export interface MeetingTimeLimit {
+interface MeetingTimeLimit {
   recall: Pick<RecallClient, 'callsSince'>;
   dailyMinutes: number;
 }

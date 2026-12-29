@@ -1,4 +1,4 @@
-import { chooseCompany } from '@channels/email/open.ts';
+import { chooseCompany } from '@channels/email/choose-company.ts';
 import { describe, expect, it } from 'vitest';
 
 const acme = { workspaceId: 'w-acme', name: 'Acme', known: false };

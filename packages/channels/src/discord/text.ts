@@ -1,12 +1,4 @@
-import { z } from 'zod';
-
-export const DiscordUser = z.object({
-  id: z.string().min(1),
-  username: z.string(),
-  global_name: z.string().nullish(),
-  bot: z.boolean().optional(),
-});
-export type DiscordUser = z.infer<typeof DiscordUser>;
+import type { DiscordUser } from './schemas/user.ts';
 
 /** The name people see, or the username of someone who set none. */
 export const nameOf = (user: DiscordUser): string => user.global_name || user.username;

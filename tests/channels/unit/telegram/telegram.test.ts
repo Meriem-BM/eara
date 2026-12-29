@@ -1,6 +1,6 @@
-import { signLinkCode, verifyLinkCode } from '@channels/common/signatures.ts';
+import { signLinkCode, verifyLinkCode } from '@channels/common/link-code.ts';
+import { INTERVIEW } from '@channels/onboarding/constants/questions.ts';
 import { answeredInterview, startInterview } from '@channels/onboarding/interview.ts';
-import { INTERVIEW } from '@channels/onboarding/questions.ts';
 import { createTelegramClient } from '@channels/telegram/client.ts';
 import { classifyUpdate } from '@channels/telegram/events.ts';
 import { TelegramUpdate } from '@channels/telegram/update.ts';

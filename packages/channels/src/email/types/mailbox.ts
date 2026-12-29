@@ -13,7 +13,7 @@ import type {
   ReadyThread,
   Scope,
 } from '@eara/core';
-import type { ParsedEmail } from './parse/types.ts';
+import type { ParsedEmail } from '../parse/types/email.ts';
 import type { ReceivedEmail } from './resend.ts';
 
 /** What became of one email, logged as is (no content). */
@@ -120,9 +120,8 @@ export interface EaraMailboxDeps {
   /** Who invited the assistant to a meeting: an outside organizer's changes go in their name. */
   inviters: MeetingInviteDirectory;
   /**
-   * The answer in that scope (a room scope for the thread). `threadRef` ties follow-ups.
-   * `key` is the same each time this email is answered for the same readers, so a
-   * retried job carries on with the run it started.
+   * `threadRef` ties follow-ups together. `key` is the same on every try for the same readers, so a
+   * retry carries on with the run it started.
    */
   answer(
     scope: Scope,

@@ -1,39 +1,9 @@
 import type { OutgoingEmail } from '@eara/core';
+import { CREW, DARK, DISPLAY, FONT, TABLE, TAGLINE, TILES } from './constants/branded.ts';
+import type { BrandedEmail, Character } from './types/branded.ts';
 
-// The look of the emails Eara sends on its own: the logo, the characters and the colours of
-// the landing page. Mail clients only trust tables and inline styles, so that's what this is.
-// Those that support it switch to the dark colours. Each email also goes out as plain text.
-
-type Tile = 'sky' | 'mint' | 'peach' | 'lilac';
-type Character = 'memory' | 'follow-ups' | 'meetings' | 'briefing';
-
-interface Step {
-  tile: Tile;
-  character: Character;
-  title: string;
-  text: string;
-}
-
-export interface BrandedEmail {
-  to: string;
-  /** Eara's own address. */
-  address: string;
-  /** Where the web app is: the pictures come from there. */
-  appUrl: string;
-  subject: string;
-  tile: Tile;
-  /** The headline, its last words marked in amber. */
-  headline: { start: string; marked: string };
-  paragraphs: readonly string[];
-  button: { label: string; url: string };
-  steps?: readonly Step[];
-  note: { title: string; text: string };
-  /** Why they got it, in small print. */
-  footer: string;
-  idempotencyKey: string;
-}
-
-const TAGLINE = 'Eara, the AI teammate that remembers decisions.';
+// The look of the emails Eara sends on its own. Mail clients only trust tables and inline styles,
+// so that's what this is. Each one also goes out as plain text.
 
 export function brandedEmail(email: BrandedEmail): OutgoingEmail {
   return {
@@ -60,31 +30,6 @@ function textOf({ headline, paragraphs, button, steps = [], note, footer }: Bran
     TAGLINE,
   ].join('\n\n');
 }
-
-// ---- the page --------------------------------------------------------------
-
-const TILES: Record<Tile, { light: string; dark: string }> = {
-  sky: { light: '#dae5f2', dark: '#223150' },
-  mint: { light: '#dbeadf', dark: '#1f3a2e' },
-  peach: { light: '#f4e2d3', dark: '#3a2a20' },
-  lilac: { light: '#e6e1f3', dark: '#2f2a4d' },
-};
-const CREW: readonly Character[] = ['memory', 'follow-ups', 'meetings', 'briefing'];
-
-const FONT = "font-family:Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
-const DISPLAY =
-  "font-family:'Funnel Display',Geist,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:500;letter-spacing:-.03em";
-const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
-
-const DARK = [
-  '.bg{background:#1d2027!important}',
-  '.card{background:#282c35!important}',
-  '.ink{color:#eeede8!important}',
-  '.mute{color:#a3a9b4!important}',
-  '.line{border-color:#3b404b!important}',
-  '.btn{background:#eeede8!important;color:#1d2027!important}',
-  ...Object.entries(TILES).map(([name, { dark }]) => `.${name}{background:${dark}!important}`),
-].join('');
 
 function htmlOf(email: BrandedEmail): string {
   const { appUrl, headline, paragraphs, button, steps = [], note, footer } = email;

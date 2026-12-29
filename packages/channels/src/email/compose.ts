@@ -1,11 +1,10 @@
 import type { OutgoingEmail } from '@eara/core';
-import { listed } from '../common/formatters.ts';
-import type { ParsedEmail } from './parse/types.ts';
-import type { Sender } from './types.ts';
+import { listed } from '../common/utils/text.ts';
+import type { ParsedEmail } from './parse/types/email.ts';
+import type { Sender } from './types/mailbox.ts';
 
-// The emails the assistant writes in answer to one it received: to everyone on the
-// thread, or to the asker alone. Each is threaded under the email it answers, sent at
-// most once per kind (the idempotency key), and signed as an AI.
+// Eara's answers to an email: to everyone on the thread, or to the asker alone. The idempotency key
+// makes sure each is sent once.
 
 /** To the sender and everyone on To, CC as it was: never the assistant itself. */
 export function replyAll(email: ParsedEmail, eara: Sender, text: string): OutgoingEmail {

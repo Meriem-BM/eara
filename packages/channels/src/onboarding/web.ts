@@ -11,11 +11,12 @@ import {
   type Person,
   type Scope,
 } from '@eara/core';
-import { answeredInterview, currentQuestion, type InterviewView } from './interview.ts';
-import { firstQuestion, STEPS } from './questions.ts';
+import { STEPS } from './constants/questions.ts';
+import { answeredInterview, currentQuestion, firstQuestion } from './interview.ts';
 import { answersTo, createInterviewStore, interviewMessage, interviewRef } from './store.ts';
+import type { InterviewView } from './types/interview.ts';
 
-export interface WebInterviewDeps {
+interface WebInterviewDeps {
   assistants: AssistantStore;
   connections: ConnectionDirectory;
   clock: Clock;

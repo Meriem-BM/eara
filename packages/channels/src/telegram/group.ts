@@ -1,7 +1,8 @@
 import type { TelegramReplyJob } from '@eara/core';
-import type { TelegramCommand } from './events.ts';
-import { connectReplies, ownerScope, REPLIES, reply } from './replies.ts';
-import type { TelegramBotDeps } from './types.ts';
+import { REPLIES } from './constants/replies.ts';
+import { connectReplies, ownerScope, reply } from './replies.ts';
+import type { TelegramBotDeps } from './types/bot.ts';
+import type { TelegramCommand } from './types/events.ts';
 
 interface GroupQuestion extends Pick<TelegramCommand, 'chat' | 'from'> {
   text: string;

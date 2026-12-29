@@ -1,5 +1,3 @@
-import type { InterviewState } from '@eara/core';
-
 // Each question carries what its answer is about, and an example so the founder sees how much to
 // write.
 export const STEPS = [
@@ -50,7 +48,3 @@ export const INTERVIEW = {
   notRunning: 'There is no interview running. Send /onboard to start one.',
   notOwner: 'Only the person who hired me can run the interview.',
 } as const;
-
-/** What to ask Eara first, or null while the interview hasn't told it enough to answer. */
-export const firstQuestion = ({ step }: InterviewState): string | null =>
-  step < STEPS.length ? null : INTERVIEW.firstQuestion;

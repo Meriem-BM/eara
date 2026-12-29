@@ -1,6 +1,6 @@
 import { isEaraError, type Scope } from '@eara/core';
-import type { SlackUser } from './client.ts';
-import type { Asked, SlackAssistantDeps } from './types.ts';
+import type { Asked, SlackAssistantDeps } from './types/assistant.ts';
+import type { SlackUser } from './types/client.ts';
 
 // Who someone in a Slack is: the member who signs in with their Slack email, or nobody.
 

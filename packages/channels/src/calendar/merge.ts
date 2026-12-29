@@ -12,12 +12,11 @@ import {
   zonesOf,
 } from './ics.ts';
 
-// One meeting (one UID) arrives over time as several emails, as Google, Outlook and Zoom
-// send them: the meeting, then edits to the whole series or to one occurrence, then
-// cancellations. They are merged into one calendar text, which is what gets stored.
+// One meeting arrives as several emails: the meeting, then edits to all of it or to one occurrence,
+// then cancellations. They are merged into the one calendar text that is stored.
 
 /** A stored invitation with an update applied. */
-export interface MergedInvitation {
+interface MergedInvitation {
   ics: string;
   changed: boolean;
   /** False once the whole meeting is cancelled. */
@@ -28,9 +27,8 @@ export interface MergedInvitation {
 type Events = Map<string, ICAL.Component>;
 
 /**
- * Applies an incoming invitation to the stored one. Each event (the series, or one
- * occurrence) replaces the stored one only if it isn't older (SEQUENCE): mail arrives
- * out of order. A cancellation marks its event cancelled.
+ * An update replaces what is stored only if it isn't older (SEQUENCE), since mail arrives out of
+ * order.
  */
 export function mergeInvitation(stored: string | null, incoming: string): MergedInvitation {
   const before = stored === null ? null : parseCalendar(stored);
