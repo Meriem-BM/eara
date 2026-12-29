@@ -13,9 +13,8 @@ export const textRank = (column: string, text: string) =>
   sql<number>`ts_rank_cd(${sql.ref(column)}, ${anyWordQuery(text)})`;
 
 /**
- * Matches any of the words in `text`. Postgres would want all of them, which a search with
- * several keywords rarely gets, so we swap its `&` for `|`. Rows with more of the words rank
- * higher. Punctuation means nothing here: a dash is not a "without".
+ * Matches any of the words in `text`. Postgres would want all of them, so we swap its `&` for `|`.
+ * Rows with more of the words rank higher. A dash is not a "without" here.
  */
 const anyWordQuery = (text: string) =>
   sql<string>`replace(plainto_tsquery('simple', ${text})::text, ' & ', ' | ')::tsquery`;
@@ -34,9 +33,9 @@ export const cosineDistance = (column: string, vector: Float32Array) =>
   sql<number>`${sql.ref(column)} <=> ${halfvec(vector)}`;
 
 /**
- * Row-level security removes rows after the vector index has picked its 40 or so. Someone who can
- * see little would get too few. With this, Postgres keeps looking until it has enough. The rows may
- * come slightly out of order, so callers sort them. It lasts for one transaction.
+ * Row-level security removes rows after the vector index has picked its 40 or so, which can leave
+ * too few. With this, Postgres keeps looking until it has enough, slightly out of order, so callers
+ * sort them. It lasts for one transaction.
  */
 export const enableIterativeScan = () =>
   sql`SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)`;

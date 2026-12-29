@@ -12,7 +12,8 @@ export {
 } from './channels/meetings.ts';
 export { createPgSlackDirectory, createPgSlackInstalls } from './channels/slack.ts';
 export { createPgToolConnections } from './channels/tool-connections.ts';
-export { createPgAssistantDirectory, createPgAssistantStore } from './company/assistant.ts';
+export { createPgAssistantStore } from './company/assistant.ts';
+export { createPgAssistantDirectory } from './company/assistant-directory.ts';
 export { createPgInviteStore } from './company/invites.ts';
 export { createPgPrivacyControls } from './company/privacy.ts';
 export { createPgMemberDirectory, createPgWorkspaceDirectory } from './company/signup.ts';

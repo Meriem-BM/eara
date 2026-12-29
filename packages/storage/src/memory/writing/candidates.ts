@@ -59,9 +59,9 @@ export async function findCandidates(
 }
 
 /**
- * The current records closest in meaning to `embedding`. The order and the `retracted_at` check
- * let the vector index records_vec_current answer it. That index also holds closed records and
- * other workspaces' records, so callers turn on iterative scans to still get `limit` rows.
+ * The current records closest in meaning to `embedding`. The order and the `retracted_at` check let
+ * the index records_vec_current answer it. It also holds closed records and other workspaces'
+ * records, so callers turn on iterative scans.
  */
 export const nearestCurrentRecords = (
   trx: Tx,

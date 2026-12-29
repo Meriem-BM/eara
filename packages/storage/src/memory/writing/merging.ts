@@ -2,9 +2,8 @@ import type { MergingWriting } from '@eara/core/system-store';
 import type { Tx } from '../../database/scope.ts';
 import { idsOf } from '../reading/people.ts';
 
-// Says that two people, or two topics, are the same. The duplicate keeps its own row and only
-// points to the real one, so nothing that was saved changes and undoing it is one update.
-// Duplicates always point straight to the real one, never to another duplicate.
+// Says that two people, or two topics, are the same. The duplicate keeps its row and only points to
+// the real one, never to another duplicate, so undoing it is one update.
 
 export function mergingMethods(trx: Tx, workspaceId: string): MergingWriting {
   const split = async (table: 'people' | 'entities', duplicateId: string) => {

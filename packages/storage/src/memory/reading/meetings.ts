@@ -4,7 +4,7 @@ import { fromSql } from 'pgvector';
 import { toRecord } from '../../common/utils/rows.ts';
 import type { Tx } from '../../database/scope.ts';
 import { currentRecords } from './current.ts';
-import { mentionsEntityNamed, namesPerson, type RecordsExpression } from './search.ts';
+import { mentionsEntityNamed, namesPerson, type RecordsExpression } from './record-filters.ts';
 
 // What a meeting is likely to touch, loaded ahead of time.
 
