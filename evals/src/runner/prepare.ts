@@ -1,5 +1,5 @@
 import type { CallLog } from '@eara/prompts';
-import { indexMeetings, type MeetingIndex } from '../database/meetings.ts';
+import { indexMeetings, type MeetingIndex, type MeetingRecord } from '../database/meetings.ts';
 import type { Company } from '../datasets/company.ts';
 import type { Dataset } from '../datasets/load.ts';
 import type { RecordCheck } from '../judge/judge.ts';
@@ -94,11 +94,30 @@ async function recordChecks(
   if (saved !== null || !mayJudge) return saved;
 
   const checks: RecordCheck[] = [];
+  const ids = dataset.meetings.map(({ externalId }) => externalId);
+  const recordsOf = firstMeetingOf(ids, index.recordsByMeeting);
   for (const meeting of dataset.meetings) {
-    const records = index.recordsByMeeting.get(meeting.externalId) ?? [];
-    if (records.length > 0)
-      checks.push(...(await wiring.judge.checkRecords(meeting.turns, records)));
+    const records = recordsOf.get(meeting.externalId) ?? [];
+    if (records.length > 0) checks.push(...(await wiring.judge.checkRecords(meeting, records)));
   }
   saveChecks(key, checks);
   return checks;
+}
+
+/**
+ * Each record under the first meeting it came from, with the meetings in order. A later one can
+ * be a source too, when a promise is kept: "I sent it" doesn't make "will send it" wrong.
+ */
+export function firstMeetingOf(
+  meetings: readonly string[],
+  recordsByMeeting: ReadonlyMap<string, readonly MeetingRecord[]>,
+): Map<string, MeetingRecord[]> {
+  const seen = new Set<string>();
+  return new Map(
+    meetings.map((meeting) => {
+      const records = (recordsByMeeting.get(meeting) ?? []).filter(({ id }) => !seen.has(id));
+      for (const { id } of records) seen.add(id);
+      return [meeting, records];
+    }),
+  );
 }

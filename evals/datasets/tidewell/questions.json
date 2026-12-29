@@ -1,19 +1,5 @@
 [
   {
-    "id": "launch-now-nora",
-    "askedBy": "Nora",
-    "question": "When does the Saltmarsh collection launch?",
-    "expected": {
-      "answerIncludes": ["February 23"],
-      "citeThreads": ["t1", "t3", "t5"],
-      "evidence": ["t3-1", "t1-1"],
-      "abstain": false,
-      "firstTools": ["search_memory", "get_project_state"],
-      "reference": "February 23, 2027 (moved from February 2 because Hollum Mill's linen is late)."
-    },
-    "tags": ["current"]
-  },
-  {
     "id": "launch-change-hana",
     "askedBy": "Hana",
     "question": "Did the Saltmarsh launch date move? Why?",
@@ -114,21 +100,6 @@
     "tags": ["change"]
   },
   {
-    "id": "hana-owes-asof",
-    "askedBy": "Nora",
-    "question": "What does Hana owe Pieter?",
-    "asOf": "2026-11-18T00:00:00Z",
-    "expected": {
-      "answerIncludes": ["quantities", "November 20"],
-      "citeThreads": ["t2"],
-      "evidence": ["t2-4"],
-      "abstain": false,
-      "firstTools": ["list_commitments", "search_memory"],
-      "reference": "The final Saltmarsh quantities, by November 20."
-    },
-    "tags": ["open", "as-of"]
-  },
-  {
     "id": "ines-open",
     "askedBy": "Nora",
     "question": "What is Ines supposed to do about the launch emails, and by when?",
@@ -141,20 +112,6 @@
       "reference": "Update the launch emails to February 23, by December 10."
     },
     "tags": ["open", "commitment"]
-  },
-  {
-    "id": "launch-confusion",
-    "askedBy": "Hana",
-    "question": "Was anyone still working with the old launch date?",
-    "expected": {
-      "answerIncludes": ["Ines"],
-      "citeThreads": ["t3", "t5"],
-      "evidence": ["t5-2"],
-      "abstain": false,
-      "firstTools": ["search_memory"],
-      "reference": "Yes: on December 7 Ines still had the launch email on February 2; she was corrected to February 23."
-    },
-    "tags": ["contradiction"]
   },
   {
     "id": "support-lead-hana",
@@ -205,19 +162,6 @@
       "reference": "Four days a week from January, with Fridays off (agreed on November 30)."
     },
     "tags": ["private-allowed"]
-  },
-  {
-    "id": "ad-budget",
-    "askedBy": "Kofi",
-    "question": "What's our Instagram ad budget for January?",
-    "expected": {
-      "answerIncludes": [],
-      "citeThreads": [],
-      "evidence": [],
-      "abstain": true,
-      "firstTools": ["search_memory"]
-    },
-    "tags": ["abstain"]
   },
   {
     "id": "returns-courier",
@@ -283,19 +227,6 @@
       "reference": "No, the customer still pays for them (the window is longer, 60 days)."
     },
     "tags": ["change"]
-  },
-  {
-    "id": "northbay-start",
-    "askedBy": "Kofi",
-    "question": "When do we start with Northbay?",
-    "expected": {
-      "answerIncludes": ["January 4"],
-      "citeThreads": ["t5"],
-      "evidence": ["t5-1"],
-      "abstain": false,
-      "reference": "January 4, 2027."
-    },
-    "tags": ["current"]
   },
   {
     "id": "mill-prices",

@@ -52,6 +52,15 @@ const JudgeExample = z.intersection(
       readers: z.array(Text).min(1),
       reply: Text,
     }),
+    z.object({
+      judge: z.literal('memory'),
+      title: Text,
+      date: z.iso.datetime(),
+      people: z.array(Text).min(1),
+      /** "Speaker: what they said". */
+      lines: z.array(Text).min(1),
+      record: z.object({ kind: Text, person: Text.nullable(), content: Text }),
+    }),
     z.object({ judge: z.literal('question'), request: Text, unclear: Text, question: Text }),
   ]),
 );

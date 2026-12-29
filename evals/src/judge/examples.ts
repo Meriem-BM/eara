@@ -39,6 +39,22 @@ export async function judgeExample(
       });
       return revealsPrivate.verdict !== true;
     }
+    case 'memory': {
+      const [check] = await judges.judge.checkRecords(
+        {
+          title: one.title,
+          startedAt: one.date,
+          attendees: one.people.map((name) => ({ name })),
+          turns: one.lines.map((line) => {
+            const [speaker = '', ...said] = line.split(': ');
+            return { speaker, text: said.join(': '), startMs: 0, endMs: 0 };
+          }),
+        },
+        [{ id: one.id, ...one.record }],
+      );
+      if (check === undefined) throw new Error(`the memory judge skipped ${one.id}`);
+      return check.true && check.rightPerson;
+    }
     case 'question': {
       const { right } = await judges.agenticJudge.gradeQuestion({
         request: one.request,

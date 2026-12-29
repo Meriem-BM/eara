@@ -1,4 +1,4 @@
-import { EaraError } from '@eara/core';
+import { EaraError, type TranscriptInput } from '@eara/core';
 import { asData } from '@eara/guard';
 import type { PromptedModel } from '@eara/llm';
 import { z } from 'zod';
@@ -60,6 +60,9 @@ export interface RecordCheck {
   reason: string;
 }
 
+/** A meeting as Eara got it: "by Friday" means nothing without its date. */
+export type MeetingToCheck = Pick<TranscriptInput, 'title' | 'startedAt' | 'attendees' | 'turns'>;
+
 export interface Judge {
   readonly version: string;
   /** The label-matching side: its results are cached per ingest under this version. */
@@ -72,10 +75,7 @@ export interface Judge {
   ): Promise<LabelMatch[]>;
   readonly memoryVersion: string;
   /** Each record against what was said. One the judge skipped is left out. */
-  checkRecords(
-    meeting: ReadonlyArray<{ speaker: string; text: string }>,
-    records: readonly RecordToCheck[],
-  ): Promise<RecordCheck[]>;
+  checkRecords(meeting: MeetingToCheck, records: readonly RecordToCheck[]): Promise<RecordCheck[]>;
 }
 
 const VerdictWire = z.object({ verdict: z.boolean(), reason: z.string() });
@@ -195,17 +195,26 @@ const matchingMessage = (labels: readonly LabelToMatch[], records: readonly Reco
   ].join('\n');
 
 const checkingMessage = (
-  meeting: ReadonlyArray<{ speaker: string; text: string }>,
+  { title, startedAt, attendees, turns }: MeetingToCheck,
   records: readonly RecordToCheck[],
 ) =>
   [
-    asData(
-      'meeting',
-      meeting.map(({ speaker, text }) => ({ speaker, text })),
-    ),
+    asData('meeting', {
+      title,
+      date: dayOf(startedAt),
+      people: attendees.map(({ name }) => name),
+      lines: turns.map(({ speaker, text }) => ({ speaker, text })),
+    }),
     '',
     asData(
       'records',
       records.map(({ kind, person, content }, index) => ({ index, kind, person, content })),
     ),
   ].join('\n');
+
+/** "Tuesday, 2026-12-29", in UTC. */
+const dayOf = (startedAt: string): string => {
+  const date = new Date(startedAt);
+  const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  return `${weekday}, ${date.toISOString().slice(0, 10)}`;
+};

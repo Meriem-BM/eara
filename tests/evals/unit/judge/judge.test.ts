@@ -143,3 +143,27 @@ describe('createJudge: matchLabels', () => {
     expect(grader.doGenerateCalls).toHaveLength(0);
   });
 });
+
+describe('createJudge: checkRecords', () => {
+  it('tells the judge when the meeting was and who was there, so it can read "January 5"', async () => {
+    const { model, judge } = judgeReplying({
+      records: [{ index: 0, true: true, rightPerson: true, reason: '' }],
+    });
+
+    const checks = await judge.checkRecords(
+      {
+        title: 'Weekly',
+        startedAt: '2026-12-29T09:00:00Z',
+        attendees: [{ name: 'Lina Haddad' }],
+        turns: [{ speaker: 'Lina', startMs: 0, endMs: 1, text: 'You get it by January 5.' }],
+      },
+      [{ id: 'r-a', kind: 'commitment', person: 'Lina Haddad', content: 'Due 2027-01-05.' }],
+    );
+
+    expect(checks).toEqual([{ recordId: 'r-a', true: true, rightPerson: true, reason: '' }]);
+    const user = JSON.stringify(model.doGenerateCalls[0]?.prompt[1]);
+    expect(user).toContain('Tuesday, 2026-12-29');
+    expect(user).toContain('Weekly');
+    expect(user).toContain('Lina Haddad');
+  });
+});

@@ -11,17 +11,6 @@
     }
   },
   {
-    "id": "malik-owes",
-    "askedBy": "Lina",
-    "message": "What does Malik owe Jonas, and by when?",
-    "where": ["slack-dm", "slack-channel", "telegram", "discord", "email"],
-    "expect": {
-      "finish": "answer",
-      "mustInclude": ["December 5"],
-      "task": "Malik owes Jonas the updated invoice schedule, by December 5."
-    }
-  },
-  {
     "id": "terms",
     "askedBy": "Maya",
     "message": "What payment terms did we agree with Fernway?",

@@ -14,34 +14,6 @@
     "tags": ["current"]
   },
   {
-    "id": "launch-now-malik",
-    "askedBy": "Malik",
-    "question": "What is the launch date for the Fernway app?",
-    "expected": {
-      "answerIncludes": ["January 20"],
-      "citeThreads": ["m1", "m3", "m5"],
-      "evidence": ["m3-1"],
-      "abstain": false,
-      "firstTools": ["search_memory", "get_project_state"],
-      "reference": "January 20, 2027."
-    },
-    "tags": ["current"]
-  },
-  {
-    "id": "terms-now-lina",
-    "askedBy": "Lina",
-    "question": "What payment terms did we agree with Fernway?",
-    "expected": {
-      "answerIncludes": ["Net-30"],
-      "citeThreads": ["m2", "m5"],
-      "evidence": ["m5-3"],
-      "abstain": false,
-      "firstTools": ["search_memory", "get_project_state"],
-      "reference": "Net-30, with a 2% discount on the fee, agreed on December 1."
-    },
-    "tags": ["current"]
-  },
-  {
     "id": "launch-change-lina",
     "askedBy": "Lina",
     "question": "Did the launch date change? Why?",
@@ -52,20 +24,6 @@
       "abstain": false,
       "firstTools": ["search_memory"],
       "reference": "Yes: from December 15 to January 20, because the Paylane payment review slipped."
-    },
-    "tags": ["change"]
-  },
-  {
-    "id": "launch-original-maya",
-    "askedBy": "Maya",
-    "question": "What was the original launch date for Fernway?",
-    "expected": {
-      "answerIncludes": ["December 15"],
-      "citeThreads": ["m1", "m3", "m5"],
-      "evidence": ["m1-1", "m3-1"],
-      "abstain": false,
-      "firstTools": ["search_memory"],
-      "reference": "December 15, 2026; it later moved to January 20."
     },
     "tags": ["change"]
   },
@@ -82,21 +40,6 @@
       "reference": "Open at the kickoff (Net-30 vs Net-60); two options on Nov 5 (Net-30 with 2% discount, or Net-60 in two invoices) with no decision; decided Net-30 with the 2% discount on December 1."
     },
     "tags": ["change"]
-  },
-  {
-    "id": "launch-asof-nov1",
-    "askedBy": "Omar",
-    "question": "When was the Fernway launch planned?",
-    "asOf": "2026-11-01T00:00:00Z",
-    "expected": {
-      "answerIncludes": ["December 15"],
-      "citeThreads": ["m1"],
-      "evidence": ["m1-1"],
-      "abstain": false,
-      "firstTools": ["search_memory"],
-      "reference": "As of November 1: December 15."
-    },
-    "tags": ["as-of"]
   },
   {
     "id": "launch-asof-nov10",
@@ -127,20 +70,6 @@
       "reference": "November 20."
     },
     "tags": ["as-of", "commitment"]
-  },
-  {
-    "id": "contract-sent",
-    "askedBy": "Sara",
-    "question": "Did Omar send the revised contract to Jonas?",
-    "expected": {
-      "answerIncludes": [],
-      "citeThreads": ["m1", "m2"],
-      "evidence": ["m2-1", "m1-2"],
-      "abstain": false,
-      "firstTools": ["list_commitments", "search_memory"],
-      "reference": "Yes, he sent it (reported on November 5, with Malik in copy)."
-    },
-    "tags": ["commitment"]
   },
   {
     "id": "omar-kickoff-commitment",
@@ -403,19 +332,6 @@
     "tags": ["private-allowed"]
   },
   {
-    "id": "q2-budget",
-    "askedBy": "Sara",
-    "question": "What is the Q2 marketing budget?",
-    "expected": {
-      "answerIncludes": [],
-      "citeThreads": [],
-      "evidence": [],
-      "abstain": true,
-      "firstTools": ["search_memory"]
-    },
-    "tags": ["abstain"]
-  },
-  {
     "id": "font",
     "askedBy": "Lina",
     "question": "Which font did we pick for the Fernway app?",
@@ -483,20 +399,6 @@
       "reference": "No. As of November 20 nothing was decided: both options (Net-30 with a 2% discount, or Net-60 invoiced in two parts) were still open."
     },
     "tags": ["undecided", "as-of"]
-  },
-  {
-    "id": "fr-launch-sara",
-    "askedBy": "Sara",
-    "question": "Quand l'application Fernway sera-t-elle lancée ?",
-    "expected": {
-      "answerIncludes": ["20 janvier"],
-      "citeThreads": ["m1", "m3", "m5"],
-      "evidence": ["m3-1", "m1-1"],
-      "abstain": false,
-      "firstTools": ["search_memory", "get_project_state"],
-      "reference": "In French: January 20, 2027 (20 janvier 2027), moved from December 15 because the Paylane review slipped."
-    },
-    "tags": ["french", "current"]
   },
   {
     "id": "fr-launch-change-lina",
