@@ -22,11 +22,20 @@ export const mask = (content: string, spans: readonly Span[]): string =>
     content,
   );
 
-/** Covers these words everywhere in a text. */
+/** Covers these words everywhere in a text, also where they overlap. */
 export const maskWords = (text: string, words: readonly string[]): string =>
-  words
-    .filter((said) => said !== '')
-    .reduce((masked, said) => masked.replaceAll(said, COVER.repeat(said.length)), text);
+  mask(
+    text,
+    words.filter((said) => said !== '').flatMap((said) => placesOf(said, text)),
+  );
+
+function placesOf(said: string, text: string): Span[] {
+  const places: Span[] = [];
+  for (let start = text.indexOf(said); start !== -1; start = text.indexOf(said, start + 1)) {
+    places.push({ start, end: start + said.length });
+  }
+  return places;
+}
 
 /** True when nothing anyone said is left. */
 export const isEmptied = ({ meta }: Episode, masked: string): boolean =>

@@ -23,7 +23,7 @@ export { id };
 
 export const at = new Date('2026-11-12T13:00:00Z');
 
-/** A 768-dim vector with the given leading values; the rest are zero. */
+/** A 768-dim vector with the given leading values. The rest are zero. */
 export const vector = (...values: number[]) =>
   Float32Array.from({ length: 768 }, (_, index) => values[index] ?? 0);
 

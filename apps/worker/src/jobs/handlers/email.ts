@@ -19,7 +19,12 @@ export function assistantEmailHandler(mailbox: Mailbox): JobHandler<'assistant_e
   };
 }
 
-const Progress = z.object({ remembered: z.boolean(), asked: z.boolean() });
+const Progress = z.object({
+  remembered: z.boolean(),
+  asked: z.boolean(),
+  // Jobs saved before this was added don't have it.
+  joining: z.boolean().default(false),
+});
 
 /** How far an earlier run got. */
 const progressOf = (job: OpenJob) => Progress.safeParse(job.state).data ?? NOT_STARTED;

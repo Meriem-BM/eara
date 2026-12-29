@@ -66,7 +66,7 @@ function fnv1a(text: string): number {
   return hash >>> 0;
 }
 
-/** A search plan with nothing set but the search words; a test overrides what it needs. */
+/** A search plan with nothing set but the search words. A test overrides what it needs. */
 export const plan = (searchText: string, overrides: Partial<QueryPlan> = {}): QueryPlan => ({
   searchText,
   entities: [],

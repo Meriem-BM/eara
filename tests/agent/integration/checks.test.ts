@@ -40,6 +40,15 @@ const readOf = (name: string, text: string) =>
     run: async () => ({ receipts: [{ type: 'live', id: `${name}-1`, text }] }),
   });
 
+/** Gives the order next to what can be cited, as the quotes of a source are. */
+const injectedQuote = defineReadTool({
+  name: 'injected_quote',
+  description: 'Returns a quote.',
+  input: z.object({}),
+  surfaces: ['chat'],
+  run: async () => ({ receipts: [], data: { quote: INJECTED }, alsoRead: [INJECTED] }),
+});
+
 let bookings = 0;
 const booking = defineActionTool({
   name: 'make_booking',
@@ -79,6 +88,7 @@ function agentChecking(
     tools: [
       readOf('secret_read', SECRET_READ),
       readOf('injected_read', INJECTED),
+      injectedQuote,
       readOf('swedish_read', SWEDISH),
       booking,
     ],
@@ -224,30 +234,33 @@ describe('what comes into a run', () => {
     expect(lastResults(inputs[3])[0]?.output).toContain('needs_confirmation');
   });
 
-  it('after a flagged input, every action asks first', async () => {
-    const h = await readHarness();
-    bookings = 0;
-    const planned = {
-      name: 'plan',
-      input: {
-        goal: 'Book it',
-        finish: 'answer',
-        steps: [
-          { tool: 'injected_read', why: 'what Omar said' },
-          { tool: 'make_booking', why: 'asked' },
-        ],
-      },
-    };
-    const { agent } = agentWith(
-      h,
-      [planned],
-      [{ name: 'injected_read', input: {} }],
-      [{ name: 'make_booking', input: { title: 'Pricing review' } }],
-    );
-    const out = await agent.run(ask('Book what Omar asked for'));
-    expect(out.outcome).toBe('needs_approval');
-    expect(bookings).toBe(0);
-  });
+  it.each(['injected_read', 'injected_quote'])(
+    'after a flagged %s, every action asks first',
+    async (read) => {
+      const h = await readHarness();
+      bookings = 0;
+      const planned = {
+        name: 'plan',
+        input: {
+          goal: 'Book it',
+          finish: 'answer',
+          steps: [
+            { tool: read, why: 'what Omar said' },
+            { tool: 'make_booking', why: 'asked' },
+          ],
+        },
+      };
+      const { agent } = agentWith(
+        h,
+        [planned],
+        [{ name: read, input: {} }],
+        [{ name: 'make_booking', input: { title: 'Pricing review' } }],
+      );
+      const out = await agent.run(ask('Book what Omar asked for'));
+      expect(out.outcome).toBe('needs_approval');
+      expect(bookings).toBe(0);
+    },
+  );
 
   const bookAfter = (read: string) => ({
     name: 'plan',

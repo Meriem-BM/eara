@@ -27,7 +27,6 @@ const TABLES: ReadonlyArray<{ table: string; rows: Rows }> = [
   { table: 'threads', rows: inWorkspace },
   { table: 'episodes', rows: inWorkspace },
   { table: 'entities', rows: inWorkspace },
-  { table: 'entity_aliases', rows: inWorkspace },
   { table: 'records', rows: inWorkspace },
   { table: 'record_sources', rows: ofRecords },
   { table: 'record_entities', rows: ofRecords },

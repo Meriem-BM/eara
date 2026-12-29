@@ -41,7 +41,11 @@ export function createRoom(deps: RoomDeps) {
   let guestIsHere = false;
   let records: readonly MeetingRecord[] = [];
   let lines: Line[] = [];
+  /** Nothing said before this is kept: not everyone here heard it. */
+  let since = 0;
   let loads = 0;
+  /** Finding out who is here, while it lasts. */
+  let loading: Promise<void> | null = null;
 
   const keyterms = () =>
     keytermsFor({
@@ -57,8 +61,9 @@ export function createRoom(deps: RoomDeps) {
     return unannounced.size > 0 ? 'unannounced speaker' : null;
   }
 
-  function startFresh() {
+  function startFresh(at: Date) {
     loads += 1;
+    since = at.getTime();
     scope = null;
     guestIsHere = false;
     records = [];
@@ -67,7 +72,17 @@ export function createRoom(deps: RoomDeps) {
     deps.onNamesChanged(keyterms());
   }
 
-  async function reload(): Promise<void> {
+  function reload(): Promise<void> {
+    const load = lookUp();
+    loading = load;
+    const done = () => {
+      if (loading === load) loading = null;
+    };
+    load.then(done, done);
+    return load;
+  }
+
+  async function lookUp(): Promise<void> {
     if (doubt() !== null || participants.list().length === 0) return;
     loads += 1;
     const load = loads;
@@ -89,10 +104,10 @@ export function createRoom(deps: RoomDeps) {
 
   return {
     /** Recall never announces Eara, so anyone who joins under that name is a person. */
-    joined: (participant: Participant): Promise<void> => {
+    joined: (participant: Participant, at: Date): Promise<void> => {
       unannounced.delete(participant.id);
       participants.add(participant);
-      startFresh();
+      startFresh(at);
       return reload();
     },
 
@@ -106,36 +121,36 @@ export function createRoom(deps: RoomDeps) {
      * Someone is talking. True when nobody told us they were here. Memory is then off until
      * they are announced or leave.
      */
-    heardStranger: (participantId: string): boolean => {
+    heardStranger: (participantId: string, at: Date): boolean => {
       if (participants.has(participantId)) return false;
       if (unannounced.has(participantId)) return false;
       unannounced.add(participantId);
-      startFresh();
+      startFresh(at);
       return true;
     },
 
     /** Memory is off for the rest of the meeting. */
-    missedTheStart: () => {
+    missedTheStart: (at: Date) => {
       joinedMidway = true;
-      startFresh();
+      startFresh(at);
     },
 
     /** People may come without us hearing of it: memory is off for the rest of the meeting. */
-    lostConnection: () => {
+    lostConnection: (at: Date) => {
       connectionLost = true;
-      startFresh();
+      startFresh(at);
     },
 
     isParticipant: (participantId: string) => participants.has(participantId),
     participantNames: participants.names,
 
     addLine: (line: Line): void => {
-      lines.push(line);
+      if (line.at.getTime() >= since) lines.push(line);
     },
 
     recent: () => {
-      const since = Date.now() - ROOM.recentMs;
-      lines = lines.filter((line) => line.at.getTime() >= since);
+      const oldest = Date.now() - ROOM.recentMs;
+      lines = lines.filter((line) => line.at.getTime() >= oldest);
       return lines.map(({ speaker, text }) => ({ speaker, text }));
     },
 
@@ -143,6 +158,8 @@ export function createRoom(deps: RoomDeps) {
     asked: topic.asked,
 
     search: async (question: string): Promise<Found> => {
+      // Asked just after someone joined: we are about to know who they are.
+      if (scope === null && loading !== null) await loading.catch(() => {});
       const listeners = scope;
       if (listeners === null) {
         const reason = doubt() ?? (guestIsHere ? 'someone we do not know' : 'room not known yet');

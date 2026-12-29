@@ -38,11 +38,11 @@ export interface Prompt<S extends z.ZodType> {
 }
 
 export interface PromptsOptions {
-  /** Each call's counts and timings; never its content. */
+  /** Each call's counts and timings, never its content. */
   log: CallLogger;
   /** Told of each call that failed after its retries, unless its caller gave up on it. */
   onFailure?: (call: CallFailure) => void;
-  /** Prices by model ref, for each call's cost; none known when left out. */
+  /** Prices by model ref, for each call's cost. None known when left out. */
   prices?: PriceTable;
   /** Your own error for an expected failure, where callers already know how to handle one. */
   toError?: (error: PromptError) => Error;
@@ -57,11 +57,11 @@ export interface Prompts {
     options: RetryOptions & { task: string; modelRef: string },
     attempt: (signal: AbortSignal) => Promise<T>,
   ): Promise<T>;
-  /** Logs such a call; its cost, when the model's price is known. */
+  /** Logs such a call. Its cost, when the model's price is known. */
   record(usage: CallUsage): number | undefined;
 }
 
-/** Built once where the app is put together; every prompt then shares its log and prices. */
+/** Built once where the app is put together. Every prompt then shares its log and prices. */
 export function createPrompts(options: PromptsOptions): Prompts {
   const report = { log: options.log, prices: options.prices ?? {} };
   const { toError, onFailure } = options;

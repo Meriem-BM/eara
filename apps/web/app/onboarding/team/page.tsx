@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { dayLabel } from '@web/common/utils/time.ts';
 import { PrivateNote } from '@web/components/onboarding/private-note.tsx';
@@ -7,6 +8,8 @@ import { LinkButton } from '@web/components/ui/button.tsx';
 import { CopyField } from '@web/components/ui/copy.tsx';
 import { requireMembership } from '@web/data/membership.ts';
 import { getInvite, getMembers } from '@web/data/team.ts';
+
+export const metadata: Metadata = { title: 'Invite your team' };
 
 export default async function TeamPage() {
   const { workspaceId, role } = await requireMembership();

@@ -4,7 +4,7 @@
 
 export { mergeInvitation } from './calendar/merge.ts';
 export { occurrencesBetween } from './calendar/occurrences.ts';
-export { type AnswerStyle, COULD_NOT_ANSWER, formatAnswer } from './common/formatters.ts';
+export { COULD_NOT_ANSWER, formatAnswer } from './common/formatters.ts';
 export { replyRef, SENT_PRIVATELY } from './common/replies.ts';
 export { signLinkCode, verifyLinkCode, verifySvixWebhook } from './common/signatures.ts';
 export { createDiscordAssistant } from './discord/assistant.ts';
@@ -39,7 +39,6 @@ export { toTranscriptInput } from './recall/transcript.ts';
 export { createSlackAssistant, welcomeToSlack } from './slack/assistant.ts';
 export { createSlackApi, type SlackApi } from './slack/client.ts';
 export { createSlackSignIn, type SlackSignIn } from './slack/sign-in.ts';
-export type { SlackOutcome } from './slack/types.ts';
 export { classifySlackEvent, slackSignatureValid } from './slack/webhook.ts';
 export { createTelegramBot } from './telegram/bot.ts';
 export { createTelegramClient, type TelegramClient } from './telegram/client.ts';

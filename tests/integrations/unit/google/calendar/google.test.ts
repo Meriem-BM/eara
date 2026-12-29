@@ -207,7 +207,6 @@ describe('Google', () => {
         allDay: true,
         title: 'Offsite',
         attendees: [],
-        iCalUid: 'u3',
         id: '',
       },
       {
@@ -219,7 +218,6 @@ describe('Google', () => {
           { name: 'Bo', email: 'bo@acme.test' },
           { name: null, email: 'nova@assistant.test' },
         ],
-        iCalUid: 'u1',
         id: '',
       },
     ]);
@@ -249,6 +247,27 @@ describe('Google', () => {
     );
     const events = await client.events('access-1', new Date(0), new Date());
     expect(events.map((event) => event.title)).toEqual(['Going', 'Not answered']);
+  });
+
+  it('leaves out a meeting that began before the day, but keeps a day off that did', async () => {
+    const { client } = clientFor(
+      () =>
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                summary: 'Late call',
+                start: { dateTime: '2026-03-18T23:30:00Z' },
+                end: { dateTime: '2026-03-19T00:30:00Z' },
+              },
+              { summary: 'Holiday', start: { date: '2026-03-18' }, end: { date: '2026-03-21' } },
+            ],
+          }),
+        ),
+    );
+    const day = [new Date('2026-03-19T00:00:00Z'), new Date('2026-03-20T00:00:00Z')] as const;
+    const events = await client.events('access-1', ...day);
+    expect(events.map(({ title }) => title)).toEqual(['Holiday']);
   });
 
   it('a state from another person or older than ten minutes is refused', () => {

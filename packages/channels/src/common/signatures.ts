@@ -14,6 +14,7 @@ import type { Scope } from '@eara/core';
 const TTL_SECONDS = 15 * 60;
 const MAC_BYTES = 10;
 const PAYLOAD_BYTES = 16 + 16 + 4;
+const CODE = /^[\w-]{62}$/;
 
 export function signLinkCode(subject: Scope, secret: string, now: Date): string {
   const payload = Buffer.alloc(PAYLOAD_BYTES);
@@ -22,6 +23,9 @@ export function signLinkCode(subject: Scope, secret: string, now: Date): string 
   payload.writeUInt32BE(Math.floor(now.getTime() / 1000) + TTL_SECONDS, 32);
   return Buffer.concat([payload, mac(payload, secret)]).toString('base64url');
 }
+
+/** Whether this could be a code at all, valid or not. A word someone wrote never is. */
+export const looksLikeLinkCode = (text: string): boolean => CODE.test(text);
 
 /** Who the code is for, or null if it was changed, signed with another secret or expired. */
 export function verifyLinkCode(code: string, secret: string, now: Date): Scope | null {

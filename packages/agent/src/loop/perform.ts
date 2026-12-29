@@ -39,6 +39,13 @@ export async function perform(run: Run): Promise<Performed> {
 const budgetOf = ({ deps, limits, deadline, state }: Run) =>
   checkBudget(limits, state.spent, deadline.at, deps.clock.now());
 
+/** A run that continues may have one step left, and that one is for the reply. */
+export function keepLastStep(run: Run): void {
+  const { state } = run;
+  if (state.machine.phase !== 'step' || budgetOf(run).verdict === 'open') return;
+  state.machine = { phase: 'step', finishOnly: true };
+}
+
 /** Checks what is left, and tells the model when it is stuck. */
 function evaluate(run: Run): MachineEvent {
   const { limits, state } = run;

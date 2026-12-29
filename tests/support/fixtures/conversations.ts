@@ -41,7 +41,7 @@ export const said = (
   ...overrides,
 });
 
-/** The default meeting (2026-11-12): Sara decides the launch date; Jonas, uninvited, chimes in. */
+/** The default meeting (2026-11-12): Sara decides the launch date. Jonas, uninvited, chimes in. */
 export const launchMeeting = meeting(
   'weekly-11-12',
   [SARA, LINA],

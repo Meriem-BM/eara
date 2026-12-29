@@ -1,6 +1,6 @@
 import { resultsPrefix } from '../../scoring/baseline.ts';
-import type { Metric } from '../../scoring/metrics.ts';
 import { stampNow, writeResults } from '../../scoring/results-file.ts';
+import type { Metric } from '../../scoring/rows.ts';
 import type { CaseResult } from '../run/result.ts';
 import { totalsOf } from '../run/totals.ts';
 import type { CaseOutcome } from '../suite.ts';

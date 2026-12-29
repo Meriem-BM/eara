@@ -1,9 +1,9 @@
 import type { ToolCall, ToolResult } from '@eara/core';
 import { boundItems } from '@eara/runtime';
-import { type CitableItem, isFromMemory, isUnkept } from '../../tools/citable.ts';
-import type { ToolOutcome } from '../../tools/definition.ts';
+import { type CitableItem, isFromMemory, isUnkept, liveItem } from '../../tools/citable.ts';
+import type { ToolOutcome, ToolOutput } from '../../tools/definition.ts';
 import type { Evidence } from '../answer/evidence.ts';
-import { checkInput } from '../guardrails/input.ts';
+import { checkInput, FLAG } from '../guardrails/input.ts';
 import type { RunChecks } from '../state/types.ts';
 import { recordToolStep, type Trace } from '../tracing/trace.ts';
 import { classify, messageFor } from './failure.ts';
@@ -15,7 +15,7 @@ import { briefText, errorText, toolOutputText } from './messages.ts';
 export interface ResultRun {
   trace: Trace;
   evidence: Evidence;
-  /** Calls that read a calendar. Their results are never saved. */
+  /** Calls that read a calendar or GitHub. Their results are never saved. */
   unkeptCalls: Set<string>;
   checks: RunChecks;
   calendarReads: string[];
@@ -56,7 +56,8 @@ export function resultFor(
   }
 
   const { shown, full, omitted } = addToEvidence(run, outcome.output.receipts, resultChars);
-  const output = toolOutputText(outcome.output, shown, omitted);
+  const data = checkedData(run, call.name, outcome.output);
+  const output = toolOutputText(data, shown, omitted);
 
   // Keep nothing from a calendar or GitHub, not even what was read.
   const unkept = full.some(isUnkept);
@@ -73,7 +74,7 @@ export function resultFor(
     ...timing,
   });
 
-  const brief = briefText(shown, outcome.output.data);
+  const brief = briefText(shown, data);
   return { callId: call.id, name: call.name, output, isError: false, brief };
 }
 
@@ -97,6 +98,17 @@ function addToEvidence(run: ResultRun, items: readonly CitableItem[], resultChar
     return ref === undefined ? [] : [{ ref, receipt, flagged }];
   });
   return { shown, full: fitting.map(({ item }) => item), omitted: bounded.omitted };
+}
+
+/**
+ * What people said in `data` can't be cited, but it can hold an order or be copied into a web
+ * search. So it is checked too, and kept with what the run read.
+ */
+function checkedData(run: ResultRun, tool: string, output: ToolOutput): ToolOutput['data'] {
+  const { data, alsoRead = [] } = output;
+  const checked = alsoRead.map((text) => checkedItem(run, liveItem(tool, text)));
+  run.evidence.add(checked.map(({ item }) => item));
+  return checked.some(({ flagged }) => flagged) ? { ...data, flag: FLAG } : data;
 }
 
 /** Removes secrets from one item and counts what was found. */

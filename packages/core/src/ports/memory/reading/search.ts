@@ -37,7 +37,7 @@ export interface TextQuery extends SearchQuery {
 }
 
 export interface EntityNameQuery extends SearchQuery {
-  /** Canonical names or aliases, matched case-insensitively. */
+  /** Canonical names, matched case-insensitively. */
   names: readonly string[];
 }
 

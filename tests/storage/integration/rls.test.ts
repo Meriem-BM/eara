@@ -36,7 +36,6 @@ const USER_DATA_TABLES = [
   'threads',
   'episodes',
   'entities',
-  'entity_aliases',
   'records',
   'record_sources',
   'record_entities',
@@ -55,6 +54,25 @@ async function countRows(db: Database | Tx, table: string): Promise<number> {
 
 const recordIds = async (trx: Tx) =>
   (await trx.selectFrom('records').select('id').orderBy('id').execute()).map((row) => row.id);
+
+it('every table has row level security on, whichever is added next', async () => {
+  // Job engines keep their own tables in their own schemas, and Kysely its list of migrations.
+  const { rows } = await sql<{ name: string }>`
+    SELECT relname AS name FROM pg_class
+    WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND NOT relrowsecurity
+      AND relname NOT LIKE 'kysely_%'
+  `.execute(app);
+  expect(rows).toEqual([]);
+});
+
+it('no function run as the owner can be tricked by a temporary table', async () => {
+  const { rows } = await sql<{ name: string }>`
+    SELECT proname AS name FROM pg_proc
+    WHERE pronamespace = 'public'::regnamespace AND prosecdef
+      AND NOT coalesce(array_to_string(proconfig, ','), '') LIKE '%pg_temp'
+  `.execute(app);
+  expect(rows).toEqual([]);
+});
 
 describe('no scope', () => {
   it.each(USER_DATA_TABLES)('app_user sees 0 rows in %s', async (table) => {
@@ -124,10 +142,6 @@ describe('person scope', () => {
         (r) => r.canonical_name,
       );
       expect(entityNames).toEqual(['Fernway']);
-      const aliases = (await trx.selectFrom('entity_aliases').select('alias').execute()).map(
-        (r) => r.alias,
-      );
-      expect(aliases).toEqual(['FW']);
 
       const sets = (await trx.selectFrom('audience_sets').select('id').execute()).map((r) => r.id);
       expect(sets).toEqual([ids.sharedSet]);

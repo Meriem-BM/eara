@@ -45,7 +45,10 @@ export interface SuiteSpec<Item extends { id: string }, Result, Grade extends Gr
   onOutcome?(outcome: Outcome<Item, Result, Grade>): void;
 }
 
-/** Runs every item `repeat` times, one at a time, and gives back every graded run. */
+/**
+ * Runs every item `repeat` times, one at a time, and gives back every graded run. Throws when one
+ * of them broke, since the numbers would leave it out.
+ */
 export async function evaluateSuite<Item extends { id: string }, Result, Grade extends Graded>(
   spec: SuiteSpec<Item, Result, Grade>,
   repeat: number,
@@ -106,7 +109,14 @@ export async function evaluateSuite<Item extends { id: string }, Result, Grade e
     // One at a time: the wiring has one clock and one run log, shared by every item.
     { maxConcurrency: 1, cache: false, showProgressBar: false, repeat },
   );
+  assertAllGraded(outcomes.length, spec.items.length * repeat);
   return outcomes;
+}
+
+/** Promptfoo carries on after an error, so a run that broke would just be missing. */
+function assertAllGraded(graded: number, asked: number): void {
+  if (graded === asked) return;
+  throw new Error(`${asked - graded} of ${asked} runs broke: see why with \`pnpm evals:view\``);
 }
 
 /** Our grade as Promptfoo's: each check a named score, the failures as the reason. */

@@ -1,9 +1,12 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { HowIWork } from '@web/components/onboarding/ready/how-i-work.tsx';
 import { Screen } from '@web/components/onboarding/screen.tsx';
 import { readySide } from '@web/components/onboarding/sides.ts';
 import { getAssistant, getInterview } from '@web/data/assistant.ts';
 import { requireMembership } from '@web/data/membership.ts';
+
+export const metadata: Metadata = { title: 'Ready' };
 
 /** How Eara will work until told otherwise. */
 export default async function ReadyPage() {

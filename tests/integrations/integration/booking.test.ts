@@ -27,7 +27,6 @@ const google: GoogleClient = {
       allDay: false,
       title: event.title,
       attendees: event.attendees.map((email) => ({ name: null, email })),
-      iCalUid: '',
     };
   },
   eventById: async () => null,

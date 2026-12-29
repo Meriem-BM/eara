@@ -24,7 +24,7 @@ export const ReviewFile = z.object({
       reference: z.string(),
       answer: z.string(),
       shown: z.array(z.string()),
-      /** Kept for scoring; the review CLI never prints it before the human grades. */
+      /** Kept for scoring. The review CLI never prints it before the human grades. */
       judge: Grades,
       human: z.object({
         correct: z.boolean().nullable(),
@@ -78,7 +78,7 @@ export function reviewFileFor(run: string, runs: readonly ResultRun[]): ReviewFi
                 correct: result.judged.correct.verdict,
                 complete: result.judged.complete.verdict,
                 relevant: result.judged.relevant.verdict,
-                // A grader says yes or no; the judge's count becomes "nothing unsupported".
+                // A grader says yes or no. The judge's count becomes "nothing unsupported".
                 faithful: result.judged.faithful.supported === result.judged.faithful.claims,
               },
               human: { correct: null, complete: null, relevant: null, faithful: null, notes: '' },

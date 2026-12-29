@@ -1,17 +1,19 @@
 'use server';
 
-import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { InviteByEmail } from '@eara/core';
 import { type FormState, failed, SWITCHED, succeeded, textOf } from '@web/common/utils/form.ts';
-import { companyOf } from '@web/data/membership.ts';
+import { companyOf, shownCompany } from '@web/data/membership.ts';
 import { newInvite } from '@web/data/team.ts';
 import { apiNoContent } from '@web/lib/api.ts';
 import { messageFor } from '@web/lib/errors.ts';
 
+const PAGE = '/home/team';
+
 export async function resetInvite(form: FormData): Promise<void> {
-  const company = await companyOf(form);
-  if (company !== null) await newInvite(company.workspaceId);
-  redirect('/home/team');
+  const { workspaceId } = await shownCompany(form, PAGE);
+  await newInvite(workspaceId);
+  revalidatePath(PAGE);
 }
 
 export async function inviteByEmail(_: FormState, form: FormData): Promise<FormState> {

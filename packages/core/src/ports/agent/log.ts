@@ -108,6 +108,8 @@ export interface AgentLog {
    * saved, once the run completed or expired (its thread deleted while it went on).
    */
   saveCheckpoint(scope: Scope, runId: string, checkpoint: AgentCheckpoint): Promise<boolean>;
+  /** A paused run goes on with another request, so sending that one again finds this run. */
+  continueWith(scope: Scope, runId: string, requestKey: string): Promise<void>;
   /** Forgets where the run had got to: it can no longer be resumed. */
   dropCheckpoint(scope: Scope, runId: string): Promise<void>;
   /**

@@ -5,7 +5,7 @@ import { defineTask, promptOf } from '../setup/task.ts';
 
 const EmailReplyWire = z.object({ reason: z.string(), asks: z.boolean() });
 
-/** Says if an email asks Eara something. If not, she stays out of the thread. */
+/** Says if an email asks Eara something. If not, Eara stays out of the thread. */
 export const emailReplyChecker = defineTask(
   {
     name: 'email-ask',

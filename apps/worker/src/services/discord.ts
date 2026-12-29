@@ -6,7 +6,7 @@ import {
   type GatewaySocket,
   runDiscordGateway,
 } from '@eara/channels';
-import { logInfo } from '@eara/config';
+import { logError, logInfo } from '@eara/config';
 import type { Clock, JobQueue } from '@eara/core';
 import type { WorkerEnv } from '../config/env.ts';
 
@@ -53,6 +53,7 @@ export function listenToDiscord(token: string, deps: { jobs: JobQueue; clock: Cl
       );
     },
     log: logInfo,
+    logError,
   });
 }
 

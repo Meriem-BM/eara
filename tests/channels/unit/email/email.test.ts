@@ -248,7 +248,7 @@ describe('emailToInbound', () => {
     const parsed = await parseInboundEmail(raw, { ...OURS, senderVerified: false });
     const [inbound] = emailToInbound(parsed);
     expect(inbound?.message.sender).toEqual({ name: 'Sara Lindqvist', handles: [] });
-    // Memory adds the member who sent it in; no one else is named.
+    // Memory adds the member who sent it in. No one else is named.
     expect(inbound?.audience).toEqual([]);
   });
 });

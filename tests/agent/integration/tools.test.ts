@@ -48,7 +48,7 @@ async function contextFor(h: ReadHarness, personId: string) {
     changes: null,
     signal: new AbortController().signal,
   };
-  /** Calls a tool and files what it returned, as the loop does; fails on an error outcome. */
+  /** Calls a tool and files what it returned, as the loop does. Fails on an error outcome. */
   const call = async (name: string, input: unknown): Promise<ToolOutput> => {
     const outcome = await readTool(name).call(ctx, input);
     if (!outcome.ok) throw new Error(`${name}: ${outcome.error.code}`);
@@ -157,6 +157,8 @@ describe('read tools', () => {
     expect(source.data).toMatchObject({
       sources: [{ quote: MOVED, speaker: 'Sara Lindqvist', when: '2026-11-19T13:00:10.000Z' }],
     });
+    // The loop checks the quotes as it does what can be cited.
+    expect(source.alsoRead).toEqual([MOVED]);
   });
 
   it("get_project_state gives the project's current records and open commitments", async () => {
@@ -222,7 +224,6 @@ describe('list_meetings', () => {
             // The asker's own line, as Google lists it.
             { name: null, email: 'sara@gmail.test' },
           ],
-          iCalUid: 'u1',
           id: 'e1',
         },
       ];

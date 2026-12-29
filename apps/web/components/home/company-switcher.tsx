@@ -20,7 +20,7 @@ export function CompanySwitcher({ companies, currentId }: CompanySwitcherProps) 
     <form
       ref={form}
       action={switchCompany}
-      className="relative flex min-w-0 items-center gap-2.5 rounded-[10px] px-1.5 py-1 hover:bg-white/4"
+      className="relative flex min-w-0 items-center gap-2.5 rounded-[10px] px-1.5 py-1 hover:bg-white/4 has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-ink"
     >
       <Avatar size={30} />
       <span className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.01em]">

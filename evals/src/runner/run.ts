@@ -19,8 +19,6 @@ export interface RunOptions {
   grade: boolean;
   /** Ingest even if a snapshot for the same inputs exists. */
   freshIngest: boolean;
-  /** Called after each question, for progress output. */
-  onQuestion?: (run: QuestionRun) => void;
 }
 
 export interface RunOutput {
@@ -36,7 +34,7 @@ export interface RunOutput {
   modelCalls: { ingest: CallLog[]; ask: CallLog[]; judge: CallLog[] };
 }
 
-/** Every question in turn (the leak gate); `pnpm evals` asks them through Promptfoo. */
+/** Every question in turn, for the leak gate. `pnpm evals` asks them through Promptfoo. */
 export async function runEval(
   wiring: EvalWiring,
   dataset: Dataset,
@@ -52,7 +50,6 @@ export async function runEval(
     runs.push(asked.run);
     askCalls.push(...asked.askCalls);
     judgeCalls.push(...asked.judgeCalls);
-    options.onQuestion?.(asked.run);
   }
   return outputOf(dataset, session, runs, { ask: askCalls, judge: judgeCalls });
 }

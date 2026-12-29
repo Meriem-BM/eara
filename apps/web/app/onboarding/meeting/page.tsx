@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Apps } from '@web/components/onboarding/meeting/apps.tsx';
 import { GoodToKnow } from '@web/components/onboarding/meeting/good-to-know.tsx';
@@ -7,6 +8,8 @@ import { joinSide, meetingSide } from '@web/components/onboarding/sides.ts';
 import { LinkButton } from '@web/components/ui/button.tsx';
 import { type FirstChannels, getFirstChannels } from '@web/data/first-channels.ts';
 import { requireMembership } from '@web/data/membership.ts';
+
+export const metadata: Metadata = { title: 'First meeting' };
 
 /** The last step: into a real meeting, or a real chat where Eara greets them. */
 export default async function MeetingPage() {

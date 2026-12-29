@@ -54,7 +54,7 @@ Someone writes "@Eara when do we launch?" in a channel.
 2. **Run.** `apps/worker/src/jobs/start.ts` runs it, and `jobs/run.ts` calls `jobs/handlers/slack.ts`.
 3. **Remembered.** `packages/channels/src/slack/assistant.ts` finds the company and the member, and
    buffers the message for memory. Every message is kept; only a mention or a direct message goes on.
-4. **Scoped.** `slack/replies.ts` finds who is in the channel. The answer may use only what all of
+4. **Scoped.** `slack/people.ts` finds who is in the channel. The answer may use only what all of
    them can see. If that finds nothing, or someone there isn't a member, the asker gets it privately.
 5. **Answered.** `packages/agent/src/agent.ts` hands the question to the agent, speaking as the
    assistant the company hired.
@@ -117,8 +117,8 @@ action gate (drawn in section 1).
    `tools/calendar/booking.ts`, says whether Sara may do it and describes exactly what it will do.
 3. **Proposed.** The booking is saved in `agent_operations` as `proposed`, and Sara is shown those
    exact words with "Shall I go ahead?". The run ends there, waiting for up to a day.
-4. **Answered.** Her reply is a new message and a new job. `loop/setup/paused.ts` matches it to the
-   waiting run, and `loop/intent/` reads it: known phrases first, then a model for short
+4. **Answered.** Sara's reply is a new message and a new job. `loop/setup/paused.ts` matches it to
+   the waiting run, and `loop/intent/` reads it: known phrases first, then a model for short
    replies in other wordings. Anything that isn't clearly yes books nothing.
 5. **Done once.** `actions/execute.ts` moves the operation to `executing`, which only one caller can
    do, then calls Google with the operation's id as the event's id. It ends `applied` or `failed`.

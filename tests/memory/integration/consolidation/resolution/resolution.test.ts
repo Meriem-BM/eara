@@ -125,7 +125,7 @@ describe('ingestTranscript: resolution', () => {
         [['Sara Lindqvist', 'We moved the launch to January 20.']],
       ),
     );
-    // The resolver only compares wording; it calls the older line the change.
+    // The resolver only compares wording. It calls the older line the change.
     h.resolves((input) => ({
       result: 'supersedes',
       targetId: input.existing[0]?.id ?? '',
@@ -238,5 +238,66 @@ describe('ingestTranscript: resolution', () => {
     const [first, second] = (await h.read()).records;
     expect(await h.membersOf(first?.audienceSetId ?? '')).not.toContain(people.omar);
     expect(await h.membersOf(second?.audienceSetId ?? '')).toEqual([people.omar]);
+  });
+
+  describe('announced to people who missed the change', () => {
+    const TEAM = [SARA, LINA, OMAR];
+    const currentFor = async (h: WriteHarness, personId: string) => {
+      const records = await h.deps.scopedStore.withScope(scopeOf(personId), (tx) =>
+        tx.listRecords({ kind: null, entityName: null, includeHistory: false, limit: 10 }),
+      );
+      return records.map(({ content, commitmentState }) => ({ content, commitmentState }));
+    };
+    const saysTheSameAs = (h: WriteHarness, content: string) =>
+      h.resolves((input) => {
+        const same = input.existing.find((record) => record.content === content);
+        return same === undefined
+          ? { result: 'new', reason: 'nothing alike' }
+          : { result: 'duplicate', targetId: same.id, reason: 'same' };
+      });
+
+    it('a new date replaces the old one for them too', async () => {
+      const h = await writeHarness();
+      const line = 'We moved the launch to January 20.';
+      h.extracts(launchDecision, said({ quote: line, speaker: 'Sara Lindqvist' }));
+      const inMeeting = (id: string, who: typeof TEAM, text: string, day: string) =>
+        ingestTranscript(
+          h.deps,
+          scopeOf(people.sara),
+          meeting(id, who, [['Sara Lindqvist', text]], `${day}T13:00:00Z`),
+        );
+      await inMeeting('all-1', TEAM, 'We launch on December 1.', '2026-11-12');
+      h.resolves((input) => ({
+        result: 'supersedes',
+        targetId: input.existing[0]?.id ?? '',
+        reason: 'changed',
+      }));
+      await inMeeting('private', [SARA, LINA], line, '2026-11-19');
+      saysTheSameAs(h, line);
+      await inMeeting('all-2', TEAM, line, '2026-11-26');
+
+      for (const id of [people.sara, people.omar]) {
+        expect(await currentFor(h, id)).toEqual([{ content: line, commitmentState: null }]);
+      }
+    });
+
+    it('a promise that was kept is done for them too', async () => {
+      const h = await writeHarness();
+      await fulfilInvoice(h, [SARA, LINA]);
+      saysTheSameAs(h, 'I sent the invoice.');
+      await ingestTranscript(
+        h.deps,
+        scopeOf(people.sara),
+        meeting('all-2', TEAM, [['Lina Haddad', 'I sent the invoice.']], '2026-11-26T13:00:00Z'),
+      );
+
+      expect(await currentFor(h, people.omar)).toContainEqual({
+        content: "I'll send the invoice by Friday.",
+        commitmentState: 'done',
+      });
+      expect(await currentFor(h, people.omar)).not.toContainEqual(
+        expect.objectContaining({ commitmentState: 'open' }),
+      );
+    });
   });
 });

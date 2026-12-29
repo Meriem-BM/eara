@@ -49,7 +49,10 @@ export async function send(
 export const isFinal = (response: Response | null): response is Response =>
   response !== null && response.status !== 429 && response.status < 500;
 
-/** A request, sent again until it gets a final response. */
+/**
+ * A request, sent again until it gets a final response. One that timed out may have arrived, so a
+ * chat message can appear twice, which is better than losing a reply.
+ */
 export const request = (http: HttpOptions, url: string, init: RequestInit) =>
   retry(
     () => send(http, url, init),

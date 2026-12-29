@@ -18,7 +18,9 @@ export function Setup({ assistantName, hasTelegram, teamSize, isOwner }: SetupPr
       <Row
         icon={<ServiceLogo name="telegram" />}
         title="Talk to it on Telegram"
-        detail="Ask anything, any time, and get your briefing there"
+        detail={
+          isOwner ? 'Ask anything, any time, and get your briefing there' : 'Ask anything, any time'
+        }
       >
         <ConnectOrDone done={hasTelegram} />
       </Row>

@@ -26,6 +26,10 @@ export async function openRun(
 ): Promise<Run> {
   const asker = await deps.reader.member(request.scope);
   const state = resumed ?? (await startRun(deps, request, asker));
+  // A yes that is sent again is settled from the change itself.
+  if (resumed !== null && paused !== null && paused.kind !== 'approval' && request.requestKey) {
+    await deps.log.continueWith(request.scope, resumed.runId, request.requestKey);
+  }
   if (resumed !== null) continueFrom(state, paused, message);
   else if (paused !== null) startOver(state, paused, message);
 

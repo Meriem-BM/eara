@@ -6,7 +6,7 @@ import { testUuid } from '../mocks/runtime.ts';
 const id = testUuid;
 
 // Fixed ids. Two workspaces: Fernway (W) and an unrelated tenant (W2).
-// Sara and Lina share a meeting; Sara alone holds a private one.
+// Sara and Lina share a meeting. Sara alone holds a private one.
 export const ids = {
   userSara: id(9001),
   userOther: id(9002),
@@ -179,11 +179,6 @@ export async function seedFixtures(): Promise<void> {
       `INSERT INTO entities (id, workspace_id, kind, canonical_name) VALUES
         ($1, $3, 'project', 'Payments rework'), ($2, $3, 'client', 'Fernway')`,
       [ids.privateEntity, ids.sharedEntity, ids.workspace],
-    );
-    await q(
-      `INSERT INTO entity_aliases (workspace_id, entity_id, alias) VALUES
-        ($1, $2, 'the payments thing'), ($1, $3, 'FW')`,
-      [ids.workspace, ids.privateEntity, ids.sharedEntity],
     );
     await q(`INSERT INTO record_entities (record_id, entity_id) VALUES ($1, $2), ($3, $4)`, [
       ids.privateRecord,

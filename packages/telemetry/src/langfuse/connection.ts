@@ -28,7 +28,7 @@ export interface LangfuseConnection {
   score(score: Score): void;
   /** Sends what is queued now. */
   flush(): Promise<void>;
-  /** Sends what is queued and stops; a short-lived command calls it before exiting. */
+  /** Sends what is queued and stops. A short-lived command calls it before exiting. */
   shutdown(): Promise<void>;
 }
 

@@ -157,18 +157,10 @@ export interface Connections {
 export interface Entities {
   canonical_name: string;
   created_at: Generated<Timestamp>;
-  description: string | null;
   embedding: string | null;
   id: Generated<string>;
   kind: EntityKind;
   merged_into: string | null;
-  workspace_id: string;
-}
-
-export interface EntityAliases {
-  alias: string;
-  confidence: Generated<number>;
-  entity_id: string;
   workspace_id: string;
 }
 
@@ -185,7 +177,6 @@ export interface Episodes {
   ingested_at: Generated<Timestamp>;
   meta: Generated<Json>;
   occurred_at: Timestamp;
-  raw_uri: string | null;
   start_ms: number | null;
   thread_id: string;
   tsv: Generated<string | null>;
@@ -332,7 +323,6 @@ export interface SlackInstalls {
 export interface Threads {
   audience_set_id: string;
   channel: ChannelKind;
-  connection_id: string | null;
   external_id: string;
   id: Generated<string>;
   series_key: string | null;
@@ -383,7 +373,6 @@ export interface DB {
   calendar_accounts: CalendarAccounts;
   connections: Connections;
   entities: Entities;
-  entity_aliases: EntityAliases;
   episodes: Episodes;
   identities: Identities;
   inbound_messages: InboundMessages;

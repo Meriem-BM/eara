@@ -119,6 +119,8 @@ export function serviceOf<S extends Service>(
 export interface ToolOutput {
   receipts: readonly CitableItem[];
   data?: Readonly<Record<string, unknown>>;
+  /** What people said that is in `data`. It is checked like a receipt. */
+  alsoRead?: readonly string[];
 }
 
 export type ToolOutcome = RuntimeToolOutcome<ToolOutput>;

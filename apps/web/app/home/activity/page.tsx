@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import { LinkButton } from '@web/components/ui/button.tsx';
 import { Empty } from '@web/components/ui/empty.tsx';
 import { Page } from '@web/components/ui/page.tsx';
+
+export const metadata: Metadata = { title: 'Activity' };
 
 export default function ActivityPage() {
   return (

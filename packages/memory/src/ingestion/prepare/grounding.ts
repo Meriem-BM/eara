@@ -30,7 +30,7 @@ export interface ExtractionContext {
   chunk: EpisodeChunk;
   batchStart: Date;
   /** The person behind a name in the transcript, if we know them. */
-  personIdFor: (name: string) => string | undefined;
+  knownKeyOf: (name: string) => string | undefined;
 }
 
 export function checkExtraction(
@@ -59,7 +59,7 @@ function checkRecord(
 ): CheckedRecord | DropReason {
   if (record.confidence < MIN_CONFIDENCE) return 'low_confidence';
 
-  const claimed = context.personIdFor(record.speaker);
+  const claimed = context.knownKeyOf(record.speaker);
   if (claimed === undefined) return 'unknown_speaker';
 
   // It has to be in this episode, not in the one the model read as context.
@@ -67,11 +67,11 @@ function checkRecord(
   if (found === null) return 'quote_not_in_episode';
   const { quote, charStart } = found;
   const speaker = turnAt(context.chunk, charStart)?.speaker;
-  const assertedBy = (speaker && context.personIdFor(speaker)) ?? claimed;
+  const assertedBy = (speaker && context.knownKeyOf(speaker)) ?? claimed;
 
   let heldBy: string | null = null;
   if (nameKey(record.heldBy) !== 'group') {
-    const holder = context.personIdFor(record.heldBy);
+    const holder = context.knownKeyOf(record.heldBy);
     // A guess would change what the record means.
     if (holder === undefined) return 'unknown_holder';
     heldBy = holder;
@@ -99,14 +99,18 @@ interface FoundQuote {
 function findQuote(quote: string, speaker: string, context: ExtractionContext): FoundQuote | null {
   const spoken = findSpoken(quote, speaker, context) ?? longestSentence(quote, speaker, context);
   if (spoken !== null) return spoken;
-  const charStart = context.chunk.content.indexOf(quote);
-  return charStart === -1 ? null : { quote, charStart };
+  return findSpoken(quote, null, context);
 }
 
-function findSpoken(quote: string, speaker: string, context: ExtractionContext): FoundQuote | null {
+/** Looks in what was said, never in the names before it. A null speaker is anyone. */
+function findSpoken(
+  quote: string,
+  speaker: string | null,
+  context: ExtractionContext,
+): FoundQuote | null {
   const { content, turns } = context.chunk;
   for (const turn of turns) {
-    if (context.personIdFor(turn.speaker) !== speaker) continue;
+    if (speaker !== null && context.knownKeyOf(turn.speaker) !== speaker) continue;
     const { start, end } = speechOf(turn);
     const index = content.slice(start, end).indexOf(quote);
     if (index !== -1) return { quote, charStart: start + index };

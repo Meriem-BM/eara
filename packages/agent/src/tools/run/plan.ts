@@ -37,7 +37,7 @@ export type PlanInput = z.infer<typeof PlanInput>;
 export const planTool = defineReadTool({
   name: 'plan',
   description:
-    'State your plan: the goal, the parts of the request when it has more than one, every step in order (lookups and changes), each with why, and how you will finish. Call it in the same step as your first lookups, and only when the request has several parts or you will change something (booking, sending, opening or closing): a single question needs no plan. Name each tool exactly as it is listed (`close_issue`), never a prefix or a wrapper. Call it again only if what you found changes the plan. To finish, say what you did and what you found, with `answer`, citing what the tools returned (an issue, a booking, a meeting, a memory).',
+    'State your plan: the goal, the parts of the request when it has more than one, every step in order (lookups and changes), each with why, and how you will finish. Call it in the same step as your first lookups, and only when the request has several parts or you will change something (booking, sending, opening or closing): a single question needs no plan. Name each tool exactly as it is listed (`book_meeting`), never a prefix or a wrapper. Call it again only if what you found changes the plan. To finish, say what you did and what you found, with `answer`, citing what the tools returned (an issue, a booking, a meeting, a memory).',
   input: PlanInput,
   surfaces: ['chat', 'email'],
   run: async () => ({

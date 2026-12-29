@@ -1,5 +1,5 @@
-import type { Metric } from '../../scoring/metrics.ts';
 import type { RepeatSummary } from '../../scoring/repeats.ts';
+import type { Metric } from '../../scoring/rows.ts';
 import { reported } from '../../scoring/rows.ts';
 import type { GradedRun } from './summary.ts';
 

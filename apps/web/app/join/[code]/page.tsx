@@ -1,10 +1,13 @@
 import { auth } from '@clerk/nextjs/server';
+import type { Metadata } from 'next';
 import { ticketPath } from '@web/common/utils/invitation.ts';
 import { JoinForm } from '@web/components/join/form.tsx';
 import { Welcome } from '@web/components/join/welcome.tsx';
 import { Screen } from '@web/components/onboarding/screen.tsx';
 import { joinSide } from '@web/components/onboarding/sides.ts';
 import { signedInName } from '@web/data/user.ts';
+
+export const metadata: Metadata = { title: 'Join your team' };
 
 interface JoinPageProps {
   params: Promise<{ code: string }>;

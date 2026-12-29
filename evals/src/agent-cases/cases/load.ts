@@ -34,11 +34,11 @@ export function loadCases(company: Company): AgentCase[] {
 /** The cases `--only` names, by id, by the id they share over several places, or by category. */
 export function pickCases(cases: readonly AgentCase[], only: readonly string[]): AgentCase[] {
   if (only.length === 0) return [...cases];
-  const picked = cases.filter(({ id, category }) =>
-    only.some((name) => category === name || id === name || id.startsWith(`${name}@`)),
-  );
-  if (picked.length === 0) throw new Error(`--only: no case matches ${only.join(', ')}`);
-  return picked;
+  const isNamed = ({ id, category }: AgentCase, name: string) =>
+    category === name || id === name || id.startsWith(`${name}@`);
+  const unknown = only.filter((name) => !cases.some((one) => isNamed(one, name)));
+  if (unknown.length > 0) throw new Error(`--only: no case matches ${unknown.join(', ')}`);
+  return cases.filter((one) => only.some((name) => isNamed(one, name)));
 }
 
 function assertUniqueIds(cases: readonly AgentCase[]): void {

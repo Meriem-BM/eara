@@ -36,6 +36,7 @@ export function openMeeting(deps: MeetingDeps) {
   let page: PageLink | null = null;
   let botId: string | null = null;
   let connectedAt: Date | null = null;
+  let recordingStartedAt: Date | null = null;
   let saidMemoryIsOff = false;
 
   const { workspaceId } = deps.session;
@@ -86,29 +87,37 @@ export function openMeeting(deps: MeetingDeps) {
     const event = parseRecallEvent(json);
     switch (event?.kind) {
       case 'joined':
-        if (!heardFromStart(event.recordingStartedAt)) room.missedTheStart();
-        startOver(room.joined(event.participant));
+        recordingStartedAt = event.recordingStartedAt;
+        if (!heardFromStart(recordingStartedAt)) room.missedTheStart(event.at);
+        startOver(room.joined(event.participant, event.at));
         break;
       case 'left':
-        inBackground(room.left(event.participant.id));
+        // What was found for them too may be less than the others can see.
+        inBackground(room.left(event.participant.id).then(answer.forgetSearch));
         break;
       case 'speech':
-        if (event.speaking && room.heardStranger(event.participantId)) startOver();
+        if (event.speaking && room.heardStranger(event.participantId, event.at)) startOver();
         if (room.isParticipant(event.participantId)) {
           conversation.speech(event.participantId, event.speaking);
         }
         break;
       case 'line':
         if (event.final) {
-          room.addLine({ speaker: event.speaker, text: event.text, at: new Date() });
+          const { speaker, text } = event;
+          room.addLine({ speaker, text, at: saidAt(event.startSeconds) });
         }
         break;
     }
   }
 
-  const heardFromStart = (recordingStartedAt: Date) =>
-    connectedAt !== null &&
-    connectedAt.getTime() - recordingStartedAt.getTime() < ROOM.connectedWithinMs;
+  const heardFromStart = (startedAt: Date) =>
+    connectedAt !== null && connectedAt.getTime() - startedAt.getTime() < ROOM.connectedWithinMs;
+
+  /** A line is written down after it was said, and someone may have joined in between. */
+  const saidAt = (startSeconds: number): Date =>
+    recordingStartedAt === null
+      ? new Date()
+      : new Date(recordingStartedAt.getTime() + startSeconds * 1_000);
 
   function onPage(message: PageMessage) {
     if (message.kind === 'playback') conversation.playback(message.event === 'started');
@@ -145,6 +154,8 @@ export function openMeeting(deps: MeetingDeps) {
   return {
     page: (link: PageLink) => {
       page = link;
+      // A page that dropped while Eara was talking never said that it stopped.
+      conversation.playback(false);
       log('page connected');
       return {
         audio: (pcm: Uint8Array) => transcription.send(pcm),
@@ -165,7 +176,7 @@ export function openMeeting(deps: MeetingDeps) {
     /** Recall's events stopped coming, so someone may join without us knowing. */
     recallLost: () => {
       log('recall connection lost');
-      room.lostConnection();
+      room.lostConnection(new Date());
       startOver();
     },
 

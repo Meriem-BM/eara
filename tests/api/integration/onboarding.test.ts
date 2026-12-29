@@ -16,7 +16,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 // From sign-up to a teammate who joins: the founder creates the company and hires
-// the assistant, answers the interview, shares the invite; the teammate joins and
+// the assistant, answers the interview, shares the invite. The teammate joins and
 // sees what the founder told the company.
 
 const emails = ['onb-ada@acme.test', 'onb-bo@acme.test', 'onb-nobody@acme.test'];
@@ -195,7 +195,15 @@ describe('the invite', () => {
       ),
     });
 
-    await call('POST', `/join/${code}`, 'onb-bo@acme.test', { body: { yourName: 'Bo' } });
+    // The link they got no longer works, so they need the new one.
+    await call('POST', '/invite/reset', 'onb-ada@acme.test', { workspaceId });
+    await invite('onb-ada@acme.test');
+    await channels.settle();
+    expect(mail.outbox).toHaveLength(2);
+    const reset = await call('GET', '/invite', 'onb-ada@acme.test', { workspaceId });
+    const { code: newCode } = (await reset.json()) as { code: string };
+
+    await call('POST', `/join/${newCode}`, 'onb-bo@acme.test', { body: { yourName: 'Bo' } });
     expect((await invite('onb-bo@acme.test')).status).toBe(403);
   });
 

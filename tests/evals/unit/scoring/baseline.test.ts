@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compareWithBaseline, loadBaseline } from '@evals/scoring/baseline.ts';
-import type { Metric } from '@evals/scoring/metrics.ts';
+import type { Metric } from '@evals/scoring/rows.ts';
 import { describe, expect, it } from 'vitest';
 
 const metric = (name: string, value: number | null, passed: boolean | null = true): Metric => ({

@@ -95,5 +95,5 @@ export function planResolution(
  */
 const supersedes = ({ id }: MemoryRecord) => ({ kind: 'supersedes' as const, toId: id });
 
-const canBeFulfilled = ({ kind, commitmentState }: MemoryRecord): boolean =>
+export const canBeFulfilled = ({ kind, commitmentState }: MemoryRecord): boolean =>
   kind === 'commitment' && FULFILLABLE.has(commitmentState ?? '');

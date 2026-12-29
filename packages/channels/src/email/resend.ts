@@ -140,7 +140,7 @@ const emailRequest = (email: OutgoingEmail) => ({
 });
 
 // Resend's webhooks carry metadata only: for a received email, its id. The message
-// itself is fetched with that id (client.ts).
+// itself is fetched with that id.
 
 const EmailReceived = z.looseObject({
   type: z.literal('email.received'),

@@ -67,6 +67,17 @@ describe('conversationBatch with people of the same name', () => {
 });
 
 describe('transcriptBatch', () => {
+  it('keeps two people invited under one name apart, and guesses nothing about who spoke', () => {
+    const alexes = ['a@x.test', 'b@x.test'].map((email) => ({ name: 'Alex', email }));
+    const { participants } = transcriptBatch(meeting('m', alexes, [['Alex', 'I take the venue.']]));
+    expect(participants.map((p) => [p.name, p.handles[0]?.value])).toEqual([
+      ['Alex (1)', 'a@x.test'],
+      ['Alex (2)', 'b@x.test'],
+      ['Alex', undefined],
+    ]);
+    expect(participants.some(({ matchByName }) => matchByName)).toBe(false);
+  });
+
   it('keeps a meeting as it is: turns from the start, everyone in the audience', () => {
     const batch = transcriptBatch(
       meeting(

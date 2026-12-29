@@ -272,7 +272,7 @@ describe('recovering from a failure', () => {
       const model: ChatModel = {
         version: chat.model.version,
         step: async (input) => {
-          // The first step goes through; the next fails until the provider is back.
+          // The first step goes through. The next fails until the provider is back.
           if (chat.inputs.length === 1 && down) {
             throw new EaraError('unavailable', 'The model provider is unavailable');
           }

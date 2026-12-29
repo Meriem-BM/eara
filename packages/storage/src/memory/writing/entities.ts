@@ -1,7 +1,7 @@
 import type { EntityWriting } from '@eara/core/system-store';
 import { sql } from 'kysely';
 import { ENTITY_COLUMNS } from '../../common/constants/columns.ts';
-import { columnsOf, toEntity } from '../../common/utils/rows.ts';
+import { toEntity } from '../../common/utils/rows.ts';
 import { cosineSimilarity, halfvec } from '../../common/utils/search.ts';
 import type { Tx } from '../../database/scope.ts';
 
@@ -13,20 +13,13 @@ export function entityMethods(trx: Tx, workspaceId: string): EntityWriting {
       if (names.length === 0) return [];
       const wanted = new Map(names.map((name) => [name.toLowerCase(), name]));
       const keys = [...wanted.keys()];
-      const byCanonical = trx
-        .selectFrom('entities as e')
-        .select(columnsOf('e', ENTITY_COLUMNS))
-        .select(sql<string>`lower(e.canonical_name)`.as('matched'))
-        .where('e.workspace_id', '=', workspaceId)
-        .where(sql<string>`lower(e.canonical_name)`, 'in', keys);
-      const byAlias = trx
-        .selectFrom('entity_aliases as a')
-        .innerJoin('entities as e', 'e.id', 'a.entity_id')
-        .select(columnsOf('e', ENTITY_COLUMNS))
-        .select(sql<string>`lower(a.alias)`.as('matched'))
-        .where('a.workspace_id', '=', workspaceId)
-        .where(sql<string>`lower(a.alias)`, 'in', keys);
-      const rows = await byCanonical.union(byAlias).execute();
+      const rows = await trx
+        .selectFrom('entities')
+        .select(ENTITY_COLUMNS)
+        .select(sql<string>`lower(canonical_name)`.as('matched'))
+        .where('workspace_id', '=', workspaceId)
+        .where(sql<string>`lower(canonical_name)`, 'in', keys)
+        .execute();
       return rows.flatMap(({ matched, ...entity }) => {
         const name = wanted.get(matched);
         return name === undefined ? [] : [{ name, entity: toEntity(entity) }];

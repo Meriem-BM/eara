@@ -80,11 +80,16 @@ await withWiring(async (wiring) => {
   if (output.evidenceSkipped) {
     console.log('retrieval metrics skipped: no evidence map for this ingest (run without --only)');
   }
-  const file = saveResults(company.slug, output, table, {
-    ...wiring.versions,
-    judge: wiring.judge.version,
-    judgeRecall: wiring.judge.recallVersion,
-  });
+  const file = saveResults(
+    only.length === 0 ? company.slug : `subset-${company.slug}`,
+    output,
+    table,
+    {
+      ...wiring.versions,
+      judge: wiring.judge.version,
+      judgeRecall: wiring.judge.recallVersion,
+    },
+  );
   console.log(`\nresults: ${file}`);
   console.log('viewer: pnpm evals:view');
 

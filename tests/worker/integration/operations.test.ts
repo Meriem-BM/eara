@@ -84,7 +84,7 @@ describe('reconciling operations', () => {
         book_meeting: calendarFinder({
           findByKey: async (_scope, key) => {
             if (key === unknown) throw new EaraError('unavailable', 'Google is down');
-            // The sign-in was taken back on Google's side; then a lookup Google refused.
+            // The sign-in was taken back on Google's side. Then a lookup Google refused.
             if (key === refused) throw new EaraError('forbidden', 'Google refused the sign-in');
             if (key === broken) throw new EaraError('channel_unavailable', 'Google said 400');
             return key === booked ? event : null;

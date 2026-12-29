@@ -2,7 +2,7 @@ import type { AgentOperations, Clock, Ids, ToolCall } from '@eara/core';
 import type { ToolError } from '@eara/runtime';
 import type { ActionTool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
 import { messageFor } from '../steps/failure.ts';
-import { executeOnce } from './execute.ts';
+import { executeOnce, settledOutcome } from './execute.ts';
 
 // Every change goes through here. It either waits for the asker's yes, or is made right away
 // when it doesn't need one.
@@ -72,7 +72,11 @@ export async function gateAction(
 
   const { description, change } = checked;
   const same = { runId: deps.runId, tool: tool.name, input: change };
-  if (await deps.operations.maybeDone(ctx.scope, same)) return { outcome: MAY_BE_DONE };
+  // A step that crashed runs again, and may have made this change already.
+  const before = await deps.operations.triedBefore(ctx.scope, same);
+  if (before !== null) {
+    return { outcome: before.status === 'applied' ? settledOutcome(before) : MAY_BE_DONE };
+  }
 
   const now = deps.clock.now();
   const id = deps.ids.uuid();

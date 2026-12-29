@@ -2,7 +2,7 @@ import type { Scope } from '@eara/core';
 import { z } from 'zod';
 import { openToken, signToken } from './signed-token.ts';
 
-// A sign-in's `state` (Google, Slack): who started connecting, signed, so the redirect back
+// A sign-in's `state` (Google, Slack, GitHub): who started connecting, signed, so the redirect back
 // can only finish it for that same person, within ten minutes.
 
 const TTL_MS = 10 * 60_000;

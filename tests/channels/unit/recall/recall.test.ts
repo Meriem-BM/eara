@@ -65,7 +65,6 @@ describe('toTranscriptInput', () => {
         title: 'Fernway weekly',
         startedAt: new Date('2026-12-12T10:00:00Z'),
         seriesKey: null,
-        invitees: [],
       },
       [
         { participant, words: words(['Launch', 4, 4.4], ['moves.', 4.5, 5]) },

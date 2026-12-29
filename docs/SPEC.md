@@ -107,7 +107,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `apps/web` | Next.js web app: sign-up, onboarding (six questions, invite link, first meeting or chat) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
 | `apps/voice` | Eara in a live meeting: answers when asked (§12). | Built (answers when asked) |
 | `packages/mcp` | Eara as an MCP server. Eara using other tools over MCP belongs in `packages/integrations`. | Later |
-| Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers (`raw_uri`). | Later |
+| Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers. | Later |
 
 ---
 
@@ -120,7 +120,7 @@ The schema lives in `db/migrations/` (Kysely migrations: three until launch, edi
 | Accounts and identity | `users`, `workspaces` (`personal` / `team`), `people`, `identities` | Built |
 | Access | `audience_sets`, `audience_set_members` | Built |
 | Raw sources | `connections`, `inbound_messages` (waiting to become memory), `threads`, `episodes` | Built |
-| Knowledge | `entities`, `entity_aliases`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
+| Knowledge | `entities`, `records`, `record_sources`, `record_entities`, `record_edges` | Built |
 | Trust | `feedback` (confirm, correct, wrong, delete, leak) | Later |
 | Agent | `agent_runs`, `agent_steps`, `agent_operations` (each change it proposed, and what came of it) | Built |
 | Assistant and worker | `assistants`, `jobs` | Built |
@@ -188,7 +188,7 @@ Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
    Prompt rules (`packages/llm/prompts/extract/`): only what someone actually said or agreed; a decision needs agreement or an owner deciding, a suggestion is a `claim` or `question`; relative dates resolved with the meeting date; fewer, cleaner records; small talk gives nothing.
 
    **Checked in code:** drop records whose `quote` isn't an exact substring of the episode, with `confidence < 0.5`, or whose `speaker` maps to no person. A due date that can't be read is left out, and the promise kept. A quote only someone else said is credited to them.
-7. **Entities.** Match to `entities` / `entity_aliases` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
+7. **Entities.** Match to `entities` (case-insensitive exact, then embedding similarity ≥ 0.85). Unknown → create.
 8. **Resolve against existing memory.** For each candidate, fetch up to 8 **current** records in the workspace that share an entity or have cosine similarity ≥ 0.75 (system scope, §10.3). The resolver classifies: `new | duplicate | supersedes | contradicts | refines | fulfills`, with a target and a reason.
 
    | Result | What happens |
@@ -253,11 +253,11 @@ Workers between sources: rebuild `state_snapshots` per subject and audience (a s
 
 Status: **Built**. The agent (§9) searches as many times as it needs, with a plan it writes itself; live voice (§12) searches once, straight from the spoken words.
 
-1. **Plan.** `{ searchText, entities[], people[], conversations[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`. `people` are the names the question is about, `me` for the asker; `conversations` are title words of a meeting, email thread or chat it names ("the kickoff").
+1. **Plan.** `{ searchText, entities[], people[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`. `people` are the names the question is about, `me` for the asker.
 2. **Record search** in the asker's scope (RLS filters):
-   - Default: current records (`valid_to IS NULL AND retracted_at IS NULL`).
+   - Default: current records, as the asker sees them: the newest version they can see of each one, unless it was retracted or a record they can see replaced it. `valid_to` isn't used, since it would give away a change they weren't told about.
    - With `asOf`: `valid_from ≤ asOf < coalesce(valid_to, ∞)`, `recorded_at ≤ asOf`, not retracted before `asOf`.
-   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities, said or held by planned people, from planned conversations, of planned kinds or in the planned period; keep 12.
+   - Vector top 30 + full-text top 30, merged with RRF (k = 60); boost records linked to planned entities, said or held by planned people, of planned kinds or in the planned period; keep 12.
    - The agent's kinds and dates are a filter: only what fits is found, plus what is linked to it (step 3). Live voice only guesses them, so there they are a boost.
 3. **Edge walk.** Up to 2 hops over `supersedes`, `contradicts`, `refines`, `fulfills`; with `wantsHistory`, the previous 3 versions of each chain.
 4. **Episode fallback.** Fewer than 3 relevant records, or a wording question ("what exactly did X say") → search episodes the same way (top 8).

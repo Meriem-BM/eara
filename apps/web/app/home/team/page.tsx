@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Invite } from '@web/components/home/team/invite.tsx';
 import { Member } from '@web/components/home/team/member.tsx';
 import { Page } from '@web/components/ui/page.tsx';
@@ -5,6 +6,8 @@ import { Group } from '@web/components/ui/row.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import { requireMembership } from '@web/data/membership.ts';
 import { getInvite, getMembers } from '@web/data/team.ts';
+
+export const metadata: Metadata = { title: 'Team' };
 
 export default async function TeamPage() {
   const { workspaceId, role } = await requireMembership();

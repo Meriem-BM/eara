@@ -35,6 +35,18 @@ export function changeNote(
   return finished.some(worked) ? notes.notAll : notes.notDone;
 }
 
+/** With a new proposal: the change before it was made. They may say no and never hear of it. */
+export function earlierChangeNote(
+  steps: readonly TracedStep[],
+  actions: ReadonlySet<string>,
+  notes: Wording['changes'],
+): string | null {
+  const last = steps
+    .filter((step) => step.kind === 'tool')
+    .findLast((call) => actions.has(call.tool) && call.output !== PROPOSED_OUTPUT);
+  return last !== undefined && worked(last) ? notes.earlierDone : null;
+}
+
 /** Whether the plan includes one of these tools. */
 export function plans(call: TracedToolStep, tools: ReadonlySet<string>): boolean {
   if (call.tool !== planTool.name) return false;

@@ -28,7 +28,9 @@ const total = INTERVIEW.questions.length;
 export const currentQuestion = (state: InterviewState): string | null =>
   STEPS[state.step]?.question ?? null;
 
-const ask = (step: number) => `${step + 1}/${total}. ${INTERVIEW.questions[step] ?? ''}`;
+/** The question at this step, numbered. */
+export const questionText = (step: number) =>
+  `${step + 1}/${total}. ${INTERVIEW.questions[step] ?? ''}`;
 
 /** /onboard: from the start, where it stopped, or again from the start once finished. */
 export function startInterview(view: InterviewView): InterviewMove {
@@ -39,13 +41,13 @@ export function startInterview(view: InterviewView): InterviewMove {
     step === 0
       ? `I'm ${name}, ${company}'s new ${role}. I'll ask you ${total} questions about the company. What you tell me here is shared with everyone at ${company}. Send /stop to pause.`
       : INTERVIEW.resumed;
-  return { kind: 'ask', next: { step, active: true }, text: `${opening}\n\n${ask(step)}` };
+  return { kind: 'ask', next: { step, active: true }, text: `${opening}\n\n${questionText(step)}` };
 }
 
 /** An answer came in: the next question, or the end. */
 export function answeredInterview(state: InterviewState): InterviewProgress {
   const step = state.step + 1;
   return step < total
-    ? { kind: 'ask', next: { step, active: true }, text: ask(step) }
+    ? { kind: 'ask', next: { step, active: true }, text: questionText(step) }
     : { kind: 'done', next: { step, active: false }, text: INTERVIEW.done };
 }

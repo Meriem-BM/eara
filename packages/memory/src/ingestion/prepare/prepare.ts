@@ -99,7 +99,7 @@ async function findRecords(
 ): Promise<FoundRecord[]> {
   const names = batch.participants.map(({ name }) => name);
   const known = new Set(names.map(nameKey));
-  const personIdFor = (name: string) => (known.has(nameKey(name)) ? nameKey(name) : undefined);
+  const knownKeyOf = (name: string) => (known.has(nameKey(name)) ? nameKey(name) : undefined);
 
   const outputs = await extractInParallel(chunks.length, (index) => {
     const previous = chunks[index - 1];
@@ -114,7 +114,7 @@ async function findRecords(
 
   return chunks.flatMap(({ chunk }, episodeIndex) => {
     const { records } = at(outputs, episodeIndex);
-    const { accepted } = checkExtraction(records, { chunk, batchStart: batch.base, personIdFor });
+    const { accepted } = checkExtraction(records, { chunk, batchStart: batch.base, knownKeyOf });
     return accepted.map((checked) => ({ checked, episodeIndex }));
   });
 }

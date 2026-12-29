@@ -13,7 +13,7 @@ export interface AnswerToGrade {
   question: string;
   reference: string;
   answer: string;
-  /** In the order the answer gave them; `index` is what the judge refers to. */
+  /** In the order the answer gave them. `index` is what the judge refers to. */
   citations: Array<{ index: number; itemId: string; quote: string }>;
   /** What the answer model was shown, in order. */
   shown: Array<{ id: string; type: 'record' | 'episode'; text: string }>;

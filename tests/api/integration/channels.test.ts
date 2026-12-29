@@ -75,6 +75,19 @@ const send = async (
   return response;
 };
 
+/** A message Telegram sends again, since the first try failed before its reply was queued. */
+const sendAgain = async (message: Record<string, unknown>) => {
+  await sql`ALTER TABLE jobs ADD CONSTRAINT no_replies
+    CHECK (kind <> 'telegram_reply') NOT VALID`.execute(admin);
+  try {
+    expect((await send(message)).status).toBe(500);
+  } finally {
+    await sql`ALTER TABLE jobs DROP CONSTRAINT no_replies`.execute(admin);
+  }
+  updateId -= 1;
+  await send(message);
+};
+
 /** Someone's reaction on a message in the 1:1 chat, as Telegram sends it. */
 const react = async (messageId: number, emoji: string) => {
   updateId += 1;
@@ -324,6 +337,25 @@ describe('telegram', () => {
       expect(runs).toHaveLength(1);
     });
 
+    it('answers a message that was kept before its reply could be queued', async () => {
+      api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
+      await linkSaraDm();
+      await sendAgain({ chat: DM, from: SARA_TG, text: 'hello?' });
+      expect(channels.sent.at(-1)?.text).toContain('Hi Sara! What can I do?');
+      expect(await buffered()).toHaveLength(1);
+    });
+
+    it('still tells the group it answered privately when that failed at first', async () => {
+      api = app({ agent: [[{ name: 'reply', input: { text: 'In March.' } }]] });
+      await linkSaraDm();
+      await send({ chat: GROUP, from: SARA_TG, text: `/link ${codeFor(people.sara)}` });
+      const before = channels.sent.length;
+      channels.failSendTo = '-5001';
+      await send({ chat: GROUP, from: SARA_TG, text: '/ask when am I leaving?' });
+      await channels.settle({ untilGivenUp: true });
+      expect(channels.sent.slice(before).map(({ chatId }) => chatId)).toEqual(['1001', '-5001']);
+    });
+
     it('sends a reply once, even when saving which message it went out as fails', async () => {
       api = app({ agent: [[{ name: 'reply', input: { text: 'Hi Sara! What can I do?' } }]] });
       await linkSaraDm();
@@ -380,6 +412,14 @@ describe('telegram', () => {
       const [row] = await buffered();
       expect(row?.thread_external_id).toBe('1001');
       expect(row?.payload).not.toHaveProperty('sharedWithCompany');
+    });
+
+    it('asks the next question when an answer was kept but its reply was not queued', async () => {
+      await linkSaraDm();
+      await send({ chat: DM, from: SARA_TG, text: '/onboard' });
+      await sendAgain({ chat: DM, from: SARA_TG, text: 'We run a ferry.' });
+      expect(channels.sent.at(-1)?.text).toBe(`2/6. ${INTERVIEW.questions[1]}`);
+      expect(await buffered()).toHaveLength(1);
     });
 
     it('an answer sent again after a failure still moves the interview on', async () => {

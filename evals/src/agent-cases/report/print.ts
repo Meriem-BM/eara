@@ -23,7 +23,7 @@ function printChecks(outcomes: readonly CaseOutcome[]): void {
   }
 }
 
-/** The cases that failed or are flaky, and why. */
+/** The cases that failed or whose runs disagree, and why. */
 function printTroubled(items: readonly ItemRuns[], outcomes: readonly CaseOutcome[]): void {
   for (const item of items.filter((one) => !one.pass || !one.steady)) {
     const failures = outcomes

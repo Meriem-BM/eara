@@ -17,7 +17,7 @@ const people = new Map([
 const context: ExtractionContext = {
   chunk,
   batchStart: new Date('2026-11-12T13:00:00Z'),
-  personIdFor: (name) => people.get(nameKey(name)),
+  knownKeyOf: (name) => people.get(nameKey(name)),
 };
 
 const extracted = (overrides: Partial<ExtractedRecord> = {}): ExtractedRecord => ({
@@ -119,6 +119,16 @@ describe('checkExtraction', () => {
     );
     expect(accepted.map(({ extracted: { quote } }) => quote)).toEqual(['Prices go up in May.']);
     expect(dropped.quote_not_in_episode).toBe(2);
+  });
+
+  it('takes only what someone said, never the name in front of it', () => {
+    const { accepted } = checkExtraction(
+      ['Lina', "Lina: I'll send", "December 1.\nLina: I'll send"].map((quote) =>
+        extracted({ quote }),
+      ),
+      context,
+    );
+    expect(accepted).toEqual([]);
   });
 
   it('requires the quote to match exactly, case included', () => {

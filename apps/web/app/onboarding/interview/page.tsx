@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Frame } from '@web/components/onboarding/frame.tsx';
 import { Said } from '@web/components/onboarding/interview/message.tsx';
@@ -6,6 +7,8 @@ import { interviewSide } from '@web/components/onboarding/sides.ts';
 import { LinkButton } from '@web/components/ui/button.tsx';
 import { getAssistant, getInterview } from '@web/data/assistant.ts';
 import { requireMembership } from '@web/data/membership.ts';
+
+export const metadata: Metadata = { title: 'Questions' };
 
 interface InterviewPageProps {
   /** `question` is one they already answered, counted from 1. */
@@ -47,7 +50,7 @@ export default async function InterviewPage({ searchParams }: InterviewPageProps
 function Answered({ total }: { total: number }) {
   return (
     <>
-      <Said>That’s all six. Thank you!</Said>
+      <Said>That’s all of them. Thank you!</Said>
       <div className="mt-6.5 flex flex-wrap items-center gap-1.5">
         <LinkButton href="/onboarding/ready">Continue</LinkButton>
         <LinkButton href={`/onboarding/interview?question=${total}`} variant="quiet">

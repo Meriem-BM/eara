@@ -3,7 +3,13 @@ import { mergeInvitation } from '../calendar/merge.ts';
 import { occurrencesBetween } from '../calendar/occurrences.ts';
 import { organizerOf, readInvitation } from '../calendar/read.ts';
 import { privateReply } from './compose.ts';
-import type { EaraMailboxDeps, MailOutcome, MemberEmail, OutsiderEmail } from './types.ts';
+import type {
+  EaraMailboxDeps,
+  MailOutcome,
+  MailProgress,
+  MemberEmail,
+  OutsiderEmail,
+} from './types.ts';
 
 export const NO_MEETING_LINK =
   "I can only join video meetings (Google Meet, Zoom or Teams), and I couldn't find a link in this invitation.";
@@ -16,9 +22,16 @@ export const NO_MEETING_LINK =
 export async function saveInvitation(
   deps: EaraMailboxDeps,
   { email, scope, eara }: MemberEmail,
+  { joining }: Pick<MailProgress, 'joining'>,
+  saveJoining: () => Promise<void>,
 ): Promise<MailOutcome | null> {
   const invitation = email.calendar === null ? null : readInvitation(email.calendar);
   if (email.calendar === null || invitation === null) return null;
+  // An earlier try saved it, then failed to say so.
+  if (joining) {
+    await confirm(deps, { email, scope, eara }, email.calendar);
+    return 'invited';
+  }
 
   const cantJoin = invitation.method === 'REQUEST' && invitation.link === null;
   let refused = false;
@@ -36,7 +49,10 @@ export async function saveInvitation(
     return 'invite_without_link';
   }
   if (!saved) return 'invite_unchanged';
-  if (isNew) await confirm(deps, { email, scope, eara }, email.calendar);
+  if (isNew) {
+    await saveJoining();
+    await confirm(deps, { email, scope, eara }, email.calendar);
+  }
   return 'invited';
 }
 

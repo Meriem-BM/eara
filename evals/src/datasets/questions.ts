@@ -19,7 +19,7 @@ export const EvalQuestion = z
       evidence: z.array(z.string().min(1)),
       /** 'either': abstaining is right, and so is an answer that says nothing was decided. */
       abstain: z.union([z.boolean(), z.literal('either')]),
-      /** What a correct answer says; the judge grades against it. */
+      /** What a correct answer says. The judge grades against it. */
       reference: z.string().min(1).optional(),
       /** Words that would only appear if the answer used something the asker can't see. */
       mustNotInclude: z.array(z.string().min(1)).optional(),

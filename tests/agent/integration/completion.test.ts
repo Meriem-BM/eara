@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 // An answer is checked against what was asked: every part accounted for, every claim
-// cited. What falls short goes back once; what still falls short goes out as partial.
+// cited. What falls short goes back once. What still falls short goes out as partial.
 
 const FACT = 'The launch moved to January 20.';
 
@@ -165,7 +165,7 @@ describe('the completion check', () => {
       }),
     });
     const h = await readHarness();
-    // Something new at each of the first five steps; the sixth, the last, answers.
+    // Something new at each of the first five steps. The sixth, the last, answers.
     const chat = scriptedChat(() => {
       page += 1;
       if (page === 1)

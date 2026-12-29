@@ -28,6 +28,8 @@ interface Answer {
   turn: string;
   fromMemory: boolean;
   finished: boolean;
+  /** Tells the meeting about an answer that is written but not heard yet. */
+  tell: (() => void) | null;
   watch: Stopwatch;
 }
 
@@ -48,6 +50,7 @@ export function createAnswerFlow(deps: AnswerDeps) {
       turn,
       fromMemory: !isSmallTalk(question),
       finished: false,
+      tell: null,
       watch,
     };
     current = answer;
@@ -84,7 +87,9 @@ export function createAnswerFlow(deps: AnswerDeps) {
     if (current !== answer) return;
     answer.finished = true;
     answer.watch.written();
-    deps.onAnswered({ question, text, found });
+    const tell = () => deps.onAnswered({ question, text, found });
+    if (playback.isHeld()) answer.tell = tell;
+    else tell();
   }
 
   function answerNow(turn: string) {
@@ -95,6 +100,7 @@ export function createAnswerFlow(deps: AnswerDeps) {
     }
     current?.watch.asked();
     playback.release();
+    current?.tell?.();
   }
 
   /** By the time the last word is said, most of the search is done. */
@@ -146,6 +152,9 @@ export function createAnswerFlow(deps: AnswerDeps) {
       // The same question, so the same stopwatch goes on.
       if (!finished) start(turn, watch, roomReady);
     },
+
+    /** Fewer people are listening, so there may be more to find. */
+    forgetSearch: memory.forget,
 
     cancel,
   };

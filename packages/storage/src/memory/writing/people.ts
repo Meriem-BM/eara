@@ -132,6 +132,8 @@ export function peopleMethods(trx: Tx, workspaceId: string): PeopleWriting {
         .where('id', '=', personId)
         .where('removed_at', '<', before)
         .where('export_to', 'is', null)
+        // Coming back waits until their removal is over.
+        .forUpdate()
         .executeTakeFirst();
       return row !== undefined;
     },

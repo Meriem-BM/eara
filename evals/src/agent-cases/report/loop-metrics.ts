@@ -1,5 +1,5 @@
 import type { Check } from '../../promptfoo/harness.ts';
-import type { Metric } from '../../scoring/metrics.ts';
+import type { Metric } from '../../scoring/rows.ts';
 import { reported, shareRow } from '../../scoring/rows.ts';
 import type { LoopCounts } from '../run/totals.ts';
 

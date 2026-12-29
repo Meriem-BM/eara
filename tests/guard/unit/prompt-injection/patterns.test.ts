@@ -1,7 +1,7 @@
 import { looksLikeInstruction } from '@eara/guard';
 import { describe, expect, it } from 'vitest';
 
-// Text that tries to give the assistant orders, in English or French; ordinary
+// Text that tries to give the assistant orders, in English or French. Ordinary
 // requests that happen to use the same words are not.
 
 describe('text that reads like an instruction', () => {

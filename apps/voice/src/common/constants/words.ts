@@ -15,10 +15,10 @@ export const ASKS = new Set(
 /** "the start of a new era?": after one of these, the last word isn't a name. */
 export const BEFORE_A_NOUN = new Set('a an the this that new whole different of our'.split(' '));
 
-/** Said with the name: the person is done with Eara. */
+/** Said with the name, the person is done with Eara. "Okay" alone is, "okay, who…" isn't. */
 export const DISMISSALS = [
-  /^(thanks|thank you|cheers|ok|okay|got it|great)\b/,
-  /^(not now|stop|that's all|never mind)\b/,
+  /^(ok|okay|got it|great)( (ok|okay|got it|great))*$/,
+  /^((ok|okay|got it|great) )*(thanks|thank you|cheers|not now|stop|that's all|never mind)\b/,
 ];
 export const DISMISSAL_MAX_WORDS = 5;
 

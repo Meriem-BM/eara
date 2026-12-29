@@ -2,7 +2,7 @@ import { checkInput, checkRequest } from '@agent/loop/guardrails/input.ts';
 import { people, scopeOf } from '@support/harnesses/write.ts';
 import { describe, expect, it } from 'vitest';
 
-// Only what the asker wrote is noted back to them; a secret someone else posted nearby
+// Only what the asker wrote is noted back to them. A secret someone else posted nearby
 // is taken out and counted, but not mentioned.
 
 it('reads the text without what was hidden in it, and sees through a disguise', () => {

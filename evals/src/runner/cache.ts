@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative } from 'node:path';
 import { z } from 'zod';
 import type { WorkspaceSnapshot } from '../database/snapshot.ts';
+import type { Company } from '../datasets/company.ts';
 import type { Dataset } from '../datasets/load.ts';
 import type { RecordCheck } from '../judge/judge.ts';
 
@@ -44,9 +45,13 @@ export interface IngestVersions {
   embedder: string;
 }
 
-export function ingestKey(dataset: Dataset, versions: IngestVersions): string {
+export function ingestKey(
+  { meetings }: Pick<Dataset, 'meetings'>,
+  people: Company['people'],
+  versions: IngestVersions,
+): string {
   const hash = createHash('sha256');
-  hash.update(JSON.stringify({ meetings: dataset.meetings, versions }));
+  hash.update(JSON.stringify({ meetings, people, versions }));
   for (const file of INGEST_SOURCES.flatMap((dir) => sourceFiles(join(ROOT, dir)))) {
     hash.update(relative(ROOT, file));
     hash.update(readFileSync(file));

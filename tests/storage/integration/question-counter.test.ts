@@ -4,7 +4,7 @@ import { ids, removeFixtures, scopes, seedFixtures } from '@support/fixtures/rls
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
-// Questions are private to who asked them; only how many there were may cross that line.
+// Questions are private to who asked them. Only how many there were may cross that line.
 
 const db = createDatabase(testEnv.DATABASE_URL, { maxConnections: 1 });
 // A day no other test writes to: one of the counts is of every company.

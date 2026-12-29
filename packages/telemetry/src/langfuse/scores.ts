@@ -63,7 +63,7 @@ export function scoresOf(run: AgentRunTrace): Score[] {
   ];
 }
 
-/** A 👍 or 👎 on a run's reply; a changed mind replaces it rather than adding a second. */
+/** A 👍 or 👎 on a run's reply. A changed mind replaces it rather than adding a second. */
 export function feedbackScore({ runId, helpful }: ReplyFeedback): Score {
   const traceId = traceIdOf(runId);
   return {

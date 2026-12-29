@@ -1,7 +1,7 @@
 import type { VoiceAnswerer } from '@eara/core';
 import { createAnswerFlow } from '@voice/session/answer/flow.ts';
 import type { Found } from '@voice/session/answer/search.ts';
-import type { AnswerTiming } from '@voice/session/answer/timing.ts';
+import { type AnswerTiming, createStopwatch } from '@voice/session/answer/timing.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FOUND: Found = { text: 'Omar Said owns the billing migration.', source: null };
@@ -14,6 +14,7 @@ function setUp(searchMs: number, failing = false) {
   const answered: string[] = [];
   const failed: string[] = [];
   const ended: AnswerTiming[] = [];
+  const told: string[] = [];
   const answerer: VoiceAnswerer = {
     version: 'voice-answer@test',
     stream: async (input, onPiece) => {
@@ -34,11 +35,11 @@ function setUp(searchMs: number, failing = false) {
     page: { audio: (pcm) => heard.push(pcm), burst: () => {}, stop: () => {} },
     context: () => ({ recent: [], names: [] }),
     onAsked: () => {},
-    onAnswered: () => {},
+    onAnswered: ({ question }) => told.push(question),
     onFailed: (step) => failed.push(step),
     onEnded: (timing) => ended.push(timing),
   });
-  return { flow, searches, said, heard, answered, failed, ended };
+  return { flow, searches, said, heard, answered, failed, ended, told };
 }
 const settle = () => vi.advanceTimersByTimeAsync(3_000);
 
@@ -91,6 +92,19 @@ describe('answering in a meeting', () => {
     dropped.flow.speech(new Uint8Array([2]));
     expect(dropped.heard).toEqual([]);
     expect(dropped.said.at(-1)).toBe('<clear>');
+  });
+
+  it('tells the meeting about a prepared answer only once it is heard', async () => {
+    const { flow, told } = setUp(0);
+    flow.turn('EagerEndOfTurn', 'Eara, what did we agree with Fernway?');
+    await settle();
+    flow.turn('TurnResumed', 'Eara, what did we agree with Fernway');
+    const question = 'Eara, what did we agree with Fernway about payments?';
+    flow.turn('EagerEndOfTurn', question);
+    await settle();
+    expect(told).toEqual([]);
+    flow.turn('EndOfTurn', question);
+    expect(told).toEqual(['what did we agree with Fernway about payments?']);
   });
 
   it('says "one sec" only when the search is still going 1.5 s after the question', async () => {
@@ -163,6 +177,20 @@ describe('answering in a meeting', () => {
     expect(ended).toEqual([
       expect.objectContaining({ outcome: 'answered', firstSoundMs: 900, found: true }),
     ]);
+  });
+
+  it('times the first words from the search they came from', () => {
+    const ended: AnswerTiming[] = [];
+    const watch = createStopwatch(Date.now(), (timing) => ended.push(timing));
+    watch.found(true);
+    watch.words();
+    vi.advanceTimersByTime(100);
+    // Someone joined, so it is looked up again.
+    watch.found(true);
+    vi.advanceTimersByTime(30);
+    watch.words();
+    watch.stopped();
+    expect(ended[0]?.firstWordsMs).toBe(30);
   });
 
   it('drops late audio after every stop, however close together they are', async () => {

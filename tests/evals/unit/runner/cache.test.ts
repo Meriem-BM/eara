@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { loadCompany } from '@evals/datasets/company.ts';
 import { loadDataset } from '@evals/datasets/load.ts';
 import {
   evidenceKey,
@@ -13,6 +14,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 const dataset = loadDataset();
+const { people } = loadCompany();
 const versions = { extractor: 'extract@v1/a', resolver: 'resolve@v1/a', embedder: 'embed/a' };
 
 describe('INGEST_SOURCES', () => {
@@ -36,18 +38,19 @@ describe('INGEST_SOURCES', () => {
 
 describe('ingestKey', () => {
   it('is stable for the same inputs', () => {
-    expect(ingestKey(dataset, versions)).toBe(ingestKey(dataset, versions));
+    expect(ingestKey(dataset, people, versions)).toBe(ingestKey(dataset, people, versions));
   });
 
-  it('changes with any model or prompt version, and with the meetings', () => {
-    const key = ingestKey(dataset, versions);
-    expect(ingestKey(dataset, { ...versions, extractor: 'extract@v3/a' })).not.toBe(key);
-    expect(ingestKey(dataset, { ...versions, resolver: 'resolve@v1/b' })).not.toBe(key);
-    expect(ingestKey(dataset, { ...versions, embedder: 'embed/b' })).not.toBe(key);
+  it('changes with any model or prompt version, the meetings and the people', () => {
+    const key = ingestKey(dataset, people, versions);
+    expect(ingestKey(dataset, people, { ...versions, extractor: 'extract@v3/a' })).not.toBe(key);
+    expect(ingestKey(dataset, people, { ...versions, resolver: 'resolve@v1/b' })).not.toBe(key);
+    expect(ingestKey(dataset, people, { ...versions, embedder: 'embed/b' })).not.toBe(key);
     const [first, ...rest] = dataset.meetings;
     if (first === undefined) throw new Error('the dataset has no meetings');
     const edited = { ...dataset, meetings: [{ ...first, title: 'Renamed' }, ...rest] };
-    expect(ingestKey(edited, versions)).not.toBe(key);
+    expect(ingestKey(edited, people, versions)).not.toBe(key);
+    expect(ingestKey(dataset, people.slice(1), versions)).not.toBe(key);
   });
 });
 

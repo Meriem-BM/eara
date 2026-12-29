@@ -5,7 +5,7 @@ export const markerOf = (kind: string): string => `[removed: ${kind}]`;
 
 /**
  * A redactor built from detectors, most trusted first: a span an earlier detector claimed
- * isn't claimed again. Add a detector to find a new kind; none of the others change.
+ * isn't claimed again. Add a detector to find a new kind. None of the others change.
  */
 export function createRedactor<Kind extends string>(
   detectors: readonly Detector<Kind>[],

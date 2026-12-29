@@ -1,7 +1,7 @@
 import { redactSecrets } from '@eara/guard';
 import { describe, expect, it } from 'vitest';
 
-// Secrets someone pastes are taken out, by kind; ordinary text is left as it is.
+// Secrets someone pastes are taken out, by kind. Ordinary text is left as it is.
 
 const redacted = (text: string) => redactSecrets(text).text;
 
@@ -13,6 +13,9 @@ const ANTHROPIC_SHAPED = `sk-ant-api03-abc123-${'XyZ9QwErTy'.repeat(3)}`;
 const UUID_SHAPED = `sk-${['1b2c3d4e', '5f6a', '7b8c', '9d0e', '1f2a3b4c5d6e'].join('-')}`;
 const PROJECT_SHAPED = `sk-proj-ab-cd-${'EFGHIJKL'.repeat(3)}`;
 const DASHED_SHAPED = `sk-or-v1-${'abcdef'.repeat(2)}-0123456789ab`;
+const AWS_TEMPORARY = `ASIA${'IOSFODNN'.repeat(2)}`;
+const GITHUB_REFRESH = `ghr_${'aB1c'.repeat(9)}`;
+const SLACK_APP = `xapp-1-A012345-${'ab12'.repeat(8)}`;
 // A provider no list knows: found by the word before it and its randomness.
 const UNKNOWN_PROVIDER = `zz_live_${'8fK2qPz9X1mN'.repeat(2)}`;
 
@@ -32,6 +35,9 @@ describe('removing secrets from text', () => {
     ['token ghp_abcdefghijklmnopqrstuvwxyz0123', 'token [removed: api_key]'],
     ['slack xoxb-1234567890-abcdefghij', 'slack [removed: api_key]'],
     ['aws AKIAIOSFODNN7EXAMPLE.', 'aws [removed: api_key].'],
+    [`aws ${AWS_TEMPORARY}`, 'aws [removed: api_key]'],
+    [`refresh ${GITHUB_REFRESH}`, 'refresh [removed: api_key]'],
+    [`app ${SLACK_APP}`, 'app [removed: api_key]'],
     ['jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123def', 'jwt [removed: token]'],
     ['card 4111 1111 1111 1111.', 'card [removed: card].'],
     ['iban FR76 3000 6000 0112 3456 7890 189 THANKS', 'iban [removed: iban] THANKS'],
@@ -40,6 +46,12 @@ describe('removing secrets from text', () => {
     ['my password is hunter2', 'my password is [removed: password]'],
     ['le mot de passe est s3cret', 'le mot de passe est [removed: password]'],
     ['PIN: 4821', 'PIN: [removed: password]'],
+    ['PIN: 4821.', 'PIN: [removed: password].'],
+    ['(pin: 4821)', '(pin: [removed: password])'],
+    ['*Password:* hunter2', '*Password:* [removed: password]'],
+    ['**Password**: hunter2', '**Password**: [removed: password]'],
+    ['**PIN:** 4821', '**PIN:** [removed: password]'],
+    [`**Token:** ${UNKNOWN_PROVIDER}`, '**Token:** [removed: api_key]'],
     [
       'db postgres://admin:s3cretPw!@db.internal:5432/app',
       'db postgres://admin:[removed: password]@db.internal:5432/app',
@@ -130,4 +142,10 @@ describe('removing secrets from text', () => {
       'card',
     ]);
   });
+});
+
+it('stays fast on a long run of punctuation', () => {
+  const started = performance.now();
+  redactSecrets(`token: ${'!'.repeat(100_000)}a`);
+  expect(performance.now() - started).toBeLessThan(500);
 });

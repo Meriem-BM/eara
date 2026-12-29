@@ -76,7 +76,11 @@ export function recordHistory(deps: Deps, scope: Scope, recordId: string): Promi
   });
 }
 
-async function currentIds(tx: ScopedTx, records: readonly MemoryRecord[]): Promise<Set<string>> {
+/** Which of these records the asker sees as current. */
+export async function currentIds(
+  tx: ScopedTx,
+  records: readonly MemoryRecord[],
+): Promise<Set<string>> {
   return new Set(
     await tx.filterCurrent(
       records.map((record) => record.id),

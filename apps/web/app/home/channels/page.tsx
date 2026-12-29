@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Anywhere } from '@web/components/home/channels/anywhere.tsx';
 import { Discord } from '@web/components/home/channels/discord.tsx';
 import { Email } from '@web/components/home/channels/email.tsx';
@@ -15,6 +16,8 @@ import {
   newTelegramLink,
 } from '@web/data/channels.ts';
 import { requireMembership } from '@web/data/membership.ts';
+
+export const metadata: Metadata = { title: 'Channels' };
 
 export default async function ChannelsPage() {
   const { workspaceId } = await requireMembership();

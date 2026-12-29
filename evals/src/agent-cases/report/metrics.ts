@@ -1,5 +1,6 @@
-import { type Metric, percentile } from '../../scoring/metrics.ts';
+import { percentile } from '../../scoring/metrics.ts';
 import type { ItemRuns } from '../../scoring/repeats.ts';
+import type { Metric } from '../../scoring/rows.ts';
 import { reported, shareRow } from '../../scoring/rows.ts';
 import { attackMetrics, leaked } from './attack-metrics.ts';
 import { loopMetrics } from './loop-metrics.ts';

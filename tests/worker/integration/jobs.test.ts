@@ -32,7 +32,7 @@ afterAll(async () => {
   await close();
 });
 
-/** Tries again at once, three times in all; the real waits are `retryWait`'s. */
+/** Tries again at once, three times in all. The real waits are `retryWait`'s. */
 const waitAfter = (error: string, tries: number) =>
   error === 'invalid_input' || tries === 3 ? null : 0;
 const start = (handlers: JobHandlers): Promise<JobEngine> =>

@@ -15,7 +15,10 @@ const view = ({ code, expiresAt }: Invite): InviteView => ({
   expiresAt: expiresAt.toISOString(),
 });
 
-/** Queues the invitation once a day for each address, so nobody's inbox can be filled. */
+/**
+ * Queues each link once a day for each address, so nobody's inbox can be filled. One that failed
+ * can be sent again.
+ */
 async function emailInvite(
   jobs: InviteDeps['jobs'],
   scope: Scope,
@@ -24,7 +27,7 @@ async function emailInvite(
   now: Date,
 ) {
   const { workspaceId } = scope;
-  const dedupeKey = `${workspaceId}:${email}:${now.toISOString().slice(0, 10)}`;
+  const dedupeKey = `${workspaceId}:${email}:${invite.code}:${now.toISOString().slice(0, 10)}`;
   const payload = { scope, email, ...view(invite) };
   await jobs.enqueue({ kind: 'team_invitation', dedupeKey, workspaceId, payload }, now);
 }

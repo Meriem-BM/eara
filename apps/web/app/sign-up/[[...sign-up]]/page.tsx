@@ -1,6 +1,9 @@
 import { SignUp } from '@clerk/nextjs';
+import type { Metadata } from 'next';
 import { Screen } from '@web/components/onboarding/screen.tsx';
 import { joinSide, startSide } from '@web/components/onboarding/sides.ts';
+
+export const metadata: Metadata = { title: 'Sign up' };
 
 interface SignUpPageProps {
   searchParams: Promise<{ redirect_url?: string | string[] }>;

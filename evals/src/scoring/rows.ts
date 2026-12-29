@@ -1,5 +1,14 @@
-import type { Metric } from './metrics.ts';
 import { rangeOf } from './range.ts';
+
+/** One row of a report. */
+export interface Metric {
+  name: string;
+  value: number | null;
+  target: string;
+  passed: boolean | null;
+  /** Where a share really lies, given how few items it was measured on. */
+  range?: readonly [number, number];
+}
 
 /** A number that is only reported: nothing fails on it. */
 export const reported = (name: string, value: number | null): Metric => ({

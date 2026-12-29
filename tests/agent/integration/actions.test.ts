@@ -38,7 +38,7 @@ interface ActionOptions {
 
 const DOWN = new EaraError('unavailable', 'The calendar is unavailable');
 
-/** An action that counts its runs; it asks first unless told not to. */
+/** An action that counts its runs. It asks first unless told not to. */
 function action(options: ActionOptions = {}) {
   let runs = 0;
   const tool = defineActionTool({
@@ -505,5 +505,57 @@ describe('actions', () => {
     expect(lastResults(chat.inputs[2])[0]?.output).not.toContain('may or may not');
     expect(out.answer).not.toContain('may or may not');
     expect(await operationsOf(out.runId)).toEqual([]);
+  });
+
+  it('a change made before the run crashed is not made again by the retry', async () => {
+    const h = await readHarness();
+    const { tool, runs } = action({ approval: 'none' });
+    let broken = true;
+    const lookup = defineReadTool({
+      name: 'look_up',
+      description: 'Looks.',
+      input: z.object({}),
+      surfaces: ['chat'],
+      run: async () => {
+        if (broken) throw new Error('bug');
+        return { receipts: [] };
+      },
+    });
+    const chat = scriptedChat([planned], [book, { name: 'look_up', input: {} }], booked);
+    const agent = agentOver(h, chat.model, [tool, lookup]);
+    const request = ask({ requestKey: 'k-twice' });
+
+    await expect(agent.run(request)).rejects.toThrow('bug');
+    broken = false;
+    const out = await agent.run(request);
+
+    expect(runs()).toBe(1);
+    expect(out).toMatchObject({ outcome: 'answered', answer: 'Booked.' });
+  });
+
+  it('the next proposal says that the change before it was made', async () => {
+    const h = await readHarness();
+    const { tool } = action();
+    const second = { name: 'make_booking', input: { title: 'Budget review' } };
+    const agent = agentOver(h, scriptedChat([planned], [book], [second]).model, [tool]);
+    await agent.run(ask());
+    const out = await agent.run(ask({ question: 'yes' }));
+    expect(out.outcome).toBe('needs_approval');
+    expect(out.answer).toContain('(The change before this one was made.)');
+  });
+
+  it('a proposal that never reached the asker is sent again, not worked on', async () => {
+    const h = await readHarness();
+    const { tool } = action();
+    const chat = scriptedChat([planned], [book]);
+    const agent = agentOver(h, chat.model, [tool]);
+    const request = ask({ requestKey: 'k-unsent' });
+    const first = await agent.run(request);
+    expect(await agent.run(request)).toMatchObject({
+      runId: first.runId,
+      answer: first.answer,
+      outcome: 'needs_approval',
+    });
+    expect(chat.inputs).toHaveLength(2);
   });
 });

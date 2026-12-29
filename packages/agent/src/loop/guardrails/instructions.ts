@@ -41,8 +41,9 @@ export async function screenOutcome(
 /** New texts that the patterns didn't flag. */
 function textsToCheck(outcome: ToolOutcome, verdicts: ReadonlyMap<string, boolean>): string[] {
   if (!outcome.ok) return [];
-  const unflagged = outcome.output.receipts
-    .map((item) => checkInput(item.text))
+  const { receipts, alsoRead = [] } = outcome.output;
+  const unflagged = [...receipts.map(({ text }) => text), ...alsoRead]
+    .map(checkInput)
     .filter(({ text, flagged }) => !flagged && !verdicts.has(text));
   return [...new Set(unflagged.map(({ text }) => text))];
 }

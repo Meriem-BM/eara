@@ -5,7 +5,7 @@ import { signedIn, signToken, strangerKey, testAuth } from '@support/mocks/auth.
 import { describe, expect, it } from 'vitest';
 
 // What the API does before memory is reached: sign-in and input checks. Memory
-// itself is behind a stub that knows no threads; the routes end to end run
+// itself is behind a stub that knows no threads. The routes end to end run
 // against Postgres in the integration tests.
 
 const workspaceId = '00000000-0000-4000-8000-0000000000a0';

@@ -2,15 +2,10 @@ import { execFileSync } from 'node:child_process';
 import type { CallLog } from '@eara/prompts';
 import type { RunOutput } from '../runner/run.ts';
 import { resultsPrefix } from './baseline.ts';
-import {
-  isCorrect,
-  leaksIn,
-  type MemoryQuality,
-  type Metric,
-  type QuestionRun,
-  scoresOf,
-} from './metrics.ts';
+import { formatMetric } from './format.ts';
+import { isCorrect, leaksIn, type MemoryQuality, type QuestionRun, scoresOf } from './metrics.ts';
 import { stampNow, writeResults } from './results-file.ts';
+import type { Metric } from './rows.ts';
 
 // The dataset is invented, so printing answers and retrieved items here is fine:
 // it's what makes a failing question debuggable. Never point this at real data.
@@ -51,14 +46,11 @@ export function printCosts(calls: readonly CallLog[]): void {
   }
 }
 
-const formatValue = (metric: Metric) => {
-  if (metric.value === null) return 'n/a';
-  if (metric.name.includes('(ms)') || metric.name === 'leaks') return String(metric.value);
-  if (metric.name.includes('per question')) return metric.value.toFixed(2);
-  const share = `${(metric.value * 100).toFixed(1)}%`;
-  if (metric.range === undefined) return share;
-  const [low, high] = metric.range.map((end) => Math.round(end * 100));
-  return `${share} (${low}–${high})`;
+const formatValue = ({ name, value, range }: Metric) => {
+  const text = formatMetric(name, value);
+  if (range === undefined) return text;
+  const [low, high] = range.map((end) => Math.round(end * 100));
+  return `${text} (${low}–${high})`;
 };
 
 /** The metric table alone: each row's value, target and result. */

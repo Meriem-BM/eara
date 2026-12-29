@@ -13,7 +13,7 @@ function checkedName(name: string): string {
   return name;
 }
 
-/** `<tag>\n<value as JSON>\n</tag>`; attributes are numbers or plain words, written as given. */
+/** `<tag>\n<value as JSON>\n</tag>`. Attributes are numbers or plain words, written as given. */
 export function asData(
   tag: string,
   value: unknown,

@@ -12,3 +12,7 @@ it('looks for the people and projects a question names, and for the asker', () =
     entities: ['Malik', 'Fernway'],
   });
 });
+
+it('knows "My" at the start is the asker', () => {
+  expect(planFromWords('My open tasks?', []).people).toEqual(['me']);
+});

@@ -92,15 +92,17 @@ async function watch(
   };
 
   if (step.expect === 'answers' || step.expect === 'stays quiet') {
-    const wait = step.expect === 'answers' ? ANSWER_WITHIN_MS : QUIET_FOR_MS;
-    await until(() => page.startedAfter(endedAt) !== null, wait);
-    const soundAt = page.startedAfter(endedAt);
+    const answers = step.expect === 'answers';
+    // Talking while someone else still does isn't staying quiet either.
+    const from = answers ? endedAt : startedAt;
+    await until(() => page.startedAfter(from) !== null, answers ? ANSWER_WITHIN_MS : QUIET_FOR_MS);
+    const soundAt = page.startedAfter(from);
     if (soundAt !== null) {
       result.firstSoundMs = Math.round(soundAt - endedAt);
       await until(() => isDone(page), 30_000);
-      result.heard = await at.voices.writeDown(page.heardBetween(endedAt, performance.now()));
+      result.heard = await at.voices.writeDown(page.heardBetween(from, performance.now()));
     }
-    result.problems = step.expect === 'answers' ? wrongIn(step, result) : spoke(result);
+    result.problems = answers ? wrongIn(step, result) : spoke(result);
   }
 
   if (step.expect === 'stops' || step.expect === 'keeps talking') {
@@ -114,7 +116,8 @@ async function watch(
   return result;
 }
 
-const spoke = ({ heard }: StepResult) => (heard === '' ? [] : [`spoke: ${heard}`]);
+const spoke = ({ firstSoundMs, heard }: StepResult) =>
+  firstSoundMs === null ? [] : [`spoke: ${heard || '(no words)'}`];
 
 function wrongIn(step: Step, { firstSoundMs, heard }: StepResult): string[] {
   if (firstSoundMs === null) return ['said nothing'];

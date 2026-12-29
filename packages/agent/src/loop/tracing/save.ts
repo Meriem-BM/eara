@@ -48,15 +48,16 @@ export async function recordRun(
   reply: CheckedReply | null,
 ): Promise<void> {
   const { scope, surface, origin, channelRef } = request;
-  const steps = forgot ? wordless(trace.steps) : trace.steps;
   const citations = reply?.citations ?? [];
 
-  // An answer that used a calendar or GitHub is never kept, even when telemetry includes text.
-  const unkept = evidence.all().some(isUnkept);
+  // Once it read a calendar or GitHub, whatever the model wrote may quote it. None of that is
+  // kept, even when telemetry includes text.
+  const noWords = forgot || evidence.all().some(isUnkept);
+  const steps = noWords ? wordless(trace.steps) : trace.steps;
   const ended = {
     status: statusOf(outcome),
     outcome,
-    answer: unkept || forgot ? null : (reply?.answer ?? null),
+    answer: noWords ? null : (reply?.answer ?? null),
     finishedAt: deps.clock.now(),
     inputTokens: trace.inputTokens,
     outputTokens: trace.outputTokens,
@@ -86,8 +87,8 @@ export async function recordRun(
     question: forgot ? '' : request.question,
     citations: citations.length,
     steps,
-    // The plan says in words what they wanted to forget.
-    plan: forgot ? null : plan,
+    // The plan is in the model's words too.
+    plan: noWords ? null : plan,
     metrics,
   });
 }

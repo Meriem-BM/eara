@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { slackUrl } from '@web/common/utils/channels.ts';
 import { Screen } from '@web/components/onboarding/screen.tsx';
@@ -6,6 +7,8 @@ import { ExternalButton, LinkButton } from '@web/components/ui/button.tsx';
 import { getAssistant } from '@web/data/assistant.ts';
 import { getChatConnections } from '@web/data/channels.ts';
 import { requireMembership } from '@web/data/membership.ts';
+
+export const metadata: Metadata = { title: 'Slack' };
 
 /** Slack was just added: the owner goes on there, where Eara has greeted them. */
 export default async function SlackAddedPage() {

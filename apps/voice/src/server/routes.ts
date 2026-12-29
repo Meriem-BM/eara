@@ -25,8 +25,12 @@ export interface VoiceServerOptions {
   port: number;
   sessionSecret: string;
   now: () => Date;
+  /** A connection silent for two of these is closed. */
+  pingEveryMs?: number;
   openMeeting(session: MeetingSession): MeetingHandle;
 }
+
+const PING_EVERY_MS = 15_000;
 
 const PageMessageWire = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('playback'), event: z.enum(['started', 'ended', 'stopped']) }),
@@ -71,6 +75,7 @@ export async function startVoiceServer(options: VoiceServerOptions) {
     sockets.handleUpgrade(request, socket, head, (ws) => {
       // A damaged message closes this connection, and 'close' does the rest.
       ws.on('error', ignore);
+      keepAlive(ws, options.pingEveryMs ?? PING_EVERY_MS);
       const meeting = meetingFor(token, session);
       if (path === '/page') attachPage(ws, meeting.handle);
       else attachRecall(ws, meeting.handle);
@@ -141,6 +146,25 @@ export async function startVoiceServer(options: VoiceServerOptions) {
 }
 
 const ignore = () => {};
+
+/**
+ * A network can drop a connection without closing it. Anything we get back shows it works, and
+ * closing a dead one turns memory off, since people could join without us hearing of it.
+ */
+function keepAlive(ws: WebSocket, everyMs: number) {
+  let alive = true;
+  const heard = () => {
+    alive = true;
+  };
+  ws.on('pong', heard);
+  ws.on('message', heard);
+  const timer = setInterval(() => {
+    if (!alive) return ws.terminate();
+    alive = false;
+    ws.ping();
+  }, everyMs);
+  ws.on('close', () => clearInterval(timer));
+}
 
 const toBytes = (data: WebSocket.RawData): Uint8Array =>
   Buffer.isBuffer(data)

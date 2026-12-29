@@ -59,8 +59,8 @@ async function remember(
     ...(chat.private ? {} : { keepEarlierAudience: true }),
     message,
   });
-  // A redelivered message was already answered.
-  if (stored !== 'buffered') return { stored, reply: null };
+  // One sent again gets its reply too, since the first try may have failed before queueing it.
+  // The queue takes one reply for each update.
   if (!chat.private) return { stored, reply: await tagged(deps, event) };
   const ask = {
     scope: ownerScope(connection),

@@ -66,9 +66,9 @@ async function answerInThread(
   const { answer, scope, where, heldBack } = placed;
   if (where === 'here') return postAnswer(deps, asked, scope, answer, thread);
 
-  await deps.slack.post(token, { ...thread, text: heldBack ? CANT_SHARE_HERE : SENT_PRIVATELY });
   const channel = await deps.slack.openDm(token, message.user);
   await postAnswer(deps, asked, scope, answer, { channel });
+  await deps.slack.post(token, { ...thread, text: heldBack ? CANT_SHARE_HERE : SENT_PRIVATELY });
 }
 
 /** Posts an answer, then tells its run which message it went out as. */

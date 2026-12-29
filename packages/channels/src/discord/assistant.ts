@@ -11,7 +11,7 @@ import {
 } from '@eara/core';
 import { COULD_NOT_ANSWER, formatAnswer } from '../common/formatters.ts';
 import { RECENT, recentOrNone, replyRef, SENT_PRIVATELY } from '../common/replies.ts';
-import { verifyLinkCode } from '../common/signatures.ts';
+import { looksLikeLinkCode, verifyLinkCode } from '../common/signatures.ts';
 import { INTERVIEW } from '../onboarding/questions.ts';
 import type { InterviewStore } from '../onboarding/store.ts';
 import { welcome } from '../onboarding/welcome.ts';
@@ -68,10 +68,11 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
     progress: { remembered: boolean },
     save: (progress: { remembered: boolean }, workspaceId: string) => Promise<void>,
   ): Promise<DiscordOutcome> => {
-    const code = LINK.exec(message.text)?.[1];
-    if (code !== undefined) return link(deps, message, code);
-
     const direct = message.guildId === null;
+    const code = LINK.exec(message.text)?.[1];
+    // In a server, "link please" is said to the others.
+    if (code !== undefined && (direct || looksLikeLinkCode(code))) return link(deps, message, code);
+
     const connection = await deps.connections.findConnection('discord', message.channelId);
     if (connection === null) {
       if (direct) await deps.discord.send(message.channelId, REPLIES.notLinked);
@@ -124,8 +125,8 @@ async function answerMention(
   const context = await contextOf(deps, message);
   // No question back, since the answer would come there.
   const answer = await deps.answer(scope, message.text, { ...context, repliesElsewhere: true });
-  await deps.discord.send(message.channelId, SENT_PRIVATELY);
   await sendAnswer(deps, scope, await deps.discord.openDm(message.author.id), answer);
+  await deps.discord.send(message.channelId, SENT_PRIVATELY);
   return 'answered';
 }
 

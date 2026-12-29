@@ -119,8 +119,9 @@ export async function erase(
   await tx.eraseEpisodes({ episodeIds: emptied.map(({ id }) => id) }, now);
 
   const changed = [...rewrites.map(({ episode }) => episode), ...emptied];
-  await maskReceived(tx, changed, words);
+  // Dropped first, because it finds them by words that are covered next.
   await dropWaiting(tx, asker, erasure, now);
+  await maskReceived(tx, changed, words);
   await tx.forgetInRuns({
     itemIds: [...removal.retract, ...changed].map(({ id }) => id),
     personId: asker.id,

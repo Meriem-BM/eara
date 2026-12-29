@@ -204,6 +204,33 @@ describe('forgetting a memory', () => {
     expect(await placesHolding('yesterday was fine')).toEqual(['inbound_messages.payload']);
   });
 
+  it('a waiting message that says it again is dropped, not only covered', async () => {
+    h.extracts(salary);
+    await linaTells(SALARY);
+    const writer = createMemoryWriter(h.deps);
+    const { connectionId } = await writer.linkChannel(scopeOf(people.lina), {
+      channel: 'telegram',
+      externalRef: 'lina-dm',
+    });
+    const again = `remember: ${SALARY} Keep it quiet`;
+    const [message] = chat('lina-dm', [lina], [[lina, again, 5]], 9).messages;
+    if (message === undefined) throw new Error('no message');
+    await writer.bufferMessage(
+      { connectionId, workspaceId, ownerId: people.lina },
+      {
+        channel: 'telegram',
+        threadExternalId: 'lina-dm',
+        title: null,
+        audience: [message.sender],
+        message,
+      },
+    );
+
+    await editor().forget(scopeOf(people.lina), memories([(await recordOf(SALARY)).id]));
+
+    expect(await placesHolding('Keep it quiet')).toEqual([]);
+  });
+
   it('a correction saved just before it is forgotten goes too', async () => {
     h.extracts(salary);
     await linaTells(SALARY);

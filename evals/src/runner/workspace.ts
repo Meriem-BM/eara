@@ -29,7 +29,7 @@ export async function prepareWorkspace(
 ): Promise<EvalWorkspace> {
   const { workspace } = company;
   const { extractor, resolver, embedder } = wiring.versions;
-  const key = ingestKey(dataset, { extractor, resolver, embedder });
+  const key = ingestKey(dataset, company.people, { extractor, resolver, embedder });
   const saved = freshIngest ? null : loadSnapshot(key);
   if (saved === null) {
     await removeWorkspace(wiring.adminUrl, workspace.id);

@@ -66,7 +66,6 @@ export function toEntity(row: Omit<Selectable<Entities>, 'embedding'>): Entity {
     workspaceId: row.workspace_id,
     kind: row.kind,
     canonicalName: row.canonical_name,
-    description: row.description,
     mergedInto: row.merged_into,
     createdAt: row.created_at,
   };

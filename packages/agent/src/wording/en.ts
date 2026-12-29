@@ -38,6 +38,7 @@ export const en = {
   /** Added to a reply when it may not match what really happened. */
   changes: {
     done: '(The change you asked for was made.)',
+    earlierDone: '(The change before this one was made.)',
     notDone: '(Nothing has been booked or changed.)',
     notAll: "(Not all of it was done: the last change didn't go through.)",
     unknown: '(That may or may not have gone through: check before trying again.)',

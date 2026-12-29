@@ -15,7 +15,7 @@ export {
   providerKeys,
 } from './secrets/detectors/keys.ts';
 export { cards, ibans } from './secrets/detectors/numbers.ts';
-export { passwords } from './secrets/detectors/passwords.ts';
+export { passwords, urlPasswords } from './secrets/detectors/passwords.ts';
 export { COLON, keywords, WORD_END, WORD_START } from './secrets/keywords.ts';
 export { createRedactor, findAll, markerOf } from './secrets/redactor.ts';
 export type { Detector, Finding, Redacted, SecretKind } from './secrets/types.ts';

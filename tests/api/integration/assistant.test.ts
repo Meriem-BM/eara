@@ -8,7 +8,7 @@ import {
 } from '@support/harnesses/api.ts';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-// Hiring Eara: the owner gives it an identity; every member sees who it is.
+// Hiring Eara: the owner gives it an identity. Every member sees who it is.
 
 let api: Api;
 beforeEach(async () => {

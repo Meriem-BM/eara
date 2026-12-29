@@ -75,7 +75,7 @@ export function recordRun(run: AgentRunTrace, words: Words): void {
         outputTokens: run.outputTokens,
         costUsd: run.costUsd,
         finish: run.finish,
-        // The tools and finish it planned are no one's words; its goal and reasons are.
+        // The tools and finish it planned are no one's words. Its goal and reasons are.
         plannedFinish: run.plan?.finish ?? null,
         plannedTools: run.plan?.steps.map((step) => step.tool) ?? [],
         plan: words(run.plan),
@@ -122,7 +122,7 @@ function recordModelStep(
     `model step ${position}`,
     {
       model,
-      // Which tools it chose is never content; what it wrote into them is.
+      // Which tools it chose is never content. What it wrote into them is.
       output: step.calls.map((call) => ({ tool: call.name, input: words(call.input) })),
       usageDetails: usageOf(step),
       ...(step.costUsd === null ? {} : { costDetails: { total: step.costUsd } }),
