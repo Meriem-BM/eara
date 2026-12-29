@@ -95,6 +95,9 @@ importers:
 
   apps/voice:
     dependencies:
+      '@eara/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@eara/channels':
         specifier: workspace:*
         version: link:../../packages/channels
@@ -104,6 +107,9 @@ importers:
       '@eara/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@eara/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@eara/llm':
         specifier: workspace:*
         version: link:../../packages/llm
