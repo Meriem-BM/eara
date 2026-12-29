@@ -1,4 +1,5 @@
-import { memoryOf, parseLongMemEval, sampleOf } from '@evals/datasets/longmemeval.ts';
+import { memoryOf, parseLongMemEval } from '@evals/datasets/longmemeval.ts';
+import { sampleOf } from '@evals/datasets/sample.ts';
 import { describe, expect, it } from 'vitest';
 
 const item = (id: string, type: string, asked = '2023/04/12 (Wed) 09:00') => ({
@@ -45,6 +46,10 @@ describe('LongMemEval questions', () => {
 
   it('are sampled evenly over their types', () => {
     const items = parsed(item('a', 'x'), item('b', 'x'), item('c', 'x'), item('d', 'y'));
-    expect(sampleOf(items, 3).map((one) => one.question_id)).toEqual(['a', 'd', 'b']);
+    expect(sampleOf(items, 3, (one) => one.question_type).map((one) => one.question_id)).toEqual([
+      'a',
+      'd',
+      'b',
+    ]);
   });
 });

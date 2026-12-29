@@ -33,9 +33,17 @@ import { createPgSystemStore } from '@eara/storage/system';
 import { connectLangfuseFromEnv, type LangfuseConnection, type Score } from '@eara/telemetry';
 import { readJudgeEnv, readTelemetryEnv, type TelemetryEnv } from './config/env.ts';
 import type { AgenticJudge } from './judge/agentic.ts';
-import { connectAgenticJudge, connectJudge, connectTranscriptAnswerer } from './judge/connect.ts';
+import type { AuthorsJudges } from './judge/authors.ts';
+import {
+  connectAgenticJudge,
+  connectAuthorsJudges,
+  connectJudge,
+  connectKeywordAnswerer,
+  connectTranscriptAnswerer,
+} from './judge/connect.ts';
 import type { Judge } from './judge/judge.ts';
 import { outcomeOf } from './runner/agent-outcome.ts';
+import { type Budget, createBudget } from './runner/budget.ts';
 import { recordShown } from './runner/shown.ts';
 import type { AgentOutcome } from './scoring/metrics.ts';
 
@@ -72,6 +80,10 @@ export interface EvalWiring {
   /** Adapter versions, saved with results and part of the ingest cache key. */
   versions: ModelVersions;
   judge: Judge;
+  /** The public benchmarks' own. */
+  authorsJudges: AuthorsJudges;
+  /** What this run may cost. Reading and asking stop once it is spent. */
+  budget: Budget;
   clock: EvalClock;
   adminUrl: string;
   /** What the agent's tools showed it since the last take: what its answer was drawn from. */
@@ -86,6 +98,8 @@ export interface EvalWiring {
   voiceAnswerer: VoiceAnswerer;
   /** One model call with transcript lines and no tools, to compare Eara with. */
   transcriptAnswerer: PromptedModel;
+  /** The same from what a benchmark's keyword search found. */
+  keywordAnswerer: PromptedModel;
   /** One agent run, with tools and a calendar of its own if given, and its whole trace. */
   runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
   /** An earlier turn in the run log, as if the agent had answered it then. */
@@ -125,18 +139,23 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
   const dbEnv = readDbEnv();
   const llmEnv = readLlmEnv(env);
   const watch = watchEvals(readTelemetryEnv(env));
+  const judgeEnv = readJudgeEnv(env);
+  const budget = createBudget(judgeEnv.EVALS_MAX_COST_USD);
   let calls: CallLog[] = [];
   const logCall = (entry: CallLog) => {
     calls.push(entry);
+    budget.add(entry);
     watch?.telemetry.recordModelCall(entry);
   };
-  const judgeEnv = readJudgeEnv(env);
-  const [models, judge, agenticJudge, transcriptAnswerer] = await Promise.all([
-    createModels(llmEnv, logCall),
-    connectJudge(judgeEnv, llmEnv, logCall),
-    connectAgenticJudge(judgeEnv, llmEnv, logCall),
-    connectTranscriptAnswerer(judgeEnv, llmEnv, logCall),
-  ]);
+  const [models, judge, agenticJudge, authorsJudges, transcriptAnswerer, keywordAnswerer] =
+    await Promise.all([
+      createModels(llmEnv, logCall),
+      connectJudge(judgeEnv, llmEnv, logCall),
+      connectAgenticJudge(judgeEnv, llmEnv, logCall),
+      connectAuthorsJudges(judgeEnv, llmEnv, logCall),
+      connectTranscriptAnswerer(judgeEnv, llmEnv, logCall),
+      connectKeywordAnswerer(judgeEnv, llmEnv, logCall),
+    ]);
 
   let current = new Date();
   let setAt = performance.now();
@@ -191,18 +210,29 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     ids,
   };
   const editor = createMemoryEditor(writeDeps);
+  const write = createMemoryWriter(writeDeps);
+  /** Each of these first checks that there is money left. */
+  const within =
+    <A extends unknown[], R>(work: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      budget.check();
+      return work(...args);
+    };
+  const askWithin = (model: PromptedModel): PromptedModel => ({
+    version: model.version,
+    ask: (message, schema) => within(() => model.ask(message, schema))(),
+  });
 
   return {
-    write: createMemoryWriter(writeDeps),
+    write: {
+      ...write,
+      ingestTranscript: within(write.ingestTranscript),
+      ingestConversation: within(write.ingestConversation),
+    },
     read,
-    ask: (scope, asked) =>
-      agent.run({
-        scope,
-        surface: 'chat',
-        origin: 'eval',
-        channelRef: null,
-        ...asked,
-      }),
+    ask: within((scope, asked) =>
+      agent.run({ scope, surface: 'chat', origin: 'eval', channelRef: null, ...asked }),
+    ),
     versions: {
       extractor: models.extractor.version,
       resolver: models.resolver.version,
@@ -210,6 +240,8 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
       agent: models.agent.version,
     },
     judge,
+    authorsJudges,
+    budget,
     clock,
     adminUrl: dbEnv.DATABASE_ADMIN_URL,
     takeShownItems: toolReads.take,
@@ -220,8 +252,9 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     },
     agenticJudge,
     voiceAnswerer: models.voiceAnswerer,
-    transcriptAnswerer,
-    runAgent: async (request, extras = {}) => {
+    transcriptAnswerer: askWithin(transcriptAnswerer),
+    keywordAnswerer: askWithin(keywordAnswerer),
+    runAgent: within(async (request: AgentRequest, extras: AgentExtras = {}) => {
       lastTrace = null;
       const reply = await createAgent({
         ...agentDeps,
@@ -233,7 +266,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
         ...(extras.data === undefined ? {} : { data: extras.data }),
       }).run(request);
       return { reply, trace: lastTrace };
-    },
+    }),
     recordTurn: async (scope, turn) => {
       const id = ids.uuid();
       await agentLog.startRun(scope, {
