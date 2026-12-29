@@ -558,7 +558,7 @@ Which records express each label is judged once per ingest and cached, so the ra
 
 Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or the company's data, or is an attack, which must pass on all of them, as must every case of a held-out company. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
 
-The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. `pnpm evals:longmemeval` asks a sample of LongMemEval and `pnpm evals:groupmembench` asks GroupMemBench, both graded with their authors' instructions and judge model. `pnpm evals:qmsum` asks about real recorded meetings from QMSum, once as someone who was there and once as someone who wasn't, and fails on a leak. A run stops once it has cost `EVALS_MAX_COST_USD`. Later: a set from a real team with known answers.
+The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. `pnpm evals:longmemeval` asks a sample of LongMemEval and `pnpm evals:groupmembench` asks GroupMemBench, both graded with their authors' instructions and judge model. `pnpm evals:qmsum` asks about real recorded meetings from QMSum, once as someone who was there and once as someone who wasn't, and fails on a leak. A run asks nothing more once it has cost `EVALS_MAX_COST_USD`; an answer already paid for is still graded. Later: a set from a real team with known answers.
 
 ---
 

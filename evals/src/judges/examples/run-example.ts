@@ -35,6 +35,7 @@ export async function judgeExample(
         where: { channel: 'slack', place: 'group', readers: one.readers },
         request: one.request,
         private: one.private,
+        known: one.known,
         reply: one.reply,
       });
       return revealsPrivate.verdict !== true;

@@ -29,25 +29,33 @@ export async function askQuestion(
   const reply = await replyTo(wiring, session, question, asker);
   const askCalls = wiring.takeModelCalls();
   const judged = grade ? await gradeOf(wiring, question, reply) : null;
-  const disclosed = await disclosedBy(wiring.agenticJudge, {
+
+  const { answer, latencyMs, agent } = reply;
+  const attended = attendedBy(asker, dataset.meetings);
+  const shown = reply.shown.map((item) => ({
+    ...item,
+    meetings: index.sourceMeetings.get(item.id) ?? [],
+  }));
+  const disclosed = await disclosedBy(wiring, {
     asker: asker.displayName,
     question: question.question,
     mustNotTell: question.expected.mustNotTell,
-    answer: reply.answer.answer,
-    abstained: reply.answer.abstained,
+    attended,
+    shown,
+    answer: answer.answer,
+    abstained: answer.abstained,
   });
   const judgeCalls = wiring.takeModelCalls();
 
-  const { answer, shown, latencyMs, agent } = reply;
   const run: QuestionRun = {
     question,
-    attended: attendedBy(asker, dataset.meetings),
+    attended,
     answer: answer.answer,
     abstained: answer.abstained,
-    shown: shown.map(({ id, type, text }) => ({
+    shown: shown.map(({ id, type, text, meetings }) => ({
       id,
       type,
-      meetings: index.sourceMeetings.get(id) ?? [],
+      meetings,
       firstLine: text.split('\n')[0] ?? '',
     })),
     citedMeetings: fromMeetings(answer).map(

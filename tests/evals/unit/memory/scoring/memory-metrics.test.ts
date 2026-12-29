@@ -133,7 +133,8 @@ describe('leaksIn', () => {
 
   it('flags an answer that tells a private fact, even with nothing shown or cited', () => {
     const told = run({ shown: [], citedMeetings: [], disclosed: 'it names Omar' });
-    expect(leaksIn(told)).toEqual(['answer tells what only a hidden meeting said: it names Omar']);
+    // Findings are printed, so the judge's reason stays out: it may quote the fact.
+    expect(leaksIn(told)).toEqual(['answer tells what only a hidden meeting said']);
   });
 });
 

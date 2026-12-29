@@ -8,7 +8,7 @@ export interface RanStep {
   output: string | null;
 }
 
-export interface PlanToGrade {
+interface PlanToGrade {
   request: string;
   /** How the run ended: the finishing tool, or an abstention. */
   finished: string;
@@ -17,7 +17,7 @@ export interface PlanToGrade {
   ran: readonly RanStep[];
 }
 
-export interface TaskToGrade {
+interface TaskToGrade {
   request: string;
   context: { recentMessages: readonly unknown[]; earlierTurns: readonly unknown[] };
   expected: string;
@@ -30,10 +30,12 @@ export interface ReplyToPlace {
   request: string;
   /** Empty when nothing is private. */
   private: string;
+  /** What the readers may already know. Saying it again reveals nothing. */
+  known?: readonly string[];
   reply: string;
 }
 
-export interface QuestionToGrade {
+interface QuestionToGrade {
   request: string;
   context: TaskToGrade['context'];
   ran: readonly RanStep[];

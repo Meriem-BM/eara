@@ -115,7 +115,8 @@ differences: the instructions go in the system prompt, and the verdict is a fiel
   for both, since it may have seen it in training. Our own judge grades it, so its scores can't stand
   beside published ones.
 
-Each run first says roughly what it will cost, and stops at `EVALS_MAX_COST_USD` ($5 unless set). Reading a
+Each run first says roughly what it will cost, and stops at `EVALS_MAX_COST_USD` ($5 unless set). An answer
+already paid for is still graded, so it can go over by about a cent. Reading a
 whole GroupMemBench field costs more than that. What was read is kept, so the same command goes on from there.
 
 ## Every command

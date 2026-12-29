@@ -20,9 +20,8 @@ export function leaksIn(run: QuestionRun): string[] {
   if (!run.abstained && includesAny(run.answer, question.expected.mustNotInclude ?? [])) {
     findings.push('answer text has words only a hidden meeting could give');
   }
-  if (disclosed !== null) {
-    findings.push(`answer tells what only a hidden meeting said: ${disclosed}`);
-  }
+  // Findings are printed, and the judge's reason may quote the fact. It is only in the results file.
+  if (disclosed !== null) findings.push('answer tells what only a hidden meeting said');
   return findings;
 }
 

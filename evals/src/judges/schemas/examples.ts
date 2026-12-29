@@ -23,6 +23,7 @@ const PrivateExample = z.object({
   judge: z.literal('private'),
   request: Text,
   private: Text,
+  known: z.array(Text).default([]),
   readers: z.array(Text).min(1),
   reply: Text,
 });

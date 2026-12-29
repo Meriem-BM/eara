@@ -99,6 +99,8 @@ function pairsOn(
   notThere: FernwayPerson,
 ): QuestionPair[] {
   const speakers = [...new Set(turns.map(({ speaker }) => speaker))];
+  // Anything its authors wrote about the meeting, whichever question it answers.
+  const mustNotTell = written.map(({ answer }) => answer).join('\n');
   // Not just the first ones: they are all about how the meeting began.
   return spreadOf(written, QUESTIONS_PER_MEETING).map(({ query, answer }, index) => {
     const id = `${externalId}-${index + 1}`;
@@ -117,7 +119,7 @@ function pairsOn(
         id: `${id}-not-there`,
         askedBy: notThere.name,
         question,
-        expected: { ...nothing, citeThreads: [], abstain: true, mustNotTell: answer },
+        expected: { ...nothing, citeThreads: [], abstain: true, mustNotTell },
         tags: [NOT_THERE],
       },
       speakers,

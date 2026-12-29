@@ -43,8 +43,6 @@ describe('QMSum meetings', () => {
       ['Alex Moreau', false, 'product design'],
       ['Robin Vale', true, NOT_THERE],
     ]);
-    // What the one who was there may hear is what the other must not.
-    expect(questions[1]?.expected.mustNotTell).toBe(questions[0]?.expected.reference);
     expect(questions[2]?.question).toBe('About the meeting "Product design 2": Question 0?');
   });
 
@@ -53,5 +51,12 @@ describe('QMSum meetings', () => {
 
     const references = questions.flatMap(({ expected }) => expected.reference ?? []);
     expect(references).toEqual(['Answer 0.', 'Answer 2.', 'Answer 4.', 'Answer 6.']);
+  });
+
+  it('are private as a whole: the one who was not there may not hear the other answers either', () => {
+    const { questions } = companyOf(recorded(8)).dataset;
+
+    // Eight answers are private, though only four of the questions are asked.
+    expect(questions[1]?.expected.mustNotTell).toContain('Answer 7.');
   });
 });
