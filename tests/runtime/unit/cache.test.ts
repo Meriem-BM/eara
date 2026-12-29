@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@agent/tools/definition.ts';
+import type { ToolOutcome } from '@agent/tools/types/tool.ts';
 import { createCallCache } from '@eara/runtime';
 import { describe, expect, it } from 'vitest';
 

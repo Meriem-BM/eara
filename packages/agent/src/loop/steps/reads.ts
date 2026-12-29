@@ -1,11 +1,10 @@
 import type { Clock, ToolCall } from '@eara/core';
-import { backoffMs, type CallCache, pause, type Spent } from '@eara/runtime';
-import type { ReadTool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
+import { backoffMs, pause } from '@eara/runtime';
 import { planTool } from '../../tools/run/plan.ts';
-import { type InstructionScreen, screenOutcome } from '../guardrails/instructions.ts';
-import type { RunChecks } from '../state/types.ts';
+import type { ReadTool, ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
+import { screenOutcome } from '../guardrails/instructions.ts';
+import type { CallResult, CallTiming, ReadRun } from '../types/steps.ts';
 import { classify } from './failure.ts';
-import type { CallTiming } from './result.ts';
 
 // Runs one read. The same read never runs twice in a request, and a temporary failure is
 // tried again.
@@ -17,30 +16,6 @@ const OUT_OF_TIME: ToolOutcome = {
   ok: false,
   error: { code: 'out_of_time', message: 'This took too long; finish with what you have.' },
 };
-
-export interface ReadRun {
-  ctx: ToolContext;
-  spent: Spent;
-  checks: RunChecks;
-  cache: CallCache<ToolOutcome>;
-  retry: RetryPolicy;
-  screen: InstructionScreen;
-  /** What the instruction check said about each item. */
-  screened: Map<string, boolean>;
-}
-
-/** How failed reads are tried again. */
-export interface RetryPolicy {
-  baseMs: number;
-  random: () => number;
-  /** The most retries in one run. */
-  max: number;
-  /** Never wait past this time, so there is enough left for the answer. */
-  until: Date;
-}
-
-/** What the tool returned, or the unexpected error it threw. */
-export type CallResult = { outcome: ToolOutcome } | { failure: unknown };
 
 export async function runRead(
   clock: Clock,

@@ -1,5 +1,5 @@
-import type { CheckedReply } from '@agent/loop/answer/citations.ts';
 import { assessCompletion, needsRepair, repairMessage } from '@agent/loop/evaluate/completion.ts';
+import type { CheckedReply } from '@agent/loop/types/answer.ts';
 import type { AnswerInput } from '@agent/tools/run/finish.ts';
 import { describe, expect, it } from 'vitest';
 

@@ -1,4 +1,4 @@
-import { LIMITS } from '@agent/limits.ts';
+import { LIMITS } from '@agent/constants/limits.ts';
 import { backoffMs, createDeadline, pause } from '@eara/runtime';
 import { fixedClock } from '@support/mocks/runtime.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -3,11 +3,12 @@ import { AgentOutcome, Receipt, SensitiveKind } from '@eara/core';
 import type { Spent } from '@eara/runtime';
 import { z } from 'zod';
 import { AnswerInput } from '../../tools/run/finish.ts';
-import type { EvidenceItem } from '../answer/evidence.ts';
-import type { Goal } from '../evaluate/goal.ts';
 import type { Finish, MachineState } from '../machine.ts';
-import type { Trace } from '../tracing/trace.ts';
-import type { PendingChange, Progress, RunChecks } from './types.ts';
+import type { EvidenceItem } from '../types/answer.ts';
+import type { Goal } from '../types/goal.ts';
+import type { RunChecks } from '../types/guardrails.ts';
+import type { PendingChange, Progress } from '../types/state.ts';
+import type { Trace } from '../types/trace.ts';
 
 // What a saved run looks like. Each schema is checked against the type it restores, so
 // TypeScript complains when the two no longer match.

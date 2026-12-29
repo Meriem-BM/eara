@@ -1,51 +1,22 @@
-import type {
-  AgentOrigin,
-  AgentRequest,
-  AssistantIdentity,
-  ChatLine,
-  ChatMessage,
-  ConversationPlace,
-  Person,
-  RecentTurn,
-  ToolCall,
-  ToolResult,
-} from '@eara/core';
+import type { AgentRequest, ChatMessage, ToolCall, ToolResult } from '@eara/core';
 import { asData, asJson } from '@eara/guard';
 import { BRIEF_CHARS, cut } from '@eara/runtime';
-import type { CitableItem } from '../../tools/citable.ts';
-import type { ToolOutput } from '../../tools/definition.ts';
 import { clarifyTool } from '../../tools/run/finish.ts';
+import type { ToolOutput } from '../../tools/types/tool.ts';
 import { day, minutesBefore } from '../../utils/dates.ts';
 import { FLAG } from '../guardrails/input.ts';
+import type { FirstMessage, Shown, Where } from '../types/steps.ts';
 
 // Builds what the model reads. Anything written by a person or returned by a tool goes in as
 // JSON inside tags, so it can't be mistaken for an instruction.
 
-/** Where the conversation is, and how many people will read the reply. */
-export interface Where {
-  channel: AgentOrigin;
-  place: ConversationPlace | null;
-  /** Everyone the reply goes to, the asker included. */
-  readers: number;
-}
+const TOO_MANY = 'More than fit: ask for less at a time (a narrower search or a shorter span).';
 
 export const whereOf = (request: AgentRequest): Where => ({
   channel: request.origin,
   place: request.place ?? null,
   readers: request.scope.listenerIds?.length ?? 1,
 });
-
-interface FirstMessage {
-  assistant: AssistantIdentity;
-  asker: Person;
-  now: Date;
-  asOf: Date | undefined;
-  where: Where;
-  recentMessages: readonly ChatLine[];
-  earlierTurns: readonly RecentTurn[];
-  channelRef: string | null;
-  message: string;
-}
 
 /** Everything the model knows at the start: who is asking, where, and what they said. */
 export function firstMessage(input: FirstMessage): string {
@@ -80,11 +51,6 @@ export function firstMessage(input: FirstMessage): string {
     asData('message', input.message),
   ].join('\n');
 }
-
-/** Items the model may cite, each with its ref. */
-type Shown = readonly { ref: string; receipt: CitableItem; flagged?: boolean }[];
-
-const TOO_MANY = 'More than fit: ask for less at a time (a narrower search or a shorter span).';
 
 /** A tool's result, as text for the model. */
 export function toolOutputText(data: ToolOutput['data'], shown: Shown, omitted = 0): string {

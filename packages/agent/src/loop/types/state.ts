@@ -1,9 +1,10 @@
-import type { ChatMessage, SensitiveKind, ToolCall } from '@eara/core';
+import type { ChatMessage, ToolCall } from '@eara/core';
 import type { Spent } from '@eara/runtime';
-import type { Evidence } from '../answer/evidence.ts';
-import type { Goal } from '../evaluate/goal.ts';
 import type { Finish, MachineState } from '../machine.ts';
-import type { Trace } from '../tracing/trace.ts';
+import type { Evidence } from './answer.ts';
+import type { Goal } from './goal.ts';
+import type { RunChecks } from './guardrails.ts';
+import type { Trace } from './trace.ts';
 
 /** Everything we know about a run. This is what we save and restore. */
 export interface RunState {
@@ -40,18 +41,6 @@ export interface PendingChange {
   operationId: string;
   callId: string;
   tool: string;
-}
-
-/** What the checks found, as kinds and numbers. Never the text itself. */
-export interface RunChecks {
-  /** Secrets removed from the asker's message that we haven't told them about yet. */
-  removed: SensitiveKind[];
-  /** All secrets removed, wherever they came from. */
-  hidden: number;
-  /** Items that look like an order. If there are any, every change needs a yes. */
-  flagged: number;
-  /** Items we couldn't check. They are treated like flagged ones. */
-  unchecked: number;
 }
 
 export interface Progress {

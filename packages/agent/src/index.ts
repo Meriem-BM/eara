@@ -8,24 +8,23 @@ export {
   createAgent,
   type Question,
 } from './agent.ts';
+export { QUESTIONS_PER_MINUTE } from './constants/limits.ts';
 export {
   createMayAsk,
   createMayLookUp,
   type MayAsk,
   type MayLookUp,
-  QUESTIONS_PER_MINUTE,
   type QuestionLimits,
 } from './limits.ts';
 export type { AgentDeps } from './loop/deps.ts';
-export type { OutsideItem } from './tools/citable.ts';
-export {
-  type ActionTool,
-  defineActionTool,
-  defineReadTool,
-  type ReadTool,
-  type TerminalTool,
-  type Tool,
-  type ToolContext,
-  type ToolOutput,
-} from './tools/definition.ts';
+export { defineActionTool, defineReadTool } from './tools/definition.ts';
 export { TOOLS, toolsetFor } from './tools/registry.ts';
+export type { OutsideItem } from './tools/types/citable.ts';
+export type {
+  ActionTool,
+  ReadTool,
+  TerminalTool,
+  Tool,
+  ToolContext,
+  ToolOutput,
+} from './tools/types/tool.ts';

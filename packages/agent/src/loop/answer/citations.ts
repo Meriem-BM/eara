@@ -1,39 +1,18 @@
-import type { Citation, MemoryCitation, Receipt, WebCitation } from '@eara/core';
-import { type CitableItem, isFromMemory } from '../../tools/citable.ts';
+import type { Citation, MemoryCitation, WebCitation } from '@eara/core';
+import { isFromMemory } from '../../tools/citable.ts';
 import type { AnswerInput } from '../../tools/run/finish.ts';
+import type { CitableItem } from '../../tools/types/citable.ts';
 import type { Wording } from '../../wording/wording.ts';
-import type { Evidence } from './evidence.ts';
+import type { CheckedReply, Cite, Claim, Evidence } from '../types/answer.ts';
 
 // Checks that an answer is backed by something this run really found.
-
-/** Asks memory to confirm quotes, using the asker's own access. Returns the ones that pass. */
-export type Cite = (cited: { receipt: Receipt; quote: string }[]) => Promise<MemoryCitation[]>;
-
-/** A fact in the answer, and whether a valid citation supports it. */
-interface Claim {
-  claim: string;
-  supported: boolean;
-}
-
-export interface CheckedReply {
-  answer: string;
-  abstained: boolean;
-  citations: Citation[];
-  /**
-   * Citations that failed the check. Calendar and live items that passed are not shown, but
-   * they don't count here.
-   */
-  rejected: number;
-  claims: Claim[];
-}
 
 /** A citation the model gave, with the item it points at. */
 type Cited = AnswerInput['citations'][number] & { item: CitableItem | undefined };
 
 /**
- * Checks every citation the model gave. Web pages are shown as sources, by their link. Calendar
- * and live items can support an answer, but are never shown. If nothing valid is left, the
- * answer becomes "I don't know".
+ * Checks every citation the model gave. Only memory and web pages are shown as sources. With
+ * nothing valid left, the answer becomes "I don't know".
  */
 export async function checkCitations(
   evidence: Evidence,

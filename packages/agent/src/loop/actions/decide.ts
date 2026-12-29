@@ -1,5 +1,6 @@
-import type { AgentOperation, AgentOperations, Clock, OperationStatus } from '@eara/core';
-import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
+import type { AgentOperation, OperationStatus } from '@eara/core';
+import type { Tool, ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
+import type { DecisionDeps } from '../types/actions.ts';
 import { executeOnce, settledOutcome } from './execute.ts';
 
 // Applies the asker's answer to a change Eara proposed.
@@ -26,11 +27,6 @@ const NOT_DONE: ToolOutcome = {
   ok: false,
   error: { code: 'not_done', message: 'Not done: they replied instead of saying yes or no.' },
 };
-
-export interface DecisionDeps {
-  operations: AgentOperations;
-  clock: Clock;
-}
 
 /**
  * A yes makes the change once, or returns the result if it was already made. Anything else

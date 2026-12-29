@@ -1,7 +1,8 @@
 import { EaraError, type GithubAnswer, type GithubPart, GithubRepo } from '@eara/core';
 import { z } from 'zod';
-import type { OutsideItem } from '../citable.ts';
-import { defineReadTool, serviceOf, type ToolOutput } from '../definition.ts';
+import { defineReadTool, serviceOf } from '../definition.ts';
+import type { OutsideItem } from '../types/citable.ts';
+import type { ToolOutput } from '../types/tool.ts';
 
 // Reads the asker's own GitHub. Only offered in a private chat, because others in a group may
 // not have access to the same repositories.

@@ -1,4 +1,4 @@
-import type { CitableItem } from '@agent/tools/citable.ts';
+import type { CitableItem } from '@agent/tools/types/citable.ts';
 import { knownLink, repeatsPrivate } from '@agent/tools/web/allowed.ts';
 import { testUuid } from '@support/mocks/runtime.ts';
 import { describe, expect, it } from 'vitest';

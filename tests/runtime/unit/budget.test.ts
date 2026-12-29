@@ -1,4 +1,4 @@
-import { LIMITS } from '@agent/limits.ts';
+import { LIMITS } from '@agent/constants/limits.ts';
 import { checkBudget, NOTHING_SPENT } from '@eara/runtime';
 import { describe, expect, it } from 'vitest';
 

@@ -1,6 +1,6 @@
 import { type AgentOperation, type AgentOperations, type Clock, Receipt } from '@eara/core';
 import { z } from 'zod';
-import type { ActionTool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
+import type { ActionTool, ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
 
 // Makes an approved change, once. Only one caller can mark it as executing, and only that
 // caller makes the change.

@@ -2,8 +2,8 @@ import type { AssistantIdentity } from '@eara/core';
 import type { AnswerInput } from '../../tools/run/finish.ts';
 import type { Wording } from '../../wording/wording.ts';
 import type { Finish } from '../machine.ts';
-import { type CheckedReply, type Cite, checkCitations } from './citations.ts';
-import type { Evidence } from './evidence.ts';
+import type { CheckedReply, Cite, Evidence } from '../types/answer.ts';
+import { checkCitations } from './citations.ts';
 
 // Builds the final reply, depending on how the run ended.
 

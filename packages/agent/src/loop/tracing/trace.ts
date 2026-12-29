@@ -1,19 +1,10 @@
 import type { AgentStepLog, StepOutput, ToolCall, TracedStep } from '@eara/core';
+import type { ToolStepResult, Trace } from '../types/trace.ts';
 
 // Keeps what a run did, one step at a time.
 
 /** Recorded for a change that is waiting for a yes. */
 export const PROPOSED_OUTPUT = 'proposed';
-
-/** Everything one run did and spent, step by step. */
-export interface Trace {
-  steps: TracedStep[];
-  modelSteps: number;
-  inputTokens: number;
-  outputTokens: number;
-  /** Null when we don't know a price yet. */
-  costUsd: number | null;
-}
 
 export const createTrace = (): Trace => ({
   steps: [],
@@ -44,18 +35,6 @@ export function recordModelStep(
     costUsd: output.costUsd,
     calls: output.toolCalls.map((call) => ({ name: call.name, input: call.input })),
   });
-}
-
-export interface ToolStepResult {
-  /** What the model read, or null when we must not keep it. */
-  output: string | null;
-  found: number;
-  receiptIds: readonly string[];
-  errorCode: string | null;
-  startedAt: Date;
-  latencyMs: number;
-  cached: boolean;
-  retries: number;
 }
 
 export function recordToolStep(trace: Trace, call: ToolCall, result: ToolStepResult): void {

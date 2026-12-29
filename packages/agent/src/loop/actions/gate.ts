@@ -1,7 +1,8 @@
-import type { AgentOperations, Clock, Ids, ToolCall } from '@eara/core';
+import type { ToolCall } from '@eara/core';
 import type { ToolError } from '@eara/runtime';
-import type { ActionTool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
+import type { ActionTool, ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
 import { messageFor } from '../steps/failure.ts';
+import type { ActionDeps, GateOptions, Proposal } from '../types/actions.ts';
 import { executeOnce, settledOutcome } from './execute.ts';
 
 // Every change goes through here. It either waits for the asker's yes, or is made right away
@@ -29,32 +30,6 @@ const MAY_BE_DONE: ToolOutcome = {
   ok: false,
   error: { code: 'may_be_done', message: messageFor('effect_unknown', '') },
 };
-
-export interface ActionDeps {
-  operations: AgentOperations;
-  ids: Ids;
-  clock: Clock;
-  runId: string;
-  /** False when the asker's answer would arrive in a different chat. */
-  canAsk: boolean;
-}
-
-/** A change waiting for the asker's yes. It ends the current request. */
-export interface Proposal {
-  operationId: string;
-  callId: string;
-  description: string;
-}
-
-interface GateOptions {
-  /** Only the first change of a step is allowed. */
-  first: boolean;
-  /**
-   * True when something in the run looked like a hidden order, or couldn't be checked. We then
-   * ask first, even if the tool normally doesn't.
-   */
-  cautious: boolean;
-}
 
 export async function gateAction(
   deps: ActionDeps,

@@ -1,7 +1,7 @@
 import type { CalendarDay, CalendarMeeting } from '@eara/core';
 import { z } from 'zod';
-import type { OutsideItem } from '../citable.ts';
 import { defineReadTool } from '../definition.ts';
+import type { OutsideItem } from '../types/citable.ts';
 
 // Reads the asker's own calendar. Only offered in a private chat, so nobody else sees their
 // meetings.

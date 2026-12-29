@@ -5,12 +5,13 @@ import {
   ConversationChannel,
   DEFAULT_ASSISTANT,
 } from '@eara/core';
-import type { CitableItem } from '../../tools/citable.ts';
-import { type MemoryChanges, SERVICES, type ToolContext } from '../../tools/definition.ts';
+import { SERVICES } from '../../tools/constants/services.ts';
 import { TOOLS, toolsetFor } from '../../tools/registry.ts';
+import type { CitableItem } from '../../tools/types/citable.ts';
+import type { MemoryChanges, ToolContext } from '../../tools/types/tool.ts';
 import { wordingFor } from '../../wording/wording.ts';
 import type { AgentDeps } from '../deps.ts';
-import type { Toolset } from '../steps/step.ts';
+import type { Toolset } from '../types/steps.ts';
 
 // Works out what a request may use: who Eara speaks as, which tools it gets, and what those
 // tools can reach.

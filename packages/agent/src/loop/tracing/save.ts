@@ -1,41 +1,12 @@
-import type {
-  AgentLog,
-  AgentOutcome,
-  AgentRequest,
-  AgentRunEnd,
-  Clock,
-  RunFinish,
-  Telemetry,
-} from '@eara/core';
+import type { AgentOutcome, AgentRunEnd, RunFinish } from '@eara/core';
 import { isUnkept } from '../../tools/citable.ts';
-import type { CheckedReply } from '../answer/citations.ts';
-import type { Evidence } from '../answer/evidence.ts';
-import type { RunChecks } from '../state/types.ts';
+import type { CheckedReply } from '../types/answer.ts';
+import type { RecordDeps, RunRecord } from '../types/trace.ts';
 import { wordless } from './memory.ts';
 import { assessRun } from './metrics.ts';
-import { stepLogs, type Trace } from './trace.ts';
+import { stepLogs } from './trace.ts';
 
 // Saves how a run went, in our database and in telemetry.
-
-interface RunRecord {
-  runId: string;
-  started: Date;
-  request: AgentRequest;
-  trace: Trace;
-  evidence: Evidence;
-  checks: RunChecks;
-  /** The run's tools that change something. */
-  actions: ReadonlySet<string>;
-  /** The run forgot something, so its words must not be kept. */
-  forgot: boolean;
-}
-
-interface RecordDeps {
-  log: AgentLog;
-  clock: Clock;
-  model: { version: string };
-  telemetry?: Pick<Telemetry, 'recordRun'>;
-}
 
 /**
  * Logs the steps and how the run ended, and sends it to telemetry. A failed run can be

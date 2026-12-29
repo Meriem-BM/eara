@@ -1,7 +1,8 @@
 import type { AgentOutcome } from '@eara/core';
-import { type Completion, fallsShort } from '../evaluate/completion.ts';
+import { fallsShort } from '../evaluate/completion.ts';
 import type { Finish } from '../machine.ts';
-import type { CheckedReply } from './citations.ts';
+import type { CheckedReply } from '../types/answer.ts';
+import type { Completion } from '../types/goal.ts';
 
 // Labels how the run ended, for our logs and for the code that sends the reply.
 

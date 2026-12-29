@@ -1,8 +1,9 @@
-import type { AgentLog, AgentOperation, ConfirmationReader } from '@eara/core';
-import type { Tool, ToolContext, ToolOutcome } from '../../tools/definition.ts';
+import type { AgentOperation } from '@eara/core';
+import type { Tool, ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
 import type { Wording } from '../../wording/wording.ts';
 import { mayBeDecision, readDecision } from '../intent/read.ts';
-import { applyDecision, DECLINED, type DecisionDeps } from './decide.ts';
+import type { SettleDeps, Settled } from '../types/actions.ts';
+import { applyDecision, DECLINED } from './decide.ts';
 
 // Settles a yes or no when the run that asked can't continue. The model isn't involved, so
 // the reply is in fixed words.
@@ -18,21 +19,9 @@ const TOLD_EXPIRED_FOR_MS = 24 * HOUR_MS;
 /** How far back we look for the proposal behind a late answer. */
 const LATE_FOR_MS = 2 * TOLD_EXPIRED_FOR_MS;
 
-export interface SettleDeps extends DecisionDeps {
-  log: AgentLog;
-  replies?: ConfirmationReader;
-}
-
-/** What to reply, and how the run ended. */
-export interface Settled {
-  answer: string;
-  outcome: 'answered' | 'declined';
-}
-
 /**
- * Used when we found the paused run but can't continue it, because it read a calendar and
- * saved nothing, or because the change was already decided. Returns null when the reply isn't
- * a yes or no, or when the run can continue by itself.
+ * For a paused run we can't continue, because nothing was saved or the change was already decided.
+ * Null when the reply isn't a yes or no, or the run can continue by itself.
  */
 export async function settlePaused(
   deps: SettleDeps,
@@ -57,9 +46,8 @@ export async function settlePaused(
 }
 
 /**
- * Used when no paused run is found. The job may have been retried, or the answer may be late.
- * It looks at the asker's latest proposal in this chat, and returns null when the message
- * can't be about it.
+ * For when no paused run is found: a retried job, or a late answer. Looks at the asker's latest
+ * proposal in this chat. Null when the message can't be about it.
  */
 export async function settleLate(
   deps: SettleDeps,

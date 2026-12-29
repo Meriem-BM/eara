@@ -16,7 +16,7 @@ import type {
 } from '@eara/core';
 import type { MemoryEditor, MemoryReader } from '@eara/memory';
 import type { MayAsk, MayLookUp } from '../limits.ts';
-import type { DataAccess, Tool } from '../tools/definition.ts';
+import type { DataAccess, Tool } from '../tools/types/tool.ts';
 
 /** Everything the agent needs from outside. Each app passes these in. */
 export interface AgentDeps {

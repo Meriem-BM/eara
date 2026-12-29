@@ -1,11 +1,11 @@
 import type { AgentRequest, AssistantIdentity } from '@eara/core';
 import type { CallCache, Deadline, Limits } from '@eara/runtime';
-import type { ToolContext, ToolOutcome } from '../tools/definition.ts';
-import type { CheckedReply } from './answer/citations.ts';
-import type { AgentDeps } from './deps.ts';
-import type { MachineEvent } from './machine.ts';
-import type { RunState } from './state/types.ts';
-import type { Toolset } from './steps/step.ts';
+import type { ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
+import type { AgentDeps } from '../deps.ts';
+import type { MachineEvent } from '../machine.ts';
+import type { CheckedReply } from './answer.ts';
+import type { RunState } from './state.ts';
+import type { Toolset } from './steps.ts';
 
 /** Everything we need while working on one request. */
 export interface Run {

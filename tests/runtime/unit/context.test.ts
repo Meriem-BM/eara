@@ -1,5 +1,5 @@
 import { briefText } from '@agent/loop/steps/messages.ts';
-import type { CitableItem } from '@agent/tools/citable.ts';
+import type { CitableItem } from '@agent/tools/types/citable.ts';
 import type { ChatMessage } from '@eara/core';
 import {
   BRIEF_CHARS,

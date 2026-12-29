@@ -1,9 +1,8 @@
 import type { Confirmation, ConfirmationReader } from '@eara/core';
 import { matchDecision, matchTryAgain } from './match.ts';
 
-// Works out what a short reply means, in any language. We check the known phrases first,
-// then ask a small model. If neither is sure, it is not a yes, because a wrong yes could
-// change something the person didn't agree to.
+// Works out what a short reply means, in any language: known phrases first, then a small model.
+// When unsure it is not a yes, because a wrong yes could change something.
 
 /**
  * Anything longer is a normal message. We count characters too, because some languages

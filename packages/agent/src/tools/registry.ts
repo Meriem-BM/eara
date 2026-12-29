@@ -4,7 +4,7 @@ import { joinMeetingTool } from './calendar/join.ts';
 import { listMeetingsTool } from './calendar/meetings.ts';
 import { howLongKeptTool, sendMyDataTool, setHowLongToKeepTool } from './company/data.ts';
 import { removeMemberTool } from './company/members.ts';
-import type { Service, Tool } from './definition.ts';
+import type { Service } from './constants/services.ts';
 import { closeIssueTool, commentTool, createIssueTool } from './github/change.ts';
 import { readGithubFileTool, readGithubTool, searchGithubTool } from './github/read.ts';
 import { correctMemoryTool } from './memory/correct.ts';
@@ -19,6 +19,7 @@ import {
 import { searchMemoryTool } from './memory/search.ts';
 import { answerTool, clarifyTool, introduceTool, replyTool } from './run/finish.ts';
 import { planTool } from './run/plan.ts';
+import type { Tool } from './types/tool.ts';
 import { readPageTool, searchWebTool } from './web/search.ts';
 
 /** Every tool Eara has. To add one, write it in the file for its subject and list it here. */

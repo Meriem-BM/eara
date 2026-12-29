@@ -2,12 +2,12 @@ import type { MergePreview } from '@eara/memory';
 import { z } from 'zod';
 import type { Wording } from '../../wording/wording.ts';
 import { liveItem } from '../citable.ts';
-import { defineActionTool, type ToolContext } from '../definition.ts';
+import { defineActionTool } from '../definition.ts';
+import type { ToolContext } from '../types/tool.ts';
 import { changesOf } from './helpers.ts';
 
-// Says that two people, or two topics, are the same, or that they aren't after all. A person
-// then sees what their duplicate was part of, so only the owner can, after a yes. Memory checks
-// that again.
+// Says that two people, or two topics, are the same, or aren't after all. A person then sees what
+// their duplicate was part of, so only the owner can, after a yes.
 
 const NOT_OWNER = 'Only the owner says who or what is the same.';
 

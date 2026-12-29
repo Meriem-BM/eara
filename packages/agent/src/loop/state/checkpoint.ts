@@ -1,7 +1,7 @@
 import type { AgentCheckpoint, ChatMessage, ToolResult, TracedStep } from '@eara/core';
 import { restoreEvidence } from '../answer/evidence.ts';
-import { CHECKPOINT_VERSION, SavedState } from './schema.ts';
-import type { RunState } from './types.ts';
+import { CHECKPOINT_VERSION, SavedState } from '../schemas/saved-state.ts';
+import type { RunState } from '../types/state.ts';
 
 // Saves a run's state and restores it, so the run can continue later. What was read
 // from a calendar or GitHub is never saved.
