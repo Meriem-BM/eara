@@ -365,7 +365,7 @@ module.exports = {
         pathNot: [
           '^packages/storage/',
           '^apps/[^/]+/src/main\\.ts$',
-          '^evals/src/wiring\\.ts$',
+          '^evals/src/common/setup/wiring\\.ts$',
           TESTS,
         ],
       },

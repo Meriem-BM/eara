@@ -23,16 +23,25 @@ datasets/<company>/     a made-up company: who works there, what they said, what
 datasets/checks/        labelled examples for the yes-or-no checks, and for the judges
 prompts/judges/         what each judge is told, a folder per judge
 prompts/answers/        what the naive baselines answer with
-src/commands/           one file per command: suites/ (whole runs), checks/ (small yes-or-no tests),
-                        review/ (grading by hand)
-src/datasets/           reads all of the above: company/ (the ones we made up), public/ (tests nobody here
-                        wrote: source.ts is their data, the file beside it is how Eara takes it), checks.ts
-src/agent-cases/        the agentic cases, in the order they happen: cases/ (what a file may say),
-                        mocks/ (the pretend tools), run/, grading/ (code checks, then the judges),
-                        report/ (numbers, what is printed and saved)
-src/promptfoo/          the only code that knows Promptfoo
+src/memory/             does Eara remember right, and never leak?
+                        commands/, prepare/ (judge what was remembered), ask/, run/, scoring/, report/
+src/agent/              does Eara do the task right, with its tools?
+                        commands/, cases/, mocks/ (the pretend tools), run/, grading/, report/
+src/voice/              does Eara speak well?
+                        commands/, spoken/ (answers aloud, briefings), live-meeting/ (a whole meeting)
+src/benchmarks/         public tests nobody here wrote: longmemeval/, groupmembench/, qmsum/
+                        in each, command.ts runs it and source.ts is its data
+src/safety-checks/      small yes-or-no tests: hidden orders, and whether an email asks Eara something
+src/judges/             the models that grade, and the proof that they grade well
+                        commands/, graders/, examples/ (planted mistakes), review/ (grading by hand)
+src/common/             what several of these share: cli/ (flags and start-up), companies/ (the ones we
+                        made up), workspace/ (read the meetings, or reuse what was saved), scoring/,
+                        setup/ (Eara wired for evals, its settings, the database, Promptfoo)
 results/                one file per run
 ```
+
+Inside a group, anything that isn't a step of the work has its own folder, when there is any:
+`schemas/` (what a file or a model may say), `types/`, `constants/`, `utils/` and `errors/`.
 
 | Company | What it is for |
 |---|---|
