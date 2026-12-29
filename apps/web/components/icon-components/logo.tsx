@@ -1,3 +1,8 @@
+const TILE = [
+  'linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 50%)',
+  'linear-gradient(155deg, #3A3F4B 0%, #16181D 55%, #0B0C0F 100%)',
+].join(', ');
+
 export function Logo() {
   return (
     <span className="inline-flex items-center gap-2 text-ink">
@@ -8,11 +13,6 @@ export function Logo() {
     </span>
   );
 }
-
-const TILE = [
-  'linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 50%)',
-  'linear-gradient(155deg, #3A3F4B 0%, #16181D 55%, #0B0C0F 100%)',
-].join(', ');
 
 /** The assistant's face, the same as on the landing page. */
 export function Avatar({ size }: { size: number }) {

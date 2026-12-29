@@ -1,3 +1,8 @@
+const MESSAGES: Record<string, string> = {
+  invalid_input: 'Some fields look wrong. Check them and try again.',
+  forbidden: 'Only the person who hired the assistant can do this.',
+};
+
 /** A refusal from the API, by its code: not_found, conflict, forbidden, ... */
 export class ApiError extends Error {
   constructor(
@@ -31,11 +36,6 @@ export async function refusalOf(call: Promise<unknown>): Promise<ApiError | null
     throw error;
   }
 }
-
-const MESSAGES: Record<string, string> = {
-  invalid_input: 'Some fields look wrong. Check them and try again.',
-  forbidden: 'Only the person who hired the assistant can do this.',
-};
 
 /** One short sentence for a form, never the API's own wording. */
 export function messageFor(error: unknown, byCode: Record<string, string> = {}): string {
