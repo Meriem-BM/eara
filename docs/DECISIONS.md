@@ -325,6 +325,8 @@ is processed right after its last answer: Eara should know it when the owner fir
   others wrote just before in the same chat. A quote has to match word for word, as with memory, and
   Eara's own earlier answers never count. In a group it only sees what everyone there already read.
 - **Forgetting covers it:** "forget that" also takes the words out of the asker's earlier messages.
+  Eara may have repeated them in its own, so everything they and Eara said in the day after goes too.
+  What was booked or sent stays.
 
 ## Our own agent loop, with the AI SDK only as the model client
 
