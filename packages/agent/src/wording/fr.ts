@@ -106,8 +106,8 @@ export const fr: Wording = {
   followUp: {
     subject: (to) => `Votre message de suivi pour ${to}`,
     asked: (to, call) => `Rédige le message de suivi pour ${to} après ${call}`,
-    draft: (to, call, text) =>
-      `Voici un message de suivi pour ${to} après ${call}. Envoyez-le vous-même s'il vous convient :\n\n${text}`,
+    draft: (to, call, { text, missing }) =>
+      `Voici un message de suivi pour ${to} après ${call}. Envoyez-le vous-même s'il vous convient :\n\n${text}${missing === null ? '' : `\n\nAvant de l'envoyer : ${missing}`}`,
     none: (to, call, why) =>
       `Je n'enverrais pas de message de suivi à ${to} après ${call}. ${why ?? "Je n'y ai rien trouvé qui en demande un."}`,
     unsure: (to, call, missing) =>

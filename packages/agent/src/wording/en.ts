@@ -107,8 +107,8 @@ export const en = {
   followUp: {
     subject: (to: string) => `Your follow-up to ${to}`,
     asked: (to: string, call: string) => `Draft the follow-up to ${to} after ${call}`,
-    draft: (to: string, call: string, text: string) =>
-      `Here's a follow-up to ${to} after ${call}. Send it yourself if it sounds right:\n\n${text}`,
+    draft: (to: string, call: string, draft: { text: string; missing: string | null }) =>
+      `Here's a follow-up to ${to} after ${call}. Send it yourself if it sounds right:\n\n${draft.text}${draft.missing === null ? '' : `\n\nBefore you send it: ${draft.missing}`}`,
     none: (to: string, call: string, why: string | null) =>
       `I wouldn't send ${to} a follow-up after ${call}. ${why ?? 'I found nothing in it that needs one.'}`,
     unsure: (to: string, call: string, missing: string | null) =>

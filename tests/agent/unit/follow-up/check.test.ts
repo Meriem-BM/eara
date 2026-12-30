@@ -53,6 +53,7 @@ describe('a fact nobody said', () => {
     ['a weekday', 'Can you confirm by Friday?', 'Friday'],
     ['a day counted from now', 'Can you confirm by next week?', 'next week'],
     ['a name', 'The linen goes to Northbay first.', 'Northbay'],
+    ['a currency', 'That is $4,000 in all.', '$'],
     ['a link', 'It is all on https://tidewell.test/order now.', 'https://tidewell.test/order'],
   ])('%s is caught', (_what, text, found) => {
     expect(check(text)).toEqual([expect.stringContaining(`"${found}"`)]);
@@ -68,13 +69,17 @@ it.each([
   '45 days',
   'forty-five days',
   '4,000',
-  '$4,000',
   '6%',
   'January 26',
   '26 January',
   '26th of January',
 ])('knows "%s" was said, however it is written', (fact) => {
   expect(check(`That means ${fact} for us.`)).toEqual([]);
+});
+
+it('knows a currency that was said in words', () => {
+  const askerWords = ['the 4,000 is in dollars'];
+  expect(check('That is $4,000 in all.', { askerWords })).toEqual([]);
 });
 
 it('reads no date across two sentences', () => {
@@ -85,8 +90,24 @@ it('reads no date across two sentences', () => {
 describe('a promise', () => {
   it('needs the words of ours that made it', () => {
     expect(check(PROMISE.words)).toEqual([expect.stringContaining(PROMISE.words)]);
-    expect(check('Hana will send the quantities.')).toHaveLength(1);
+    expect(check('Hana will send the price list.')).toHaveLength(1);
     expect(check('We can give you the price list.')).toHaveLength(1);
+  });
+
+  it.each([
+    'Hana will send the final quantities.',
+    "You'll have them soon, and we'll send you the final quantities.",
+    "We'll need the final quantities.",
+  ])('is fine when one of us said it, though it was not quoted: %s', (text) => {
+    expect(check(text)).toEqual([]);
+  });
+
+  it.each([
+    ['it was refused', "We won't send the final quantities."],
+    ['it was only half of it', "We'll send the final quantities and the price list."],
+    ['the guest said it', 'We can give forty-five days to pay.'],
+  ])("isn't fine when %s", (_why, text) => {
+    expect(check(text)).toHaveLength(1);
   });
 
   it('is noticed whatever letter the name starts with', () => {

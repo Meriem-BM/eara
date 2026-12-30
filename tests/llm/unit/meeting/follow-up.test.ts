@@ -24,6 +24,11 @@ it('gives the position of the draft that was picked', async () => {
   expect(await choosing(reply)).toEqual({ best: 1, missing: null });
 });
 
+it('says what the sender has to add to it', async () => {
+  const reply = { readings: [reading(1, true)], best: 1, missing: 'Add your mobile number.' };
+  expect(await choosing(reply)).toEqual({ best: 0, missing: 'Add your mobile number.' });
+});
+
 it.each([
   ['nothing was picked', null],
   ['it wouldn’t answer the one it picked', 1],

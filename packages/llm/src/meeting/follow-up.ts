@@ -53,14 +53,16 @@ export const followUpChooser = defineTask(
     return {
       version: prompt.version,
       choose: async (input, onCost) => {
-        const { readings, best, missing } = await prompt.run(choiceMessage(input), { onCost });
+        const {
+          readings,
+          best: wanted,
+          missing,
+        } = await prompt.run(choiceMessage(input), { onCost });
         // A draft it wouldn't answer, or that we never gave, is not a choice.
-        const picked = readings.find(({ draft, answer }) => draft === best && answer);
+        const picked = readings.find(({ draft, answer }) => draft === wanted && answer);
         const position = (picked?.draft ?? 0) - 1;
-        const text = missing?.trim() ?? '';
-        return input.drafts[position] === undefined
-          ? { best: null, missing: text === '' ? null : text }
-          : { best: position, missing: null };
+        const best = input.drafts[position] === undefined ? null : position;
+        return { best, missing: missing?.trim() || null };
       },
     };
   },

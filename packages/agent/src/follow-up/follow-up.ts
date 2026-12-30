@@ -37,7 +37,7 @@ function inWords(drafted: Drafted, { guests, title }: GuestCall, wording: Wordin
   const to = guests.join(', ');
   switch (drafted.kind) {
     case 'draft':
-      return wording.draft(to, title, drafted.text);
+      return wording.draft(to, title, drafted);
     case 'none':
       return wording.none(to, title, drafted.why);
     case 'unsure':
