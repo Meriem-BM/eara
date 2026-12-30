@@ -7,7 +7,7 @@ import { createAddressCheck } from './hearing/address-check.ts';
 import { isAsking, isFiller, isListening } from './hearing/lines.ts';
 import type { NameMatcher } from './hearing/name.ts';
 import { createFloor } from './turn-taking.ts';
-import type { Heard, Meaning } from './types/background.ts';
+import type { Heard, LineMeaning } from './types/background.ts';
 import type { PlaybackEvent } from './types/conversation.ts';
 import type { FloorAction, FloorEvent, Listeners, Turn, TurnEvent } from './types/hearing.ts';
 
@@ -93,16 +93,17 @@ export function createListening({
   }
 
   /** What a line to the assistant answers, when it asked them something. */
-  function meaningOf(speakerId: string, line: string, heard: Heard): Meaning | null {
+  function meaningOf(speakerId: string, line: string, heard: Heard): LineMeaning | null {
     const asked = background.awaits(speakerId);
     return asked === null || name.isForSomeoneElse(line)
       ? null
-      : readReply(name, asked, line, heard);
+      : readReply(name, asked, line, { ...heard, inGroup: !oneToOne });
   }
 
-  /** True when a line to the assistant was for the work in the background, and is no new question. */
-  function isTaken(speakerId: string, heard: Heard, meaning: Meaning | null): boolean {
+  /** True when a line was for the work in the background or for the others, and is no new question. */
+  function isTaken(speakerId: string, heard: Heard, meaning: LineMeaning | null): boolean {
     if (name.isNeverMind(heard.words) && background.neverMind(speakerId)) return true;
+    if (meaning === 'remark') return true;
     return meaning !== null && background.reply(speakerId, heard, meaning);
   }
 

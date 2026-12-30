@@ -130,6 +130,19 @@ describe('a call with one person', () => {
     expect(works[1]).toMatchObject({ kind: 'reply', question: 'Yes.', thread: works[0]?.thread });
   });
 
+  it('takes any other answer to what it asked, with no name to say', async () => {
+    const { call, say, works, finish } = setUp(() => ({
+      text: '',
+      handOver: { topic: 'your appointment' },
+    }));
+    await say('Move my appointment to Friday.');
+    finish({ kind: 'needs_approval', text: 'Friday at ten is free. Shall I move it?' });
+    await wait(5_000);
+    await say('Saturday is better.');
+    call.close();
+    expect(works[1]).toMatchObject({ kind: 'reply', question: 'Saturday is better.' });
+  });
+
   it('no longer takes a yes to what it asked before someone else came on the line', async () => {
     const { call, say, works, finish } = setUp(() => ({
       text: '',

@@ -54,6 +54,9 @@ export interface Heard {
 /** `maybe` is any other answer: only the worker can tell what it asks for. */
 export type Meaning = 'yes' | 'no' | 'maybe';
 
+/** A `remark` is for the others there, though it came right after the assistant asked something. */
+export type LineMeaning = Meaning | 'remark';
+
 export interface BackgroundDeps {
   worker: Worker;
   name: Pick<NameMatcher, 'saysYes'>;

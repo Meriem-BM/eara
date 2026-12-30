@@ -381,6 +381,44 @@ describe('a yes to a message', () => {
     },
   );
 
+  it.each(['Perfect, send it.', 'Sounds good.', 'Looks good to me.', 'Yes go ahead and send it.'])(
+    'counts as "%s"',
+    async (yes) => {
+      const { say, asked, meeting } = await proposed();
+      await say(SARA, yes);
+      meeting.close();
+      expect(asked[1]).toMatchObject({ question: yes, channelRef: asked[0]?.channelRef });
+    },
+  );
+
+  it.each([false, true])(
+    'still counts after a remark to the others (someone else was talking: %s)',
+    async (isTalkedOver) => {
+      const { say, startTalking, said, asked, meeting } = await proposed();
+      const before = [...said];
+      if (isTalkedOver) startTalking(OMAR);
+      await say(SARA, 'I think Friday works better for the demo.');
+      expect(said).toEqual(before);
+      expect(asked).toHaveLength(1);
+
+      await say(OMAR, 'Same here.');
+      await aPause();
+      await say(SARA, 'Eara, yes.');
+      meeting.close();
+      expect(asked[1]).toMatchObject({ question: 'yes.', channelRef: asked[0]?.channelRef });
+    },
+  );
+
+  it.each(['Eara, make it Friday.', 'Make it Friday instead.'])(
+    'is not what "%s" is, and it hears about that too',
+    async (line) => {
+      const { say, asked, meeting } = await proposed();
+      await say(SARA, line);
+      meeting.close();
+      expect(asked[1]?.channelRef).toBe(asked[0]?.channelRef);
+    },
+  );
+
   it('counts when only the model could tell that it was for Eara', async () => {
     const { say, check, asked, meeting } = await proposed();
     await wait(10_000);

@@ -25,9 +25,11 @@ export const NEVER_MIND =
   /^((ok|okay|no|oh|sorry|actually|please) )*(never ?mind|forget (about )?(it|that)|cancel( that| it)?|don't bother)( (that|it|then|now|please|thanks|thank you|sorry))*$/;
 
 /** A line made only of these, with one that says yes: "Please don't" and "Okay, who…" aren't. */
-export const SAYS_YES = new Set('yes yeah yep yup sure ok okay please go do definitely'.split(' '));
+export const SAYS_YES = new Set(
+  'yes yeah yep yup sure ok okay please go do send sounds looks works definitely'.split(' '),
+);
 export const AROUND_YES = new Set(
-  "ahead it that that's would be great perfect thanks thank you for me note down then later after the meeting".split(
+  "ahead and it that that's would be great good perfect thanks thank you to for me note down then later after the meeting".split(
     ' ',
   ),
 );
