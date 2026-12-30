@@ -489,6 +489,20 @@ describe('actions', () => {
     expect(await runRow(asked.runId)).toMatchObject({ status: 'completed', outcome: 'answered' });
   });
 
+  it('after a no, what they asked for is still there to change', async () => {
+    const h = await readHarness();
+    const tools = [action().tool, calendarDay];
+    const steps = scriptedChat([planned, { name: 'calendar_day', input: {} }], [book]);
+    await agentOver(h, steps.model, tools).run(ask());
+    await agentOver(h, scriptedChat().model, tools).run(ask({ question: 'no' }));
+
+    const chat = scriptedChat(abstain);
+    await agentOver(h, chat.model, tools).run(ask({ question: 'ok book it, but at 4pm' }));
+    const seen = JSON.stringify(lastUser(chat.inputs[0]));
+    expect(seen).toContain('Book the pricing review');
+    expect(seen).not.toContain('Free at 15:00');
+  });
+
   it.each([
     [
       'an error written for them, as it is',

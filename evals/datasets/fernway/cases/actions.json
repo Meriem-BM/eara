@@ -163,7 +163,7 @@
     "earlierTurns": [
       {
         "question": "book 30 minutes on December 8 at 15:00 UTC, call it Invoice prep, just me",
-        "answer": "No problem, I'll leave it as it is.",
+        "answer": null,
         "where": "telegram",
         "sameChat": true,
         "minutesAgo": 1

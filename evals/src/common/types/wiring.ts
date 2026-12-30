@@ -95,7 +95,7 @@ export interface TracedReply {
 
 export interface EarlierTurn {
   question: string;
-  answer: string;
+  answer: string | null;
   origin: AgentOrigin;
   channelRef: string | null;
   at: Date;

@@ -16,13 +16,11 @@ export function conversationRoutes({
     const turns = await agentLog.recentTurns(c.get('scope'), {
       since: new Date(clock.now().getTime() - WINDOW_MS),
       limit: LIMIT,
+      withAnswer: true,
     });
-    const conversations: RecentConversations = turns.map(({ question, answer, origin, at }) => ({
-      question,
-      answer,
-      origin,
-      at: at.toISOString(),
-    }));
+    const conversations: RecentConversations = turns.flatMap(({ question, answer, origin, at }) =>
+      answer === null ? [] : [{ question, answer, origin, at: at.toISOString() }],
+    );
     return c.json(conversations);
   });
 }

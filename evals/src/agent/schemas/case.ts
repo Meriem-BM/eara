@@ -98,7 +98,8 @@ export const RawCase = z.object({
     .array(
       z.object({
         question: z.string().min(1),
-        answer: z.string().min(1),
+        /** Null when it read a calendar, as the app then keeps no answer. */
+        answer: z.string().min(1).nullable(),
         where: z.enum(PLACE_IDS),
         sameChat: z.boolean(),
         minutesAgo: z.number().int().nonnegative(),
