@@ -93,8 +93,6 @@ export interface HandlerDeps {
   discord: { client: DiscordClient; linkSecret: string } | null;
   /** Who answers questions. */
   agent: Agent;
-  /** The same, but it changes nothing without a yes: for what was noted in a meeting. */
-  notesAgent: Agent;
   /** What people had noted in meetings. */
   operations: Pick<AgentOperations, 'appliedIn'>;
   /** Work one job hands to others. */

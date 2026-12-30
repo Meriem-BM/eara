@@ -34,7 +34,7 @@ import {
   createPgSystemStore,
 } from '@eara/storage/system';
 import { connectLangfuseFromEnv } from '@eara/telemetry';
-import { buildAgents } from './agent.ts';
+import { buildAgent } from './agent.ts';
 import { createWatch } from './alerts/watch.ts';
 import type { ScheduleDeps } from './common/types/schedule.ts';
 import { finishedWithin } from './common/utils/time.ts';
@@ -116,7 +116,7 @@ const write = createMemoryWriter({
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 const read = createMemoryReader({ scopedStore, embedder, clock });
-const { agent, notesAgent } = buildAgents(env, {
+const agent = buildAgent(env, {
   db,
   models,
   read,
@@ -146,7 +146,6 @@ const handlers = createHandlers({
   write,
   read,
   agent,
-  notesAgent,
   operations,
   jobs: queue,
   agentLog,

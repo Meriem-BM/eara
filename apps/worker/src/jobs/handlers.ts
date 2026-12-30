@@ -32,7 +32,7 @@ export function createHandlers(deps: HandlerDeps): JobHandlers {
       ...deps,
       personal,
       tell,
-      answering: { agent: deps.notesAgent, assistants },
+      answering: { agent: deps.agent, assistants },
     }),
   };
   if (telegram !== null) {

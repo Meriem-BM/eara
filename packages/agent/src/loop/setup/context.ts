@@ -102,6 +102,7 @@ export function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
       private: request.scope.listenerIds === undefined,
       askBack: request.repliesElsewhere !== true,
       changesMemory: deps.editor !== undefined,
+      asksFirst: request.asksFirst === true,
       has: SERVICES.filter((service) => deps[service] !== undefined),
     },
     deps.tools ?? TOOLS,

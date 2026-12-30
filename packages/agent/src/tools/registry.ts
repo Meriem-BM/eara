@@ -69,11 +69,6 @@ export const TOOLS: readonly Tool[] = [
   clarifyTool,
 ];
 
-/** Without the changes made at once, for work nobody is there to stop. */
-export const ASKS_FIRST: readonly Tool[] = TOOLS.filter(
-  (tool) => tool.effect !== 'action' || tool.approval === 'ask',
-);
-
 /** Picks the tools a run may use. */
 export function toolsetFor(
   surface: AgentSurface,
@@ -83,6 +78,8 @@ export function toolsetFor(
     askBack?: boolean;
     /** Memory can be changed from here. */
     changesMemory?: boolean;
+    /** Leaves out the changes that are made at once. */
+    asksFirst?: boolean;
     /** What is set up on this server. */
     has?: readonly Service[];
   },
@@ -93,6 +90,7 @@ export function toolsetFor(
       tool.surfaces.includes(surface) &&
       // These need an answer from the asker, so we must be able to ask.
       ((tool.name !== clarifyTool.name && !asksFirst(tool)) || options.askBack !== false) &&
+      (options.asksFirst !== true || tool.effect !== 'action' || asksFirst(tool)) &&
       (tool.privateOnly !== true || options.private) &&
       (tool.changesMemory === undefined ||
         (options.changesMemory === true && options.askBack !== false)) &&

@@ -59,10 +59,6 @@ interface PersonalNotesDeps {
   operations: Notes;
   personal: Personal;
   tell: Tell;
-  /**
-   * Can change nothing without a yes. A name can be faked in a meeting, so a note alone is never
-   * enough.
-   */
   answering: Answering;
 }
 
@@ -108,6 +104,8 @@ export function personalNotesHandler(deps: PersonalNotesDeps): JobHandler<'perso
           place: { kind: 'direct', name: null },
           requestKey: `job:${job.id}`,
           startsNew: true,
+          // A name can be faked in a meeting, so a note alone is never enough to change anything.
+          asksFirst: true,
         }),
       );
       if (!(await deps.tell(chat, formatAnswer(answer, chat.channel)))) throw unreachable();

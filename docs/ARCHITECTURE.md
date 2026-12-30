@@ -173,7 +173,8 @@ model writes no answer: it calls `hand_over`.
    or by email. If neither reaches them, whoever asked is told.
 4. **What it can't do there** is noted, as a change of the asker's own in `agent_operations`. A minute
    after the meeting ends, with or without a transcript, when nothing asked with the last words is still running, `meeting_notes` queues one `personal_notes` job per person. It sends them their own
-   notes, then asks the agent to start on what it can do, where every change needs a yes again.
+   notes, then asks the agent to start on what it can do, where every change needs a yes again. That
+   limit is saved with the run, so it still holds when they reply.
 
 Someone who joins hears none of this: running work is dropped, and an earlier yes can no longer be given.
 

@@ -131,6 +131,11 @@ export interface AgentRequest {
    * waits for.
    */
   startsNew?: boolean;
+  /**
+   * For work nobody is there to stop: nothing changes without a yes. Saved with the run, so it still
+   * holds when the person replies.
+   */
+  asksFirst?: boolean;
 }
 
 /** An answer with its receipts, the run that produced it, and how it ended. */

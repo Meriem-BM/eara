@@ -2,7 +2,7 @@ import type { AgentReply, AgentRequest, SavedRun } from '@eara/core';
 import type { AgentDeps } from '../deps.ts';
 import { readTryAgain } from '../intent/read.ts';
 import { CHECKPOINT_VERSION } from '../schemas/saved-state.ts';
-import { fromCheckpoint } from '../state/checkpoint.ts';
+import { asksFirstIn, fromCheckpoint } from '../state/checkpoint.ts';
 import type { ContinuedBy, Paused } from '../types/paused.ts';
 import type { RunState } from '../types/state.ts';
 
@@ -21,7 +21,13 @@ export async function pausedRun(deps: AgentDeps, request: AgentRequest): Promise
 
   const kind = await continuedBy(deps, paused, request.question);
   if (kind === null) return null;
-  return { id: paused.id, state: resumable(paused, now), question: paused.question, kind };
+  return {
+    id: paused.id,
+    state: resumable(paused, now),
+    question: paused.question,
+    kind,
+    asksFirst: asksFirstIn(paused.checkpoint),
+  };
 }
 
 /**

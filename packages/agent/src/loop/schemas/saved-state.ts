@@ -171,6 +171,10 @@ const SavedChecks = z.object({
   unchecked: z.number(),
 }) satisfies z.ZodType<RunChecks>;
 
+/** Saved beside the state, for a run that may change nothing without a yes. */
+export const AsksFirst = z.object({ asksFirst: z.literal(true) });
+export type AsksFirst = z.infer<typeof AsksFirst>;
+
 export const SavedState = z.object({
   version: z.literal(CHECKPOINT_VERSION),
   startedAt: SavedDate,

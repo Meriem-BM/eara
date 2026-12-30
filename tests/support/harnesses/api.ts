@@ -182,7 +182,6 @@ export function app(
       agentLog: failingReplyRecords(createPgAgentLog(appDb)),
       telemetry: { recordFeedback: (given) => feedback.push(given) },
       agent,
-      notesAgent: agent,
       operations: createPgAgentOperations(appDb),
       jobs: createPgJobQueue(appDb, ids),
       calendar: null,

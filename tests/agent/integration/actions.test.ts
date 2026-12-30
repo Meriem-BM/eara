@@ -158,6 +158,25 @@ describe('actions', () => {
     expect(await operationsOf(out.runId)).toMatchObject([{ status: 'applied' }]);
   });
 
+  // Eara does noted work by itself, so what may not be done at once then may not after a reply either.
+  it.each([
+    ['its state is saved', []],
+    ['nothing of it could be saved', [{ name: 'calendar_day', input: {} }]],
+  ])('work that asks first still does after a reply, when %s', async (_what, read) => {
+    const h = await readHarness();
+    const booking = action({ approval: 'none' });
+    const tools = [booking.tool, calendarDay];
+    const clarify = [{ name: 'clarify', input: { question: 'Which day?' } }];
+    const first = scriptedChat([planned, ...read], [book], clarify);
+    const asked = await agentOver(h, first.model, tools).run(ask({ asksFirst: true }));
+    expect(asked.outcome).toBe('needs_clarification');
+
+    const then = scriptedChat([planned], [book], reply('Not without asking you.'));
+    await agentOver(h, then.model, tools).run(ask({ question: 'Make it Friday' }));
+    expect(then.inputs[0]?.tools.map(({ name }) => name)).not.toContain('make_booking');
+    expect(booking.runs()).toBe(0);
+  });
+
   it("an action its tool won't allow is told why, and nothing is proposed", async () => {
     const h = await readHarness();
     const booking = action({ refuse: 'Connect your Google Calendar first.' });
