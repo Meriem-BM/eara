@@ -359,7 +359,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     -- Something was forgotten: the runs in that workspace that read it, cited it or were
     -- told it lose their words, so it can't come back as an earlier turn, a resumed run or
     -- an approval. Words are matched as written; the caller leaves out ones too short to
-    -- mean anything alone.
+    -- mean anything alone. The person's runs of the next day were shown those as earlier
+    -- turns and may repeat them in other words, so they go too. What was booked stays.
     CREATE FUNCTION app_forget_in_runs(
       p_workspace uuid, p_items uuid[], p_person uuid, p_words text[]
     )
@@ -380,9 +381,20 @@ export async function up(db: Kysely<unknown>): Promise<void> {
                                WHERE position(lower(said) in lower(r.question)) > 0
                                   OR position(lower(said) in lower(r.answer)) > 0)))
       ),
+      erased AS (
+        SELECT id FROM touched
+        UNION
+        SELECT later.id FROM agent_runs later
+        JOIN agent_runs r ON r.workspace_id = later.workspace_id
+          AND r.person_id = later.person_id
+          AND later.created_at >= r.created_at
+          AND later.created_at < r.created_at + interval '1 day'
+        WHERE later.workspace_id = p_workspace AND later.person_id = p_person
+          AND r.id IN (SELECT id FROM touched)
+      ),
       steps AS (
         UPDATE agent_steps SET input = NULL
-        WHERE kind = 'tool' AND run_id IN (SELECT id FROM touched)
+        WHERE kind = 'tool' AND run_id IN (SELECT id FROM erased)
       ),
       operations AS (
         UPDATE agent_operations
@@ -395,7 +407,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
         SET question = '', answer = NULL, citations = '[]',
             status = CASE WHEN state IS NULL THEN status ELSE 'expired' END,
             state = NULL, state_version = NULL
-        WHERE id IN (SELECT id FROM touched)
+        WHERE id IN (SELECT id FROM erased)
         RETURNING 1
       )
       SELECT count(*)::int FROM blanked
