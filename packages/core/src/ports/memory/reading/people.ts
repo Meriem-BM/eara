@@ -37,6 +37,9 @@ export interface PeopleReading {
 
   describePeople(personIds: readonly string[]): Promise<KnownPerson[]>;
 
+  /** Everyone in the company who can sign in. */
+  listMembers(): Promise<KnownPerson[]>;
+
   /**
    * The person each participant is, in order: by email, else by a name only one person has. Null
    * when we can't tell, as for a guest with someone's name and an email we don't know.

@@ -90,7 +90,14 @@ export {
   type SlackWelcomeJob,
   type TelegramReplyJob,
 } from './contracts/jobs.ts';
-export type { MeetingContext, MeetingContextInput, MeetingRecord } from './contracts/meeting.ts';
+export type {
+  CallLine,
+  CallTranscript,
+  GuestCall,
+  MeetingContext,
+  MeetingContextInput,
+  MeetingRecord,
+} from './contracts/meeting.ts';
 export {
   AssistantView,
   DiscordLink,
@@ -129,7 +136,7 @@ export {
 
 export type { ConversationReading } from './ports/memory/reading/conversations.ts';
 export type { GraphReading, SourceWithEpisode } from './ports/memory/reading/graph.ts';
-export type { MeetingReading } from './ports/memory/reading/meetings.ts';
+export type { MeetingReading, PastMeeting } from './ports/memory/reading/meetings.ts';
 export type {
   KnownPerson,
   MeetingParticipant,
