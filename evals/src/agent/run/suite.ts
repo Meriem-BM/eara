@@ -4,6 +4,7 @@ import type { EvalWiring } from '../../common/types/wiring.ts';
 import type { EvalWorkspace } from '../../common/types/workspace.ts';
 import { budgetsOf } from '../grading/budgets.ts';
 import { gradeCase } from '../grading/grade.ts';
+import { planChecks } from '../grading/judges.ts';
 import { scoresOf } from '../report/scores.ts';
 import type { AgentCase } from '../types/case.ts';
 import type { BudgetedGrade, CaseOutcome } from '../types/grade.ts';
@@ -43,7 +44,7 @@ export function agentSuite(
         one,
         result,
       );
-      const grade = { ...graded, reported: budgetsOf(one, result) };
+      const grade = { ...graded, reported: [...budgetsOf(one, result), ...planChecks(graded)] };
       if (result.trace !== null) {
         const checks = [...grade.checks, ...grade.reported];
         wiring.score(scoresOf(result.trace.runId, { ...grade, checks }));

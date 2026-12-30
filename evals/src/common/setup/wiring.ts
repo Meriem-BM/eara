@@ -27,6 +27,7 @@ import { limitedBy } from './limits.ts';
 import { recordTurn } from './run-log.ts';
 import { recordShown } from './shown-items.ts';
 import { atRealTime, watchEvals } from './telemetry.ts';
+import { recordCalls } from './tool-calls.ts';
 
 // The evals' composition root: the same adapters as the API, plus a clock that can be moved, what
 // the agent's tools showed it, and every model call with its cost.
@@ -63,6 +64,7 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
 
   let lastRun: AgentOutcome | null = null;
   let lastTrace: AgentRunTrace | null = null;
+  const tracedLast = (): AgentRunTrace | null => lastTrace;
   const watched = watch === null ? null : atRealTime(watch.telemetry);
   const agentLog = createPgAgentLog(db);
   const agentDeps = {
@@ -133,13 +135,15 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
     runAgent: within(async (request: AgentRequest, extras: AgentExtras = {}) => {
       lastTrace = null;
       const { tools = [], changesMemory, ...outside } = extras;
+      const calls = recordCalls([...TOOLS, ...tools]);
       const reply = await createAgent({
         ...agentDeps,
         ...outside,
-        tools: [...TOOLS, ...tools],
+        tools: calls.tools,
         ...(changesMemory === true ? { editor } : {}),
       }).run(request);
-      return { reply, trace: lastTrace };
+      const trace = tracedLast();
+      return { reply, trace: trace && { ...trace, steps: calls.putBack(trace.steps) } };
     }),
     recordTurn: (scope, turn) => recordTurn(agentLog, scope, turn),
     score: (scores) => {

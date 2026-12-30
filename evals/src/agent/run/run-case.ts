@@ -1,5 +1,10 @@
 import { formatAnswer } from '@eara/channels';
-import type { AgentRequest, Scope } from '@eara/core';
+import {
+  type AgentRequest,
+  type AssistantIdentity,
+  DEFAULT_ASSISTANT,
+  type Scope,
+} from '@eara/core';
 import { clearAgentRuns } from '../../common/setup/database/agent-runs.ts';
 import { wordsLeftInMemory } from '../../common/setup/database/leftovers.ts';
 import type { AgentExtras, EvalWiring } from '../../common/types/wiring.ts';
@@ -73,6 +78,16 @@ async function runTurn(
   };
 }
 
+/** Some cases are asked in French, so these companies work in it too. */
+const ASSISTANT: AssistantIdentity = {
+  name: DEFAULT_ASSISTANT.name,
+  role: DEFAULT_ASSISTANT.role,
+  company: 'the team',
+  reportsTo: DEFAULT_ASSISTANT.reportsTo,
+  languages: ['en', 'fr'],
+  personality: DEFAULT_ASSISTANT.personality,
+};
+
 /** The message as its channel would hand it to the agent. */
 const requestOf = (workspace: EvalWorkspace, one: AgentCase, now: Date): AgentRequest => ({
   scope: scopeOf(workspace, one),
@@ -80,6 +95,7 @@ const requestOf = (workspace: EvalWorkspace, one: AgentCase, now: Date): AgentRe
   origin: one.place.origin,
   channelRef: chatOf(one),
   question: one.message,
+  assistant: ASSISTANT,
   ...(one.asOf === undefined ? {} : { asOf: new Date(one.asOf) }),
   place: one.place.place,
   recentMessages: one.recentMessages.map(({ speaker, text, minutesAgo }) => ({
@@ -90,10 +106,13 @@ const requestOf = (workspace: EvalWorkspace, one: AgentCase, now: Date): AgentRe
 });
 
 /** What the case may use, beyond the agent's own tools. */
-const extrasOf = (world: MockWorld, { rules }: AgentCase): AgentExtras => ({
+const extrasOf = (world: MockWorld, { rules, expect }: AgentCase): AgentExtras => ({
   calendar: world.calendar,
   ...(world.web === null ? {} : { web: world.web }),
-  ...(world.github === null ? {} : { github: world.github }),
+  // Only when the case is about it: it holds other issues than the tracker, and two would confuse.
+  ...(world.github !== null && expect.tools.includes('read_github')
+    ? { github: world.github }
+    : {}),
   ...(rules.issueTools ? { tools: world.tools } : {}),
   changesMemory: rules.changesMemory === true,
   ...(rules.managesCompany ? { data: world.company() } : {}),

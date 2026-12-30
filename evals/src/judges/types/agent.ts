@@ -10,6 +10,8 @@ export interface RanStep {
 
 interface PlanToGrade {
   request: string;
+  /** What was said before, which a short message may be about. */
+  context: TaskToGrade['context'];
   /** How the run ended: the finishing tool, or an abstention. */
   finished: string;
   tools: ReadonlyArray<{ name: string; description: string }>;
