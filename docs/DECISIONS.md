@@ -6,6 +6,24 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## A follow-up is written from one call, and Eara doesn't send it
+
+*2026-12-30*
+
+After a call with someone from outside, one model writes three follow-ups, code checks them, and
+another model picks the one its reader would answer, or none.
+
+- **Why not the agent alone:** it answers from everything a person may see, and the reader was only in
+  that call. So the models get that call's words and nothing else, and no filter has to hold.
+- **Why code checks it:** a wrong price or a promise nobody made costs more than a dull message. Every
+  number, date, name and promise must have been said.
+- **Why "none" is an answer:** a message with nothing to say teaches people to ignore the next one.
+- **No new table:** the draft is kept as an answer in the agent's log, so the same rules decide who sees
+  it and when it is erased.
+- **Cost:** up to four model calls after each such call. The checks read English, so a call in another
+  language gets fewer drafts through. They can't see an invented name that starts a sentence, or a
+  sentence that is wrong without a number or a name in it. The second model reads for those.
+
 ## In a meeting, hard questions go to the agent in the background
 
 *2026-12-29*

@@ -14,6 +14,7 @@ interface ReplyRun {
   assistant: AssistantIdentity;
   wording: Wording;
   cite: Cite;
+  followUp(who: string | null): Promise<string>;
 }
 
 export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedReply> {
@@ -35,6 +36,8 @@ export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedRe
       return uncited(approval.declined);
     case 'introduce':
       return uncited(wording.introduction(assistant.name, assistant.role, assistant.company));
+    case 'follow_up':
+      return uncited(await run.followUp(finish.who));
     case 'escalate':
       return uncited(stoppedReply(wording, evidence.entries().length));
   }

@@ -1,4 +1,4 @@
-import type { MeetingReading } from '@eara/core';
+import type { MeetingReading, PastMeeting } from '@eara/core';
 import { sql } from 'kysely';
 import { fromSql } from 'pgvector';
 import { toRecord } from '../../common/utils/rows.ts';
@@ -6,7 +6,7 @@ import type { Tx } from '../../database/scope.ts';
 import { currentRecords } from './current.ts';
 import { mentionsEntityNamed, namesPerson, type RecordsExpression } from './record-filters.ts';
 
-// What a meeting is likely to touch, loaded ahead of time.
+// What a meeting is likely to touch, loaded ahead of time, and the meetings that are over.
 
 export function meetingMethods(trx: Tx, workspaceId: string): MeetingReading {
   return {
@@ -37,6 +37,28 @@ export function meetingMethods(trx: Tx, workspaceId: string): MeetingReading {
         if (!Array.isArray(vector)) throw new Error('record embedding is not a dense vector');
         return { record: toRecord(row), embedding: Float32Array.from(vector) };
       });
+    },
+
+    listPastMeetings: async (limit) => {
+      const { rows } = await sql<PastMeeting>`
+        SELECT t.id AS "threadId", t.title, t.started_at AS "startedAt", said.speakers
+        FROM threads t
+        CROSS JOIN LATERAL (
+          SELECT jsonb_agg(DISTINCT jsonb_build_object(
+            'name', turn->>'speaker', 'personId', turn->>'personId'
+          )) AS speakers
+          FROM episodes e, jsonb_array_elements(e.meta->'turns') turn
+          WHERE e.thread_id = t.id AND e.workspace_id = t.workspace_id AND e.deleted_at IS NULL
+        ) said
+        WHERE t.workspace_id = ${workspaceId}
+          AND t.channel = 'meeting'
+          AND t.title IS NOT NULL
+          AND t.started_at IS NOT NULL
+          AND said.speakers IS NOT NULL
+        ORDER BY t.started_at DESC, t.id
+        LIMIT ${limit}
+      `.execute(trx);
+      return rows;
     },
   };
 }

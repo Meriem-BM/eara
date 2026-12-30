@@ -6,6 +6,7 @@ export const SERVICES = [
   'github',
   'githubChanges',
   'teammates',
+  'followUps',
 ] as const;
 
 export type Service = (typeof SERVICES)[number];

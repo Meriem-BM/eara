@@ -34,6 +34,8 @@ const reader: MemoryReader = {
   recordHistory: unused,
   meetingContext: unused,
   meetingRecap: unused,
+  callsWithGuests: unused,
+  callTranscript: unused,
   matchParticipants: unused,
   findPeopleByEmail: unused,
   member: unused,

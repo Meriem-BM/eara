@@ -75,6 +75,13 @@ export function peopleMethods(trx: Tx, workspaceId: string, personId: string): P
       return rows.map(toKnownPerson);
     },
 
+    listMembers: async () => {
+      const rows = await knownPeople(trx, workspaceId, '')
+        .where('p.is_member', '=', true)
+        .execute();
+      return rows.map(toKnownPerson);
+    },
+
     findPeopleByEmail,
 
     matchParticipants: async (participants) => {

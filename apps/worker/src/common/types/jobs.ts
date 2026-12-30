@@ -1,4 +1,4 @@
-import type { Agent } from '@eara/agent';
+import type { Agent, FollowUpModels } from '@eara/agent';
 import type {
   ContactInbox,
   createEaraMailbox,
@@ -18,6 +18,7 @@ import type {
   Clock,
   ConnectionDirectory,
   EmailReplyChecker,
+  Ids,
   JobKind,
   JobPayload,
   JobQueue,
@@ -93,6 +94,8 @@ export interface HandlerDeps {
   discord: { client: DiscordClient; linkSecret: string } | null;
   /** Who answers questions. */
   agent: Agent;
+  /** Write the follow-up to a call. */
+  followUps: FollowUpModels;
   /** What people had noted in meetings. */
   operations: Pick<AgentOperations, 'appliedIn'>;
   /** Work one job hands to others. */
@@ -106,6 +109,7 @@ export interface HandlerDeps {
   /** Where reactions to replies go. Null when Langfuse isn't set up. */
   telemetry: Pick<Telemetry, 'recordFeedback'> | null;
   clock: Clock;
+  ids: Ids;
 }
 
 /** What Eara's mailbox reads, writes and files mail with. */

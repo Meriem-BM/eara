@@ -56,6 +56,15 @@ export function conversationMethods(trx: Tx, workspaceId: string): ConversationR
         .execute();
       return rows.map(toEpisode);
     },
+
+    listEpisodesOf: async (threadId) => {
+      const rows = await episodes(trx, workspaceId, { asOf: null })
+        .where('e.thread_id', '=', threadId)
+        .orderBy('e.occurred_at')
+        .orderBy('e.start_ms')
+        .execute();
+      return rows.map(toEpisode);
+    },
   };
 }
 

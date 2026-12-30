@@ -11,6 +11,7 @@ import { linkChannel } from './ingestion/inbox/link.ts';
 import { bufferMessage, replaceMessages, sentMessages } from './ingestion/inbox/messages.ts';
 import { ingestConversation, ingestTranscript } from './ingestion/ingest.ts';
 import { briefingFacts } from './retrieval/briefings.ts';
+import { callsWithGuests, callTranscript } from './retrieval/calls.ts';
 import { cite } from './retrieval/citations.ts';
 import { personalExport } from './retrieval/export.ts';
 import { meetingContext, meetingRecap } from './retrieval/meetings.ts';
@@ -59,6 +60,8 @@ export function createMemoryReader(deps: ReadDeps): MemoryReader {
     recordHistory: (scope, recordId) => recordHistory(deps, scope, recordId),
     meetingContext: (scope, input) => meetingContext(deps, scope, input),
     meetingRecap: (scope, threadId) => meetingRecap(deps, scope, threadId),
+    callsWithGuests: (scope) => callsWithGuests(deps, scope),
+    callTranscript: (scope, threadId) => callTranscript(deps, scope, threadId),
     matchParticipants: (scope, participants) =>
       deps.scopedStore.withScope(scope, (tx) => tx.matchParticipants(participants)),
     findPeopleByEmail: (scope, emails) =>

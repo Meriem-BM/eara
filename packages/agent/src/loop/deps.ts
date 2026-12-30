@@ -16,6 +16,7 @@ import type {
   WebSearch,
 } from '@eara/core';
 import type { MemoryEditor, MemoryReader } from '@eara/memory';
+import type { FollowUpModels } from '../follow-up/types/follow-up.ts';
 import type { MayAsk, MayLookUp } from '../limits.ts';
 import type { DataAccess, Tool } from '../tools/types/tool.ts';
 
@@ -46,6 +47,8 @@ export interface AgentDeps {
   githubChanges?: GithubWriter;
   /** Writes to teammates for someone in a meeting. Left out everywhere else. */
   teammates?: TeammateMessages;
+  /** Writes the follow-up to a call with someone from outside. Left out where it isn't offered. */
+  followUps?: FollowUpModels;
   log: AgentLog;
   /** Keeps track of every change, from proposal to result. */
   operations: AgentOperations;

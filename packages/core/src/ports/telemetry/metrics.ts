@@ -8,6 +8,8 @@ export type RunFinish =
   | 'abstain'
   | 'reply'
   | 'introduce'
+  /** It gave the asker the follow-up to a call. */
+  | 'follow_up'
   | 'out_of_budget'
   /** It asked what they meant, and waits for the answer. */
   | 'clarify'

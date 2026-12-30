@@ -10,6 +10,12 @@ export {
 } from './agent.ts';
 export { QUESTIONS_PER_MINUTE } from './constants/limits.ts';
 export {
+  type AfterCallDeps,
+  type FollowUpMessage,
+  followUpAfter,
+} from './follow-up/after-call.ts';
+export type { FollowUpModels } from './follow-up/types/follow-up.ts';
+export {
   createMayAsk,
   createMayLookUp,
   type MayAsk,

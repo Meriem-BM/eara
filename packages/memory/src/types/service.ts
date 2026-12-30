@@ -1,8 +1,10 @@
 import type {
   BriefingFacts,
+  CallTranscript,
   Connection,
   ConversationInput,
   Findings,
+  GuestCall,
   InboundMessage,
   IngestResult,
   MeetingContext,
@@ -97,6 +99,10 @@ export interface MemoryReader {
   meetingContext(scope: Scope, input: MeetingContextInput): Promise<MeetingContext>;
   /** What came out of a meeting: its decisions, promises and changes. */
   meetingRecap(scope: Scope, threadId: string): Promise<MeetingRecap>;
+  /** The asker's latest meetings with someone from outside, newest first. */
+  callsWithGuests(scope: Scope): Promise<GuestCall[]>;
+  /** What was said in one meeting. Null when they can't see it, or when its words are gone. */
+  callTranscript(scope: Scope, threadId: string): Promise<CallTranscript | null>;
   /** Who each person in a meeting is, or null when we can't tell. */
   matchParticipants(
     scope: Scope,

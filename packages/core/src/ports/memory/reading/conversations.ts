@@ -24,4 +24,7 @@ export interface ConversationReading {
 
   /** Visible, non-deleted episodes by id, in no order. */
   getEpisodes(episodeIds: readonly string[]): Promise<Episode[]>;
+
+  /** Everything visible that was said in a conversation, in order. */
+  listEpisodesOf(threadId: string): Promise<Episode[]>;
 }

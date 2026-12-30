@@ -42,6 +42,7 @@ import {
   citing,
   fakeEmbedder,
   fakeExtractor,
+  fakeFollowUps,
   fakeResolver,
   type ScriptedStep,
   scriptedChat,
@@ -120,6 +121,8 @@ const NO_LIMITS: QuestionLimits = {
   overall: Number.POSITIVE_INFINITY,
 };
 
+const NO_FOLLOW_UP = { worthSending: false, reason: 'It is all settled.', drafts: [] };
+
 let idsStart = 0x5000_0;
 
 /** The app on fake models. `agent` scripts the agent's steps, one by one. */
@@ -182,6 +185,7 @@ export function app(
       agentLog: failingReplyRecords(createPgAgentLog(appDb)),
       telemetry: { recordFeedback: (given) => feedback.push(given) },
       agent,
+      followUps: fakeFollowUps([NO_FOLLOW_UP]).followUps,
       operations: createPgAgentOperations(appDb),
       jobs: createPgJobQueue(appDb, ids),
       calendar: null,
@@ -190,6 +194,7 @@ export function app(
       members: createPgMemberDirectory(appDb),
       connections,
       clock,
+      ids,
       emailCheck: { version: 'email-ask@fake', needsReply: async () => mail.asks },
       invites: createPgMeetingInvites(appDb),
       inviters: createPgMeetingInviteDirectory(appDb),

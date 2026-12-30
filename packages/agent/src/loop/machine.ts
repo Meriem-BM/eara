@@ -16,6 +16,8 @@ export type Finish =
   | { kind: 'answer'; input: AnswerInput; callId: string }
   | { kind: 'reply'; text: string }
   | { kind: 'introduce' }
+  /** Gives the asker the follow-up to a call. Null for their latest one. */
+  | { kind: 'follow_up'; who: string | null }
   | { kind: 'out_of_budget' }
   /** Asks one question. We keep the call's id, so the asker's reply can become its result. */
   | { kind: 'clarify'; question: string; callId: string }

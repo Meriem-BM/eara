@@ -103,6 +103,23 @@ export const fr: Wording = {
     which: (name) => `Plusieurs personnes s'appellent ${name}. Laquelle, avec son nom complet ?`,
   },
 
+  followUp: {
+    subject: (to) => `Votre message de suivi pour ${to}`,
+    asked: (to, call) => `Rédige le message de suivi pour ${to} après ${call}`,
+    draft: (to, call, text) =>
+      `Voici un message de suivi pour ${to} après ${call}. Envoyez-le vous-même s'il vous convient :\n\n${text}`,
+    none: (to, call, why) =>
+      `Je n'enverrais pas de message de suivi à ${to} après ${call}. ${why ?? "Je n'y ai rien trouvé qui en demande un."}`,
+    unsure: (to, call, missing) =>
+      `J'ai essayé d'écrire un message de suivi pour ${to} après ${call}, mais aucun ne me convient. ${missing ?? 'Dites-moi ce que vous voulez y mettre et je réessaie.'}`,
+    changeHere:
+      'Vous le voulez autrement ? Dites-le-moi, par exemple « plus court » ou « enlève le prix ».',
+    changeInChat:
+      'Vous le voulez autrement ? Dites-le-moi dans une conversation, par exemple « plus court » ou « enlève le prix ».',
+    noCall: (who) =>
+      `Je ne trouve pas d'appel récent avec ${who ?? "quelqu'un de l'extérieur"} auquel vous étiez, alors je n'ai rien à quoi donner suite.`,
+  },
+
   notes: {
     note: (request) => `À noter pour après la réunion : « ${request} »`,
     willDo: (request) =>

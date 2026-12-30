@@ -5,7 +5,9 @@ import { runInScope } from '../database/scope.ts';
 
 // What someone asked before, and what they were told.
 
-export function turnMethods(db: Database): Pick<AgentLog, 'recentTurns' | 'allTurns'> {
+export function turnMethods(
+  db: Database,
+): Pick<AgentLog, 'recentTurns' | 'lastAnswerUsing' | 'allTurns'> {
   return {
     recentTurns: (scope, query) =>
       runInScope(db, scope, async (trx) => {
@@ -36,6 +38,31 @@ export function turnMethods(db: Database): Pick<AgentLog, 'recentTurns' | 'allTu
                 },
               ],
         );
+      }),
+
+    lastAnswerUsing: (scope, { tool, itemId, since }) =>
+      runInScope(db, scope, async (trx) => {
+        const row = await trx
+          .selectFrom('agent_runs as r')
+          .select('r.answer')
+          .where('r.outcome', '=', 'answered')
+          .where('r.created_at', '>=', since)
+          .where('r.answer', 'is not', null)
+          .where('r.listener_ids', 'is', null)
+          .where((eb) =>
+            eb.exists(
+              eb
+                .selectFrom('agent_steps as s')
+                .select('s.position')
+                .whereRef('s.run_id', '=', 'r.id')
+                .where('s.tool', '=', tool)
+                .where('s.receipt_ids', '@>', sql<string[]>`${[itemId]}::uuid[]`),
+            ),
+          )
+          .orderBy('r.created_at', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        return row?.answer ?? null;
       }),
 
     allTurns: (scope) =>

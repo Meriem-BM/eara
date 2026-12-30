@@ -93,6 +93,9 @@ export const JOBS = {
   /** What one person asked Eara to note in a meeting: told privately, then done where it can be. */
   personal_notes: z.object({ botId: z.string().min(1), scope: Scope, title: z.string().min(1) }),
 
+  /** A call is in memory: whoever sent Eara gets a follow-up to send, if someone outside was there. */
+  follow_up: z.object({ scope: Scope, threadId: z.uuid() }),
+
   /** The founder's briefing for one local day. */
   briefing: z.object({ scope: Scope, chatId: z.string().min(1), localDate: z.iso.date() }),
 
@@ -190,6 +193,7 @@ export function laneOf(job: JobContent): JobLane {
     case 'teammate_message':
     case 'meeting_notes':
     case 'personal_notes':
+    case 'follow_up':
     case 'briefing':
     case 'personal_export':
     case 'team_invitation':
