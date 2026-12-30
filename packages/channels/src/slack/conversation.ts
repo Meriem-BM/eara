@@ -99,6 +99,7 @@ async function recentLines(
       speaker: await speakerOf(user),
       text: await readableText(text, nameOf),
       at: timeOf(ts),
+      ...(user === null || user === botUserId ? { fromApp: true } : {}),
     });
   }
   return read;

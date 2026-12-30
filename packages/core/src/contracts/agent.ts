@@ -71,6 +71,8 @@ export interface ChatLine {
   speaker: string;
   text: string;
   at: Date;
+  /** Written by the assistant itself or another app, so it is nobody's word. */
+  fromApp?: true;
 }
 
 /** What a channel knows about the conversation a question came from. */

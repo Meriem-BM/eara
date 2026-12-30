@@ -1,5 +1,5 @@
 import type { MeetingSession } from '@eara/channels';
-import type { MeetingRecord, Scope } from '@eara/core';
+import type { ChatLine, MeetingRecord, Scope } from '@eara/core';
 import { type MemoryReader, planFromWords } from '@eara/memory';
 import { ROOM } from '../../common/constants/limits.ts';
 import type { MeetingLog } from '../../common/types/log.ts';
@@ -16,12 +16,6 @@ interface RoomDeps {
   reader: MemoryReader;
   onNamesChanged(keyterms: string[]): void;
   log: MeetingLog;
-}
-
-interface Line {
-  speaker: string;
-  text: string;
-  at: Date;
 }
 
 export function createRoom(deps: RoomDeps) {
@@ -43,7 +37,7 @@ export function createRoom(deps: RoomDeps) {
   /** Counts who came in: something said to the room before is not for them. */
   let arrivals = 0;
   let records: readonly MeetingRecord[] = [];
-  let lines: Line[] = [];
+  let lines: ChatLine[] = [];
   /** Nothing said before this is kept: not everyone here heard it. */
   let since = 0;
   let loads = 0;
@@ -163,12 +157,12 @@ export function createRoom(deps: RoomDeps) {
     isParticipant: (participantId: string) => participants.has(participantId),
     participantNames: participants.names,
 
-    addLine: (line: Line): void => {
+    addLine: (line: ChatLine): void => {
       if (line.at.getTime() >= since) lines.push(line);
     },
 
     /** The last lines, and when each was said. */
-    lastLines: (count: number): readonly Line[] => lines.slice(-count),
+    lastLines: (count: number): readonly ChatLine[] => lines.slice(-count),
 
     recent: () => {
       const oldest = Date.now() - ROOM.recentMs;

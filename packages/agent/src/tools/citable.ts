@@ -11,4 +11,7 @@ export const isUnkept = ({ type }: CitableItem): boolean =>
 export const isFromMemory = (item: CitableItem | undefined): item is Receipt =>
   item?.type === 'record' || item?.type === 'episode';
 
+/** Shown before the run looked anything up. */
+export const isSaid = (item: CitableItem | null): boolean => item?.type === 'said';
+
 export const liveItem = (id: string, text: string): OutsideItem => ({ type: 'live', id, text });

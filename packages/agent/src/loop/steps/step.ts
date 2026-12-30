@@ -1,5 +1,6 @@
 import type { ChatModel, Clock, StepOutput, ToolCall } from '@eara/core';
 import { fitContext, type Limits, type Spent } from '@eara/runtime';
+import { isSaid } from '../../tools/citable.ts';
 import { draftFollowUpTool, FollowUpInput } from '../../tools/meeting/follow-up.ts';
 import {
   AnswerInput,
@@ -65,7 +66,7 @@ export async function takeStep(
 ): Promise<{ finish: Finish | null; calls: ToolCall[] }> {
   const offered = offeredFinishes(toolset.finishing, {
     last: finishOnly,
-    readMemory: run.evidence.all().length > 0,
+    readMemory: run.evidence.all().some((item) => !isSaid(item)),
     looked: run.trace.steps.some(isLookup),
     clarified: run.clarifications > 0,
   });

@@ -28,14 +28,17 @@ export interface Where {
   readers: number;
 }
 
+/** What was said before, with the ref to cite it by. Null when it can't be a source. */
+export type Citable<T> = T & { ref: string | null };
+
 export interface FirstMessage {
   assistant: AssistantIdentity;
   asker: Person;
   now: Date;
   asOf: Date | undefined;
   where: Where;
-  recentMessages: readonly ChatLine[];
-  earlierTurns: readonly RecentTurn[];
+  recentMessages: readonly Citable<ChatLine>[];
+  earlierTurns: readonly Citable<RecentTurn>[];
   channelRef: string | null;
   message: string;
 }

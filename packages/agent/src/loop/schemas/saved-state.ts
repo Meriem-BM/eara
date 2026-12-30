@@ -76,7 +76,11 @@ const Machine = z.discriminatedUnion('phase', [
 
 // ---- What it found
 
-const KeptItem = z.object({ type: z.enum(['live', 'web']), id: z.string(), text: z.string() });
+const KeptItem = z.object({
+  type: z.enum(['live', 'said', 'web']),
+  id: z.string(),
+  text: z.string(),
+});
 
 const SavedEntry = z.object({
   ref: z.string(),

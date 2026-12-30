@@ -1,4 +1,4 @@
-import { isUnkept } from '../../tools/citable.ts';
+import { isSaid, isUnkept } from '../../tools/citable.ts';
 import type { CitableItem } from '../../tools/types/citable.ts';
 import type { Evidence, EvidenceItem } from '../types/answer.ts';
 
@@ -23,7 +23,7 @@ export function restoreEvidence(saved: readonly EvidenceItem[]): Evidence {
   const refFor = (item: CitableItem): string => {
     const known = refByKey.get(keyOf(item));
     if (known !== undefined) return known;
-    const ref = `m${entries.length + 1}`;
+    const ref = nextRef(entries, isSaid(item) ? 's' : 'm');
     store(ref, item);
     return ref;
   };
@@ -37,6 +37,10 @@ export function restoreEvidence(saved: readonly EvidenceItem[]): Evidence {
     entries: () => [...entries],
   };
 }
+
+/** What was said in the chat is numbered apart, as s1 and s2. */
+const nextRef = (entries: readonly EvidenceItem[], prefix: 'm' | 's'): string =>
+  `${prefix}${entries.filter(({ ref }) => ref.startsWith(prefix)).length + 1}`;
 
 /**
  * What makes two items the same. A live item gets a new ref when its text changes, and so do a
