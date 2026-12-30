@@ -1,7 +1,6 @@
 import { createDetector } from './audio/detector.js';
 import { listen } from './audio/microphone.js';
 import { createSpeaker } from './audio/speaker.js';
-import { animateOrb } from './orb/orb.js';
 
 // Eara's camera in the meeting, opened by the Recall bot: sends the meeting's audio to the
 // voice worker and plays Eara's voice. Talk over Eara is noticed here, on the audio itself: the
@@ -11,14 +10,10 @@ const SAMPLE_RATE = 16_000;
 /** Sound over Eara for this long may be an interruption. Anything shorter is an "mm". */
 const INTERRUPTION_MS = 500;
 
-const view = document.body.dataset;
 const context = new AudioContext({ sampleRate: SAMPLE_RATE });
 const socket = connect();
 
 const speaker = createSpeaker(context, {
-  onState: (state) => {
-    view.state = state;
-  },
   onPlayback: (event) => report({ kind: 'playback', event }),
   onPlayed: (id) => report({ kind: 'played', id }),
 });
@@ -51,8 +46,6 @@ socket.onmessage = ({ data }) => {
 // The worker restarted or the network blinked: come back rather than sit mute.
 socket.onclose = () => setTimeout(() => location.reload(), 1000);
 
-animateOrb(view, speaker.loudness);
-
 function connect() {
   const session = new URLSearchParams(location.search).get('session');
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -63,16 +56,9 @@ function connect() {
 }
 
 function obey(message) {
-  if (message.kind === 'burst') {
-    speaker.expect();
-    // After "one sec", Eara is looking something up until the answer starts.
-    view.thinking = String(message.label === 'filler');
-  }
+  if (message.kind === 'burst') speaker.expect();
   if (message.kind === 'mark') speaker.mark(message.id);
-  if (message.kind === 'stop') {
-    speaker.stop();
-    view.thinking = 'false';
-  }
+  if (message.kind === 'stop') speaker.stop();
 }
 
 function report(message) {
