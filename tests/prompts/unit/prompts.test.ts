@@ -104,7 +104,7 @@ describe('retries and failures', () => {
   });
 
   it.each([
-    ['no_credit', 429, { error: { code: 'insufficient_quota' } }],
+    ['no_credit', 429, { error: { type: 'insufficient_quota', code: 'credit_balance_exhausted' } }],
     ['rate_limited', 429, { error: { code: 'rate_limit_exceeded' } }],
     ['provider_down', 503, undefined],
   ])('says why a call failed: %s', async (reason, statusCode, data) => {
