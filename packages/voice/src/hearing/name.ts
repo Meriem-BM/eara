@@ -119,6 +119,10 @@ export function createNameMatcher(listeners: Listeners) {
     /** "Please don't", "No, thanks" */
     saysNo: (text: string): boolean => saysOnly(text, SAYS_NO, AROUND_NO),
 
+    /** "Make it Friday instead", "No, I'll tell her myself" */
+    takesItBack: (text: string): boolean =>
+      wordsOf(text).some((word) => TAKES_IT_BACK.has(word) || SAYS_NO.has(word)),
+
     /** "Malik, does that work for you?": said to someone else there. */
     isForSomeoneElse: (text: string): boolean => {
       const [first] = wordsOf(text);
@@ -136,6 +140,18 @@ export function createNameMatcher(listeners: Listeners) {
 
     /** "Nova, who owns it?" → "who owns it?" */
     withoutName,
+
+    /**
+     * "Dira, yes, go ahead" → "yes, go ahead", for a line that was meant for the assistant. "Friday,
+     * please" stays whole: only before a yes or a no is the first word surely a name.
+     */
+    withoutMisheardName: (text: string): string => {
+      const [first = '', next = ''] = wordsOf(text);
+      const isAnswer = SAYS_YES.has(first) || SAYS_NO.has(first);
+      const answersNext = SAYS_NO.has(next) || CLEAR_YES.has(next) || GREETINGS.has(next);
+      if (isAnswer || !answersNext || !pausesAfter(text, 0)) return text;
+      return text.trim().replace(/^\S+\s+/, '');
+    },
   };
 }
 

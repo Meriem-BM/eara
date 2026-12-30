@@ -31,6 +31,8 @@ function setUp({ guest }: { guest?: string } = {}) {
   const finishers: ((result: AgentReply | Error) => void)[] = [];
   const mayHandOver: boolean[] = [];
   const chat = { fails: false, delayMs: 0 };
+  /** What the model says of a line that calls nobody it knows. */
+  const check = { isForEara: false };
   let finish: (result: AgentReply | Error) => void = () => {};
   let hear: (event: 'StartOfTurn' | 'EndOfTurn', transcript: string) => void = () => {};
   let hearVoice: { onAudio(sound: Uint8Array): void; onSpoken(): void } | undefined;
@@ -59,7 +61,7 @@ function setUp({ guest }: { guest?: string } = {}) {
     },
     botName: 'Eara',
     reader: reader as MemoryReader,
-    addressChecker: { version: 'a', check: async () => false },
+    addressChecker: { version: 'a', check: async () => check.isForEara },
     voiceAnswerer: {
       version: 'v',
       stream: async ({ question, canHandOver }, onPiece) => {
@@ -150,6 +152,7 @@ function setUp({ guest }: { guest?: string } = {}) {
       await wait(10);
     },
     chat,
+    check,
     ...voice,
     posted,
     asked,
@@ -270,6 +273,19 @@ describe('work in the background of a meeting', () => {
     expect(posted).toEqual([]);
   });
 
+  it('answers a new question asked instead of the detail, and still takes the detail', async () => {
+    const { say, finish, said, asked, meeting } = await inAMeeting();
+    await say(SARA, 'Eara, book a review with Lina.');
+    await finish(reply('Which day?', 'needs_clarification'));
+    await aPause();
+    await say(SARA, 'Eara, who owns billing?');
+    expect(said.at(-1)).toBe('Omar does.');
+    expect(asked).toHaveLength(1);
+    await say(SARA, 'Tuesday.');
+    meeting.close();
+    expect(asked[1]).toMatchObject({ question: 'Tuesday.', channelRef: asked[0]?.channelRef });
+  });
+
   it('says when it could not finish, and notes it for later after a yes', async () => {
     const { say, finish, said, asked, meeting } = await inAMeeting();
     await say(SARA, PRICE);
@@ -352,6 +368,40 @@ describe('a yes to a message', () => {
     await say(SARA, 'Yes.');
     meeting.close();
     expect(asked[1]).toMatchObject({ question: 'Yes.', channelRef: asked[0]?.channelRef });
+  });
+
+  it.each(['Okay, Eara.', 'Eara, okay.', 'Okay, thanks, Eara.', 'Era, yes please.'])(
+    'counts as "%s", a while later too',
+    async (yes) => {
+      const { say, asked, meeting } = await proposed();
+      await wait(10_000);
+      await say(SARA, yes);
+      meeting.close();
+      expect(asked[1]?.channelRef).toBe(asked[0]?.channelRef);
+    },
+  );
+
+  it('counts when only the model could tell that it was for Eara', async () => {
+    const { say, check, asked, meeting } = await proposed();
+    await wait(10_000);
+    check.isForEara = true;
+    await say(SARA, 'Dira, yes, go ahead and send it.');
+    meeting.close();
+    expect(asked[1]).toMatchObject({
+      question: 'Dira, yes, go ahead and send it.',
+      channelRef: asked[0]?.channelRef,
+    });
+  });
+
+  it('is asked for again when others spoke during a line only the model could place', async () => {
+    const { say, startTalking, check, said, asked, meeting } = await proposed();
+    await wait(10_000);
+    check.isForEara = true;
+    startTalking(OMAR);
+    await say(SARA, 'Dira, yes, go ahead and send it.');
+    meeting.close();
+    expect(said.at(-1)).toBe(PHRASES.whoSaidThat('Sara'));
+    expect(asked).toHaveLength(1);
   });
 
   it.each([
@@ -495,6 +545,24 @@ describe('a yes to a message', () => {
     expect(said.at(-1)).toBe(PHRASES.unsure);
   });
 
+  it('is not what "no" was, so a failure after one changed nothing', async () => {
+    const { say, finish, said, meeting } = await proposed();
+    await say(SARA, 'No.');
+    await finish(new EaraError('unavailable', 'down'));
+    await aPause();
+    meeting.close();
+    expect(said.at(-1)).toBe(PHRASES.failed);
+  });
+
+  it('can still be dropped with "never mind" while it is only another wish', async () => {
+    const { say, said, asked, meeting } = await proposed();
+    await say(SARA, 'Make it Friday instead.');
+    await say(SARA, 'Eara, never mind.');
+    meeting.close();
+    expect(asked[1]?.signal?.aborted).toBe(true);
+    expect(said.at(-1)).toBe(PHRASES.dropped);
+  });
+
   it('is not taken back by "never mind" once it was given', async () => {
     const { say, finish, said, asked, meeting } = await proposed();
     await say(SARA, 'Yes.');
@@ -528,7 +596,8 @@ describe('when someone joins meanwhile', () => {
     join(3);
     await wait(20_000);
     meeting.close();
-    expect([...said, ...posted].join(' ')).not.toContain('March');
+    expect(posted).toEqual([PHRASES.listenersChanged]);
+    expect([...said, ...posted].join(' ')).not.toMatch(/March|finished/);
   });
 
   it('no longer takes a yes to what was read out before', async () => {
@@ -550,6 +619,35 @@ describe('when someone joins meanwhile', () => {
     expect(asked[1]?.signal?.aborted).toBe(false);
     expect([...said, ...posted]).toContain(PHRASES.doneBefore('Sara'));
     expect([...said, ...posted].join(' ')).not.toContain('on its way');
+  });
+
+  it.each(['No.', 'Make it Friday instead.'])(
+    'drops what came of "%s", which was not a yes',
+    async (line) => {
+      const { join, say, finish, said, asked, meeting } = await proposed();
+      await say(SARA, line);
+      join(3);
+      await finish(reply('Okay, I left it.'));
+      await wait(20_000);
+      meeting.close();
+      expect(asked[1]?.signal?.aborted).toBe(true);
+      expect(said.at(-1)).toBe(PHRASES.listenersChanged);
+      expect(said).not.toContain(PHRASES.doneBefore('Sara'));
+    },
+  );
+
+  it.each([
+    ['asks something else', reply('Which Lina?', 'needs_clarification'), PHRASES.listenersChanged],
+    ['fails', new EaraError('unavailable', 'down'), PHRASES.unsure],
+  ])('never says it is done when a yes %s', async (_what, result, says) => {
+    const { join, say, finish, said, meeting } = await proposed();
+    await say(SARA, 'Yes.');
+    join(3);
+    await finish(result);
+    await wait(20_000);
+    meeting.close();
+    expect(said.at(-1)).toBe(says);
+    expect(said).not.toContain(PHRASES.doneBefore('Sara'));
   });
 });
 

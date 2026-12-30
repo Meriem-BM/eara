@@ -24,7 +24,7 @@ function setUp(check: () => Promise<boolean> = async () => false) {
       giveUpIfSilent: () => {},
     },
     background: {
-      awaits: () => false,
+      awaits: () => null,
       reply: () => false,
       neverMind: () => false,
       dropWhatIsSaid: () => {},

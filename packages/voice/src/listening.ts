@@ -1,4 +1,5 @@
 import type { AnswerFlow } from './answer/flow.ts';
+import { readReply } from './background/replies.ts';
 import type { Background } from './background/tasks.ts';
 import type { VoiceLimits } from './common/limits.ts';
 import type { VoiceLog } from './common/log.ts';
@@ -6,6 +7,7 @@ import { createAddressCheck } from './hearing/address-check.ts';
 import { isAsking, isFiller, isListening } from './hearing/lines.ts';
 import type { NameMatcher } from './hearing/name.ts';
 import { createFloor } from './turn-taking.ts';
+import type { Heard, Meaning } from './types/background.ts';
 import type { PlaybackEvent } from './types/conversation.ts';
 import type { FloorAction, FloorEvent, Listeners, Turn, TurnEvent } from './types/hearing.ts';
 
@@ -90,15 +92,18 @@ export function createListening({
     return [...heardAt].every(([id, at]) => id === speakerId || (at < since && !speaking.has(id)));
   }
 
-  /** What they say may be for the work in the background, and not a new question. */
-  function forBackground(speakerId: string, text: string, final: boolean, wasOpen: boolean) {
-    if (final && name.isNeverMind(text) && (wasOpen || name.isAddressed(text, true))) {
-      if (background.neverMind(speakerId)) return true;
-    }
-    if (!floor.mayAnswer(speakerId) || !background.awaits(speakerId)) return false;
-    if (name.isForSomeoneElse(text)) return false;
-    // Half a "yes" isn't one.
-    return !final || background.reply(speakerId, name.withoutName(text), spokeAlone(speakerId));
+  /** What a line to the assistant answers, when it asked them something. */
+  function meaningOf(speakerId: string, line: string, heard: Heard): Meaning | null {
+    const asked = background.awaits(speakerId);
+    return asked === null || name.isForSomeoneElse(line)
+      ? null
+      : readReply(name, asked, line, heard);
+  }
+
+  /** True when a line to the assistant was for the work in the background, and is no new question. */
+  function isTaken(speakerId: string, heard: Heard, meaning: Meaning | null): boolean {
+    if (name.isNeverMind(heard.words) && background.neverMind(speakerId)) return true;
+    return meaning !== null && background.reply(speakerId, heard, meaning);
   }
 
   function ask(event: TurnEvent, text: string, asker: string) {
@@ -120,10 +125,13 @@ export function createListening({
     return isCall && isAsking(lastLine.text) ? lastLine.text : text;
   }
 
-  async function openIfAddressed(speakerId: string, text: string) {
+  async function openIfAddressed(speakerId: string, text: string, alone: boolean) {
     const line = await addressCheck.lineForUs(speakerId, text);
     if (line === null || !floor.isFree()) return;
     tellFloor({ kind: 'addressedByCheck', speakerId });
+    const words = name.withoutMisheardName(line);
+    const heard = { text: line, words, isCalled: true, alone };
+    if (isTaken(speakerId, heard, meaningOf(speakerId, line, heard))) return;
     // Its turn is already over: nothing else will start the answer.
     ask('EndOfTurn', line, speakerId);
   }
@@ -133,16 +141,25 @@ export function createListening({
       const speakerId = talker;
       const final = event === 'EndOfTurn';
       const question = final ? questionIn(speakerId, text) : text;
-      const wasOpen = floor.mayAnswer(speakerId);
+      const isCalled = name.isAddressed(text, final);
+      const isToUs = isCalled || floor.mayAnswer(speakerId);
+      const alone = spokeAlone(speakerId);
+      const words = name.withoutName(text);
+      const heard = { text: words, words, isCalled, alone };
+      // Read before the floor is told: "okay, Nova" closes it, and can be a yes.
+      const meaning = final && isToUs ? meaningOf(speakerId, text, heard) : null;
       lastSoundAt = Date.now();
       if (event === 'StartOfTurn') turnStartedAt = Date.now() - limits.floor.heardBeforeTurnMs;
       if (final || event === 'StartOfTurn' || event === 'Update') {
         tellFloor({ kind: 'line', speakerId, text, final });
       }
-      const taken = forBackground(speakerId, text, final, wasOpen);
+      // Half a "yes" isn't one, so while it asked them something it waits for the whole line.
+      const taken =
+        isToUs &&
+        (final ? isTaken(speakerId, heard, meaning) : background.awaits(speakerId) !== null);
       if (final) {
         turnStartedAt = null;
-        if (!taken && !floor.isOpen()) void openIfAddressed(speakerId, text);
+        if (!taken && !floor.isOpen()) void openIfAddressed(speakerId, text, alone);
         addressCheck.remember(speakerId, text);
         lastLine = { speakerId, text, at: Date.now() };
       }

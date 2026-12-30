@@ -39,9 +39,24 @@ export interface Worker {
   offersLater?: boolean;
 }
 
+/** A line someone said to the assistant. */
+export interface Heard {
+  /** Without the name at its start. */
+  text: string;
+  /** The same, also without a first word that is probably the name, badly misheard. */
+  words: string;
+  /** They said the name, or a model could tell that they meant it. */
+  isCalled: boolean;
+  /** False when others were heard too, so the words may not be theirs. */
+  alone: boolean;
+}
+
+/** `maybe` is any other answer: only the worker can tell what it asks for. */
+export type Meaning = 'yes' | 'no' | 'maybe';
+
 export interface BackgroundDeps {
   worker: Worker;
-  name: Pick<NameMatcher, 'saysYes' | 'startsWithYes' | 'saysNo'>;
+  name: Pick<NameMatcher, 'saysYes'>;
   /** What to say first for it to listen. Null when it always does. */
   callName: string | null;
   limits: VoiceLimits['background'];
@@ -67,6 +82,8 @@ export interface Task extends Work {
   abort: AbortController;
   /** What it asked them, when this is what they answered. */
   answers: Awaited['kind'] | null;
+  /** They may have agreed to a change, so it may be made at any moment. It is never cancelled. */
+  mayChange: boolean;
 }
 
 /** What it waits to hear from someone. */

@@ -1,9 +1,10 @@
 import { errorKind } from '../common/log.ts';
-import { isAsking } from '../hearing/lines.ts';
 import type {
   Awaited,
   BackgroundDeps,
   HandedOver,
+  Heard,
+  Meaning,
   Ready,
   Task,
   WorkResult,
@@ -26,7 +27,11 @@ export function createBackground(deps: BackgroundDeps) {
   const ticker = setInterval(sayNext, limits.tickMs);
 
   /** `answered` is what it asked them before, when this is their answer. */
-  function start(request: HandedOver, answered: Awaited | null = null): boolean {
+  function start(
+    request: HandedOver,
+    answered: Awaited | null = null,
+    meaning: Meaning | null = null,
+  ): boolean {
     const firstName = worker.nameOf(request.asker);
     if (firstName === null) return false;
     started += 1;
@@ -42,6 +47,7 @@ export function createBackground(deps: BackgroundDeps) {
       // Each request is a thread of its own, so a reply can only be about that one.
       thread: earlier?.thread ?? started,
       answers: answered?.kind ?? null,
+      mayChange: answered?.kind === 'approval' && meaning !== 'no',
       audience,
       abort,
       signal: abort.signal,
@@ -63,8 +69,7 @@ export function createBackground(deps: BackgroundDeps) {
     // Gone when it was cancelled.
     if (!tasks.delete(task.id)) return;
     const ended = readyFrom(task, result);
-    const kept = task.audience === audience ? ended : forNewcomers(ended);
-    if (kept !== null) ready.push(kept);
+    ready.push(task.audience === audience ? ended : (forNewcomers(ended) ?? someoneCame()));
   }
 
   function readyFrom(task: Task, result: WorkResult): Ready {
@@ -79,13 +84,18 @@ export function createBackground(deps: BackgroundDeps) {
         return tellThem(task, text);
       case 'answer': {
         const words = task.kind === 'reply' ? text : `About ${task.topic}: ${text}`;
-        return { ...tellThem(task, words), note: result.note ?? null };
+        return {
+          ...tellThem(task, words),
+          note: result.note ?? null,
+          forNewcomers: task.mayChange ? phrases.doneBefore(task.firstName) : null,
+        };
       }
     }
   }
 
   function couldNot(task: Task): Ready {
-    if (task.answers === 'approval') return tellThem(task, phrases.unsure);
+    if (task.mayChange) return { ...tellThem(task, phrases.unsure), forNewcomers: phrases.unsure };
+    if (task.answers === 'approval') return tellThem(task, phrases.failed);
     const offersLater = worker.offersLater === true && task.kind !== 'later';
     return offersLater
       ? askThem(task, phrases.tooLong(task.topic), 'later')
@@ -98,10 +108,12 @@ export function createBackground(deps: BackgroundDeps) {
     return { ...tellThem(task, text), awaited: { asker, topic, request, thread, kind, at: 0 } };
   };
 
-  const tellThem = (task: Task, text: string): Ready => ({
-    ...toSay(text, task.asker),
-    forNewcomers: task.answers === 'approval' ? phrases.doneBefore(task.firstName) : null,
-  });
+  const tellThem = (task: Task, text: string): Ready => toSay(text, task.asker);
+
+  const someoneCame = (): Ready => {
+    const text = phrases.listenersChanged;
+    return { ...toSay(text, null), forNewcomers: text };
+  };
 
   /** One question to a person at a time, or their yes to one could be taken for the other. */
   const mayBeSaid = ({ awaited: asks }: Ready): boolean =>
@@ -170,24 +182,18 @@ export function createBackground(deps: BackgroundDeps) {
       }
     },
 
-    awaits: (asker: string): boolean => awaitedFrom(asker) !== null,
+    /** What it asked this person and waits to hear about. */
+    awaits: (asker: string): Awaited['kind'] | null => awaitedFrom(asker)?.kind ?? null,
 
-    /**
-     * What someone said after the assistant asked them something. False when it isn't an answer to that.
-     * `alone` is false when others were heard too, so the words may not be theirs.
-     */
-    reply: (asker: string, text: string, alone: boolean): boolean => {
+    /** What someone answered. False when nothing can be done with it. */
+    reply: (asker: string, { text, words, alone }: Heard, meaning: Meaning): boolean => {
       const waiting = awaitedFrom(asker);
-      if (waiting === null || text === '') return false;
-      if (waiting.kind === 'later' && name.saysNo(text)) {
+      if (waiting === null) return false;
+      if (waiting.kind === 'later' && meaning === 'no') {
         awaited.delete(asker);
         deps.say(phrases.okay, asker);
         return true;
       }
-      const isOnlyYes = name.saysYes(text);
-      const isYes = isOnlyYes || name.startsWithYes(text);
-      if (waiting.kind === 'later' && !isYes) return false;
-      if (waiting.kind === 'approval' && isAsking(text) && !isYes) return false;
       if (waiting.kind === 'approval' && !alone) {
         deps.say(phrases.whoSaidThat(worker.nameOf(asker) ?? 'sorry'), asker);
         return true;
@@ -195,9 +201,9 @@ export function createBackground(deps: BackgroundDeps) {
 
       awaited.delete(asker);
       // A yes to doing it later is about the request, with what else they said: "yes, on Monday".
-      const later = isOnlyYes ? waiting.request : `${waiting.request} ${text}`;
+      const later = name.saysYes(words) ? waiting.request : `${waiting.request} ${text}`;
       const question = waiting.kind === 'later' ? later : text;
-      const taken = start({ asker, topic: waiting.topic, question }, waiting);
+      const taken = start({ asker, topic: waiting.topic, question }, waiting, meaning);
       if (taken) deps.say(phrases.okay, asker);
       return taken;
     },
@@ -205,9 +211,7 @@ export function createBackground(deps: BackgroundDeps) {
     /** Drops what this person asked for. False when there was nothing. */
     neverMind: (asker: string): boolean => {
       // What they already said yes to goes on, and they hear how it went.
-      const theirs = [...tasks.values()].filter(
-        (task) => task.asker === asker && task.answers !== 'approval',
-      );
+      const theirs = [...tasks.values()].filter((task) => task.asker === asker && !task.mayChange);
       for (const task of theirs) cancel(task);
       const unsaid = [...onTheWay.keys(), ...ready].filter(
         (item) => item.to === asker && item.forNewcomers === null,
@@ -236,8 +240,8 @@ export function createBackground(deps: BackgroundDeps) {
     /** Someone came. */
     startOver: (): void => {
       audience += 1;
-      // A change they said yes to goes on. Everything else was for the people here before.
-      const lost = [...tasks.values()].filter(({ answers }) => answers !== 'approval');
+      // A change they may have agreed to goes on. Everything else was for the people here before.
+      const lost = [...tasks.values()].filter(({ mayChange }) => !mayChange);
       for (const task of lost) cancel(task);
       const kept = ready.flatMap((item) => forNewcomers(item) ?? []);
       const asking = [...onTheWay.keys()].filter((item) => item.awaited !== null);
@@ -246,10 +250,7 @@ export function createBackground(deps: BackgroundDeps) {
       awaited.clear();
       onTheWay.clear();
       ready = kept;
-      if (dropped > 0) {
-        const text = phrases.listenersChanged;
-        ready.push({ ...toSay(text, null), forNewcomers: text });
-      }
+      if (dropped > 0) ready.push(someoneCame());
     },
 
     /** What is running goes on: a note asked for with the last words is still saved. */
