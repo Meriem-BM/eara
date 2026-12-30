@@ -241,6 +241,16 @@ describe('agent log', () => {
     expect((await log.findPaused(scopes.lina, 'chat-1', at(10)))?.id).toBe(linas);
   });
 
+  it('something they said no to is still an earlier turn, so "at 4 then" has a meaning', async () => {
+    const log = createPgAgentLog(app);
+    const run = testUuid(7050);
+    await log.startRun(scopes.sara, start(run, 'Book the review at 3', 70));
+    await log.finishRun(scopes.sara, run, end('declined', "I'll leave it.", 71));
+    expect(await log.recentTurns(scopes.sara, { since: at(70), limit: 3 })).toMatchObject([
+      { question: 'Book the review at 3', answer: "I'll leave it." },
+    ]);
+  });
+
   it('runs holding state expire: past their expiry everywhere, or all of a workspace', async () => {
     const log = createPgAgentLog(app);
     const [stale, fresh, other] = [testUuid(7016), testUuid(7017), testUuid(7018)];

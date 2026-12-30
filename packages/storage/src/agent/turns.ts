@@ -15,7 +15,8 @@ export function turnMethods(
         const rows = await trx
           .selectFrom('agent_runs')
           .select(['question', 'answer', 'origin', 'channel_ref', 'created_at'])
-          .where('outcome', 'in', ['answered', 'partial'])
+          // After a no, "at 4 then" still means that request.
+          .where('outcome', 'in', ['answered', 'partial', 'declined'])
           .where('created_at', '>=', query.since)
           .where('answer', 'is not', null)
           // In a group, only answers that everyone here already heard.
