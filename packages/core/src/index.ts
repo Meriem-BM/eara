@@ -297,6 +297,7 @@ export type {
   FollowUpPlan,
   FollowUpWriter,
 } from './ports/models/meeting/follow-up.ts';
+export type { RecapInput, RecapWriter, WrittenRecap } from './ports/models/meeting/recap.ts';
 export { EMBEDDING_DIMS, type Embedder } from './ports/models/memory/embedder.ts';
 export {
   ConversationLine,

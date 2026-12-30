@@ -9,6 +9,7 @@ import type {
   FollowUpChooser,
   FollowUpWriter,
   InjectionCheck,
+  RecapWriter,
   Resolver,
   VoiceAnswerer,
 } from '@eara/core';
@@ -21,6 +22,7 @@ import { addressChecker } from './meeting/address.ts';
 import { voiceAnswerer } from './meeting/answerer.ts';
 import { contradictionChecker } from './meeting/contradictions.ts';
 import { followUpChooser, followUpWriter } from './meeting/follow-up.ts';
+import { recapWriter } from './meeting/recap.ts';
 import { createEmbedder } from './memory/embedder.ts';
 import { extractor } from './memory/extractor.ts';
 import { resolver } from './memory/resolver.ts';
@@ -52,7 +54,10 @@ export interface Models {
   addressChecker: AddressChecker;
   voiceAnswerer: VoiceAnswerer;
 
-  // After a call with someone from outside
+  // After a meeting
+  /** The email each person who was there gets. */
+  recapWriter: RecapWriter;
+  /** The message to send whoever was there from outside. */
   followUpWriter: FollowUpWriter;
   followUpChooser: FollowUpChooser;
 }
@@ -102,6 +107,7 @@ export async function createModels(
     addressChecker: await run(addressChecker, voice),
     voiceAnswerer: await run(voiceAnswerer, voice, env.VOICE_TIMEOUT_MS),
 
+    recapWriter: await run(recapWriter, env.MODEL_AGENT),
     followUpWriter: await run(followUpWriter, env.MODEL_AGENT),
     followUpChooser: await run(followUpChooser, env.MODEL_AGENT),
   };
