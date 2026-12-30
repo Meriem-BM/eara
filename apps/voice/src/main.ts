@@ -20,6 +20,7 @@ import {
 import { connectLangfuseFromEnv } from '@eara/telemetry';
 import { buildAgent } from './agent.ts';
 import { NAME } from './common/constants/name.ts';
+import { createUnfinished } from './common/unfinished.ts';
 import { readVoiceEnv } from './config/env.ts';
 import { startVoiceServer } from './server/routes.ts';
 import { openMeeting } from './session/meeting.ts';
@@ -27,8 +28,9 @@ import { openMeeting } from './session/meeting.ts';
 // Composition root: everything the voice app runs on is built and wired together here. One
 // process, with one session per meeting. Settings are checked before anything listens.
 
-/** The longest stopping may take, under the ten seconds Docker allows. */
-const STOP_MS = 5_000;
+/** Together under the ten seconds that Docker and Railway allow. */
+const FINISH_MS = 7_000;
+const CLOSE_MS = 2_000;
 
 const clock = { now: () => new Date() };
 const ids = { uuid: () => crypto.randomUUID() };
@@ -78,12 +80,15 @@ const recall = createRecallClient({
   fetch,
 });
 
+/** What Eara works on in the background of every meeting. */
+const unfinished = createUnfinished();
+
 const meeting = {
   botName: NAME,
   reader,
   addressChecker: models.addressChecker,
   voiceAnswerer: models.voiceAnswerer,
-  askAgent: (question: Question) => answerQuestion(answering, question),
+  askAgent: (question: Question) => unfinished.add(answerQuestion(answering, question)),
   transcriber,
   speaker,
   sendChat: recall.sendChat,
@@ -107,10 +112,14 @@ const server = await startVoiceServer({
 });
 logInfo('voice worker listening', { port: server.port });
 
-/** Meetings first: they read from the database until they close, and their last times are sent. */
+/**
+ * Meetings first, so nothing new is asked. What Eara said it would do is finished before the database
+ * goes: a message someone said yes to, or a note.
+ */
 async function stop(): Promise<void> {
-  setTimeout(() => process.exit(0), STOP_MS).unref();
+  setTimeout(() => process.exit(0), FINISH_MS + CLOSE_MS).unref();
   await server.close();
+  logInfo('voice worker stopping', { unfinished: await unfinished.end(FINISH_MS) });
   await Promise.all([db.destroy(), watch?.shutdown()]);
 }
 process.once('SIGINT', stop);

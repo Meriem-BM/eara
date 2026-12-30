@@ -25,6 +25,9 @@ railway up --service web
 railway up --service voice     # cuts off any meeting Eara is in
 ```
 
+Before it stops, `voice` takes up to 7 seconds to finish what Eara said it would do, like a message someone
+said yes to. That needs a draining time of 10 seconds in its Railway settings.
+
 `railway logs --service api` shows what a service says, and `railway redeploy --service api` restarts it.
 
 ## Inviting someone
