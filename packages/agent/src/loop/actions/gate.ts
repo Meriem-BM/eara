@@ -25,6 +25,11 @@ const CANNOT_CONFIRM: ToolOutcome = {
   },
 };
 
+const STOPPED: ToolOutcome = {
+  ok: false,
+  error: { code: 'stopped', message: 'They no longer want it, so it was not done.' },
+};
+
 /** Trying again could do it twice. */
 const MAY_BE_DONE: ToolOutcome = {
   ok: false,
@@ -52,6 +57,8 @@ export async function gateAction(
   if (before !== null) {
     return { outcome: before.status === 'applied' ? settledOutcome(before) : MAY_BE_DONE };
   }
+
+  if (!mustAsk && !deps.mayStart()) return { outcome: STOPPED };
 
   const now = deps.clock.now();
   const id = deps.ids.uuid();

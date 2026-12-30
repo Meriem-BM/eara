@@ -119,6 +119,11 @@ export interface AgentRequest {
   meeting?: MeetingAskedIn;
   /** Stops the run when its answer is no longer wanted. */
   signal?: AbortSignal;
+  /**
+   * Called just before a change is made without asking first, like saving a note. A stop that comes
+   * later is too late for it.
+   */
+  onChange?(): void;
   /** See `ChatContext.message`. */
   message?: MessageRef;
   /**

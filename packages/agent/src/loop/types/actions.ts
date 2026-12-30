@@ -12,6 +12,8 @@ export interface ActionDeps {
   runId: string;
   /** False when the asker's answer would arrive in a different chat. */
   canAsk: boolean;
+  /** Called before a change nobody is asked about. False when the asker stopped the run. */
+  mayStart(): boolean;
 }
 
 /** A change waiting for the asker's yes. It ends the current request. */

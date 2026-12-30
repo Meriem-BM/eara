@@ -158,6 +158,47 @@ describe('notes for after the meeting', () => {
   });
 });
 
+describe('a change made without asking', () => {
+  it('is told of just before, and only when nothing is asked first', async () => {
+    const told: number[] = [];
+    const { agent } = agentIn(
+      await readHarness(),
+      ...noting('Book a call'),
+      saying('Noted'),
+      ...sending('Lina'),
+    );
+    const notes = () => notesIn(agentOperations, scopeOf(people.sara), 'bot-1:');
+    const onChange = () => void told.push(1);
+    await agent.run(inMeeting({ onChange }));
+    expect(told).toHaveLength(1);
+    expect(await notes()).toHaveLength(1);
+
+    const { outcome } = await agent.run(inMeeting({ channelRef: `${ROOM}2`, onChange }));
+    expect(outcome).toBe('needs_approval');
+    expect(told).toHaveLength(1);
+  });
+
+  it('is not made when it was cancelled at the last moment', async () => {
+    const cancelled = new AbortController();
+    const h = await readHarness();
+    const { model } = scriptedChat(...noting('Book a call'));
+    const agent = agentOn(h, model, {
+      operations: {
+        ...agentOperations,
+        triedBefore: async (...asked) => {
+          const before = await agentOperations.triedBefore(...asked);
+          cancelled.abort();
+          return before;
+        },
+      },
+    });
+    const told: number[] = [];
+    await agent.run(inMeeting({ signal: cancelled.signal, onChange: () => void told.push(1) }));
+    expect(told).toEqual([]);
+    expect(await notesIn(agentOperations, scopeOf(people.sara), 'bot-1:')).toEqual([]);
+  });
+});
+
 it('starts nothing once it was cancelled', async () => {
   const cancelled = new AbortController();
   const [plan, note] = noting('Book a call');
