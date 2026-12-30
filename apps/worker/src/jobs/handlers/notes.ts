@@ -115,17 +115,14 @@ export function personalNotesHandler(deps: PersonalNotesDeps): JobHandler<'perso
     giveUp: async (job) => {
       const { scope, title } = job.payload;
       const notes = await theirNotes(job.payload);
-      const message = messageOf(job.id, title, notes);
-      if (!wasTold(job.state)) {
-        await deps.personal.byEmail(scope, message);
-        return;
-      }
-      const text = notesText(
-        title,
-        notes.filter(({ canDo }) => canDo),
-        COULD_NOT,
-      );
-      await deps.personal.byEmail(scope, { ...message, emailText: text });
+      const doable = notes.filter(({ canDo }) => canDo);
+      const text = wasTold(job.state)
+        ? notesText(title, doable, COULD_NOT)
+        : notesText(title, notes, ASK_ME);
+      const message = { subject: subjectOf(title), text, key: keyOf(job.id) };
+      // Their chat may be what fails, and an email can still reach them.
+      const sent = await deps.personal.send(scope, message).catch(() => null);
+      if (sent === null && !(await deps.personal.byEmail(scope, message))) throw unreachable();
     },
   };
 }
@@ -138,11 +135,14 @@ const messageOf = (
   title: string,
   notes: readonly MeetingNote[],
 ): PersonalMessage => ({
-  subject: `Your notes from ${title}`,
+  subject: subjectOf(title),
   text: notesText(title, notes, STARTING),
   emailText: notesText(title, notes, ASK_ME),
-  key: `notes:${jobId}`,
+  key: keyOf(jobId),
 });
+
+const subjectOf = (title: string) => `Your notes from ${title}`;
+const keyOf = (jobId: string) => `notes:${jobId}`;
 
 /** Every conversation of that meeting starts with its bot's id. */
 const refsOf = (botId: string) => `${botId}:`;
