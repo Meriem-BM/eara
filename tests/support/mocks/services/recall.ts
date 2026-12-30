@@ -6,6 +6,8 @@ export const meetings = {
   created,
   /** When the company's bots were in a meeting: from, to. */
   calls: [] as Array<[string, string]>,
+  /** Who was there and said nothing. */
+  silent: [] as string[],
 };
 export const recallFetch = async (url: string, init: RequestInit): Promise<Response> => {
   const json = (body: unknown, status = 200) =>
@@ -32,10 +34,17 @@ export const recallFetch = async (url: string, init: RequestInit): Promise<Respo
         {
           media_shortcuts: {
             transcript: { data: { download_url: 'https://files.recall.test/t.json' } },
+            participant_events: {
+              data: { participants_download_url: 'https://files.recall.test/p.json' },
+            },
           },
         },
       ],
     });
+  }
+  if (url === 'https://files.recall.test/p.json') {
+    const names = ['Sara Lindqvist', ...meetings.silent];
+    return json(names.map((name, at) => ({ id: at + 1, name, email: null })));
   }
   if (url === 'https://files.recall.test/t.json') {
     return json([

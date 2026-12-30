@@ -1,5 +1,5 @@
 import type { TranscriptInput } from '@eara/core';
-import type { RecallTranscript } from './schemas/transcript.ts';
+import type { RecordedMeeting } from './types/client.ts';
 import { nameOf, textOf } from './utils/text.ts';
 
 /** What a finished meeting's transcript doesn't say itself. */
@@ -16,7 +16,7 @@ interface MeetingMeta {
 export function toTranscriptInput(
   botId: string,
   meta: MeetingMeta,
-  transcript: RecallTranscript,
+  { transcript, participants }: RecordedMeeting,
 ): TranscriptInput {
   const utterances = transcript.filter((utterance) => utterance.words.length > 0);
   const firstSeconds = utterances[0]?.words[0]?.start_timestamp.relative ?? 0;
@@ -27,7 +27,7 @@ export function toTranscriptInput(
     title: meta.title,
     ...(meta.seriesKey === null ? {} : { seriesKey: meta.seriesKey }),
     startedAt: new Date(meta.startedAt.getTime() + firstSeconds * 1000).toISOString(),
-    attendees: speakersOf(utterances),
+    attendees: everyone([...utterances.map(({ participant }) => participant), ...participants]),
     turns: utterances.map(({ participant, words }) => {
       const last = words.at(-1);
       const start = words[0]?.start_timestamp.relative ?? firstSeconds;
@@ -41,10 +41,10 @@ export function toTranscriptInput(
   };
 }
 
-/** Whoever spoke, once each by name. */
-function speakersOf(utterances: RecallTranscript): TranscriptInput['attendees'] {
+/** Whoever was there, once each by name. Someone who only listened heard it all too. */
+function everyone(present: RecordedMeeting['participants']): TranscriptInput['attendees'] {
   const byName = new Map<string, TranscriptInput['attendees'][number]>();
-  for (const { participant } of utterances) {
+  for (const participant of present) {
     const name = nameOf(participant);
     if (byName.has(name.toLowerCase())) continue;
     byName.set(name.toLowerCase(), {

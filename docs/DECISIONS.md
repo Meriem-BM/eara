@@ -311,6 +311,8 @@ Speech becomes text, a model answers, and the answer is spoken. Code decides whe
   speed targets, with one hop fewer and no fee per minute.
 - **Why not speech-to-speech:** those models bill for the whole meeting and are poor at taking turns
   in a group, so they answer remarks not meant for them.
+- **Who was there:** everyone in the call, also who never spoke. They heard it all, so they get the
+  notes and can ask about it. Whoever only sent Eara and didn't come sees nothing of it.
 
 ## Chats become memory after a pause, not message by message
 

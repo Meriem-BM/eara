@@ -195,6 +195,18 @@ describe('meetings', () => {
     expect(mail.outbox[0]?.text).toContain('Decided\n• Launch moves');
   });
 
+  it('counts someone who was there and never spoke, and nobody who was not', async () => {
+    models.extracted = [said({ quote: 'Launch moves.', speaker: 'Sara Lindqvist' })];
+    meetings.silent = ['Lina Haddad'];
+    await webhook(transcriptDone(await join()));
+    await channels.settle();
+    meetings.silent = [];
+    expect(mail.outbox.map(({ to }) => to[0]).toSorted()).toEqual([
+      'api-lina@example.test',
+      'api-sara@example.test',
+    ]);
+  });
+
   it('sends no notes when there is nothing to say', async () => {
     await webhook(transcriptDone(await join()));
     await channels.settle();

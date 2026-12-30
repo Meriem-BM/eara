@@ -18,3 +18,8 @@ export const RecallTranscript = z.array(
 );
 
 export type RecallTranscript = z.infer<typeof RecallTranscript>;
+
+/** Everyone who was in the call, also who never spoke. Recall leaves out its own bot. */
+export const Participants = z.array(Participant);
+
+export type Participants = z.infer<typeof Participants>;
