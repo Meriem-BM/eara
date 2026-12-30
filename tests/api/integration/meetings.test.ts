@@ -195,6 +195,28 @@ describe('meetings', () => {
     expect(mail.outbox[0]?.text).toContain('Decided\n• Launch moves');
   });
 
+  it('writes each of them an email of their own, and sends the list when that fails', async () => {
+    models.extracted = [said({ quote: 'Launch moves.', speaker: 'Sara Lindqvist' })];
+    models.recap = ({ call, reader }) => ({
+      subject: 'Launch moves',
+      opening: call.lines.map(({ text }) => text).join(' '),
+      yours: reader.startsWith('Lina') ? ['Tell Northbay.'] : [],
+      others: null,
+      open: null,
+    });
+    meetings.silent = ['Lina Haddad'];
+    await webhook(transcriptDone(await join()));
+    await channels.settle();
+    meetings.silent = [];
+    const sentTo = (address: string) => mail.outbox.find(({ to }) => to[0] === address);
+    expect(sentTo('api-sara@example.test')).toMatchObject({
+      subject: 'Launch sync: Launch moves',
+      text: expect.stringMatching(/^Hi Sara,\n\nLaunch moves\.\n\nIf I got/),
+    });
+    // Nobody said Northbay.
+    expect(sentTo('api-lina@example.test')?.subject).toBe('Notes from Launch sync');
+  });
+
   it('counts someone who was there and never spoke, and nobody who was not', async () => {
     models.extracted = [said({ quote: 'Launch moves.', speaker: 'Sara Lindqvist' })];
     meetings.silent = ['Lina Haddad'];

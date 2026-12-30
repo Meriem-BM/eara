@@ -28,6 +28,7 @@ import type {
   MemberDirectory,
   OpenJob,
   OwedExports,
+  RecapWriter,
   SlackDirectory,
   TeamStore,
   Telemetry,
@@ -96,6 +97,8 @@ export interface HandlerDeps {
   agent: Agent;
   /** Write the follow-up to a call. */
   followUps: FollowUpModels;
+  /** Writes what each person gets after a meeting. */
+  recapWriter: RecapWriter;
   /** What people had noted in meetings. */
   operations: Pick<AgentOperations, 'appliedIn'>;
   /** Work one job hands to others. */

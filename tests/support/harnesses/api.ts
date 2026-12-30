@@ -5,11 +5,13 @@ import type {
   AgentLog,
   ExtractedRecord,
   ReadyThread,
+  RecapInput,
   ReplyFeedback,
   ResolveInput,
   ResolveOutput,
   StepInput,
   TranscriptInput,
+  WrittenRecap,
 } from '@eara/core';
 import { EaraError } from '@eara/core';
 import { createMemoryReader, createMemoryWriter, type MemoryWriter } from '@eara/memory';
@@ -77,10 +79,13 @@ export const models = {
   resolve: (_: ResolveInput): ResolveOutput => ({ result: 'new', reason: '' }),
   /** What the agent does at each step, unless the app is given steps of its own. */
   agent: abstaining,
+  /** Writes the email after a meeting. Null while it's down. */
+  recap: null as ((input: RecapInput) => WrittenRecap) | null,
   reset() {
     this.extracted = [];
     this.resolve = () => ({ result: 'new', reason: '' });
     this.agent = abstaining;
+    this.recap = null;
   },
 };
 
@@ -186,6 +191,13 @@ export function app(
       telemetry: { recordFeedback: (given) => feedback.push(given) },
       agent,
       followUps: fakeFollowUps([NO_FOLLOW_UP]).followUps,
+      recapWriter: {
+        version: 'recap@fake',
+        write: async (input) => {
+          if (models.recap === null) throw new EaraError('unavailable', 'the writer is down');
+          return models.recap(input);
+        },
+      },
       operations: createPgAgentOperations(appDb),
       jobs: createPgJobQueue(appDb, ids),
       calendar: null,

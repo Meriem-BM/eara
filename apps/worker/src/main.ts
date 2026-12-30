@@ -149,6 +149,7 @@ const handlers = createHandlers({
   read,
   agent,
   followUps,
+  recapWriter: models.recapWriter,
   operations,
   jobs: queue,
   agentLog,

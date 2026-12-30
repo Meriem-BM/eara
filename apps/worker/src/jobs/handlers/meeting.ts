@@ -47,7 +47,8 @@ export function meetingTranscriptHandler({
       );
 
       const participants = transcript.attendees.map(({ name, email = null }) => ({ name, email }));
-      const notes = await emails?.recap(scope, { botId, threadId, title, participants });
+      const finished = { botId, threadId, title, startedAt: meeting.startedAt, participants };
+      const notes = await emails?.recap(scope, finished);
       logInfo('meeting notes sent', { jobId: job.id, people: notes ?? 0 });
     },
   };

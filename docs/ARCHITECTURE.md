@@ -92,8 +92,11 @@ A meeting Eara was invited to ends.
    comparing, never with the transaction open: `write/answers.ts` tries the save to see what must be
    compared, undoes it, asks, and saves with the answers.
 
-6. **Told.** `apps/worker/src/meetings/emails.ts` emails each teammate who was there what was decided,
-   promised and changed. Each recap is read as that person, so it holds only what they may see.
+6. **Told.** `apps/worker/src/meetings/emails.ts` emails each teammate who was there. One model writes
+   it for that reader (`packages/agent/src/recap/`): the news, what they promised, what others did and
+   what is still open. It gets only what that person may see. Code checks its names, numbers, dates
+   and weekdays, and that no dated promise is left out. After two tries that fail, the same facts go
+   out as a list.
 7. **Followed up.** A `follow_up` job writes whoever sent Eara a message for the guests
    (`packages/agent/src/follow-up/`). `draft.ts` has one model write three, checks each in code
    (`check.ts`), and has another pick one. The models get that call's transcript and nothing else. The
