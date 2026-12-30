@@ -40,6 +40,8 @@ export async function startVoiceServer(options: VoiceServerOptions) {
   server.on('upgrade', (request, socket, head) => {
     // Without a listener, a connection cut here would stop the whole process.
     socket.on('error', ignore);
+    // Before the meeting is set up, which takes a while the first time.
+    const calledAt = options.now();
     const { path, token, session } = sessionOf(request);
     if (session === null || (path !== '/page' && path !== '/recall')) {
       socket.end(`HTTP/1.1 ${session === null ? '401 Unauthorized' : '404 Not Found'}\r\n\r\n`);
@@ -51,7 +53,7 @@ export async function startVoiceServer(options: VoiceServerOptions) {
       keepAlive(ws, options.pingEveryMs ?? PING_EVERY_MS);
       const meeting = meetingFor(token, session);
       if (path === '/page') attachPage(ws, meeting.handle);
-      else attachRecall(ws, meeting.handle);
+      else attachRecall(ws, meeting.handle, calledAt);
       ws.on('close', () => release(token));
     });
   });
@@ -97,8 +99,8 @@ export async function startVoiceServer(options: VoiceServerOptions) {
     ws.on('close', () => page.closed());
   }
 
-  function attachRecall(ws: WebSocket, meeting: MeetingHandle) {
-    meeting.recallConnected(options.now());
+  function attachRecall(ws: WebSocket, meeting: MeetingHandle, calledAt: Date) {
+    meeting.recallConnected(calledAt);
     ws.on('message', (data) => meeting.recall(parseJson(toBytes(data))));
     ws.on('close', () => meeting.recallLost());
   }

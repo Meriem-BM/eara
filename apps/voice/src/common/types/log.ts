@@ -7,6 +7,7 @@ type MeetingEvent =
   | 'model call failed'
   | 'room lookup failed'
   | 'memory off'
+  | 'missed the start'
   | 'recall connection lost'
   | 'chat post failed'
   | 'no meeting time left'

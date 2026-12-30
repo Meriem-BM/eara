@@ -1,9 +1,10 @@
 export const ROOM = {
   /**
    * Recall connects within a second of starting to record. When a connection fails it waits
-   * three seconds to try again, so a later one may have missed who came before it.
+   * three seconds to try again, so one that comes sooner is the first. A later one may have missed
+   * who came before it.
    */
-  connectedWithinMs: 2_500,
+  connectedWithinMs: 3_000,
   /** What was said this long ago can still be asked about. */
   recentMs: 60 * 60_000,
   /** How often a meeting checks that the company still has time left today. */
