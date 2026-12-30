@@ -39,7 +39,9 @@ export function Row({ id, icon, title, detail, children }: RowProps) {
         <p className="font-semibold">{title}</p>
         {detail && <p className="text-[13px] text-muted">{detail}</p>}
       </div>
-      {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
+      {children && (
+        <div className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0">{children}</div>
+      )}
     </div>
   );
 }
