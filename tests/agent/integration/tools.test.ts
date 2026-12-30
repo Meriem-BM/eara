@@ -70,6 +70,18 @@ async function contextFor(h: ReadHarness, personId: string) {
 const texts = (output: ToolOutput) => output.receipts.map((receipt) => receipt.text).join('\n');
 
 describe('read tools', () => {
+  it('search_memory warns when nothing it found mentions the name asked about', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const { call } = await contextFor(h, people.sara);
+    const about = async (name: string) =>
+      (await call('search_memory', { query: 'launch date', names: [name] })).data;
+    expect(await about('Orchard')).toMatchObject({
+      warning: expect.stringContaining('Nothing here mentions "Orchard"'),
+    });
+    expect(await about('LAUNCH')).toBeUndefined();
+  });
+
   it('search_memory finds the launch decision as an item to cite', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);

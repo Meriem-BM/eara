@@ -1,4 +1,4 @@
-import { RecordKind } from '@eara/core';
+import { foldCase, type Receipt, RecordKind } from '@eara/core';
 import { z } from 'zod';
 import { dayEnd, dayStart } from '../../utils/dates.ts';
 import { defineReadTool } from '../definition.ts';
@@ -18,6 +18,13 @@ export const searchMemoryTool = defineReadTool({
       .array(z.string().min(1))
       .optional()
       .describe('Names of people the question is about; "me" for the asker.'),
+    names: z
+      .array(z.string().min(1))
+      .max(5)
+      .optional()
+      .describe(
+        'Every project, customer, company or product they named, as they wrote it: ["Harbor"].',
+      ),
     kinds: z.array(RecordKind).optional().describe('Only these kinds of record.'),
     from: day.optional().describe('Only things from this day on (YYYY-MM-DD).'),
     to: day.optional().describe('Only things up to this day (YYYY-MM-DD).'),
@@ -35,7 +42,7 @@ export const searchMemoryTool = defineReadTool({
   run: async (ctx, input) => {
     const plan = {
       searchText: input.query,
-      entities: [],
+      entities: input.names ?? [],
       people: input.people ?? [],
       kinds: input.kinds ?? [],
       timeRef: {
@@ -46,6 +53,18 @@ export const searchMemoryTool = defineReadTool({
       wantsHistory: input.wantsHistory ?? false,
       wantsWording: input.wantsWording ?? false,
     };
-    return { receipts: await ctx.reader.search(ctx.scope, plan, ctx.asOf) };
+    const receipts = await ctx.reader.search(ctx.scope, plan, ctx.asOf);
+    const missing = unmentioned(input.names ?? [], receipts);
+    return missing.length === 0 ? { receipts } : { receipts, data: { warning: notAbout(missing) } };
   },
 });
+
+/** The names that nothing found mentions. Search returns the closest things, whatever their name. */
+function unmentioned(names: readonly string[], found: readonly Receipt[]): string[] {
+  if (found.length === 0) return [];
+  const texts = found.map(({ text }) => foldCase(text));
+  return names.filter((name) => !texts.some((text) => text.includes(foldCase(name.trim()))));
+}
+
+const notAbout = (names: readonly string[]): string =>
+  `Nothing here mentions ${names.map((name) => `"${name}"`).join(' or ')}. Unless that is a misspelling of a name you see, these items are about something else: don't answer with them, say you have nothing on it.`;
