@@ -1,3 +1,4 @@
+import { UNNAMED_ASSISTANT } from '@agent/loop/setup/context.ts';
 import { notesIn } from '@eara/agent';
 import type { AgentRequest, MessageToTeammate, Scope } from '@eara/core';
 import { agentOn } from '@support/harnesses/agent.ts';
@@ -75,6 +76,14 @@ describe('a message to a teammate', () => {
     expect(sent).toMatchObject([
       { to: people.lina, text: 'The launch moved.', meeting: 'Fernway weekly' },
     ]);
+  });
+
+  it('is read out in English, whatever language the company works in', async () => {
+    const { agent, inputs } = agentIn(await readHarness(), ...sending('Lina'));
+    const assistant = { ...UNNAMED_ASSISTANT, languages: ['fr'] };
+    const { answer } = await agent.run(inMeeting({ assistant }));
+    expect(answer).toContain('Shall I');
+    expect(JSON.stringify(inputs[0])).not.toContain('"fr"');
   });
 
   it('does not go out on a yes from someone else, or after someone joined', async () => {

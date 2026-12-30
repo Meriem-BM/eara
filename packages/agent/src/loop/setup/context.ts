@@ -27,8 +27,11 @@ export const UNNAMED_ASSISTANT: AssistantIdentity = {
   personality: DEFAULT_ASSISTANT.personality,
 };
 
-export const assistantOf = (request: AgentRequest): AssistantIdentity =>
-  request.assistant ?? UNNAMED_ASSISTANT;
+/** Live meetings are in English only, whatever the company works in: Eara hears nothing else there. */
+export function assistantOf({ assistant, surface }: AgentRequest): AssistantIdentity {
+  const identity = assistant ?? UNNAMED_ASSISTANT;
+  return surface === 'voice' ? { ...identity, languages: ['en'] } : identity;
+}
 
 /** The parts of the context that depend on where the run is. */
 interface ContextParts extends Pick<ToolContext, 'asker' | 'now' | 'resolve' | 'signal'> {
