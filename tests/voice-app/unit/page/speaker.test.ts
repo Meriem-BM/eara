@@ -60,15 +60,16 @@ it('reports a mark once everything before it was played, and not in a gap', () =
   expect(events).toEqual(['started', 'ended', 'started', 'ended', 1]);
 });
 
-it('keeps a mark while it holds the sound back for someone who is talking', () => {
+it('says once that it holds the sound back for someone who is talking, and keeps the mark', () => {
   const { speaker, events, wait } = open();
   speaker.yieldToRoom();
   speaker.receive(SECOND);
+  speaker.receive(SECOND);
   speaker.mark(1);
-  expect(events).toEqual([]);
+  expect(events).toEqual(['heldBack']);
   speaker.resume();
-  wait(2);
-  expect(events).toEqual(['started', 'ended', 1]);
+  wait(3);
+  expect(events).toEqual(['heldBack', 'started', 'ended', 1]);
 });
 
 it('never reports a mark that was stopped', () => {

@@ -87,6 +87,17 @@ describe('a call with one person', () => {
     expect(asked).toEqual([]);
   });
 
+  it('is still answered after a noise that kept the answer from being played', async () => {
+    const { call, say, heard, settings, playHeldBack } = setUp();
+    settings.isNoisy = true;
+    await say('When is my appointment?');
+    await wait(20_000);
+    playHeldBack();
+    await wait(1_000);
+    call.close();
+    expect(heard).toEqual(['Re: When is my appointment?']);
+  });
+
   it('has nowhere to show a late answer, so it waits for a pause however long', async () => {
     const { call, say, said, finish } = setUp(() => ({
       text: '',
@@ -221,6 +232,18 @@ describe('a call with one person', () => {
       await wait(10_000);
       call.close();
       expect(heard.slice(1)).toEqual(['Re: When do you open?', REFUND]);
+    });
+
+    it('is said when the rest of what was held back for a noise never comes', async () => {
+      const { call, say, heard, settings, finish, playHeldBack } = setUp(answering);
+      Object.assign(settings, { isNoisy: true, gapMs: 60_000 });
+      await say('Where is my refund?');
+      playHeldBack();
+      settings.gapMs = 0;
+      finish({ kind: 'answer', text: 'It was sent on Monday.' });
+      await wait(10_000);
+      call.close();
+      expect(heard).toEqual([REFUND]);
     });
 
     /** It has just started to say it, and no sound of it came yet. */

@@ -39,7 +39,7 @@ Then tell it what happens:
 | `turn({ event, transcript })` | Speech to text heard something. Turns have no speaker, so call `speech` first |
 | `audio(sound)` | Text to speech made some sound. Any format: it is only passed on |
 | `spoken()` | Text to speech made all the sound of one `say` |
-| `playback(event)` | The assistant `started` to be heard, went quiet (`ended`), was `stopped`, or the line was `lost` |
+| `playback(event)` | The assistant `started` to be heard, went quiet (`ended`), was `stopped`, or the line was `lost`. `heldBack` if your player keeps sound until a noise is over |
 | `played(id)` | All sound sent before `output.mark(id)` was heard |
 | `talkedOver(ms)` | Someone made sound over the assistant for this long |
 | `listenersChanged(ready)` | Someone came |

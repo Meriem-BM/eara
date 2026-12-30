@@ -189,9 +189,12 @@ export function createAnswerFlow<Found extends SearchResult>(deps: AnswerDeps<Fo
       if (current !== null && current.onEnd !== null) cancel();
     },
 
+    heldBack: playback.heldBack,
+
     /** Written, but no sound came or went since: it got lost on the way. */
     giveUpIfSilent: (quietSince: number) => {
       if (current === null || !current.finished || !playback.isUnderWay()) return;
+      if (playback.isHeldBack()) return;
       const since = Math.max(quietSince, playback.movedAt());
       if (Date.now() - since >= limits.soundWithinMs) cancel();
     },

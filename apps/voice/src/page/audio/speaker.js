@@ -92,8 +92,12 @@ export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
       if (!accepting) return;
       const samples = toSamples(chunk);
       if (samples.length === 0) return;
-      if (!playing && (roomTalking || held.length > 0)) held.push(samples);
-      else play(samples);
+      if (playing || (!roomTalking && held.length === 0)) {
+        play(samples);
+        return;
+      }
+      if (held.length === 0) onPlayback('heldBack');
+      held.push(samples);
     },
 
     /** Reported once everything received before it was played. */

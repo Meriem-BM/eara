@@ -26,6 +26,8 @@ export function createPlayback({
   let isMarked = false;
   /** When it last got any closer to being heard. */
   let movedAt = 0;
+  /** Its sound arrived, and waits until a noise is over. */
+  let isHeldBack = false;
 
   let dropping = false;
   /** Said while old sound is dropped: its first words would be dropped too. */
@@ -54,6 +56,7 @@ export function createPlayback({
       hasSound = false;
       isWhole = false;
       isMarked = false;
+      isHeldBack = false;
     },
 
     isHeld: () => state === 'held',
@@ -106,6 +109,12 @@ export function createPlayback({
     isUnderWay: () => state !== 'off' && hasWords,
 
     movedAt: () => movedAt,
+
+    heldBack: (is: boolean) => {
+      isHeldBack = is;
+    },
+
+    isHeldBack: () => isHeldBack,
 
     stop: () => {
       state = 'off';

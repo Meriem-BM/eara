@@ -5,7 +5,7 @@ import type { AnswerDeps, SearchResult } from './answer.ts';
 import type { HandedOver, Worker } from './background.ts';
 import type { Listeners, Turn } from './hearing.ts';
 
-export type PlaybackEvent = 'started' | 'ended' | 'stopped' | 'lost';
+export type PlaybackEvent = 'started' | 'ended' | 'stopped' | 'heldBack' | 'lost';
 
 export interface Conversation {
   /** What speech to text heard. It is taken as said by the last person who started to talk. */
@@ -18,7 +18,8 @@ export interface Conversation {
   spoken(): void;
   /**
    * The assistant began to be heard, went quiet, or was stopped. It may go quiet only because the next
-   * sound is late. `lost` is when the line dropped: what was on its way won't be heard.
+   * sound is late. `heldBack` is when sound came and waits until a noise is over. `lost` is when the
+   * line dropped: what was on its way won't be heard.
    */
   playback(event: PlaybackEvent): void;
   /** All sound before this mark was heard. */

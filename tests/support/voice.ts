@@ -21,9 +21,12 @@ export function fakeVoice(report: Report) {
     gapMs: 0,
     /** No sound comes at all. */
     isSilent: false,
+    /** The page hears a noise, and plays nothing until `playHeldBack`. */
+    isNoisy: false,
   };
   let speaking: NodeJS.Timeout[] = [];
   let queue: Uint8Array[] = [];
+  let isPlaying = false;
   let playing: NodeJS.Timeout | undefined;
   let marks: number[] = [];
 
@@ -33,6 +36,7 @@ export function fakeVoice(report: Report) {
       if (isLast === 1) heard.push(said[line] ?? '');
       if (queue.length > 0) playNext();
       else {
+        isPlaying = false;
         report.playback('ended');
         reportMarks();
       }
@@ -45,10 +49,21 @@ export function fakeVoice(report: Report) {
     for (const id of reached) report.played(id);
   }
 
+  function play() {
+    isPlaying = true;
+    report.playback('started');
+    playNext();
+  }
+
   return {
     said,
     heard,
     settings,
+    /** The noise is over. */
+    playHeldBack: () => {
+      settings.isNoisy = false;
+      if (queue.length > 0) play();
+    },
     speech: {
       say: (text: string) => {
         const line = said.push(text) - 1;
@@ -72,8 +87,8 @@ export function fakeVoice(report: Report) {
       audio: (sound: Uint8Array) => {
         queue.push(sound);
         if (queue.length > 1) return;
-        report.playback('started');
-        playNext();
+        if (settings.isNoisy) report.playback('heldBack');
+        else play();
       },
       mark: (id: number) => {
         marks.push(id);
@@ -82,9 +97,9 @@ export function fakeVoice(report: Report) {
       stop: () => {
         clearTimeout(playing);
         marks = [];
-        if (queue.length === 0) return;
         queue = [];
-        report.playback('stopped');
+        if (isPlaying) report.playback('stopped');
+        isPlaying = false;
       },
     },
   };

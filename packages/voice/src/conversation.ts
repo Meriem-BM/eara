@@ -83,6 +83,9 @@ export function createConversation<Found extends SearchResult>(
     speech: listening.speech,
     audio: answer.speech,
     playback: (event: PlaybackEvent) => {
+      answer.heldBack(event === 'heldBack');
+      // Nobody heard anything yet.
+      if (event === 'heldBack') return;
       listening.playback(event);
       if (event === 'lost') answer.lost();
     },
