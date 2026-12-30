@@ -8,6 +8,7 @@ export const fr: Wording = {
   reply: {
     introduction: (name, role, company) =>
       `Je m'appelle ${name}, je suis une IA et je travaille pour ${company} (${role}). Je retiens ce qui a été décidé et promis dans les conversations auxquelles vous avez accès, et je montre d'où vient chaque réponse. Demandez-moi une décision, une promesse ou une date.`,
+    hello: (firstName) => `Bonjour ${firstName},`,
     nothingYet: "Je n'ai encore rien à ce sujet.",
     couldNotLook:
       "Je n'ai pas pu chercher partout : un service dont j'ai besoin ne répond pas en ce moment. Redemandez-moi dans quelques minutes.",

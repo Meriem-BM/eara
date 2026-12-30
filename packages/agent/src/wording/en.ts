@@ -18,6 +18,7 @@ export const en = {
   reply: {
     introduction: (name: string, role: string, company: string) =>
       `I'm ${name}, an AI working as ${role} for ${company}. I remember what was decided and promised in the conversations you can see, and I show where each answer comes from. Ask me about a decision, a promise or a date.`,
+    hello: (firstName: string) => `Hi ${firstName},`,
     nothingYet: "I don't have anything on that yet.",
     couldNotLook:
       "I couldn't look everywhere for that: something I rely on isn't answering right now. Ask me again in a few minutes.",

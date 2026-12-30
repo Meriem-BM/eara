@@ -294,6 +294,16 @@ describe('recovering from a failure', () => {
       expect(reply).toMatchObject({ outcome: 'partial', answer: 'January 20, and Omar owns it.' });
     });
 
+    it('greets the asker in an email, and not in a chat', async () => {
+      const h = await readHarness();
+      const reply = (surface: 'email' | 'chat') => {
+        const { model } = scriptedChat([{ name: 'reply', input: { text: 'Glad it helped.' } }]);
+        return agentOver(h, model, []).run(ask({ surface }));
+      };
+      expect((await reply('email')).answer).toMatch(/^Hi \w+,\n\nGlad it helped\.$/);
+      expect((await reply('chat')).answer).toBe('Glad it helped.');
+    });
+
     it('"try again" in the same conversation resumes the escalated run where it stopped', async () => {
       const h = await readHarness();
       const issues = flakyRead(0);

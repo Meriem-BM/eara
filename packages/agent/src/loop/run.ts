@@ -1,6 +1,7 @@
 import type { AgentReply, AgentRequest, RunFinish } from '@eara/core';
 import { isTerminal } from '@eara/runtime';
 import { resumeWithAnswer } from './actions/resume.ts';
+import { greeted } from './answer/greeting.ts';
 import type { AgentDeps } from './deps.ts';
 import { finishing } from './finish.ts';
 import { checkRequest } from './guardrails/input.ts';
@@ -127,14 +128,18 @@ async function drive(run: Run): Promise<Ended> {
 }
 
 /** Every reply goes through this check before it is sent. */
-const lastCheck = (run: Run, reply: CheckedReply, finish: Finish | null): CheckedReply =>
-  checkReply(run.state, reply, {
+function lastCheck(run: Run, reply: CheckedReply, finish: Finish | null): CheckedReply {
+  const { asker, wording } = run.ctx;
+  const checked = checkReply(run.state, reply, {
     shared: run.request.scope.listenerIds !== undefined,
     finish: finish?.kind ?? null,
     actions: run.toolset.actions,
-    wording: run.ctx.wording,
+    wording,
     at: run.deps.clock.now(),
   });
+  if (run.request.surface !== 'email') return checked;
+  return { ...checked, answer: greeted(checked.answer, asker.displayName, wording.reply) };
+}
 
 /** Saves a paused run, logs how it ended and returns the reply. */
 async function conclude(run: Run, { finish, reply }: Ended): Promise<AgentReply> {
