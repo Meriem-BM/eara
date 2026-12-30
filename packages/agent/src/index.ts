@@ -23,6 +23,8 @@ export {
   type QuestionLimits,
 } from './limits.ts';
 export type { AgentDeps } from './loop/deps.ts';
+export type { NotedPromise } from './recap/types/recap.ts';
+export { writeRecap } from './recap/write.ts';
 export { defineActionTool, defineReadTool } from './tools/definition.ts';
 export { type MeetingNote, notesIn } from './tools/meeting/notes.ts';
 export { TOOLS, toolsetFor } from './tools/registry.ts';

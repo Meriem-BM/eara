@@ -1,29 +1,33 @@
+import { writeRecap } from '@eara/agent';
 import { newEmail } from '@eara/channels';
+import { logError, logInfo } from '@eara/config';
 import type {
   AssistantStore,
   EmailSender,
   JobPayload,
   MeetingParticipant,
-  MeetingRecap,
+  RecapWriter,
   Scope,
   TeamStore,
 } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { said, section } from '../briefing/text/lines.ts';
-import { dateText } from '../common/utils/time.ts';
+import { errorCode } from '../common/errors/code.ts';
+import { firstName, listEmail, notedIn, writtenEmail } from './recap.ts';
 
 // What Eara emails after a meeting: its notes, or that it never got in.
 
 interface MeetingEmailDeps {
-  read: Pick<MemoryReader, 'matchParticipants' | 'meetingRecap'>;
+  read: Pick<MemoryReader, 'matchParticipants' | 'meetingRecap' | 'callTranscript'>;
   team: Pick<TeamStore, 'memberAddresses'>;
   assistants: Pick<AssistantStore, 'get'>;
+  recapWriter: RecapWriter;
 }
 
 interface FinishedMeeting {
   botId: string;
   threadId: string;
   title: string;
+  startedAt: Date;
   participants: readonly MeetingParticipant[];
 }
 
@@ -39,7 +43,7 @@ const WHY_MISSED: Record<JobPayload<'meeting_missed'>['reason'], string> = {
 };
 
 export function createMeetingEmails(
-  { read, team, assistants }: MeetingEmailDeps,
+  { read, team, assistants, recapWriter }: MeetingEmailDeps,
   { client, address }: { client: EmailSender; address: string },
 ) {
   const senderFor = async (scope: Scope) => {
@@ -47,26 +51,48 @@ export function createMeetingEmails(
     return { name, company, address };
   };
 
+  /** Read in that person's own scope. Null when nothing came out of it that they may see. */
+  async function recapFor(own: Scope, name: string, meeting: FinishedMeeting) {
+    const { botId, threadId, title, startedAt, participants } = meeting;
+    const noted = notedIn(await read.meetingRecap(own, threadId));
+    if (noted === null) return null;
+    const lines = (await read.callTranscript(own, threadId))?.lines ?? [];
+    const people = participants.map((person) => person.name);
+    try {
+      const call = { title, startedAt, people, lines };
+      const recap = await writeRecap(recapWriter, { call, noted, reader: name });
+      if (recap !== null) return writtenEmail(name, title, recap);
+      logInfo('recap sent as a list', { botId });
+    } catch (error) {
+      // The facts are there, so they go out without the writing.
+      logError('recap not written', { botId, error: errorCode(error) });
+    }
+    return listEmail(name, title, noted);
+  }
+
   return {
     /**
      * The notes, to each teammate who was there and whoever brought Eara. They are looked up in
      * each person's own scope, so nobody reads what they couldn't ask about.
      */
     recap: async (scope: Scope, meeting: FinishedMeeting): Promise<number> => {
-      const { botId, threadId, title, participants } = meeting;
-      const matched = await read.matchParticipants(scope, participants);
+      const matched = await read.matchParticipants(scope, meeting.participants);
       const wereThere = new Set([scope.personId, ...matched]);
       const eara = await senderFor(scope);
+      const members = await team.memberAddresses(scope);
+      const recaps = await Promise.all(
+        members
+          .filter(({ personId }) => wereThere.has(personId))
+          .map(async ({ personId, name, email }) => {
+            const own = { workspaceId: scope.workspaceId, personId };
+            return { personId, to: email, recap: await recapFor(own, name, meeting) };
+          }),
+      );
       let sent = 0;
-      for (const { personId, name, email } of await team.memberAddresses(scope)) {
-        if (!wereThere.has(personId)) continue;
-        const own = { workspaceId: scope.workspaceId, personId };
-        const text = recapText(name, title, await read.meetingRecap(own, threadId));
-        if (text === null) continue;
-        const idempotencyKey = `recap:${botId}:${personId}`;
-        await client.send(
-          newEmail(eara, { to: email, subject: `Notes from ${title}`, text, idempotencyKey }),
-        );
+      for (const { personId, to, recap } of recaps) {
+        if (recap === null) continue;
+        const idempotencyKey = `recap:${meeting.botId}:${personId}`;
+        await client.send(newEmail(eara, { ...recap, to, idempotencyKey }));
         sent += 1;
       }
       return sent;
@@ -89,31 +115,3 @@ export function createMeetingEmails(
     },
   };
 }
-
-/** Null when nothing worth a note came out of it. */
-function recapText(name: string, title: string, recap: MeetingRecap): string | null {
-  const sections = [
-    section('Decided', recap.decisions.map(said)),
-    section(
-      'Promised',
-      recap.promises.map((promise) => {
-        const { dueDate } = promise.attrs;
-        if (!dueDate) return said(promise);
-        return `${said(promise)} (due ${dateText(dueDate, { month: 'long', day: 'numeric' })})`;
-      }),
-    ),
-    section(
-      'Changed',
-      recap.changes.map(({ before, after }) => `${said(after)} (before: ${said(before)})`),
-    ),
-  ].filter((part) => part !== null);
-  if (sections.length === 0) return null;
-
-  return [
-    `Hi ${firstName(name)}, here's what I noted in ${title}.`,
-    ...sections,
-    "Did I get something wrong? Tell me in a chat and I'll put it right.",
-  ].join('\n\n');
-}
-
-const firstName = (name: string) => name.split(' ')[0] ?? name;

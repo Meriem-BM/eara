@@ -11,7 +11,7 @@ longer goes to the agent in the background, while people keep talking.
 | Folder in `src/` | What it does |
 |---|---|
 | `server/` | Gives the bot its page, and connects the page and Recall's events to their meeting |
-| `page/` | What the bot shows and plays, in the browser. `audio/` hears and speaks, `orb/` is its look |
+| `page/` | What the bot shows and plays, in the browser. Eara's logo is its picture, and `audio/` hears and speaks |
 | `session/worker.ts` | Asks the agent what takes longer, as the person who asked |
 | `session/room/` | Who is listening, and so what it may use from memory |
 | `common/constants/` | Its name, its phrases and the meeting's limits |

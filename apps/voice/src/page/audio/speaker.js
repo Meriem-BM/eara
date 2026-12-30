@@ -1,5 +1,3 @@
-import { loudnessOf } from './detector.js';
-
 const FULL_VOLUME = 1;
 const LOW_VOLUME = 0.2;
 
@@ -7,12 +5,9 @@ const LOW_VOLUME = 0.2;
  * Plays Eara's voice with manners: never starts over someone, gets quieter when someone
  * makes a sound, and drops everything on `stop`.
  */
-export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
+export function createSpeaker(context, { onPlayback, onPlayed }) {
   const volume = context.createGain();
-  const meter = context.createAnalyser();
   volume.connect(context.destination);
-  volume.connect(meter);
-  const recent = new Float32Array(512);
 
   const sources = new Set();
   let endsAt = 0;
@@ -52,7 +47,6 @@ export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
     endsAt = startsAt + buffer.duration;
     if (!playing) {
       playing = true;
-      onState('speaking');
       onPlayback('started');
     }
   }
@@ -61,7 +55,6 @@ export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
     sources.delete(source);
     if (!playing || sources.size > 0 || context.currentTime < endsAt - 0.005) return;
     playing = false;
-    onState('listening');
     onPlayback('ended');
     reportMarks();
   }
@@ -75,13 +68,6 @@ export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
 
   return {
     isPlaying: () => playing,
-
-    /** How loud Eara is right now, from 0 to 1. */
-    loudness: () => {
-      if (!playing) return 0;
-      meter.getFloatTimeDomainData(recent);
-      return Math.min(1, loudnessOf(recent) * 6);
-    },
 
     /** New speech is coming: after a `stop`, audio is ignored until then. */
     expect: () => {
@@ -119,7 +105,6 @@ export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
       playing = false;
       quieter = false;
       volume.gain.setValueAtTime(FULL_VOLUME, context.currentTime);
-      onState('listening');
     },
 
     /** Someone started talking. */
@@ -128,7 +113,6 @@ export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
       if (!playing || quieter) return;
       quieter = true;
       volume.gain.setTargetAtTime(LOW_VOLUME, context.currentTime, 0.015);
-      onState('ducked');
     },
 
     /** The room is quiet again: say what was held back, at full volume. */
@@ -140,7 +124,6 @@ export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
       if (!quieter) return;
       quieter = false;
       volume.gain.setTargetAtTime(FULL_VOLUME, context.currentTime, 0.03);
-      if (playing) onState('speaking');
     },
   };
 }

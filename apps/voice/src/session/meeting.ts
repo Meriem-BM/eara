@@ -12,6 +12,7 @@ import {
 } from '../common/constants/phrases.ts';
 import type { PageLink, PageMessage } from '../common/messages.ts';
 import { createRoom } from './room/room.ts';
+import { restsOnMemory } from './source.ts';
 import type { MeetingDeps } from './types/meeting.ts';
 import type { Found } from './types/room.ts';
 import { createAgentWorker } from './worker.ts';
@@ -67,9 +68,14 @@ export function openMeeting(deps: MeetingDeps) {
     show: post,
     onSaid: noteSaid,
     onAsked: room.asked,
-    onAnswered: ({ text, found }) => {
+    onAnswered: ({ question, text, found }) => {
+      const heard = room.recent().map((line) => line.text);
       noteSaid(text);
-      if (found !== null) postSource(found);
+      if (found === null) return;
+      if (found.memoryOff !== undefined) sayMemoryIsOff(found.memoryOff);
+      if (found.source !== null && restsOnMemory({ question, text }, found.text, heard)) {
+        void post(sourceLine(found.source));
+      }
     },
     onHandedOver: ({ topic }) => noteSaid(workingOn(topic)),
     onFailed: (error) => log('model call failed', { step: 'answer', ...errorKind(error) }),
@@ -180,12 +186,10 @@ export function openMeeting(deps: MeetingDeps) {
     reload.catch(() => log('room lookup failed'));
   }
 
-  function postSource({ source, memoryOff }: Found) {
-    if (memoryOff !== undefined && !saidMemoryIsOff) {
-      saidMemoryIsOff = true;
-      void post(MEMORY_OFF[memoryOff]);
-    }
-    if (source !== null) void post(sourceLine(source));
+  function sayMemoryIsOff(why: NonNullable<Found['memoryOff']>) {
+    if (saidMemoryIsOff) return;
+    saidMemoryIsOff = true;
+    void post(MEMORY_OFF[why]);
   }
 
   /** False when it didn't get there. */

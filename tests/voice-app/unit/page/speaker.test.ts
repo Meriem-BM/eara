@@ -12,7 +12,6 @@ function open() {
     currentTime: 0,
     sampleRate: 16_000,
     createGain: node,
-    createAnalyser: node,
     createBuffer: (_channels: number, samples: number) => ({
       duration: samples / 16_000,
       copyToChannel: () => {},
@@ -33,7 +32,6 @@ function open() {
   };
   const events: (string | number)[] = [];
   const speaker = createSpeaker(context, {
-    onState: () => {},
     onPlayback: (event: string) => events.push(event),
     onPlayed: (id: number) => events.push(id),
   });

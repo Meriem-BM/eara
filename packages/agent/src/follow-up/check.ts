@@ -106,14 +106,25 @@ const namesIn = (text: string): string[] =>
 function styleProblems(text: string): string[] {
   const words = text.split(/\s+/u).length;
   const questions = text.split('?').length - 1;
-  const stock = STOCK_PHRASES.exec(text)?.[0];
-  const problems: [boolean, string][] = [
-    [words > MAX_WORDS, `It has ${words} words. Use fewer than ${MAX_WORDS}.`],
-    [questions > 1, 'It asks more than one question.'],
-    [stock !== undefined, `"${stock}" is a stock phrase.`],
-    [/—|\s–\s/u.test(text), 'It has a dash between two thoughts. Write two sentences.'],
-    [/\[[^\]]*\]|█/u.test(text), 'It leaves something to fill in.'],
-    [redactSecrets(text).kinds.length > 0, 'It has a password, a key or a card number in it.'],
+  return [
+    ...toldWhen(words > MAX_WORDS, `It has ${words} words. Use fewer than ${MAX_WORDS}.`),
+    ...toldWhen(questions > 1, 'It asks more than one question.'),
+    ...writingProblems(text),
   ];
-  return problems.flatMap(([wrong, problem]) => (wrong ? [problem] : []));
 }
+
+/** What is wrong with any email Eara writes, whoever it is for. */
+export function writingProblems(text: string): string[] {
+  const stock = STOCK_PHRASES.exec(text)?.[0];
+  return [
+    ...toldWhen(stock !== undefined, `"${stock}" is a stock phrase.`),
+    ...toldWhen(/—|\s–\s/u.test(text), 'It has a dash between two thoughts. Write two sentences.'),
+    ...toldWhen(/\[[^\]]*\]|█/u.test(text), 'It leaves something to fill in.'),
+    ...toldWhen(
+      redactSecrets(text).kinds.length > 0,
+      'It has a password, a key or a card number in it.',
+    ),
+  ];
+}
+
+const toldWhen = (wrong: boolean, problem: string): string[] => (wrong ? [problem] : []);
