@@ -63,7 +63,8 @@ export const bookMeetingTool = defineActionTool({
       timezone,
       attendees: found,
     };
-    return { description: words.propose(meetingWords(ctx.wording, change)), change };
+    const meeting = meetingWords(ctx.wording, change);
+    return { description: words.propose(meeting, found.length > 0), change };
   },
 
   run: async (ctx, change, key) => {

@@ -98,7 +98,11 @@ describe('book_meeting', () => {
     expect(await bookingTool().check(ctx, input(['Ana']))).toMatchObject({
       ok: true,
       description:
-        'Book "Pricing review" on Wed 13 Jan, 15:00–15:30 (Europe/Paris), with Ana Silva, on your Google Calendar; they get an invitation.',
+        'Book "Pricing review" on Wed 13 Jan, 15:00–15:30 (Europe/Paris), with Ana Silva, on your Google Calendar. They get an invitation.',
+    });
+    expect(await bookingTool().check(ctx, input([]))).toMatchObject({
+      description:
+        'Book "Pricing review" on Wed 13 Jan, 15:00–15:30 (Europe/Paris), with no one else, on your Google Calendar.',
     });
   });
 
