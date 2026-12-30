@@ -60,7 +60,7 @@ function answererOn(model: MockLanguageModelV4) {
 }
 
 /** Hands the request over instead of answering. */
-const handingOver = () =>
+const handingOver = (topic = 'the Fernway price') =>
   new MockLanguageModelV4({
     modelId: 'mock-model',
     doStream: async () => ({
@@ -71,7 +71,7 @@ const handingOver = () =>
             type: 'tool-call',
             toolCallId: '1',
             toolName: 'hand_over',
-            input: JSON.stringify({ topic: 'the Fernway price' }),
+            input: JSON.stringify({ topic }),
           },
           {
             type: 'finish',
@@ -96,6 +96,17 @@ describe('spoken answer', () => {
     await answerer.stream({ ...INPUT, canHandOver: false }, () => {}, signal).catch(() => {});
     const offered = model.doStreamCalls.map(({ tools }) => tools?.length ?? 0);
     expect(offered).toEqual([1, 0]);
+  });
+
+  it('still hands over when it wrote too much, or nothing, about what it is', async () => {
+    for (const topic of [
+      'how the Fernway and Northwind prices changed since the March renewal',
+      '',
+    ]) {
+      const { answerer } = answererOn(handingOver(topic));
+      const answer = await answerer.stream(INPUT, () => {}, new AbortController().signal);
+      expect(answer.handOver).toEqual({ topic: 'what you asked' });
+    }
   });
 
   it('fails, counted and without printing anything, when the provider does', async () => {

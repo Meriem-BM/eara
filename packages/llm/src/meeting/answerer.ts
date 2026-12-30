@@ -6,6 +6,9 @@ import { labelOf } from '../setup/prompts.ts';
 import { defineTask, recordUsage } from '../setup/task.ts';
 import { createPieceSplitter } from './pieces.ts';
 
+/** Only said aloud, as in "About …". A bad one is no reason to fail the request. */
+const ANY_TOPIC = 'what you asked';
+
 const HandOver = z.object({
   topic: z
     .string()
@@ -14,7 +17,8 @@ const HandOver = z.object({
     .max(60)
     .describe(
       'What it is about, to say after "About": "the Fernway price", "that message to Omar".',
-    ),
+    )
+    .catch(ANY_TOPIC),
 });
 
 const HAND_OVER: ToolSet = {
