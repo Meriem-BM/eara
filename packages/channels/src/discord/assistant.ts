@@ -25,6 +25,8 @@ const REPLIES = {
   takenAccount: "This code can't be used with this Discord account.",
   notLinked:
     "I don't know you yet. Get your code on Eara's Channels page, then send me: link <code>",
+  channelNotLinked:
+    "This channel isn't linked yet. Get a code on Eara's Channels page, then send it here: link <code>",
   askerNotLinked: 'Link your Discord account first: send me your code from Eara’s Channels page.',
 } as const;
 
@@ -44,7 +46,8 @@ export const createDiscordAssistant = (deps: DiscordAssistantDeps) => ({
 
     const connection = await deps.connections.findConnection('discord', message.channelId);
     if (connection === null) {
-      if (direct) await deps.discord.send(message.channelId, REPLIES.notLinked);
+      const how = direct ? REPLIES.notLinked : REPLIES.channelNotLinked;
+      if (direct || message.mentionsEara) await deps.discord.send(message.channelId, how);
       return direct ? 'not_linked' : 'ignored';
     }
     if (!progress.remembered) {
