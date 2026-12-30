@@ -18,7 +18,9 @@ export function turnMethods(
           // After a no, "at 4 then" still means that request.
           .where('outcome', 'in', ['answered', 'partial', 'declined'])
           .where('created_at', '>=', query.since)
-          .where('answer', 'is not', null)
+          // A run that forgot something has no words left.
+          .where('question', '<>', '')
+          .$if(query.withAnswer === true, (query) => query.where('answer', 'is not', null))
           // In a group, only answers that everyone here already heard.
           .$if(listenerIds !== undefined, (query) =>
             query.where('listener_ids', '@>', sql<string[]>`${listenerIds}::uuid[]`),
@@ -26,19 +28,13 @@ export function turnMethods(
           .orderBy('created_at', 'desc')
           .limit(query.limit)
           .execute();
-        return rows.flatMap((row) =>
-          row.answer === null
-            ? []
-            : [
-                {
-                  question: row.question,
-                  answer: row.answer,
-                  origin: AgentOrigin.parse(row.origin),
-                  channelRef: row.channel_ref,
-                  at: row.created_at,
-                },
-              ],
-        );
+        return rows.map((row) => ({
+          question: row.question,
+          answer: row.answer,
+          origin: AgentOrigin.parse(row.origin),
+          channelRef: row.channel_ref,
+          at: row.created_at,
+        }));
       }),
 
     lastAnswerUsing: (scope, { tool, itemId, since }) =>

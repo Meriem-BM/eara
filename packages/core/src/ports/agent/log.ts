@@ -81,7 +81,8 @@ export interface AgentStepLog {
 /** An earlier question from the asker and its answer, on any channel: context for a follow-up. */
 export interface RecentTurn {
   question: string;
-  answer: string;
+  /** Null when it read a calendar or GitHub, because then we don't keep what we said. */
+  answer: string | null;
   origin: AgentOrigin;
   channelRef: string | null;
   at: Date;
@@ -90,6 +91,8 @@ export interface RecentTurn {
 export interface RecentTurnsQuery {
   since: Date;
   limit: number;
+  /** Leaves out the turns whose answer we didn't keep. */
+  withAnswer?: boolean;
 }
 
 /** An answer made with this tool from this item. */

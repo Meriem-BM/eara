@@ -18,6 +18,8 @@ export const whereOf = (request: AgentRequest): Where => ({
   readers: request.scope.listenerIds?.length ?? 1,
 });
 
+const ANSWER_NOT_KEPT = '(Not kept, because it used their calendar or GitHub.)';
+
 /** Everything the model knows at the start: who is asking, where, and what they said. */
 export function firstMessage(input: FirstMessage): string {
   const { now } = input;
@@ -32,7 +34,7 @@ export function firstMessage(input: FirstMessage): string {
   const turns = [...input.earlierTurns].reverse().map((turn) => ({
     ...refOf(turn.ref),
     question: turn.question,
-    answer: turn.answer,
+    answer: turn.answer ?? ANSWER_NOT_KEPT,
     channel: turn.origin,
     sameChat: turn.channelRef !== null && turn.channelRef === input.channelRef,
     minutesAgo: minutesBefore(now, turn.at),
