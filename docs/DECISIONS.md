@@ -321,7 +321,10 @@ is processed right after its last answer: Eara should know it when the owner fir
 
 - **Why:** one message at a time costs a model call each and loses the context: "ok, the 20th then"
   means nothing alone.
-- **Cost:** what someone just said isn't in memory yet.
+- **Until then, Eara quotes the chat itself:** the asker's own messages from the last day, and what
+  others wrote just before in the same chat. A quote has to match word for word, as with memory, and
+  Eara's own earlier answers never count. In a group it only sees what everyone there already read.
+- **Forgetting covers it:** "forget that" also takes the words out of the asker's earlier messages.
 
 ## Our own agent loop, with the AI SDK only as the model client
 
