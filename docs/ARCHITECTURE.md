@@ -94,6 +94,11 @@ A meeting Eara was invited to ends.
 
 6. **Told.** `apps/worker/src/meetings/emails.ts` emails each teammate who was there what was decided,
    promised and changed. Each recap is read as that person, so it holds only what they may see.
+7. **Followed up.** A `follow_up` job writes whoever sent Eara a message for the guests
+   (`packages/agent/src/follow-up/`). `draft.ts` has one model write three, checks each in code
+   (`check.ts`), and has another pick one. The models get that call's transcript and nothing else. The
+   result is logged as an answer, so "shorter" in a chat finds it (`draft_follow_up`), and
+   forgetting the call erases it.
 
 Chats and emails take the same path from step 3. Their messages wait in `inbound_messages` until the
 conversation goes quiet (or says it's over, as the company interview does), then

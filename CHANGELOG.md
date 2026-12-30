@@ -15,6 +15,7 @@ This will be the first release.
 - **Privacy:** each person only gets what they may see, enforced by the database.
 - **Channels:** Slack, Telegram, Discord and email.
 - **Meetings:** Eara joins, answers out loud when asked, and sends each person a recap. Harder questions are worked on while you keep talking. It can message a teammate for you, and notes what has to wait until after the call. In English for now.
+- **Follow-ups:** after a call with a customer or supplier, Eara gives you a message to send them, or tells you not to send one. It uses only what was said in that call, and you send it yourself.
 - **Briefings:** a daily message with what needs your attention.
 - **Actions:** booking meetings and opening or closing GitHub issues, always after a yes.
 - **Web search**, for questions your team's memory can't answer.

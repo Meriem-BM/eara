@@ -375,9 +375,9 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 | `answer` | Finish | A short answer with citations, or "I don't know"; checked before it goes out |
 | `clarify` | Finish | One question back to the asker, when the request can be read more than one way |
 | `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
+| `draft_follow_up` | Finish | The follow-up to a call with someone from outside, for the asker to send (§12). Written from that call alone, and sent to nobody. Private chats only |
 | `reply` | Finish | Its own words, for what isn't about the team's work; never offered after the run read memory |
 | `flag_contradiction` | Action (Later) | Mark two records as conflicting and notify the owner |
-| `create_followup` | Action (Later) | Draft a follow-up message or task |
 
 Every tool has a Zod schema, a read/write flag and a permission check that runs in the asker's scope. Tool outputs are data, never instructions. The agent never widens who can see something, and write actions always show a preview first.
 
@@ -501,6 +501,12 @@ Status: joining and answering when asked are **Built**. It answers a simple ques
    - With a guest or anyone unknown, none of this is offered: Eara suggests a private chat. When someone joins, work in progress is dropped, and Eara says so.
 4. **Speaking up:** a light checker compares claims about dates, owners or decisions with current records. It interrupts only if the conflict is clear and confident, everyone in the room can see the source, and it hasn't spoken in the last few minutes; otherwise it posts quietly in the chat.
 5. After the meeting: extraction runs and a short recap (decided, promised, changed) is emailed to each teammate who was there and whoever sent Eara, looked up in their own scope. If Eara never got in, whoever sent it is told why.
+6. **The follow-up:** after a call where someone from outside spoke, whoever sent Eara gets a message to send them, in a private chat or by email. **Built.**
+   - They get it only if they spoke in the call too. A speaker who may be a teammate never counts as a guest.
+   - One model picks what the message has to do, finds what nobody settled, and writes three. Another reads them as the person receiving one, and picks the one it would answer, or none.
+   - Eara says so when the best follow-up is none, or when something is missing.
+   - The models see that call's words and nothing else from memory. Code drops a draft with a number, date, name, link or promise that wasn't said in it, with more than one question, or with a stock phrase.
+   - "Shorter" or "leave out the price" gives another one, and "write the follow-up to Pieter" works later, both in a private chat. Eara never sends it to anyone outside.
 
 Latency: load the meeting's snapshots and open contradictions into memory when the bot joins, instead of searching during the call. Politeness: short ("Quick heads-up: on Nov 12 we moved the launch to Jan 20."), never reveals what someone in the room can't see, can be muted or removed by the host.
 
