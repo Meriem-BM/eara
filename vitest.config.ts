@@ -26,6 +26,7 @@ export default defineConfig({
       '@guard/': from('./packages/guard/src/'),
       '@runtime/': from('./packages/runtime/src/'),
       '@prompts/': from('./packages/prompts/src/'),
+      '@voice/': from('./packages/voice/src/'),
       '@memory/': from('./packages/memory/src/'),
       '@storage/': from('./packages/storage/src/'),
       '@llm/': from('./packages/llm/src/'),

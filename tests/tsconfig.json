@@ -14,6 +14,7 @@
       "@guard/*": ["../packages/guard/src/*"],
       "@runtime/*": ["../packages/runtime/src/*"],
       "@prompts/*": ["../packages/prompts/src/*"],
+      "@voice/*": ["../packages/voice/src/*"],
       "@memory/*": ["../packages/memory/src/*"],
       "@storage/*": ["../packages/storage/src/*"],
       "@llm/*": ["../packages/llm/src/*"],

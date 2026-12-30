@@ -1,0 +1,18 @@
+{
+  "name": "@eara/voice",
+  "description": "When a voice assistant may talk: turn-taking, interruptions, being called by name, answers prepared early, and work that goes on while people keep talking. For meetings and one-to-one calls. No dependencies.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "example": "node --conditions=development example/call.ts"
+  }
+}
