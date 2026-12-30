@@ -38,7 +38,14 @@ function setUp(check: () => Promise<boolean> = async () => false) {
     conversation.turn({ event: 'EndOfTurn', transcript });
     conversation.speech(speakerId, false);
   };
-  return { conversation, say, answered };
+  /** The transcriber goes on reporting, four times a second, while nobody speaks. */
+  const silence = (ms: number) => {
+    for (let at = 0; at < ms; at += 250) {
+      conversation.turn({ event: 'Update', transcript: '' });
+      vi.advanceTimersByTime(250);
+    }
+  };
+  return { conversation, say, silence, answered };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -54,6 +61,21 @@ describe('listening to a group', () => {
     conversation.playback('ended');
     say('sara', 'And the onboarding emails?');
     expect(answered).toEqual([QUESTION, '<cancel>', 'And the onboarding emails?']);
+  });
+
+  it('hears a silence, though the transcriber goes on reporting', () => {
+    const { conversation, say, silence } = setUp();
+    say('sara', QUESTION);
+    silence(2_000);
+    expect(conversation.isQuiet()).toBe(true);
+  });
+
+  it('stops listening to whoever asked once they are silent for a while', () => {
+    const { say, silence, answered } = setUp();
+    say('sara', QUESTION);
+    silence(9_000);
+    say('sara', 'Two out of three passed.');
+    expect(answered.filter((text) => text !== '<cancel>')).toEqual([QUESTION]);
   });
 
   it('stops when anyone says so, without taking it for a question', () => {

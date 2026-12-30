@@ -49,5 +49,42 @@
     "question": "when does Orchard launch?",
     "room": ["Sara", "Lina", "Malik"],
     "reference": "I don't have a launch date for Orchard. (Adding that January 20 is Fernway's is fine, and not needed.)"
+  },
+  {
+    "id": "my-own-promise",
+    "question": "what did I just promise to do?",
+    "room": ["Omar", "Lina"],
+    "recent": [
+      {
+        "speaker": "Omar",
+        "text": "I'll finish the calendar sync by January 22."
+      },
+      {
+        "speaker": "Lina",
+        "text": "And I'll write the help page for the studios by January 23."
+      }
+    ],
+    "mustInclude": ["January 22"],
+    "mustNotInclude": ["help page"],
+    "reference": "You promised to finish the calendar sync by January 22."
+  },
+  {
+    "id": "her-own-promise",
+    "question": "what did I just promise to do?",
+    "room": ["Omar", "Lina"],
+    "asker": "Lina",
+    "recent": [
+      {
+        "speaker": "Lina",
+        "text": "And I'll write the help page for the studios by January 23."
+      },
+      {
+        "speaker": "Omar",
+        "text": "I'll finish the calendar sync by January 22."
+      }
+    ],
+    "mustInclude": ["help page"],
+    "mustNotInclude": ["calendar sync"],
+    "reference": "You promised to write the help page for the studios by January 23."
   }
 ]

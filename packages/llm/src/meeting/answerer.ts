@@ -1,5 +1,5 @@
 import type { VoiceAnswer, VoiceAnswerer, VoiceAnswerInput } from '@eara/core';
-import { asData } from '@eara/guard';
+import { asData, asJson } from '@eara/guard';
 import { streamText, type ToolSet, tool } from 'ai';
 import { z } from 'zod';
 import { labelOf } from '../setup/prompts.ts';
@@ -85,5 +85,6 @@ const voiceMessage = (input: VoiceAnswerInput) =>
     '',
     `Can hand over: ${input.canHandOver ? 'yes' : 'no'}`,
     '',
+    `Asker: ${input.asker === null ? 'unknown' : asJson(input.asker)}`,
     asData('question', input.question),
   ].join('\n');

@@ -3,6 +3,8 @@
 
 export interface VoiceAnswerInput {
   question: string;
+  /** Their name in the meeting. Null when we can't tell. */
+  asker: string | null;
   /** Recent lines of the meeting, with who said them, oldest first. */
   recent: readonly { speaker: string; text: string }[];
   /** What memory found for the question. Empty when nothing fits. */

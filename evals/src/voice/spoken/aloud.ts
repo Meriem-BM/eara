@@ -60,7 +60,7 @@ async function answerAloud(
   { read, voiceAnswerer }: EvalWiring,
   workspaceId: string,
   room: readonly SeededPerson[],
-  { question, recent }: SpokenCase,
+  { question, asker, recent }: SpokenCase,
 ): Promise<{ text: string; handedOver: boolean; found: RetrievedItem[]; firstWordsMs: number }> {
   const names = room.map(({ displayName }) => displayName);
   const started = performance.now();
@@ -71,6 +71,7 @@ async function answerAloud(
   const { text, handOver } = await voiceAnswerer.stream(
     {
       question,
+      asker: asker ?? names[0] ?? null,
       recent,
       found: items.map((item) => item.text).join('\n\n'),
       names,

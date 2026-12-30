@@ -12,6 +12,7 @@ const DOWN = new APICallError({
 });
 
 const INPUT = {
+  asker: 'Omar',
   question: 'When do we launch?',
   recent: [],
   found: '',
@@ -87,6 +88,12 @@ const handingOver = (topic = 'the Fernway price') =>
   });
 
 describe('spoken answer', () => {
+  it('is told who asks, so "I" is never someone else', async () => {
+    const model = handingOver();
+    await answererOn(model).answerer.stream(INPUT, () => {}, new AbortController().signal);
+    expect(JSON.stringify(model.doStreamCalls[0]?.prompt)).toContain('Asker: \\"Omar\\"');
+  });
+
   it('hands over what takes longer, and is only offered that when it may', async () => {
     const model = handingOver();
     const { answerer } = answererOn(model);

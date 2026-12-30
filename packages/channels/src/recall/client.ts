@@ -3,7 +3,7 @@ import { EaraError } from '@eara/core';
 import type { z } from 'zod';
 import { botRequest } from './bot.ts';
 import { BotList, BotTimes, CreatedBot, RecordedBot } from './schemas/client.ts';
-import { RecallTranscript } from './schemas/transcript.ts';
+import { Participants, RecallTranscript } from './schemas/transcript.ts';
 import type { Call, RecallClient, RecallClientOptions } from './types/client.ts';
 
 // Recall's REST API (v1). The key goes in a header, and no error raised here carries a
@@ -83,15 +83,30 @@ export function createRecallClient(options: RecallClientOptions): RecallClient {
     },
     transcript: async (botId) => {
       const bot = parse(RecordedBot, await jsonOf(await call('GET', urlOf(botId))));
-      const url = bot.recordings?.[0]?.media_shortcuts?.transcript?.data.download_url;
-      if (url === undefined) throw unavailable('Recall has no transcript yet');
-      // A signed storage link: it carries its own signature, and storage refuses a
-      // request that also sends Recall's API key.
-      const file = await send(options, url, { method: 'GET' });
-      if (!file?.ok) throw unavailable('Recall transcript download failed');
-      return parse(RecallTranscript, await jsonOf(file));
+      const made = bot.recordings?.[0]?.media_shortcuts;
+      const words = made?.transcript?.data.download_url;
+      if (words === undefined) throw unavailable('Recall has no transcript yet');
+      const people = made?.participant_events?.data.participants_download_url;
+      const [transcript, participants] = await Promise.all([
+        download(words),
+        people === undefined ? [] : download(people),
+      ]);
+      return {
+        transcript: parse(RecallTranscript, transcript),
+        participants: parse(Participants, participants),
+      };
     },
   };
+
+  /**
+   * A signed storage link: it carries its own signature, and storage refuses a request that also
+   * sends Recall's API key.
+   */
+  async function download(url: string): Promise<unknown> {
+    const file = await send(options, url, { method: 'GET' });
+    if (!file?.ok) throw unavailable('Recall download failed');
+    return jsonOf(file);
+  }
 }
 
 function callOf(changes: ReadonlyArray<{ code: string; created_at: string }>): Call | null {

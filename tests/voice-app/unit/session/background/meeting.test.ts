@@ -30,6 +30,7 @@ function setUp({ guest }: { guest?: string } = {}) {
   const asked: Question[] = [];
   const finishers: ((result: AgentReply | Error) => void)[] = [];
   const mayHandOver: boolean[] = [];
+  const askers: (string | null)[] = [];
   const chat = { fails: false, delayMs: 0 };
   /** What the model says of a line that calls nobody it knows. */
   const check = { isForEara: false };
@@ -64,7 +65,8 @@ function setUp({ guest }: { guest?: string } = {}) {
     addressChecker: { version: 'a', check: async () => check.isForEara },
     voiceAnswerer: {
       version: 'v',
-      stream: async ({ question, canHandOver }, onPiece) => {
+      stream: async ({ question, asker, canHandOver }, onPiece) => {
+        askers.push(asker);
         mayHandOver.push(canHandOver);
         if (canHandOver && !question.startsWith('who')) {
           return { text: '', handOver: { topic: 'the Fernway price' } };
@@ -157,6 +159,7 @@ function setUp({ guest }: { guest?: string } = {}) {
     posted,
     asked,
     mayHandOver,
+    askers,
   };
 }
 
@@ -187,6 +190,13 @@ beforeEach(() => vi.useFakeTimers({ now: STARTED + 1_000 }));
 afterEach(() => vi.useRealTimers());
 
 describe('work in the background of a meeting', () => {
+  it('says who asks, also when a guest is here', async () => {
+    const room = await inAMeeting({ guest: 'Omar' });
+    await room.say(OMAR, 'Eara, who has the demo?');
+    await aPause();
+    expect(room.askers).toEqual(['Omar']);
+  });
+
   it('goes on while others are answered, and comes back at a pause', async () => {
     const { say, finish, startTalking, said, asked, meeting } = await inAMeeting();
     await say(SARA, PRICE);

@@ -66,20 +66,25 @@ describe('toTranscriptInput', () => {
         startedAt: new Date('2026-12-12T10:00:00Z'),
         seriesKey: null,
       },
-      [
-        { participant, words: words(['Launch', 4, 4.4], ['moves.', 4.5, 5]) },
-        {
-          participant: { ...participant, id: 8, name: 'Lina Haddad' },
-          words: words(['Agreed.', 6, 6.5]),
-        },
-      ],
+      {
+        transcript: [
+          { participant, words: words(['Launch', 4, 4.4], ['moves.', 4.5, 5]) },
+          {
+            participant: { ...participant, id: 8, name: 'Lina Haddad' },
+            words: words(['Agreed.', 6, 6.5]),
+          },
+        ],
+        participants: [participant, { ...participant, id: 9, name: 'Omar Said' }],
+      },
     );
     expect(input.externalId).toBe('bot-1');
     expect(input.turns).toEqual([
       { speaker: 'Sara Lindqvist', startMs: 0, endMs: 1000, text: 'Launch moves.' },
       { speaker: 'Lina Haddad', startMs: 2000, endMs: 2500, text: 'Agreed.' },
     ]);
-    expect(input.attendees.map((a) => a.name)).toEqual(['Sara Lindqvist', 'Lina Haddad']);
+    // Omar was there and never spoke.
+    const names = ['Sara Lindqvist', 'Lina Haddad', 'Omar Said'];
+    expect(input.attendees.map((a) => a.name)).toEqual(names);
   });
 });
 
@@ -165,7 +170,10 @@ describe('fetching the final transcript', () => {
         return new Response(JSON.stringify(bot), { status: 200 });
       },
     });
-    await expect(client.transcript('bot-1')).resolves.toEqual([]);
+    await expect(client.transcript('bot-1')).resolves.toEqual({
+      transcript: [],
+      participants: [],
+    });
     expect(sentKey).toEqual({
       'https://us-west-2.recall.ai/api/v1/bot/bot-1/': true,
       [download]: false,

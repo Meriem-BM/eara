@@ -1,5 +1,5 @@
 import type { HttpOptions } from '@eara/connect';
-import type { RecallTranscript } from '../schemas/transcript.ts';
+import type { Participants, RecallTranscript } from '../schemas/transcript.ts';
 import type { NewBot } from './bot.ts';
 
 export interface RecallClient {
@@ -15,8 +15,13 @@ export interface RecallClient {
   deleteBot(botId: string): Promise<void>;
   leave(botId: string): Promise<void>;
   sendChat(botId: string, message: string): Promise<void>;
-  /** The final transcript, once Recall has made it (after bot.done). */
-  transcript(botId: string): Promise<RecallTranscript>;
+  /** What was said and who was there, once Recall has made the transcript (after bot.done). */
+  transcript(botId: string): Promise<RecordedMeeting>;
+}
+
+export interface RecordedMeeting {
+  transcript: RecallTranscript;
+  participants: Participants;
 }
 
 /** A bot's time in a meeting. `to` is null while it is still there. */

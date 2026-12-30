@@ -72,7 +72,7 @@ const recall: RecallClient = {
   },
   leave: async () => {},
   sendChat: async () => {},
-  transcript: async () => [],
+  transcript: async () => ({ transcript: [], participants: [] }),
   callsSince: async () => calls,
 };
 

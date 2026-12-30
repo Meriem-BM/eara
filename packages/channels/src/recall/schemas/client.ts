@@ -22,6 +22,10 @@ const Recording = z.looseObject({
         .looseObject({ data: z.looseObject({ download_url: z.url() }) })
         .nullable()
         .optional(),
+      participant_events: z
+        .looseObject({ data: z.looseObject({ participants_download_url: z.url() }) })
+        .nullable()
+        .optional(),
     })
     .optional(),
 });

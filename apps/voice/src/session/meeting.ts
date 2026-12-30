@@ -48,6 +48,7 @@ export function openMeeting(deps: MeetingDeps) {
     answer: ({ question, found, asker }, onPiece, signal) => {
       const input = {
         question,
+        asker: room.nameOf(asker),
         found: found?.text ?? '',
         recent: room.recent(),
         names: room.keyterms(),
@@ -108,7 +109,10 @@ export function openMeeting(deps: MeetingDeps) {
     switch (event?.kind) {
       case 'joined':
         recordingStartedAt = event.recordingStartedAt;
-        if (!heardFromStart(recordingStartedAt)) room.missedTheStart(event.at);
+        if (!heardFromStart(recordingStartedAt)) {
+          log('missed the start', { ms: msAfter(recordingStartedAt) ?? 'never' });
+          room.missedTheStart(event.at);
+        }
         startOver(room.joined(event.participant, event.at));
         break;
       case 'left': {
@@ -133,8 +137,14 @@ export function openMeeting(deps: MeetingDeps) {
     }
   }
 
-  const heardFromStart = (startedAt: Date) =>
-    connectedAt !== null && connectedAt.getTime() - startedAt.getTime() < ROOM.connectedWithinMs;
+  /** How long after the recording started we connected. Null when we never heard that we did. */
+  const msAfter = (startedAt: Date): number | null =>
+    connectedAt === null ? null : connectedAt.getTime() - startedAt.getTime();
+
+  const heardFromStart = (startedAt: Date) => {
+    const ms = msAfter(startedAt);
+    return ms !== null && ms < ROOM.connectedWithinMs;
+  };
 
   /** A line is written down after it was said, and someone may have joined in between. */
   const saidAt = (startSeconds: number): Date =>

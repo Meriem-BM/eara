@@ -15,7 +15,12 @@ it('a call that is remembered gets a follow-up, even when its notes cannot be em
   const queued: NewJob[] = [];
   const words = [{ text: 'Hi.', start_timestamp: { relative: 0 }, end_timestamp: { relative: 1 } }];
   const handler = meetingTranscriptHandler({
-    recall: { transcript: async () => [{ participant: { name: 'Jonas Berg' }, words }] },
+    recall: {
+      transcript: async () => ({
+        transcript: [{ participant: { name: 'Jonas Berg' }, words }],
+        participants: [],
+      }),
+    },
     write: { ingestTranscript: async () => ({ episodes: 1, threadId }) },
     emails: {
       recap: async () => {

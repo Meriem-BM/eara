@@ -19,18 +19,22 @@ const session = signMeetingSession(
 
 let server: Awaited<ReturnType<typeof startVoiceServer>>;
 const opened: string[] = [];
+/** Setting up the first meeting after a start takes a while. */
+let clock = NOW;
+const connectedAt: Date[] = [];
 beforeAll(async () => {
   server = await startVoiceServer({
     port: 0,
     sessionSecret: SECRET,
-    now: () => NOW,
+    now: () => clock,
     pingEveryMs: 50,
     openMeeting: (meeting) => {
       opened.push(meeting.title);
+      clock = new Date(clock.getTime() + 4_000);
       return {
         page: () => ({ audio: () => {}, message: () => {}, closed: () => {} }),
         recall: () => {},
-        recallConnected: () => {},
+        recallConnected: (at) => connectedAt.push(at),
         recallLost: () => {},
         close: () => {},
       };
@@ -40,12 +44,12 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 /** The status the server answers a WebSocket upgrade with: 101 when it lets the page in. */
-const connect = (query: string) =>
+const connect = (query: string, path = '/page') =>
   new Promise<number>((resolve, reject) => {
     const upgrade = request({
       host: '127.0.0.1',
       port: server.port,
-      path: `/page?${query}`,
+      path: `${path}?${query}`,
       headers: {
         connection: 'Upgrade',
         upgrade: 'websocket',
@@ -111,5 +115,11 @@ describe('voice server', () => {
     silent.resume();
     await new Promise((resolve) => silent.once('close', resolve));
     expect(silent.destroyed).toBe(true);
+  });
+
+  it('counts Recall as connected when it called, not once the meeting is set up', async () => {
+    const calledAt = clock;
+    await connect(`session=${session}`, '/recall');
+    await expect.poll(() => connectedAt.at(-1)).toEqual(calledAt);
   });
 });

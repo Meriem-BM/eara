@@ -12,7 +12,13 @@ export function JoinForm({ code, yourName }: { code: string; yourName: string })
   return (
     <form {...form}>
       <input type="hidden" name="code" value={code} />
-      <TextField label="Your name" name="yourName" autoComplete="name" defaultValue={yourName} />
+      <TextField
+        label="Your name"
+        name="yourName"
+        autoComplete="name"
+        defaultValue={yourName}
+        hint="Use the same name as in Google Meet, so Eara knows it's you in a call."
+      />
       <PrivateNote>
         What you tell Eara in private stays with you. Your team’s owner can’t read it.
       </PrivateNote>
