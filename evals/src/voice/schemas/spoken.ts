@@ -8,6 +8,8 @@ export const SpokenCase = z.object({
   question: Text,
   /** Who is in the meeting. The first one invited Eara. */
   room: z.array(Text).min(1),
+  /** Who asks. The first in the room when left out. */
+  asker: Text.optional(),
   /** The last lines of the meeting. */
   recent: z.array(z.object({ speaker: Text, text: Text })).default([]),
   mustInclude: Words,

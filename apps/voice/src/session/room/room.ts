@@ -156,6 +156,7 @@ export function createRoom(deps: RoomDeps) {
 
     isParticipant: (participantId: string) => participants.has(participantId),
     participantNames: participants.names,
+    nameOf: participants.nameOf,
 
     addLine: (line: ChatLine): void => {
       if (line.at.getTime() >= since) lines.push(line);
