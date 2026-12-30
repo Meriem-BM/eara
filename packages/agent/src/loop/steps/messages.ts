@@ -21,7 +21,8 @@ export const whereOf = (request: AgentRequest): Where => ({
 /** Everything the model knows at the start: who is asking, where, and what they said. */
 export function firstMessage(input: FirstMessage): string {
   const { now } = input;
-  const recent = input.recentMessages.map(({ speaker, text, at }) => ({
+  const recent = input.recentMessages.map(({ ref, speaker, text, at }) => ({
+    ...refOf(ref),
     speaker,
     text,
     minutesAgo: minutesBefore(now, at),
@@ -29,6 +30,7 @@ export function firstMessage(input: FirstMessage): string {
 
   // Put the oldest first, like in the chat.
   const turns = [...input.earlierTurns].reverse().map((turn) => ({
+    ...refOf(turn.ref),
     question: turn.question,
     answer: turn.answer,
     channel: turn.origin,
@@ -51,6 +53,8 @@ export function firstMessage(input: FirstMessage): string {
     asData('message', input.message),
   ].join('\n');
 }
+
+const refOf = (ref: string | null) => (ref === null ? {} : { ref });
 
 /** A tool's result, as text for the model. */
 export function toolOutputText(data: ToolOutput['data'], shown: Shown, omitted = 0): string {

@@ -4,7 +4,7 @@ import { createMemoryEditor, createMemoryWriter } from '@eara/memory';
 import { ingestConversation } from '@memory/ingestion/ingest.ts';
 import { withAdmin } from '@support/db.ts';
 import { chat, said } from '@support/fixtures/conversations.ts';
-import { agentOn } from '@support/harnesses/agent.ts';
+import { agentOn, answeredBefore } from '@support/harnesses/agent.ts';
 import { type ReadHarness, readHarness } from '@support/harnesses/read.ts';
 import { addContacts, addIdentity, makeOwner } from '@support/harnesses/workspace.ts';
 import { people, scopeOf, workspaceId } from '@support/harnesses/write.ts';
@@ -243,6 +243,32 @@ describe('forgetting a memory in a chat', () => {
     expect(out).toMatchObject({ outcome: 'answered', answer: "Done, it's gone." });
     expect(await keptAbout(asked.runId)).not.toContain('4321');
     expect(await drain()).toEqual({ processed: 0 });
+  });
+
+  it('words from an earlier message are gone from what a later run can quote', async () => {
+    await buffer('I earn 4321');
+    await answeredBefore(h, scopeOf(people.sara), {
+      question: 'I earn 4321',
+      answer: 'Got it.',
+      channelRef: 'sara-dm',
+    });
+    const next = (text: string, id: number) =>
+      ask(text, { message: { channel: 'telegram', externalId: `sara-dm:${id}` } });
+    const shownNext = async () => {
+      const { agent, inputs } = agentOver([{ name: 'reply', input: { text: 'Hi.' } }]);
+      await agent.run(next('hi', 10));
+      return JSON.stringify(inputs[0]?.messages);
+    };
+    expect(await shownNext()).toContain('4321');
+
+    const forget = { name: 'forget_memory', input: { refs: [], messages: ['I earn 4321'] } };
+    await agentOver([plan('forget_memory'), forget]).agent.run(next('forget what I earn', 11));
+    const done = await agentOver((input) =>
+      answer(refOf(input, 'Forgotten'), 'Forgotten', "Done, it's gone."),
+    ).agent.run(next('yes', 12));
+    expect(done.outcome).toBe('answered');
+
+    expect(await shownNext()).not.toContain('4321');
   });
 
   it('a yes forgets it even when the run kept nothing, as after reading a calendar', async () => {

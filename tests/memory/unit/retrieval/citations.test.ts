@@ -133,6 +133,15 @@ describe('buildItems', () => {
 });
 
 describe('verifyCitations', () => {
+  it('gives the words that were said when the quote is one of our lines about them', () => {
+    const found = retrieval([record(10, { kind: 'commitment', commitmentState: 'open' })]);
+    const [item] = buildItems(found);
+    if (item === undefined) throw new Error('nothing built');
+    const citing = (quote: string) => verifyCitations([{ item, quote }], found)[0];
+    expect(citing('Commitment: open.')).toMatchObject({ said: 'We launch on December 15.' });
+    expect(citing('launch on December 15')).not.toHaveProperty('said');
+  });
+
   it('accepts a quote from the source even when the item text cut it, and points at its turn', () => {
     const r = record(10);
     const item = { id: r.id, type: 'record' as const, text: 'Decision: launch.' };

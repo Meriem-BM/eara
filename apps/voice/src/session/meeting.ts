@@ -99,7 +99,7 @@ export function openMeeting(deps: MeetingDeps) {
 
   /** Kept with what was said, so the next question can be about it. */
   function noteSaid(text: string) {
-    room.addLine({ speaker: botName, text, at: new Date() });
+    room.addLine({ speaker: botName, text, at: new Date(), fromApp: true });
   }
 
   function onRecall(json: unknown) {

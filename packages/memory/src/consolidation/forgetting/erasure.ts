@@ -97,7 +97,7 @@ export async function erase(
   await tx.forgetInRuns({
     itemIds: [...removal.retract, ...changed].map(({ id }) => id),
     personId: asker.id,
-    words: words.filter(isTelling),
+    words: words.filter(isTellingToEara),
   });
 }
 
@@ -147,3 +147,9 @@ export const isPrivate = ({ payload }: BufferedMessage): boolean =>
   payload.sharedWithCompany !== true;
 
 const isTelling = (words: string): boolean => words.length >= TELLING_CHARS;
+
+/**
+ * The asker's own chats with Eara can be quoted back to them, so "I earn 4321" has to go there too.
+ * Only a lone short word, like "yes", is left.
+ */
+const isTellingToEara = (words: string): boolean => isTelling(words) || /[\s\d]/.test(words.trim());

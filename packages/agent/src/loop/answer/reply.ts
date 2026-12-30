@@ -1,4 +1,5 @@
 import type { AssistantIdentity } from '@eara/core';
+import { isSaid } from '../../tools/citable.ts';
 import type { Wording } from '../../wording/wording.ts';
 import type { Finish } from '../machine.ts';
 import type { CheckedReply, Cite, Evidence } from '../types/answer.ts';
@@ -43,7 +44,9 @@ export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedRe
     case 'follow_up':
       return uncited(await run.followUp(finish.who));
     case 'escalate':
-      return uncited(stoppedReply(wording, evidence.entries().length));
+      return uncited(
+        stoppedReply(wording, evidence.entries().filter(({ item }) => !isSaid(item)).length),
+      );
   }
 }
 

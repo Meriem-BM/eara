@@ -1,5 +1,5 @@
 import { type HttpOptions, jsonOf, request } from '@eara/connect';
-import { EaraError } from '@eara/core';
+import { type ChatLine, EaraError } from '@eara/core';
 import { splitText } from '../common/utils/text.ts';
 import { Channel, Messages, SentMessage } from './schemas/client.ts';
 import { DiscordUser } from './schemas/user.ts';
@@ -71,11 +71,14 @@ export function createDiscordClient(options: HttpOptions & { token: string }): D
       // Discord lists newest first.
       return messages.data
         .filter((message) => message.content !== '')
-        .map((message) => ({
-          speaker: speakerOf(message.author),
-          text: readableText(message.content, message.mentions, eara),
-          at: new Date(message.timestamp),
-        }))
+        .map(
+          (message): ChatLine => ({
+            speaker: speakerOf(message.author),
+            text: readableText(message.content, message.mentions, eara),
+            at: new Date(message.timestamp),
+            ...(message.author.bot || message.author.id === eara.id ? { fromApp: true } : {}),
+          }),
+        )
         .toReversed();
     },
     openDm: async (userId) => {
