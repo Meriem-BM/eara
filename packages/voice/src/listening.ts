@@ -70,7 +70,7 @@ export function createListening({
     log(FLOOR_EVENTS[kind]);
     if (kind === 'open') return;
     // They don't want to hear it, so it isn't said again later.
-    if (kind !== 'stopSpeaking') background.dropWhatIsSaid();
+    if (kind === 'toldToStop') background.dropWhatIsSaid();
     answer.cancel();
     unheard = null;
   }

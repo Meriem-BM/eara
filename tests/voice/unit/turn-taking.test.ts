@@ -55,6 +55,7 @@ describe('the floor', () => {
   it('closes when told to stop', () => {
     expect(run([...addressed, [3000, line('sara', 'Thanks, Eara.')]])).toEqual([
       { kind: 'open', addresser: 'sara' },
+      { kind: 'toldToStop' },
       { kind: 'close' },
     ]);
   });

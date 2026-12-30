@@ -30,7 +30,7 @@ function setUp({ guest }: { guest?: string } = {}) {
   const asked: Question[] = [];
   const finishers: ((result: AgentReply | Error) => void)[] = [];
   const mayHandOver: boolean[] = [];
-  const chat = { fails: false };
+  const chat = { fails: false, delayMs: 0 };
   let finish: (result: AgentReply | Error) => void = () => {};
   let hear: (event: 'StartOfTurn' | 'EndOfTurn', transcript: string) => void = () => {};
   let hearVoice: { onAudio(sound: Uint8Array): void; onSpoken(): void } | undefined;
@@ -91,6 +91,7 @@ function setUp({ guest }: { guest?: string } = {}) {
       },
     },
     sendChat: async (_botId, message) => {
+      if (chat.delayMs > 0) await wait(chat.delayMs);
       if (chat.fails) throw new Error('chat is down');
       posted.push(message);
     },
@@ -225,7 +226,7 @@ describe('work in the background of a meeting', () => {
 
   // Eara stops listening to Sara 8 seconds after its last words.
   it.each([7_400, 7_700, 8_000])('is heard when it comes %i ms later', async (later) => {
-    const { say, finish, heard, settings, meeting } = await inAMeeting();
+    const { say, finish, said, heard, settings, meeting } = await inAMeeting();
     settings.delayMs = 350;
     await say(SARA, PRICE);
     await wait(later);
@@ -233,6 +234,7 @@ describe('work in the background of a meeting', () => {
     await wait(10_000);
     meeting.close();
     expect(heard.at(-1)).toBe('About the Fernway price: It went up in March.');
+    expect(said.filter((text) => text.includes('March'))).toHaveLength(1);
   });
 
   it('stops on "never mind"', async () => {
@@ -338,6 +340,29 @@ describe('a yes to a message', () => {
     await say(SARA, 'Yes.');
     meeting.close();
     expect(asked[1]).toMatchObject({ question: 'Yes.', channelRef: asked[0]?.channelRef });
+  });
+
+  it.each([
+    ['went quiet', null],
+    ['thanked Eara', 'Thanks, Eara.'],
+  ])('counts when they %s while the question was being posted', async (_what, line) => {
+    const { say, finish, startTalking, chat, posted, asked, meeting } = await inAMeeting();
+    await say(SARA, TELL_LINA);
+    await finish(reply(PROPOSAL, 'needs_approval'));
+    startTalking(OMAR);
+    await wait(13_000);
+    chat.delayMs = 12_000;
+    await say(SARA, 'Eara, who owns billing?');
+    startTalking(OMAR);
+    await wait(3_000);
+    if (line !== null) await say(SARA, line);
+    await wait(12_000);
+    expect(posted).toHaveLength(1);
+    await say(OMAR, 'Anyway.');
+    await aPause();
+    await say(SARA, 'Eara, yes.');
+    meeting.close();
+    expect(asked[1]?.channelRef).toBe(asked[0]?.channelRef);
   });
 
   it('counts when it is put as a question', async () => {

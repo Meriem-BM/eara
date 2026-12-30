@@ -18,8 +18,8 @@ export function createBackground(deps: BackgroundDeps) {
   const { worker, name, limits, phrases, show } = deps;
   const tasks = new Map<number, Task>();
   const awaited = new Map<string, Awaited>();
-  /** Being said or shown, and not known to have reached anyone yet. */
-  const onTheWay = new Set<Ready>();
+  /** Not known to have reached anyone yet, and how it gets there. */
+  const onTheWay = new Map<Ready, 'said' | 'shown'>();
   let ready: Ready[] = [];
   let started = 0;
   let audience = 0;
@@ -107,7 +107,7 @@ export function createBackground(deps: BackgroundDeps) {
   const mayBeSaid = ({ awaited: asks }: Ready): boolean =>
     asks === null ||
     (awaitedFrom(asks.asker) === null &&
-      ![...onTheWay].some(({ awaited: other }) => other?.asker === asks.asker));
+      ![...onTheWay.keys()].some(({ awaited: other }) => other?.asker === asks.asker));
 
   /** One thing at a time, and only when it interrupts nobody. */
   function sayNext() {
@@ -120,8 +120,9 @@ export function createBackground(deps: BackgroundDeps) {
     if (!quiet && !mayShow) return;
     ready = ready.filter((item) => item !== next);
 
-    onTheWay.add(next);
-    if (quiet && deps.isHeard()) {
+    const isSaid = quiet && deps.isHeard();
+    onTheWay.set(next, isSaid ? 'said' : 'shown');
+    if (isSaid) {
       deps.say(next.text, next.to, (heard) => arrived(next, heard));
     } else {
       show?.(asShown(next)).then(
@@ -208,7 +209,7 @@ export function createBackground(deps: BackgroundDeps) {
         (task) => task.asker === asker && task.answers !== 'approval',
       );
       for (const task of theirs) cancel(task);
-      const unsaid = [...onTheWay, ...ready].filter(
+      const unsaid = [...onTheWay.keys(), ...ready].filter(
         (item) => item.to === asker && item.forNewcomers === null,
       );
       for (const item of unsaid) onTheWay.delete(item);
@@ -219,7 +220,10 @@ export function createBackground(deps: BackgroundDeps) {
       return dropped;
     },
 
-    dropWhatIsSaid: (): void => onTheWay.clear(),
+    /** They don't want to hear it. What is being shown can still be read. */
+    dropWhatIsSaid: (): void => {
+      for (const [item, how] of onTheWay) if (how === 'said') onTheWay.delete(item);
+    },
 
     /** Nobody can tell who is here any more. What is running goes on, and nothing more is said of it. */
     goQuiet: (): void => {
@@ -236,7 +240,7 @@ export function createBackground(deps: BackgroundDeps) {
       const lost = [...tasks.values()].filter(({ answers }) => answers !== 'approval');
       for (const task of lost) cancel(task);
       const kept = ready.flatMap((item) => forNewcomers(item) ?? []);
-      const asking = [...onTheWay].filter((item) => item.awaited !== null);
+      const asking = [...onTheWay.keys()].filter((item) => item.awaited !== null);
       const unsaid = ready.length - kept.length;
       const dropped = lost.length + awaited.size + asking.length + unsaid;
       awaited.clear();

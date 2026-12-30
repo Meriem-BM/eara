@@ -52,8 +52,8 @@ export function createFloor(
   function whoseTurn(event: Extract<FloorEvent, { kind: 'line' }>, now: number): FloorAction[] {
     if (alwaysOpen) return [];
     if (event.final && name.isDismissal(event.text)) {
-      if (state.kind !== 'hasFloor') return [];
-      return [...stopSpeaking(), ...close()];
+      // An answer on its way isn't wanted any more either.
+      return state.kind === 'hasFloor' ? [{ kind: 'toldToStop' }, ...close()] : [];
     }
     if (state.kind === 'hasFloor' && event.speakerId === state.addresser) {
       state.lastActivity = now;
