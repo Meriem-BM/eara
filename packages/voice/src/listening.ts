@@ -145,6 +145,8 @@ export function createListening({
 
   return {
     turn: ({ event, transcript: text }: Turn) => {
+      // The transcriber goes on reporting several times a second, also when nobody speaks.
+      if (event === 'Update' && text.trim() === '') return;
       const speakerId = talker;
       const final = event === 'EndOfTurn';
       const question = final ? questionIn(speakerId, text) : text;
