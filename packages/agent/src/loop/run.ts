@@ -45,8 +45,9 @@ export async function runAgent(given: AgentDeps, received: AgentRequest): Promis
   // Remove secrets before anything reads, saves or sends the message.
   const { request: asked, ...incoming } = checkRequest(received);
 
-  const paused = await pausedRun(deps, asked);
-  const settled = await settleApproval(deps, asked, paused);
+  const startsNew = asked.startsNew === true;
+  const paused = startsNew ? null : await pausedRun(deps, asked);
+  const settled = startsNew ? null : await settleApproval(deps, asked, paused);
   if (settled !== null) return settled;
 
   // Nothing was saved, so we ask the original question again.

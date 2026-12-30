@@ -126,6 +126,11 @@ export interface AgentRequest {
    * resumes that run instead of starting over.
    */
   requestKey?: string;
+  /**
+   * Eara asks this itself, for the person. It never answers what a paused run in the same chat
+   * waits for.
+   */
+  startsNew?: boolean;
 }
 
 /** An answer with its receipts, the run that produced it, and how it ended. */
