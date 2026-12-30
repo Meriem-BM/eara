@@ -9,6 +9,9 @@ const VoiceEnv = z
     VOICE_SESSION_SECRET: services.VoicePage.shape.VOICE_SESSION_SECRET,
     ...services.Recall.shape,
     ...services.MeetingLimits.shape,
+    ...services.QuestionLimits.shape,
+    ...services.WebLimits.shape,
+    ...services.Tavily.partial().shape,
     ...services.Langfuse.partial().shape,
     ...services.Tracing.shape,
   })

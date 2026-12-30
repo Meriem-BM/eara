@@ -9,6 +9,7 @@ const CORE = '^packages/core/';
 const GUARD = '^packages/guard/';
 const RUNTIME = '^packages/runtime/';
 const PROMPTS = '^packages/prompts/';
+const VOICE = '^packages/voice/';
 const MEMORY = '^packages/memory/';
 const AGENT = '^packages/agent/';
 const STORAGE = '^packages/storage/';
@@ -108,6 +109,29 @@ module.exports = {
       severity: 'error',
       from: { path: RUNTIME },
       to: { dependencyTypes: ['core'] },
+    },
+
+    // ---- voice: when a voice assistant may talk, for any app ----------------
+    {
+      name: 'voice-imports-nothing',
+      comment: 'voice is meant to be used on its own: no workspace package, nothing from npm.',
+      severity: 'error',
+      from: { path: VOICE },
+      to: { path: [NPM, '^packages/(?!voice/)', APPS, '^db/', '^evals/'] },
+    },
+    {
+      name: 'voice-no-io',
+      comment: 'voice is pure: speech, models and sound come in as functions.',
+      severity: 'error',
+      from: { path: VOICE },
+      to: { dependencyTypes: ['core'] },
+    },
+    {
+      name: 'only-the-voice-app-uses-voice',
+      comment: 'Talking out loud is one app’s job. The rest of Eara knows nothing about it.',
+      severity: 'error',
+      from: { path: '^packages/(?!voice/)' },
+      to: { path: VOICE },
     },
 
     // ---- prompts: model calls on the AI SDK, for any app -------------------

@@ -18,6 +18,7 @@ export {
 } from './limits.ts';
 export type { AgentDeps } from './loop/deps.ts';
 export { defineActionTool, defineReadTool } from './tools/definition.ts';
+export { type MeetingNote, notesIn } from './tools/meeting/notes.ts';
 export { TOOLS, toolsetFor } from './tools/registry.ts';
 export type { OutsideItem } from './tools/types/citable.ts';
 export type {

@@ -1,8 +1,11 @@
 import type { ChatRef } from '@eara/core';
 import type { HandlerDeps } from '../common/types/jobs.ts';
 
-/** Writes to someone in the chat they asked in. Nothing when that channel isn't set up any more. */
-export type Tell = (chat: ChatRef, text: string) => Promise<void>;
+/** Writes to someone in one of their chats. False when that channel isn't set up any more. */
+export type Tell = (chat: ChatRef, text: string) => Promise<boolean>;
+
+/** The agent names a Discord chat with this in front. Discord doesn't. */
+const DISCORD = /^discord:/;
 
 export function createTell({
   telegram,
@@ -12,16 +15,20 @@ export function createTell({
   return async ({ channel, ref }, text) => {
     switch (channel) {
       case 'telegram':
-        await telegram?.sendMessage(ref, text);
-        return;
+        if (telegram === null) return false;
+        await telegram.sendMessage(ref, text);
+        return true;
       case 'discord':
-        await discord?.client.send(ref, text);
-        return;
+        if (discord === null) return false;
+        await discord.client.send(ref.replace(DISCORD, ''), text);
+        return true;
       case 'slack': {
         // As `conversationRef` names it: the team, then the chat.
         const [teamId = '', chat = ''] = ref.split(':');
         const install = await slack?.installs.find(teamId);
-        if (install) await slack?.api.post(install.botToken, { channel: chat, text });
+        if (!install || slack === null) return false;
+        await slack.api.post(install.botToken, { channel: chat, text });
+        return true;
       }
     }
   };

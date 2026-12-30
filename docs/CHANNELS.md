@@ -125,3 +125,6 @@ The bot opens a page that `pnpm voice` serves on :8790, so that needs a public a
 
 `DAILY_MEETING_MINUTES_PER_COMPANY` (120) limits how long a company's meetings run in a day. The API, the
 worker and `pnpm voice` all read it, so give each the same number.
+
+For harder questions, `pnpm voice` also reads `TAVILY_API_KEY` (web search, optional) and the daily limits
+on questions and web lookups. Give it the same values as the worker.

@@ -1,5 +1,6 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { logError } from '@eara/config';
+import { NOT_YET } from '../common/errors/not-yet.ts';
 import { giveUpJob, NO_HANDLER, tryJob } from './run.ts';
 import { Try } from './schemas/try.ts';
 import type { JobEngine, JobEngineDeps } from './types/engine.ts';
@@ -79,8 +80,9 @@ function registerRun(deps: JobEngineDeps): void {
         });
         return;
       }
-      logError('job failed, will retry', { jobId, tries, error });
-      const next = error === NO_HANDLER ? { tries, waits: waits + 1 } : { tries: tries + 1, waits };
+      if (error !== NOT_YET) logError('job failed, will retry', { jobId, tries, error });
+      const isWaiting = error === NO_HANDLER || error === NOT_YET;
+      const next = isWaiting ? { tries, waits: waits + 1 } : { tries: tries + 1, waits };
       await DBOS.startWorkflow(run, {
         workflowID: `${jobId}:${next.tries + next.waits}`,
         queueName: queue,

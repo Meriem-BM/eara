@@ -38,7 +38,7 @@ export { meetingTimeIsUp } from './recall/time-limit.ts';
 export { toTranscriptInput } from './recall/transcript.ts';
 export type { NewBot, VoiceConfig } from './recall/types/bot.ts';
 export type { RecallClient } from './recall/types/client.ts';
-export { botIdOf, neverGotIn, transcriptReady } from './recall/webhooks.ts';
+export { botIdOf, leftMeeting, neverGotIn, transcriptReady } from './recall/webhooks.ts';
 export { createSlackAssistant, welcomeToSlack } from './slack/assistant.ts';
 export { createSlackApi } from './slack/client.ts';
 export { createSlackSignIn, type SlackSignIn } from './slack/sign-in.ts';

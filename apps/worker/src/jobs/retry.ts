@@ -1,3 +1,4 @@
+import { NOT_YET } from '../common/errors/not-yet.ts';
 import { HOUR_MS, MINUTE_MS } from '../common/utils/time.ts';
 import { NO_HANDLER } from './run.ts';
 
@@ -13,6 +14,7 @@ const PERMANENT = new Set(['invalid_input', 'not_found', 'forbidden', 'unauthent
 /** How long to wait before trying again, or null to give up. */
 export function retryWait(code: string, attempts: number): number | null {
   if (code === NO_HANDLER) return SERVICE_MS;
+  if (code === NOT_YET) return MINUTE_MS;
   if (PERMANENT.has(code)) return null;
   return WAITS_MS[attempts - 1] ?? null;
 }

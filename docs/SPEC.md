@@ -98,6 +98,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/runtime` | The parts any agent loop needs: the state machine, budgets, deadlines, context fitting, the tool kit. | Built |
 | `packages/guard` | Text safety: takes secrets out, spots text giving orders, catches a private text quoted in a reply. | Built |
 | `packages/prompts` | Prompts as typed functions: checked output, retries, versions, and the cost of each call. | Built |
+| `packages/voice` | When a voice assistant may talk: turn-taking, interruptions, early answers, background work. For meetings and one-to-one calls. | Built (meetings use it, calls later) |
 | `packages/telemetry` | Agent runs and model calls as traces in Langfuse, without their words unless set to keep them. | Built |
 | `packages/channels` | Where people talk to Eara: its mailbox (Resend), Telegram, Slack, Discord and meetings (Recall.ai), and the web sign-up and interview. | Built |
 | `packages/integrations` | What Eara uses to get things done, by provider and plugin: Google Calendar, GitHub (read through MCP, changed after a yes), and web search (Tavily). Other tools later. | Built (Google Calendar, GitHub, web search) |
@@ -251,7 +252,7 @@ Workers between sources: rebuild `state_snapshots` per subject and audience (a s
 
 ## 7. Memory: retrieval and answers
 
-Status: **Built**. The agent (§9) searches as many times as it needs, with a plan it writes itself; live voice (§12) searches once, straight from the spoken words.
+Status: **Built**. The agent (§9) searches as many times as it needs, with a plan it writes itself; live voice (§12) searches once, straight from the spoken words, and hands what needs more to the agent.
 
 1. **Plan.** `{ searchText, entities[], people[], kinds[], timeRef: { asOf?, from?, to? }, wantsHistory, wantsWording }`. "What changed", "used to", "originally" → `wantsHistory`. `people` are the names the question is about, `me` for the asker.
 2. **Record search** in the asker's scope (RLS filters):
@@ -311,7 +312,7 @@ Rules per channel:
 
 ## 9. Agent loop and tools (packages/agent)
 
-**Built** for chat and email, with actions to book a meeting and to correct or forget a memory. It answers every question. Briefings don't use the loop (§8), and neither does voice (§12). More actions, and voice on this loop, are planned.
+**Built** for chat and email, with actions to book a meeting and to correct or forget a memory. It answers every question. Briefings don't use the loop (§8). In a live meeting, it takes on what is more than a quick answer (§12). More actions are planned.
 
 ### 9.1 The loop
 
@@ -334,7 +335,7 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 
 | Surface | Max steps | Time budget | Write actions |
 |---|---|---|---|
-| Voice in a meeting (Later: doesn't use the loop yet) | 2–3 | ~2 s to start speaking | None live; offers to do it after |
+| Voice in a meeting, in the background | 6 | 20 s, while people keep talking | A message to a teammate, asked first. A note for later isn't: it can be dropped |
 | Chat (Telegram, Slack, Discord, `/ask`) | 6 | 20 s | Asked first: the asker replies yes or no. A correction isn't: its history stays |
 | Email | 10 | 90 s | None yet |
 | Background jobs (Later) | more | minutes | Drafts only, a human approves |
@@ -488,11 +489,16 @@ Eara is the processor; the customer is the controller. Their data is used only t
 
 ## 12. Voice in meetings
 
-Status: joining and answering when asked are **Built**. Today it answers from one search in the attendees' shared scope and a voice model, not the agent loop, stops when someone says "stop" or talks over it (a noise or an "mm-hm" only makes it quieter), and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
+Status: joining and answering when asked are **Built**. It answers a simple question from one search in the attendees' shared scope and a voice model, hands harder ones to the agent, stops when someone says "stop" or talks over it (a noise or an "mm-hm" only makes it quieter), and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
 
 1. The calendar connection sees a meeting; the Recall.ai bot joins as "Eara" and says it's taking notes.
 2. The live transcript is saved as episodes (memory always runs, voice or not).
-3. **When asked** ("Eara, what did we decide about pricing?"): the speech model calls the backend, which runs the agent loop with the attendees' shared audience (§7.1), speaks a short answer and posts the source in the meeting chat.
+3. **When asked** ("Eara, what did we decide about pricing?"): Eara speaks a short answer from the attendees' shared audience (§7.1) and posts the source in the meeting chat. **Built**, at two speeds:
+   - A simple question is answered at once, from one search.
+   - One that needs several searches, the web or an action goes to the agent in the background (§9), for 20 seconds at most. People keep talking and can ask other things. The answer waits for a pause and says what it is about; with no pause in 15 seconds, it goes to the chat. "Never mind" stops it, or Eara says it's too late when a note is already saved. If it fails, Eara says so and offers to note it for later.
+   - **A message to a teammate** ("tell Lina the launch moved"): Eara reads out who it is for and what it says, and sends it after a yes from the person who asked. A yes, a no or a change of mind ("make it Friday instead") needs no name. Anything else does, so a remark to the others doesn't cancel the message. It goes to a private chat they linked, or by email, and says who asked and in which meeting.
+   - **What it can't do in a call** (a booking, a GitHub issue, a document) is noted at once, never just refused. "What have you noted?" lists the asker's notes, and "drop that one" removes one. After the meeting, each person gets one private message with their own notes. Eara starts on what it can do, asking for a yes as always, and lists the rest as theirs.
+   - With a guest or anyone unknown, none of this is offered: Eara suggests a private chat. When someone joins, work in progress is dropped, and Eara says so.
 4. **Speaking up:** a light checker compares claims about dates, owners or decisions with current records. It interrupts only if the conflict is clear and confident, everyone in the room can see the source, and it hasn't spoken in the last few minutes; otherwise it posts quietly in the chat.
 5. After the meeting: extraction runs and a short recap (decided, promised, changed) is emailed to each teammate who was there and whoever sent Eara, looked up in their own scope. If Eara never got in, whoever sent it is told why.
 

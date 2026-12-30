@@ -4,6 +4,7 @@ import {
   ChatRef,
   ConversationChannel,
   DEFAULT_ASSISTANT,
+  type MeetingAskedIn,
 } from '@eara/core';
 import { SERVICES } from '../../tools/constants/services.ts';
 import { TOOLS, toolsetFor } from '../../tools/registry.ts';
@@ -26,8 +27,11 @@ export const UNNAMED_ASSISTANT: AssistantIdentity = {
   personality: DEFAULT_ASSISTANT.personality,
 };
 
-export const assistantOf = (request: AgentRequest): AssistantIdentity =>
-  request.assistant ?? UNNAMED_ASSISTANT;
+/** Live meetings are in English only, whatever the company works in: Eara hears nothing else there. */
+export function assistantOf({ assistant, surface }: AgentRequest): AssistantIdentity {
+  const identity = assistant ?? UNNAMED_ASSISTANT;
+  return surface === 'voice' ? { ...identity, languages: ['en'] } : identity;
+}
 
 /** The parts of the context that depend on where the run is. */
 interface ContextParts extends Pick<ToolContext, 'asker' | 'now' | 'resolve' | 'signal'> {
@@ -58,11 +62,19 @@ export function contextFor(
         : { service: deps.web, mayLookUp: deps.mayLookUp ?? (async () => {}), words, found },
     github: deps.github ?? null,
     githubChanges: deps.githubChanges ?? null,
+    teammates: deps.teammates ?? null,
+    room: request.meeting === undefined ? null : roomOf(deps, request.meeting),
     changes: memoryChanges(deps, request, words),
     askedIn: askedIn(request),
     wording: wordingFor(assistantOf(request).languages),
   };
 }
+
+const roomOf = ({ operations }: AgentDeps, { roomRef, title }: MeetingAskedIn) => ({
+  ref: roomRef,
+  title,
+  operations,
+});
 
 /** Null where memory can't be changed. */
 function memoryChanges(
@@ -90,6 +102,7 @@ export function toolsetOf(deps: AgentDeps, request: AgentRequest): Toolset {
       private: request.scope.listenerIds === undefined,
       askBack: request.repliesElsewhere !== true,
       changesMemory: deps.editor !== undefined,
+      asksFirst: request.asksFirst === true,
       has: SERVICES.filter((service) => deps[service] !== undefined),
     },
     deps.tools ?? TOOLS,

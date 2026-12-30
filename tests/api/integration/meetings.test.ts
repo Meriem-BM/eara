@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { createPgJobQueue } from '@eara/storage';
 import { said } from '@support/fixtures/conversations.ts';
 import {
   type Api,
@@ -84,6 +85,56 @@ const botLeft = (event: string, sub_code: string) =>
 const threads = () =>
   admin.selectFrom('threads').select('external_id').where('workspace_id', '=', W).execute();
 
+/** Something this member had noted in the meeting, as Eara keeps it. */
+async function noted(personId: string, request: string, canDo: boolean) {
+  const [runId, id] = [crypto.randomUUID(), crypto.randomUUID()];
+  const row = {
+    workspace_id: W,
+    person_id: personId,
+    created_at: new Date('2026-12-08T09:00:00Z'),
+  };
+  await admin
+    .insertInto('agent_runs')
+    .values({
+      ...row,
+      id: runId,
+      surface: 'voice',
+      origin: 'voice',
+      channel_ref: `${meetings.botId}:2:1`,
+      status: 'completed',
+      question: '',
+      model: 'agent@fake',
+    })
+    .execute();
+  await admin
+    .insertInto('agent_operations')
+    .values({
+      ...row,
+      id,
+      run_id: runId,
+      tool: 'note_for_later',
+      input: JSON.stringify({ request, canDo }),
+      description: request,
+      status: 'applied',
+      expires_at: new Date('2026-12-09T09:00:00Z'),
+    })
+    .execute();
+}
+
+const linkTelegram = (personId: string, chatId: string, shared = false) =>
+  admin
+    .insertInto('connections')
+    .values({
+      workspace_id: W,
+      channel: 'telegram',
+      owner_id: personId,
+      external_ref: chatId,
+      shared,
+      // The newest link is the one Eara writes in.
+      created_at: new Date(shared ? '2026-12-07T10:00:00Z' : '2026-12-06T10:00:00Z'),
+    })
+    .execute();
+
 describe('meetings', () => {
   it('sends Eara to a meeting in the name of the member who asked', async () => {
     const botId = await join();
@@ -167,5 +218,183 @@ describe('meetings', () => {
     await webhook(botLeft('bot.fatal', 'bot_errored'));
     await channels.settle();
     expect(mail.outbox).toEqual([]);
+  });
+});
+
+describe('what people had noted in a meeting', () => {
+  it('reaches each of them privately, with only their own', async () => {
+    await linkTelegram(people.sara, '111');
+    await linkTelegram(people.sara, '-999', true);
+    await noted(people.sara, 'Ask Dana for the contract', false);
+    await noted(people.lina, 'Book a call with Fernway', true);
+    const botId = await join();
+    await webhook(transcriptDone(botId));
+    await webhook(transcriptDone(botId));
+    await channels.settle({ untilGivenUp: true });
+
+    expect(channels.sent.map(({ chatId }) => chatId)).toEqual(['111']);
+    expect(channels.sent[0]?.text).toContain('Ask Dana for the contract');
+    expect(channels.sent[0]?.text).not.toContain('Fernway');
+    // Lina linked no chat.
+    expect(mail.outbox.map(({ to }) => to)).toEqual([['api-lina@example.test']]);
+    expect(mail.outbox[0]?.text).toContain('Book a call with Fernway');
+    expect(mail.outbox[0]?.text).not.toContain('Dana');
+  });
+
+  it('is started on in their chat when Eara can do it, once they were told', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Find when we launch', true);
+    models.agent = () => [{ name: 'reply', input: { text: 'Which launch do you mean?' } }];
+    channels.failSends = 1;
+    await webhook(transcriptDone(await join()));
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent.map(({ text }) => text.split('\n')[0])).toEqual([
+      "Here's what you asked me to note in Launch sync.",
+      'Which launch do you mean?',
+    ]);
+  });
+
+  it('never answers something else Eara had asked them in that chat', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Find when we launch', true);
+    const asking = {
+      workspace_id: W,
+      person_id: people.sara,
+      surface: 'chat',
+      origin: 'telegram',
+      channel_ref: '111',
+      model: 'agent@fake',
+    };
+    await admin
+      .insertInto('agent_runs')
+      .values({
+        ...asking,
+        id: crypto.randomUUID(),
+        status: 'waiting_for_input',
+        outcome: 'needs_clarification',
+        question: 'Book a call with Fernway',
+        created_at: new Date('2026-12-08T09:30:00Z'),
+      })
+      .execute();
+    models.agent = () => [{ name: 'reply', input: { text: 'On Friday.' } }];
+    await webhook(transcriptDone(await join()));
+    await channels.settle({ untilGivenUp: true });
+    const runs = await admin
+      .selectFrom('agent_runs')
+      .select('question')
+      .where('workspace_id', '=', W)
+      .where('channel_ref', '=', '111')
+      .orderBy('created_at', 'desc')
+      .execute();
+    expect(runs.map(({ question }) => question.split('\n').at(-1))).toEqual([
+      '- Find when we launch',
+      'Book a call with Fernway',
+    ]);
+  });
+
+  it('goes by email when their chat does not take it, and promises nothing it will not do', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Find when we launch', true);
+    await webhook(transcriptDone(await join()));
+    channels.failSends = 1_000;
+    await channels.settle({ untilGivenUp: true });
+    channels.failSends = 0;
+    expect(mail.outbox.map(({ to, subject }) => [to, subject])).toEqual([
+      [['api-sara@example.test'], 'Your notes from Launch sync'],
+    ]);
+    expect(mail.outbox[0]?.text).toContain('Find when we launch');
+    expect(mail.outbox[0]?.text).not.toContain('starting on this now');
+  });
+
+  it('includes what was asked with the last words, and noted once the transcript was ready', async () => {
+    await linkTelegram(people.sara, '111');
+    await webhook(transcriptDone(await join()));
+    await channels.settle();
+    await noted(people.sara, 'Ask Dana for the contract', false);
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent.map(({ text }) => text)).toEqual([
+      expect.stringContaining('Ask Dana for the contract'),
+    ]);
+  });
+
+  it('reaches them when the transcript never comes, and once when it still does', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Ask Dana for the contract', false);
+    const botId = await join();
+    await webhook(botLeft('bot.fatal', 'bot_errored'));
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent).toHaveLength(1);
+    await webhook(transcriptDone(botId));
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent).toHaveLength(1);
+  });
+
+  it('says so by email when it told them it would start, and could not', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Find when we launch', true);
+    models.agent = () => {
+      channels.failSends = 1_000;
+      return [{ name: 'reply', input: { text: 'On Friday.' } }];
+    };
+    await webhook(transcriptDone(await join()));
+    await channels.settle({ untilGivenUp: true });
+    channels.failSends = 0;
+    expect(channels.sent).toHaveLength(1);
+    expect(mail.outbox).toHaveLength(1);
+    expect(mail.outbox[0]?.text).toContain("couldn't");
+    expect(mail.outbox[0]?.text).toContain('Find when we launch');
+  });
+});
+
+describe('a message to a teammate from a meeting', () => {
+  /** As the voice app hands it on after a yes. */
+  const send = (to: string) =>
+    createPgJobQueue(admin, { uuid: () => crypto.randomUUID() }).enqueue(
+      {
+        kind: 'teammate_message',
+        dedupeKey: 'operation-1',
+        workspaceId: W,
+        payload: {
+          scope: { workspaceId: W, personId: people.sara },
+          to,
+          text: 'The launch moved.',
+          meeting: 'Launch sync',
+        },
+      },
+      new Date('2026-12-08T10:00:00Z'),
+    );
+
+  it('says who asked and where, in their private chat', async () => {
+    await linkTelegram(people.lina, '222');
+    await send(people.lina);
+    await channels.settle();
+    expect(channels.sent).toEqual([
+      {
+        chatId: '222',
+        text: 'Sara Lindqvist asked me to pass this on, in Launch sync:\n\n“The launch moved.”',
+      },
+    ]);
+  });
+
+  it('tells who asked when it could not reach them at all', async () => {
+    await linkTelegram(people.sara, '111');
+    await send(people.lina);
+    mail.failSends = 1_000;
+    await channels.settle({ untilGivenUp: true });
+    mail.failSends = 0;
+    expect(channels.sent.map(({ chatId }) => chatId)).toEqual(['111']);
+    expect(channels.sent[0]?.text).toContain("couldn't reach Lina Haddad");
+  });
+
+  it('goes by email when their chat does not take it, or they have none', async () => {
+    await linkTelegram(people.lina, '222');
+    await send(people.lina);
+    channels.failSends = 1_000;
+    await channels.settle({ untilGivenUp: true });
+    channels.failSends = 0;
+    expect(channels.sent).toEqual([]);
+    expect(mail.outbox.map(({ to, subject }) => [to, subject])).toEqual([
+      [['api-lina@example.test'], 'From Sara Lindqvist, in Launch sync'],
+    ]);
   });
 });

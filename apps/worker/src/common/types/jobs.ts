@@ -11,6 +11,7 @@ import type {
 } from '@eara/channels';
 import type {
   AgentLog,
+  AgentOperations,
   AssistantDirectory,
   AssistantStore,
   CalendarReader,
@@ -19,6 +20,7 @@ import type {
   EmailReplyChecker,
   JobKind,
   JobPayload,
+  JobQueue,
   JobStore,
   MeetingInviteDirectory,
   MeetingInviteStore,
@@ -83,14 +85,18 @@ export interface HandlerDeps {
   recall: RecallClient | null;
   /** Whether Eara can be sent to meetings: Recall and the voice page are both set up. */
   joinsMeetings: boolean;
-  /** Members' addresses, for what is emailed after a meeting. */
-  team: Pick<TeamStore, 'memberAddresses'>;
+  /** Members' addresses and private chats, for what they are told after a meeting. */
+  team: Pick<TeamStore, 'memberAddresses' | 'privateChat'>;
   /** Companies' Slacks: what Eara says there, and which company each is. */
   slack: { api: SlackApi; installs: SlackDirectory } | null;
   /** The Discord bot, and the secret members' link codes are signed with. */
   discord: { client: DiscordClient; linkSecret: string } | null;
   /** Who answers questions. */
   agent: Agent;
+  /** What people had noted in meetings. */
+  operations: Pick<AgentOperations, 'appliedIn'>;
+  /** Work one job hands to others. */
+  jobs: JobQueue;
   /** Members' calendars for briefings. Null when Google isn't set up. */
   calendar: CalendarReader | null;
   /** The agent's runs: which message each reply went out as, for reactions to find. */

@@ -49,6 +49,7 @@ export {
   type ChatContext,
   type ChatLine,
   type ConversationPlace,
+  type MeetingAskedIn,
   RecentConversations,
 } from './contracts/agent.ts';
 export {
@@ -204,6 +205,12 @@ export type {
 export type { EmailSender, OutgoingEmail } from './ports/channels/email.ts';
 export type { SlackDirectory, SlackInstall, SlackInstallStore } from './ports/channels/slack.ts';
 
+export type {
+  MessageToTeammate,
+  Teammate,
+  TeammateMessages,
+} from './ports/channels/teammates.ts';
+
 // ---- ports: tools -------------------------------------------------------
 
 export type { ToolAccess, ToolConnection, ToolConnectionStore } from './ports/tools/connections.ts';
@@ -264,7 +271,11 @@ export type {
 export type { EmailReplyChecker, EmailReplyInput } from './ports/models/agent/email-needs-reply.ts';
 export type { InjectionCheck } from './ports/models/agent/injection-check.ts';
 export type { AddressChecker, AddressCheckInput } from './ports/models/meeting/address.ts';
-export type { VoiceAnswerer, VoiceAnswerInput } from './ports/models/meeting/answerer.ts';
+export type {
+  VoiceAnswer,
+  VoiceAnswerer,
+  VoiceAnswerInput,
+} from './ports/models/meeting/answerer.ts';
 export type {
   ContradictionChecker,
   ContradictionCheckInput,

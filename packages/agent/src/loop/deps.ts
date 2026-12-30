@@ -11,6 +11,7 @@ import type {
   Ids,
   InjectionCheck,
   MeetingJoiner,
+  TeammateMessages,
   Telemetry,
   WebSearch,
 } from '@eara/core';
@@ -43,6 +44,8 @@ export interface AgentDeps {
   github?: GithubReader;
   /** Changes members' GitHub after their yes. Left out where it can't be changed. */
   githubChanges?: GithubWriter;
+  /** Writes to teammates for someone in a meeting. Left out everywhere else. */
+  teammates?: TeammateMessages;
   log: AgentLog;
   /** Keeps track of every change, from proposal to result. */
   operations: AgentOperations;

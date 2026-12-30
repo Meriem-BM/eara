@@ -23,6 +23,7 @@
     "@eara/storage": "workspace:*",
     "@eara/telemetry": "workspace:*",
     "@eara/voice": "workspace:*",
+    "@eara/voice-app": "workspace:*",
     "@eara/worker": "workspace:*",
     "@opentelemetry/sdk-trace": "2.12.0",
     "@types/pg": "8.23.1",

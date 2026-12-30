@@ -20,6 +20,7 @@ const speaker = createSpeaker(context, {
     view.state = state;
   },
   onPlayback: (event) => report({ kind: 'playback', event }),
+  onPlayed: (id) => report({ kind: 'played', id }),
 });
 
 let reported = false;
@@ -67,6 +68,7 @@ function obey(message) {
     // After "one sec", Eara is looking something up until the answer starts.
     view.thinking = String(message.label === 'filler');
   }
+  if (message.kind === 'mark') speaker.mark(message.id);
   if (message.kind === 'stop') {
     speaker.stop();
     view.thinking = 'false';

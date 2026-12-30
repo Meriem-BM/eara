@@ -15,6 +15,8 @@ export interface Deadline {
 export function createDeadline(
   clock: Clock,
   { timeMs, reserveMs }: Pick<Limits, 'timeMs' | 'reserveMs'>,
+  /** Stops it sooner. */
+  cancelled?: AbortSignal,
 ): Deadline {
   const at = new Date(clock.now().getTime() + timeMs);
   const timers: ReturnType<typeof setTimeout>[] = [];
@@ -24,7 +26,9 @@ export function createDeadline(
     const controller = new AbortController();
     const abort = () => controller.abort(new DOMException('Out of time', 'TimeoutError'));
     timers.push(setTimeout(abort, Math.max(0, ms)));
-    return controller.signal;
+    return cancelled === undefined
+      ? controller.signal
+      : AbortSignal.any([controller.signal, cancelled]);
   };
 
   // Both start now, so a later step can't get more time.

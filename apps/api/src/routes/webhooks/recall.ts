@@ -1,4 +1,4 @@
-import { neverGotIn, transcriptReady } from '@eara/channels';
+import { leftMeeting, neverGotIn, transcriptReady } from '@eara/channels';
 import { logInfo } from '@eara/config';
 import { Hono } from 'hono';
 import type { MeetingDeps } from '../../common/types/app.ts';
@@ -25,7 +25,10 @@ export function meetingWebhook(deps: MeetingDeps): Hono {
       return c.json({ ok: true });
     }
 
+    // Either may never come, and the notes don't need the transcript. They are queued once.
     const ready = transcriptReady(json);
+    const over = ready ?? leftMeeting(json);
+    if (over !== null) await queueNotes(deps, over);
     if (ready === null) return c.json({ ok: true });
 
     const { botId, meeting } = ready;
@@ -43,4 +46,18 @@ export function meetingWebhook(deps: MeetingDeps): Hono {
     logInfo('meeting finished', { botId, queued });
     return c.json({ ok: true });
   });
+}
+
+/** What people had noted in the meeting, which reaches them even if reading the transcript fails. */
+async function queueNotes(
+  { jobs, clock }: MeetingDeps,
+  { botId, meeting }: NonNullable<ReturnType<typeof leftMeeting>>,
+) {
+  const now = clock.now();
+  const scope = { workspaceId: meeting.workspace_id, personId: meeting.joiner_id };
+  const payload = { botId, scope, title: meeting.title, endedAt: now.toISOString() };
+  await jobs.enqueue(
+    { kind: 'meeting_notes', dedupeKey: botId, workspaceId: scope.workspaceId, payload },
+    now,
+  );
 }

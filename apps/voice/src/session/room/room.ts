@@ -3,8 +3,7 @@ import type { MeetingRecord, Scope } from '@eara/core';
 import { type MemoryReader, planFromWords } from '@eara/memory';
 import { ROOM } from '../../common/constants/limits.ts';
 import type { MeetingLog } from '../../common/types/log.ts';
-import type { Found } from '../types/answer.ts';
-import type { Participant } from '../types/room.ts';
+import type { Found, Participant } from '../types/room.ts';
 import { keytermsFor } from './keyterms.ts';
 import { createParticipants, roomScope } from './participants.ts';
 import { createTopic } from './topic.ts';
@@ -39,6 +38,10 @@ export function createRoom(deps: RoomDeps) {
 
   let scope: Scope | null = null;
   let guestIsHere = false;
+  /** Which member each participant is. Empty while we can't tell. */
+  let members = new Map<string, string>();
+  /** Counts who came in: something said to the room before is not for them. */
+  let arrivals = 0;
   let records: readonly MeetingRecord[] = [];
   let lines: Line[] = [];
   /** Nothing said before this is kept: not everyone here heard it. */
@@ -63,8 +66,10 @@ export function createRoom(deps: RoomDeps) {
 
   function startFresh(at: Date) {
     loads += 1;
+    arrivals += 1;
     since = at.getTime();
     scope = null;
+    members = new Map();
     guestIsHere = false;
     records = [];
     lines = [];
@@ -86,11 +91,13 @@ export function createRoom(deps: RoomDeps) {
     if (doubt() !== null || participants.list().length === 0) return;
     loads += 1;
     const load = loads;
-    const matched = await deps.reader.matchParticipants(joinerScope, participants.list());
+    const present = participants.list();
+    const matched = await deps.reader.matchParticipants(joinerScope, present);
     if (load !== loads) return;
     scope = roomScope(session.workspaceId, session.joinerId, matched);
     guestIsHere = scope === null;
     if (scope === null) return;
+    members = new Map(present.flatMap(({ id }, at) => (matched[at] ? [[id, matched[at]]] : [])));
 
     const context = await deps.reader.meetingContext(scope, {
       seriesKey: session.seriesKey,
@@ -141,12 +148,27 @@ export function createRoom(deps: RoomDeps) {
       startFresh(at);
     },
 
+    arrivals: () => arrivals,
+
+    /** Someone here, as the member they are, reading only what everyone here may. */
+    asker: (participantId: string): { scope: Scope; firstName: string } | null => {
+      const personId = members.get(participantId);
+      const person = participants.list().find(({ id }) => id === participantId);
+      if (scope === null || personId === undefined || person === undefined) return null;
+      const everyone = [session.joinerId, ...members.values()];
+      const theirs = roomScope(session.workspaceId, personId, everyone);
+      return theirs && { scope: theirs, firstName: person.name.split(' ')[0] ?? person.name };
+    },
+
     isParticipant: (participantId: string) => participants.has(participantId),
     participantNames: participants.names,
 
     addLine: (line: Line): void => {
       if (line.at.getTime() >= since) lines.push(line);
     },
+
+    /** The last lines, and when each was said. */
+    lastLines: (count: number): readonly Line[] => lines.slice(-count),
 
     recent: () => {
       const oldest = Date.now() - ROOM.recentMs;

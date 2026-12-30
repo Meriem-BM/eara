@@ -1,4 +1,5 @@
 import { type AgentOperation, type AgentOperations, OperationStatus } from '@eara/core';
+import { sql } from 'kysely';
 import type { Database } from '../database/connect.ts';
 import { runInScope, type Tx } from '../database/scope.ts';
 
@@ -60,6 +61,21 @@ export function createPgAgentOperations(db: Database): AgentOperations {
             .executeTakeFirst(),
         ),
       ),
+
+    appliedIn: (scope, refPrefix, tools) =>
+      runInScope(db, scope, async (trx) => {
+        const rows = await selectOperation(trx)
+          .innerJoin('agent_runs', 'agent_runs.id', 'agent_operations.run_id')
+          .where('agent_runs.workspace_id', '=', scope.workspaceId)
+          .where('agent_runs.person_id', '=', scope.personId)
+          .where(sql<boolean>`starts_with(agent_runs.channel_ref, ${refPrefix})`)
+          .where('agent_operations.tool', 'in', tools)
+          .where('agent_operations.status', '=', 'applied')
+          .orderBy('agent_operations.created_at')
+          .orderBy('agent_operations.id')
+          .execute();
+        return rows.flatMap((row) => toOperation(row) ?? []);
+      }),
 
     triedBefore: (scope, { runId, tool, input }) =>
       runInScope(db, scope, async (trx) =>

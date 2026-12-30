@@ -23,7 +23,7 @@ export function createParticipants() {
     },
 
     has: (id: string): boolean => people.has(id),
-    list: () => [...people.values()].map(({ name, email }) => ({ name, email })),
+    list: () => [...people.values()].map(({ id, name, email }) => ({ id, name, email })),
 
     /** The same set all along, kept up to date as people come and go. */
     names: (): ReadonlySet<string> => names,

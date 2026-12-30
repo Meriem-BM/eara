@@ -14,7 +14,7 @@ export const searchWebTool = defineReadTool({
   input: z.object({
     query: z.string().min(2).max(200).describe('The public topic, in a few words.'),
   }),
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
   needs: 'web',
   run: async (ctx, { query }) => {
     const web = serviceOf(ctx, 'web');
@@ -34,7 +34,7 @@ export const readPageTool = defineReadTool({
   description:
     'Read one public web page: a link the asker sent, or one `search_web` returned when its excerpt is not enough.',
   input: z.object({ url: z.string().min(4).max(2000).describe('The link, exactly as given.') }),
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
   needs: 'web',
   run: async (ctx, { url }) => {
     const web = serviceOf(ctx, 'web');

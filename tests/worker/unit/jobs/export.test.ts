@@ -46,6 +46,7 @@ function exporting({ owed = true, mailDown = false } = {}) {
     } as unknown as Parameters<typeof exportHandler>[1],
     async (chat, text) => {
       told.push([chat, text]);
+      return true;
     },
   );
   const job = {

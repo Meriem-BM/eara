@@ -18,7 +18,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       id            uuid PRIMARY KEY,
       workspace_id  uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
       person_id     uuid NOT NULL REFERENCES people(id) ON DELETE CASCADE,
-      surface       text NOT NULL,                    -- chat | email
+      surface       text NOT NULL,                    -- chat | email | voice
       origin        text NOT NULL,                    -- api, slack, telegram, eval, ...
       channel_ref   text,                             -- the chat or email thread asked in
       -- Where the run is: going, paused for the asker, ended, or ended by its expiry.

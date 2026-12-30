@@ -11,7 +11,7 @@ import { settleApproval } from './setup/approval.ts';
 import { openRun } from './setup/open.ts';
 import { pausedRun, resumable, savedReply } from './setup/paused.ts';
 import { countSideCosts } from './setup/side-costs.ts';
-import { toCheckpoint } from './state/checkpoint.ts';
+import { asksFirstIn, onlyAsksFirst, toCheckpoint } from './state/checkpoint.ts';
 import { askedToChangeMemory, forgot } from './tracing/memory.ts';
 import { recordRun } from './tracing/save.ts';
 import { recordTransition } from './tracing/trace.ts';
@@ -45,14 +45,17 @@ export async function runAgent(given: AgentDeps, received: AgentRequest): Promis
   // Remove secrets before anything reads, saves or sends the message.
   const { request: asked, ...incoming } = checkRequest(received);
 
-  const paused = await pausedRun(deps, asked);
-  const settled = await settleApproval(deps, asked, paused);
+  const startsNew = asked.startsNew === true;
+  const paused = startsNew ? null : await pausedRun(deps, asked);
+  const settled = startsNew ? null : await settleApproval(deps, asked, paused);
   if (settled !== null) return settled;
 
   // Nothing was saved, so we ask the original question again.
-  const request = paused?.state === null ? { ...asked, question: paused.question } : asked;
+  const request = paused?.state === null ? { ...asked, question: paused.question } : { ...asked };
   const { scope, requestKey } = request;
   const saved = requestKey === undefined ? null : await deps.log.findRun(scope, requestKey);
+  // A reply can't allow more than the run it continues.
+  if (paused?.asksFirst || asksFirstIn(saved?.checkpoint ?? null)) request.asksFirst = true;
   // What a paused run last said was the question that this message answers.
   const replied = paused === null && saved !== null ? savedReply(saved) : null;
   if (replied !== null) return replied;
@@ -109,6 +112,10 @@ async function drive(run: Run): Promise<Ended> {
   const { state } = run;
   const ended: Ended = { finish: null, reply: null };
   while (!isTerminal(state.machine)) {
+    // Nobody waits for the answer any more, so nothing else may start, least of all a change.
+    if (run.request.signal?.aborted && state.machine.phase !== 'finish') {
+      state.machine = { phase: 'finish', finish: { kind: 'declined' } };
+    }
     if (state.machine.phase === 'finish') {
       ended.finish = finishing(state, state.machine.finish);
     }
@@ -192,13 +199,16 @@ function traceMove(run: Run, from: MachineState, to: MachineState, reason: strin
 async function save(run: Run): Promise<void> {
   if (!run.saving) return;
   const { deps, request, state } = run;
+  const now = deps.clock.now();
+  const asksFirst = request.asksFirst === true;
   // What the model wrote may quote the calendar or GitHub, so we save none of it. A retry starts over.
   if (state.unkeptCalls.size > 0) {
     run.saving = false;
-    await deps.log.dropCheckpoint(request.scope, state.runId);
+    if (asksFirst) await deps.log.saveCheckpoint(request.scope, state.runId, onlyAsksFirst(now));
+    else await deps.log.dropCheckpoint(request.scope, state.runId);
     return;
   }
-  const checkpoint = toCheckpoint(state, deps.clock.now());
+  const checkpoint = toCheckpoint(state, now, asksFirst);
   run.saving = await deps.log.saveCheckpoint(request.scope, state.runId, checkpoint);
 }
 

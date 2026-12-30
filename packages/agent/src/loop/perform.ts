@@ -137,6 +137,11 @@ function toolRunOf({ deps, limits, deadline, state, ctx, cache, screened, reques
       clock: deps.clock,
       runId: state.runId,
       canAsk: request.repliesElsewhere !== true,
+      mayStart: () => {
+        if (request.signal?.aborted) return false;
+        request.onChange?.();
+        return true;
+      },
     },
     retry: {
       baseMs: deps.retryDelayMs ?? RETRY_DELAY_MS,

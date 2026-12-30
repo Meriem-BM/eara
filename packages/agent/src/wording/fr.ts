@@ -95,6 +95,25 @@ export const fr: Wording = {
     untitled: 'votre réunion',
   },
 
+  teammates: {
+    propose: (name, text) => `J'envoie ceci à ${name} : « ${text} »`,
+    sent: (name) => `C'est parti pour ${name}.`,
+    unknown: (name) =>
+      `Je ne peux écrire qu'aux membres de l'équipe, et je n'y trouve pas ${name}.`,
+    which: (name) => `Plusieurs personnes s'appellent ${name}. Laquelle, avec son nom complet ?`,
+  },
+
+  notes: {
+    note: (request) => `À noter pour après la réunion : « ${request} »`,
+    willDo: (request) =>
+      `C'est noté pour après la réunion, je m'en occuperai dans votre chat privé : « ${request} »`,
+    willRemind: (request) =>
+      `C'est noté, mais je ne peux pas le faire moi-même. Je vous l'enverrai après la réunion : « ${request} »`,
+    drop: (request) => `Retirer la note : « ${request} »`,
+    dropped: (request) => `La note est retirée : « ${request} »`,
+    missing: "Je n'ai pas noté cela.",
+  },
+
   github: {
     createIssue: ({ repo, title, body, isPublic }) =>
       `Ouvrir ce ticket dans ${repo}, en votre nom :\n\n« ${title} »\n\n${body}${isPublic ? '\n\nCe dépôt est public : tout le monde peut le lire.' : ''}`,

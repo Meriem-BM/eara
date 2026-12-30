@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { type MeetingSession, verifyMeetingSession } from '@eara/channels';
 import { WebSocket, WebSocketServer } from 'ws';
-import { z } from 'zod';
+import { PageMessage } from '../common/messages.ts';
 import { pageFile } from './page.ts';
 import type { MeetingHandle, VoiceServerOptions } from './types/server.ts';
 
@@ -9,11 +9,6 @@ import type { MeetingHandle, VoiceServerOptions } from './types/server.ts';
 // its events to /recall. All three carry the signed meeting session, which is the only way in.
 
 const PING_EVERY_MS = 15_000;
-
-const PageMessageWire = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('playback'), event: z.enum(['started', 'ended', 'stopped']) }),
-  z.object({ kind: z.literal('talkedOver'), voicedMs: z.number().nonnegative() }),
-]);
 
 export async function startVoiceServer(options: VoiceServerOptions) {
   const meetings = new Map<string, { handle: MeetingHandle; sockets: number }>();
@@ -96,7 +91,7 @@ export async function startVoiceServer(options: VoiceServerOptions) {
         page.audio(bytes);
         return;
       }
-      const message = PageMessageWire.safeParse(parseJson(bytes));
+      const message = PageMessage.safeParse(parseJson(bytes));
       if (message.success) page.message(message.data);
     });
     ws.on('close', () => page.closed());

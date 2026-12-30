@@ -7,7 +7,7 @@ const LOW_VOLUME = 0.2;
  * Plays Eara's voice with manners: never starts over someone, gets quieter when someone
  * makes a sound, and drops everything on `stop`.
  */
-export function createSpeaker(context, { onState, onPlayback }) {
+export function createSpeaker(context, { onState, onPlayback, onPlayed }) {
   const volume = context.createGain();
   const meter = context.createAnalyser();
   volume.connect(context.destination);
@@ -21,6 +21,8 @@ export function createSpeaker(context, { onState, onPlayback }) {
   let roomTalking = false;
   let accepting = true;
   let held = [];
+  /** Each follows the last sound of something Eara said. */
+  let marks = [];
   let leftover = new Uint8Array(0);
 
   /** Chunks can split a 2-byte sample: the odd byte waits for the next chunk. */
@@ -61,6 +63,14 @@ export function createSpeaker(context, { onState, onPlayback }) {
     playing = false;
     onState('listening');
     onPlayback('ended');
+    reportMarks();
+  }
+
+  function reportMarks() {
+    if (playing || held.length > 0) return;
+    const reached = marks;
+    marks = [];
+    for (const id of reached) onPlayed(id);
   }
 
   return {
@@ -82,13 +92,25 @@ export function createSpeaker(context, { onState, onPlayback }) {
       if (!accepting) return;
       const samples = toSamples(chunk);
       if (samples.length === 0) return;
-      if (!playing && (roomTalking || held.length > 0)) held.push(samples);
-      else play(samples);
+      if (playing || (!roomTalking && held.length === 0)) {
+        play(samples);
+        return;
+      }
+      if (held.length === 0) onPlayback('heldBack');
+      held.push(samples);
+    },
+
+    /** Reported once everything received before it was played. */
+    mark: (id) => {
+      if (!accepting) return;
+      marks.push(id);
+      reportMarks();
     },
 
     stop: () => {
       accepting = false;
       held = [];
+      marks = [];
       leftover = new Uint8Array(0);
       for (const source of sources) source.stop();
       sources.clear();

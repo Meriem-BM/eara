@@ -7,6 +7,8 @@ import { removeMemberTool } from './company/members.ts';
 import type { Service } from './constants/services.ts';
 import { closeIssueTool, commentTool, createIssueTool } from './github/change.ts';
 import { readGithubFileTool, readGithubTool, searchGithubTool } from './github/read.ts';
+import { sendMessageTool } from './meeting/message.ts';
+import { dropNoteTool, listNotesTool, noteForLaterTool } from './meeting/notes.ts';
 import { correctMemoryTool } from './memory/correct.ts';
 import { forgetConversationTool, forgetMemoryTool } from './memory/forget.ts';
 import { mergeDuplicatesTool, splitDuplicatesTool } from './memory/merge.ts';
@@ -41,6 +43,11 @@ export const TOOLS: readonly Tool[] = [
   bookMeetingTool,
   joinMeetingTool,
 
+  sendMessageTool,
+  noteForLaterTool,
+  listNotesTool,
+  dropNoteTool,
+
   searchWebTool,
   readPageTool,
 
@@ -71,6 +78,8 @@ export function toolsetFor(
     askBack?: boolean;
     /** Memory can be changed from here. */
     changesMemory?: boolean;
+    /** Leaves out the changes that are made at once. */
+    asksFirst?: boolean;
     /** What is set up on this server. */
     has?: readonly Service[];
   },
@@ -81,6 +90,7 @@ export function toolsetFor(
       tool.surfaces.includes(surface) &&
       // These need an answer from the asker, so we must be able to ask.
       ((tool.name !== clarifyTool.name && !asksFirst(tool)) || options.askBack !== false) &&
+      (options.asksFirst !== true || tool.effect !== 'action' || asksFirst(tool)) &&
       (tool.privateOnly !== true || options.private) &&
       (tool.changesMemory === undefined ||
         (options.changesMemory === true && options.askBack !== false)) &&

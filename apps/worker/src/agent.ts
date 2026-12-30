@@ -31,7 +31,7 @@ interface AgentParts {
   ids: Ids;
 }
 
-/** The agent that answers chats and emails. It only gets the tools whose service is set up. */
+/** The agent of this app. It only gets the tools whose service is set up. */
 export function buildAgent(env: WorkerEnv, parts: AgentParts): Agent {
   const { db, models, read, editor, log, operations, team, services, telemetry, clock, ids } =
     parts;

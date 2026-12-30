@@ -146,6 +146,8 @@ const handlers = createHandlers({
   write,
   read,
   agent,
+  operations,
+  jobs: queue,
   agentLog,
   owedExports,
   telemetry: watch?.telemetry ?? null,

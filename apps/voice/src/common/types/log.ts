@@ -1,12 +1,9 @@
 import type { LogFields } from '@eara/config';
+import type { VoiceEvent } from '@eara/voice';
 
 type MeetingEvent =
+  | VoiceEvent
   | 'page connected'
-  | 'floor open'
-  | 'floor close'
-  | 'stopped speaking'
-  | 'address checked'
-  | 'address check failed'
   | 'model call failed'
   | 'room lookup failed'
   | 'memory off'

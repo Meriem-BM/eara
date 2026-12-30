@@ -1,5 +1,5 @@
 {
-  "name": "@eara/voice",
+  "name": "@eara/voice-app",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,13 +8,16 @@
     "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts"
   },
   "dependencies": {
+    "@eara/agent": "workspace:*",
     "@eara/channels": "workspace:*",
     "@eara/config": "workspace:*",
     "@eara/core": "workspace:*",
+    "@eara/integrations": "workspace:*",
     "@eara/llm": "workspace:*",
     "@eara/memory": "workspace:*",
     "@eara/storage": "workspace:*",
     "@eara/telemetry": "workspace:*",
+    "@eara/voice": "workspace:*",
     "ws": "^8.23.4",
     "zod": "4.6.7"
   },

@@ -6,6 +6,24 @@ reverse one, add a new entry that says what changed, and mark the old one replac
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## In a meeting, hard questions go to the agent in the background
+
+*2026-12-29*
+
+A voice model answers simple questions from one search. When that isn't enough, it hands the request to
+the chats' agent, which works while people keep talking and comes back at a pause.
+
+- **Why not the agent for everything:** it takes several model calls, and a silence of ten seconds ends
+  a conversation. Most questions need one search.
+- **Why the same agent:** its privacy checks, approvals and limits already exist. A second one would
+  need all of them again.
+- **Few tools:** in a call, a name can be faked and voices mix. So Eara only reads, writes to teammates
+  after a yes, and notes the rest. After the meeting, every noted change still needs a yes in a private
+  chat, where we know who is writing.
+- **Notes have no table of their own.** Each is a change the asker made, kept with the agent's others,
+  so the same rules decide who sees it and when it is deleted.
+- **Cost:** the voice model decides what to hand over, and it can be wrong in both ways.
+
 ## Models are reached through Vercel's AI Gateway
 
 *2026-12-26*

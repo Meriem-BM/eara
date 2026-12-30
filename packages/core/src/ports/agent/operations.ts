@@ -49,6 +49,11 @@ export interface AgentOperations {
   /** The asker's latest operation proposed in this conversation since then. Null for none. */
   latestIn(scope: Scope, channelRef: string, since: Date): Promise<AgentOperation | null>;
   /**
+   * What the asker's runs did with these tools, oldest first, in every conversation whose ref
+   * starts with `refPrefix`.
+   */
+  appliedIn(scope: Scope, refPrefix: string, tools: readonly string[]): Promise<AgentOperation[]>;
+  /**
    * This same change, when this run already made it, or tried and nobody knows if it went
    * through. Null when it did neither.
    */

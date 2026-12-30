@@ -75,7 +75,7 @@ function stateWithCalendar(): RunState {
 describe('the checkpoint', () => {
   it('round-trips the machine, messages, refs, trace and spent budget', () => {
     const state = stateWithCalendar();
-    const checkpoint = toCheckpoint(state, NOW);
+    const checkpoint = toCheckpoint(state, NOW, false);
     expect(checkpoint).toMatchObject({
       version: CHECKPOINT_VERSION,
       expiresAt: new Date(NOW.getTime() + 24 * 60 * 60_000),
@@ -100,7 +100,7 @@ describe('the checkpoint', () => {
   });
 
   it('keeps a calendar ref reserved but not its content', () => {
-    const checkpoint = toCheckpoint(stateWithCalendar(), NOW);
+    const checkpoint = toCheckpoint(stateWithCalendar(), NOW, false);
     expect(JSON.stringify(checkpoint.state)).not.toContain('Board review');
 
     const restored = fromCheckpoint(RUN_ID, JSON.parse(JSON.stringify(checkpoint.state)));
@@ -122,7 +122,7 @@ describe('the checkpoint', () => {
           }
         : message,
     );
-    const saved = JSON.parse(JSON.stringify(toCheckpoint(state, NOW).state));
+    const saved = JSON.parse(JSON.stringify(toCheckpoint(state, NOW, false).state));
     expect(JSON.stringify(saved)).not.toContain('Board review');
     const restored = fromCheckpoint(RUN_ID, saved);
     const tool = restored?.messages[2];
@@ -130,7 +130,7 @@ describe('the checkpoint', () => {
   });
 
   it('a checkpoint without briefs restores', () => {
-    const saved = JSON.parse(JSON.stringify(toCheckpoint(stateWithCalendar(), NOW).state));
+    const saved = JSON.parse(JSON.stringify(toCheckpoint(stateWithCalendar(), NOW, false).state));
     const restored = fromCheckpoint(RUN_ID, saved);
     const tool = restored?.messages[2];
     expect(tool?.role === 'tool' ? tool.results[0] : null).toEqual({
@@ -142,7 +142,7 @@ describe('the checkpoint', () => {
   });
 
   it('fromCheckpoint returns null for another version or a bad shape', () => {
-    const { state } = toCheckpoint(stateWithCalendar(), NOW);
+    const { state } = toCheckpoint(stateWithCalendar(), NOW, false);
     const saved = JSON.parse(JSON.stringify(state));
     expect(fromCheckpoint(RUN_ID, { ...saved, version: CHECKPOINT_VERSION + 1 })).toBeNull();
     expect(fromCheckpoint(RUN_ID, { ...saved, messages: 'nope' })).toBeNull();

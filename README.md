@@ -106,7 +106,7 @@ Step by step: [Setup](docs/SETUP.md) · [Connect Slack, Telegram, Discord, email
 | `apps/` | API, worker, web app, voice server |
 | `packages/memory` | Conversations in, facts out |
 | `packages/agent` | What Eara looks up, does and says |
-| `packages/runtime` `guard` `prompts` | Reusable parts that know nothing about Eara |
+| `packages/runtime` `guard` `prompts` `voice` | Reusable parts that know nothing about Eara |
 | `packages/storage` `llm` `channels` `integrations` | Postgres, models, chat apps, tools |
 | `evals/` | Test companies, questions and scoring |
 

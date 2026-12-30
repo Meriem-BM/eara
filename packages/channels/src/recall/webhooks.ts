@@ -27,6 +27,14 @@ export function transcriptReady(json: unknown): { botId: string; meeting: Meetin
     : null;
 }
 
+/** The bot that was in its meeting and left, however it ended. Null for any other event. */
+export function leftMeeting(json: unknown): { botId: string; meeting: MeetingMetadata } | null {
+  const parsed = BotLeft.safeParse(json);
+  if (!parsed.success || neverGotIn(json) !== null) return null;
+  const { bot } = parsed.data.data;
+  return { botId: bot.id, meeting: bot.metadata };
+}
+
 /** The bot that never got into its meeting, and why. Null for any other event. */
 export function neverGotIn(json: unknown): {
   botId: string;

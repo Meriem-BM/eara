@@ -1,13 +1,21 @@
 import type { CitationSource } from '@eara/core';
+import { DEFAULT_PHRASES, type VoicePhrases } from '@eara/voice';
 
-export const SORRY = "Sorry, I couldn't pull that up just now. Mind asking again?";
+export const PHRASES: VoicePhrases = {
+  ...DEFAULT_PHRASES,
+  notHere: "I can't do that while there's someone here I don't know. Ask me in a private chat.",
+  tooLong: (topic) => `I couldn't finish ${topic} in time. Shall I note it for after the meeting?`,
+  doneBefore: (name) =>
+    `${name}, I've finished with what you asked for before someone joined. Ask me about it in a private chat.`,
+};
 
-/** Taken in turn: the same line before every slow answer sounds like a machine. */
-export const ONE_SEC = [
-  'One sec, let me check.',
-  'Hmm, let me look.',
-  'Let me pull that up.',
-] as const;
+export const NONE_LEFT = "I've used up the questions I can take today, so I can't look into that.";
+
+export const workingOn = (topic: string): string => `I'm looking into ${topic}.`;
+
+/** What the agent is asked after a yes to doing it later. */
+export const noteThis = (question: string): string =>
+  `Note this for after the meeting: ${question}`;
 
 /** Posted once in the chat, so an answer without memory doesn't look like a mistake. */
 export const MEMORY_OFF = {

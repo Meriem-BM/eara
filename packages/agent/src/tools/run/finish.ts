@@ -47,7 +47,7 @@ export const answerTool = defineTerminalTool({
   description:
     'Finish: give the answer with a citation for each fact, or abstain when nothing found answers it.',
   input: AnswerInput,
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
 });
 
 // For anything that isn't about the team's work. We can't check these words against memory, so
@@ -66,7 +66,7 @@ export const replyTool = defineTerminalTool({
   description:
     'Finish in your own words when nothing needs looking up: a greeting, thanks, small talk, a note they only want you to know, a general question, help writing or thinking something through. Beyond what they just told you, never state anything about the company, its people or its work here; look that up and finish with `answer`. Not offered once you have looked anything up.',
   input: ReplyInput,
-  surfaces: ['chat', 'email'],
+  surfaces: ['chat', 'email', 'voice'],
 });
 
 // Memory doesn't say who the assistant is, so this can't be cited. The model only picks the
@@ -99,5 +99,5 @@ export const clarifyTool = defineTerminalTool({
   description:
     "Finish by asking one short question, when the request could mean different things and what you found doesn't settle which (two launches, two people named Ana). Don't ask what a lookup can answer. At most once.",
   input: ClarifyInput,
-  surfaces: ['chat'],
+  surfaces: ['chat', 'voice'],
 });

@@ -9,6 +9,14 @@ export interface VoiceAnswerInput {
   found: string;
   /** Names memory and the room know: misheard ones in the question are matched to these. */
   names: readonly string[];
+  /** Whether it may hand over what one search can't answer. Never with someone unknown there. */
+  canHandOver: boolean;
+}
+
+export interface VoiceAnswer {
+  text: string;
+  /** What it is about, in a few words, when the agent should do it. Null when it is answered. */
+  handOver: { topic: string } | null;
 }
 
 export interface VoiceAnswerer {
@@ -21,5 +29,5 @@ export interface VoiceAnswerer {
     input: VoiceAnswerInput,
     onPiece: (piece: string) => void,
     signal: AbortSignal,
-  ): Promise<{ text: string }>;
+  ): Promise<VoiceAnswer>;
 }

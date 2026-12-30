@@ -1,10 +1,4 @@
-import {
-  type AgentReply,
-  type AgentRequest,
-  type Answer,
-  type AssistantStore,
-  identityOf,
-} from '@eara/core';
+import { type AgentReply, type AgentRequest, type AssistantStore, identityOf } from '@eara/core';
 import type { AgentDeps } from './loop/deps.ts';
 import { runAgent } from './loop/run.ts';
 
@@ -31,7 +25,7 @@ export function createAgent(deps: AgentDeps): Agent {
 export async function answerQuestion(
   { agent, assistants }: Answering,
   question: Question,
-): Promise<Answer> {
+): Promise<AgentReply> {
   const assistant = identityOf(await assistants.get(question.scope));
   return agent.run({ ...question, assistant });
 }

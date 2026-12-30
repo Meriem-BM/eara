@@ -7,6 +7,8 @@ export interface Paused {
   state: RunState | null;
   question: string;
   kind: ContinuedBy;
+  /** Its request said to change nothing without a yes. */
+  asksFirst: boolean;
 }
 
 /** Whether the message answers a question, answers a proposed change, or asks to try again. */
