@@ -1,5 +1,4 @@
 import type { AssistantIdentity } from '@eara/core';
-import type { AnswerInput } from '../../tools/run/finish.ts';
 import type { Wording } from '../../wording/wording.ts';
 import type { Finish } from '../machine.ts';
 import type { CheckedReply, Cite, Evidence } from '../types/answer.ts';
@@ -7,13 +6,13 @@ import { checkCitations } from './citations.ts';
 
 // Builds the final reply, depending on how the run ended.
 
-const NO_ANSWER: AnswerInput = { answer: '', abstained: true, citations: [] };
-
 interface ReplyRun {
   evidence: Evidence;
   assistant: AssistantIdentity;
   wording: Wording;
   cite: Cite;
+  /** What it relies on and wasn't answering. */
+  unanswered: 'change' | 'lookup' | null;
   followUp(who: string | null): Promise<string>;
 }
 
@@ -22,10 +21,15 @@ export async function replyFor(finish: Finish, run: ReplyRun): Promise<CheckedRe
   const { reply: wording, approval } = run.wording;
 
   switch (finish.kind) {
-    case 'answer':
-      return checkCitations(evidence, finish.input, cite, wording);
+    case 'answer': {
+      const reply = await checkCitations(evidence, finish.input, cite, wording);
+      if (!reply.abstained || run.unanswered === null) return reply;
+      // Something may be there, or was done, so "I have nothing" would not be true.
+      const answer = run.unanswered === 'change' ? approval.unsure : wording.couldNotLook;
+      return { ...reply, answer };
+    }
     case 'out_of_budget':
-      return checkCitations(evidence, NO_ANSWER, cite, wording);
+      return { ...uncited(wording.ranOut), abstained: true };
     case 'reply':
       return uncited(finish.text);
     case 'clarify':

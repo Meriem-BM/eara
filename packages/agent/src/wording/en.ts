@@ -19,6 +19,9 @@ export const en = {
     introduction: (name: string, role: string, company: string) =>
       `I'm ${name}, an AI working as ${role} for ${company}. I remember what was decided and promised in the conversations you can see, and I show where each answer comes from. Ask me about a decision, a promise or a date.`,
     nothingYet: "I don't have anything on that yet.",
+    couldNotLook:
+      "I couldn't look everywhere for that: something I rely on isn't answering right now. Ask me again in a few minutes.",
+    ranOut: 'I ran out of time before I had a good answer. Ask me again, or one part at a time.',
     stopped:
       "I couldn't finish: something I rely on isn't answering right now. Say \"try again\" and I'll pick up where I left off.",
     foundSoFar: (found: number) =>

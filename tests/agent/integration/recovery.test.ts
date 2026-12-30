@@ -1,3 +1,4 @@
+import { en } from '@agent/wording/en.ts';
 import { type createAgent, defineActionTool, defineReadTool } from '@eara/agent';
 import type {
   AgentRequest,
@@ -103,6 +104,26 @@ describe('recovering from a failure', () => {
     expect(resultsIn(inputs[1])[0]?.output).toContain("Don't call it again");
   });
 
+  it('says it could not look, when nothing was found because something is down', async () => {
+    const lookup = [{ name: 'issues', input: {} }];
+    const { reply } = await run([flakyRead(99).tool], 0, lookup, abstain);
+    expect(reply).toMatchObject({ abstained: true, answer: en.reply.couldNotLook });
+
+    // It answered in the end, so finding nothing is the truth.
+    const { reply: found } = await run([flakyRead(1).tool], 0, lookup, abstain);
+    expect(found.answer).toBe(en.reply.nothingYet);
+  });
+
+  it('tells the model when it is on its last step, and the asker when time ran out', async () => {
+    const looks = Array.from({ length: 6 }, (_, step) => [
+      { name: 'search_memory', input: { query: `launch ${step}` } },
+    ]);
+    const { reply, inputs } = await run([], 0, ...looks);
+    expect(JSON.stringify(inputs.at(-1)?.messages)).toContain('last step');
+    expect(JSON.stringify(inputs[0]?.messages)).not.toContain('last step');
+    expect(reply).toMatchObject({ outcome: 'budget_exhausted', answer: en.reply.ranOut });
+  });
+
   it('an action that fails runs once, even when the model calls it again', async () => {
     let calls = 0;
     const close = defineActionTool({
@@ -134,6 +155,15 @@ describe('recovering from a failure', () => {
     expect(calls).toBe(1);
     expect(resultsIn(inputs[2])[0]?.output).toContain('may or may not have happened');
     expect(reply.answer).toContain('(That may or may not have gone through');
+
+    const { reply: silent } = await run(
+      [close],
+      0,
+      [{ name: 'plan', input: plan }],
+      [{ name: 'close_issue', input: {} }],
+      abstain,
+    );
+    expect(silent.answer).toBe(en.approval.unsure);
   });
 
   it('a change that breaks stops only itself: another one with the same tool still runs', async () => {

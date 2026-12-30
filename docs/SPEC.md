@@ -263,7 +263,7 @@ Status: **Built**. The agent (§9) searches as many times as it needs, with a pl
 3. **Edge walk.** Up to 2 hops over `supersedes`, `contradicts`, `refines`, `fulfills`; with `wantsHistory`, the previous 3 versions of each chain.
 4. **Episode fallback.** Fewer than 3 relevant records, or a wording question ("what exactly did X say") → search episodes the same way (top 8).
 5. **Answer.** Short (1–3 sentences), plain words, dates and names; says what changed when there's history; mentions unresolved contradictions; never uses an item it wasn't given.
-6. **Checked in code:** a cited item must be one this run's tools returned; quotes must be substrings of that item's text or source quote, read again in the asker's scope. Bad citations are dropped. None left → abstain: "I don't have anything on that yet." (or "Nobody has decided that yet." when a matching `question` record exists).
+6. **Checked in code:** a cited item must be one this run's tools returned; quotes must be substrings of that item's text or source quote, read again in the asker's scope. Bad citations are dropped. None left → abstain: "I don't have anything on that yet." When a service wasn't answering, or the time ran out, it says that instead, because something may be there.
 7. **Log** to `agent_runs` and `agent_steps` (§9.1).
 
 Returned citations carry `{ type: 'record' | 'episode', id, quote, source: { threadId, threadTitle, occurredAt, startMs, speaker } }`.

@@ -10,6 +10,7 @@ import {
   ReplyInput,
   replyTool,
 } from '../../tools/run/finish.ts';
+import { LAST_STEP_NOTE } from '../evaluate/progress.ts';
 import type { Finish } from '../machine.ts';
 import { recordModelStep } from '../tracing/trace.ts';
 import type { RunState } from '../types/state.ts';
@@ -72,7 +73,10 @@ export async function takeStep(
   const context = fitContext(run.messages, limits.contextTokens);
   const calledAt = deps.clock.now();
   const output = await deps.model.step({
-    messages: context.messages,
+    // It is only true of this step, so it is never saved with the rest.
+    messages: finishOnly
+      ? [...context.messages, { role: 'user', content: LAST_STEP_NOTE }]
+      : context.messages,
     tools: toolset.tools,
     signal,
     ...(finishOnly ? { only: offered } : {}),

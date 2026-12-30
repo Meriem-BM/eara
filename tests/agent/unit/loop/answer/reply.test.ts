@@ -22,6 +22,7 @@ async function stoppedAfter(found: number) {
       assistant: UNNAMED_ASSISTANT,
       wording: en,
       cite: async () => [],
+      unanswered: null,
       followUp: async () => '',
     },
   );

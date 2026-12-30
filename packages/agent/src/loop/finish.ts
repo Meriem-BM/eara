@@ -3,6 +3,7 @@ import { outcomeOf } from './answer/outcome.ts';
 import { replyFor } from './answer/reply.ts';
 import { assessCompletion, needsRepair, repairMessage } from './evaluate/completion.ts';
 import type { Finish } from './machine.ts';
+import { unansweredIn } from './steps/failure.ts';
 import { errorText, resultsOfLastStep } from './steps/messages.ts';
 import type { Completion } from './types/goal.ts';
 import type { Performed, Run } from './types/run.ts';
@@ -23,6 +24,7 @@ export async function finish(run: Run, asked: Finish): Promise<Performed> {
     assistant: run.assistant,
     wording: run.ctx.wording,
     cite: (cited) => deps.reader.cite(scope, cited),
+    unanswered: unansweredIn(state.trace.steps, run.toolset.actions),
     followUp: (who) => followUpReply(run, who),
   });
 

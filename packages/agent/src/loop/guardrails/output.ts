@@ -50,11 +50,13 @@ export function checkReply(
 /** What the reply has to add about changes. While the run is still asking, most of it waits. */
 function noteFor(
   { trace }: RunState,
-  { abstained }: CheckedReply,
+  { abstained, answer }: CheckedReply,
   { finish, actions, wording }: Pick<ReplyContext, 'finish' | 'actions' | 'wording'>,
 ): string | null {
   const notes = wording.changes;
   if (finish === 'clarify') return null;
+  // The reply already says it.
+  if (answer === wording.approval.unsure) return null;
   if (finish === 'approve') return earlierChangeNote(trace.steps, actions, notes);
   return changeNote(trace.steps, actions, { silent: abstained || finish === 'escalate', notes });
 }

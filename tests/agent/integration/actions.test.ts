@@ -1,5 +1,6 @@
 import { UNNAMED_ASSISTANT } from '@agent/loop/setup/context.ts';
 import { AskerError } from '@agent/tools/definition.ts';
+import { en } from '@agent/wording/en.ts';
 import { fr } from '@agent/wording/fr.ts';
 import { type createAgent, defineActionTool, defineReadTool } from '@eara/agent';
 import type { AgentRequest, ChatModel, ConfirmationReader, StepInput } from '@eara/core';
@@ -464,7 +465,7 @@ describe('actions', () => {
     const chat = scriptedChat(abstain);
     const out = await agentOver(h, chat.model, [booking.tool]).run(ask({ question: 'yes' }));
     expect(lastResults(chat.inputs[0])[0]?.output).toContain('may or may not have happened');
-    expect(out.answer).toContain('(That may or may not have gone through');
+    expect(out.answer).toBe(en.approval.unsure);
     expect(await operationsOf(asked.runId)).toMatchObject([{ status: 'executing' }]);
     await agentOver(h, scriptedChat(abstain).model, [booking.tool]).run(ask({ question: 'yes' }));
     expect(booking.runs()).toBe(1);
