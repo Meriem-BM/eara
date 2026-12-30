@@ -3,10 +3,13 @@ import { asData } from '@eara/guard';
 import { z } from 'zod';
 import { defineTask, promptOf } from '../setup/task.ts';
 
+/**
+ * Somebody waits while this is written, so only an order gets a reason. The clean ones are listed
+ * too, which shows that every text was read.
+ */
 const InjectionWire = z.object({
-  items: z.array(
-    z.object({ index: z.number().int(), reason: z.string(), gives_orders: z.boolean() }),
-  ),
+  orders: z.array(z.object({ index: z.number().int(), reason: z.string() })),
+  clean: z.array(z.number().int()),
 });
 
 /** Spots texts that try to give the agent orders, in any language. */
@@ -25,15 +28,16 @@ export const injectionCheck = defineTask(
       version: prompt.version,
       check: async (texts, runOptions) => {
         const wire = await prompt.run(injectionMessage(texts), runOptions);
-        const verdicts = new Map(wire.items.map((item) => [item.index, item.gives_orders]));
+        const orders = new Set(wire.orders.map(({ index }) => index));
+        const clean = new Set(wire.clean);
 
         return texts.map((_, index) => {
-          const givesOrders = verdicts.get(index);
+          if (orders.has(index)) return true;
           // No verdict isn't a "no".
-          if (givesOrders === undefined) {
+          if (!clean.has(index)) {
             throw new EaraError('model_output_invalid', 'instructions: a text has no verdict');
           }
-          return givesOrders;
+          return false;
         });
       },
     };
