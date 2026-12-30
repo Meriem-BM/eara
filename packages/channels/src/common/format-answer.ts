@@ -19,7 +19,7 @@ const DATE = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-/** The answer, then where it comes from: a short line in a chat, every quote in an email. */
+/** The answer, then where it comes from: a short line in a chat, each person's words in an email. */
 export function formatAnswer(answer: Answer, style: AnswerStyle): string {
   if (answer.abstained) return answer.answer.trim() === '' ? DONT_KNOW : answer.answer;
   if (answer.citations.length === 0) return answer.answer;
@@ -28,17 +28,18 @@ export function formatAnswer(answer: Answer, style: AnswerStyle): string {
 }
 
 function quoted(citations: readonly Citation[]): string {
-  const lines = citations.map((citation, index) => {
+  const sources = citations.map((citation) => {
     if (citation.type === 'web') {
-      return `${index + 1}. ${citation.url} "${citation.quote.replace(/\s+/g, ' ')}"`;
+      return `${citation.url} "${citation.quote.replace(/\s+/g, ' ')}"`;
     }
-    const { source, quote } = citation;
-    if (source === null) return `${index + 1}. The source has been deleted`;
+    const { source, quote, said = quote } = citation;
+    if (source === null) return 'The source has been deleted';
     const where = [source.threadTitle ?? 'Untitled', DATE.format(source.occurredAt), source.speaker]
       .filter((part) => part !== null)
       .join(', ');
-    return `${index + 1}. ${where}: "${quote}"`;
+    return `${where}: "${said}"`;
   });
+  const lines = [...new Set(sources)].map((source, index) => `${index + 1}. ${source}`);
   return `Sources:\n${lines.join('\n')}`;
 }
 

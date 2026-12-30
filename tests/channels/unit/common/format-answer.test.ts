@@ -54,6 +54,19 @@ describe('answers as each channel shows them', () => {
     );
   });
 
+  it("never quotes our own notes about a memory as someone's words", () => {
+    const about = (quote: string) => ({
+      ...cited('Fernway weekly', '2026-01-14', quote),
+      said: 'I will send it by January 11',
+    });
+    const mixed = answer({
+      citations: [about('Commitment: open, due 2026-01-11.'), about('Lina will send it.')],
+    });
+    expect(formatAnswer(mixed, 'email').split('Sources:\n')[1]).toBe(
+      '1. Fernway weekly, Jan 14, 2026, Sara Lindqvist: "I will send it by January 11"',
+    );
+  });
+
   it('shows each web page once, by its link, apart from what came from memory', () => {
     const page = {
       type: 'web',

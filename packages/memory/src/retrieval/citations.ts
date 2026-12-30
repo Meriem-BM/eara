@@ -80,10 +80,12 @@ function recordCitation(
 
   // Without a source, the conversation was erased.
   const source = citedSource(sources, quote);
+  const said = source?.quote;
   return {
     type: 'record',
     id,
     quote,
+    ...(said && !said.includes(quote) ? { said } : {}),
     source: source ? describeSource(source.episode, evidence.threads, source.charStart) : null,
   };
 }

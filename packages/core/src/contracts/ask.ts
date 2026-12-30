@@ -17,6 +17,8 @@ export const MemoryCitation = z.object({
   type: z.enum(['record', 'episode']),
   id: z.uuid(),
   quote: z.string().min(1),
+  /** What the person really said, when `quote` is one of our own lines about it. */
+  said: z.string().min(1).exactOptional(),
   /** Null when the conversation it came from has been erased: the memory outlived it. */
   source: CitationSource.nullable(),
 });
