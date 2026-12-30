@@ -116,9 +116,11 @@ const write = createMemoryWriter({
   ...(watch === null ? {} : { telemetry: watch.telemetry }),
 });
 const read = createMemoryReader({ scopedStore, embedder, clock });
+const followUps = { writer: models.followUpWriter, chooser: models.followUpChooser };
 const agent = buildAgent(env, {
   db,
   models,
+  followUps,
   read,
   editor: createMemoryEditor({ scopedStore, systemStore, embedder, clock, ids }),
   log: agentLog,
@@ -146,6 +148,7 @@ const handlers = createHandlers({
   write,
   read,
   agent,
+  followUps,
   operations,
   jobs: queue,
   agentLog,
@@ -159,6 +162,7 @@ const handlers = createHandlers({
   invites: createPgMeetingInvites(db),
   inviters,
   clock,
+  ids,
 });
 const jobs = await startJobs(env.DATABASE_WORKER_URL, {
   store: jobStore,

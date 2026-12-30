@@ -3,6 +3,7 @@ import {
   createAgent,
   createMayAsk,
   createMayLookUp,
+  type FollowUpModels,
   QUESTIONS_PER_MINUTE,
 } from '@eara/agent';
 import type { AgentLog, AgentOperations, Clock, Ids, TeamStore, Telemetry } from '@eara/core';
@@ -20,6 +21,7 @@ import type { Services } from './services.ts';
 interface AgentParts {
   db: Database;
   models: Pick<Models, 'agent' | 'replies' | 'instructions'>;
+  followUps: FollowUpModels;
   read: MemoryReader;
   editor: MemoryEditor;
   log: AgentLog;
@@ -33,14 +35,27 @@ interface AgentParts {
 
 /** The agent of this app. It only gets the tools whose service is set up. */
 export function buildAgent(env: WorkerEnv, parts: AgentParts): Agent {
-  const { db, models, read, editor, log, operations, team, services, telemetry, clock, ids } =
-    parts;
+  const {
+    db,
+    models,
+    followUps,
+    read,
+    editor,
+    log,
+    operations,
+    team,
+    services,
+    telemetry,
+    clock,
+    ids,
+  } = parts;
   const { resend, web, github, githubChanges, calendar, calendarBooking, meetings } = services;
 
   return createAgent({
     model: models.agent,
     replies: models.replies,
     instructions: models.instructions,
+    followUps,
     reader: read,
     editor,
     data: { privacy: createPgPrivacyControls(db, ids), team, canEmail: resend !== null },

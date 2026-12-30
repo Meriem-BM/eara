@@ -5,6 +5,7 @@ import { briefingHandler } from './handlers/briefing.ts';
 import { discordMessageHandler } from './handlers/discord.ts';
 import { assistantEmailHandler } from './handlers/email.ts';
 import { exportHandler } from './handlers/export.ts';
+import { followUpHandler } from './handlers/follow-up.ts';
 import { teamInvitationHandler } from './handlers/invitation.ts';
 import { meetingMissedHandler, meetingTranscriptHandler } from './handlers/meeting.ts';
 import { meetingNotesHandler, personalNotesHandler } from './handlers/notes.ts';
@@ -28,6 +29,7 @@ export function createHandlers(deps: HandlerDeps): JobHandlers {
     share_company_knowledge: shareKnowledgeHandler(write),
     teammate_message: teammateMessageHandler(deps.team, personal),
     meeting_notes: meetingNotesHandler(deps),
+    follow_up: followUpHandler({ ...deps, personal }),
     personal_notes: personalNotesHandler({
       ...deps,
       personal,
@@ -51,7 +53,11 @@ export function createHandlers(deps: HandlerDeps): JobHandlers {
   const meetingEmails = email && createMeetingEmails(deps, email);
   if (meetingEmails !== null) handlers.meeting_missed = meetingMissedHandler(meetingEmails);
   if (recall !== null) {
-    handlers.meeting_transcript = meetingTranscriptHandler(recall, write, meetingEmails);
+    handlers.meeting_transcript = meetingTranscriptHandler({
+      ...deps,
+      recall,
+      emails: meetingEmails,
+    });
   }
   const slackMessages =
     slack === null ? null : slackMessageHandler(slack, deps, answering, deps.agentLog);
