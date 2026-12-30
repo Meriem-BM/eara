@@ -230,7 +230,7 @@ describe('what people had noted in a meeting', () => {
     const botId = await join();
     await webhook(transcriptDone(botId));
     await webhook(transcriptDone(botId));
-    await channels.settle();
+    await channels.settle({ untilGivenUp: true });
 
     expect(channels.sent.map(({ chatId }) => chatId)).toEqual(['111']);
     expect(channels.sent[0]?.text).toContain('Ask Dana for the contract');
@@ -252,6 +252,97 @@ describe('what people had noted in a meeting', () => {
       "Here's what you asked me to note in Launch sync.",
       'Which launch do you mean?',
     ]);
+  });
+
+  it('never answers something else Eara had asked them in that chat', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Find when we launch', true);
+    const asking = {
+      workspace_id: W,
+      person_id: people.sara,
+      surface: 'chat',
+      origin: 'telegram',
+      channel_ref: '111',
+      model: 'agent@fake',
+    };
+    await admin
+      .insertInto('agent_runs')
+      .values({
+        ...asking,
+        id: crypto.randomUUID(),
+        status: 'waiting_for_input',
+        outcome: 'needs_clarification',
+        question: 'Book a call with Fernway',
+        created_at: new Date('2026-12-08T09:30:00Z'),
+      })
+      .execute();
+    models.agent = () => [{ name: 'reply', input: { text: 'On Friday.' } }];
+    await webhook(transcriptDone(await join()));
+    await channels.settle({ untilGivenUp: true });
+    const runs = await admin
+      .selectFrom('agent_runs')
+      .select('question')
+      .where('workspace_id', '=', W)
+      .where('channel_ref', '=', '111')
+      .orderBy('created_at', 'desc')
+      .execute();
+    expect(runs.map(({ question }) => question.split('\n').at(-1))).toEqual([
+      '- Find when we launch',
+      'Book a call with Fernway',
+    ]);
+  });
+
+  it('goes by email when their chat does not take it, and promises nothing it will not do', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Find when we launch', true);
+    await webhook(transcriptDone(await join()));
+    channels.failSends = 1_000;
+    await channels.settle({ untilGivenUp: true });
+    channels.failSends = 0;
+    expect(mail.outbox.map(({ to, subject }) => [to, subject])).toEqual([
+      [['api-sara@example.test'], 'Your notes from Launch sync'],
+    ]);
+    expect(mail.outbox[0]?.text).toContain('Find when we launch');
+    expect(mail.outbox[0]?.text).not.toContain('starting on this now');
+  });
+
+  it('includes what was asked with the last words, and noted once the transcript was ready', async () => {
+    await linkTelegram(people.sara, '111');
+    await webhook(transcriptDone(await join()));
+    await channels.settle();
+    await noted(people.sara, 'Ask Dana for the contract', false);
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent.map(({ text }) => text)).toEqual([
+      expect.stringContaining('Ask Dana for the contract'),
+    ]);
+  });
+
+  it('reaches them when the transcript never comes, and once when it still does', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Ask Dana for the contract', false);
+    const botId = await join();
+    await webhook(botLeft('bot.fatal', 'bot_errored'));
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent).toHaveLength(1);
+    await webhook(transcriptDone(botId));
+    await channels.settle({ untilGivenUp: true });
+    expect(channels.sent).toHaveLength(1);
+  });
+
+  it('says so by email when it told them it would start, and could not', async () => {
+    await linkTelegram(people.sara, '111');
+    await noted(people.sara, 'Find when we launch', true);
+    models.agent = () => {
+      channels.failSends = 1_000;
+      return [{ name: 'reply', input: { text: 'On Friday.' } }];
+    };
+    await webhook(transcriptDone(await join()));
+    await channels.settle({ untilGivenUp: true });
+    channels.failSends = 0;
+    expect(channels.sent).toHaveLength(1);
+    expect(mail.outbox).toHaveLength(1);
+    expect(mail.outbox[0]?.text).toContain("couldn't");
+    expect(mail.outbox[0]?.text).toContain('Find when we launch');
   });
 });
 

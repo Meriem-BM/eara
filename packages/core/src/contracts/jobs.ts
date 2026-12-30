@@ -83,7 +83,12 @@ export const JOBS = {
   }),
 
   /** A meeting ended: everyone who had something noted in it gets their own `personal_notes`. */
-  meeting_notes: z.object({ botId: z.string().min(1), scope: Scope, title: z.string().min(1) }),
+  meeting_notes: z.object({
+    botId: z.string().min(1),
+    scope: Scope,
+    title: z.string().min(1),
+    endedAt: z.iso.datetime(),
+  }),
 
   /** What one person asked Eara to note in a meeting: told privately, then done where it can be. */
   personal_notes: z.object({ botId: z.string().min(1), scope: Scope, title: z.string().min(1) }),

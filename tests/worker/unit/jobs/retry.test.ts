@@ -7,4 +7,5 @@ it('waits longer after each try, then gives up; at once when no retry can help',
   expect(retryWait('invalid_input', 1)).toBeNull();
   // However long its service is away.
   expect(retryWait('no_handler', 100)).toBe(1_800_000);
+  expect(retryWait('not_yet', 100)).toBe(60_000);
 });

@@ -1,5 +1,5 @@
 import { newEmail } from '@eara/channels';
-import type { AssistantStore, Scope, TeamStore } from '@eara/core';
+import { type AssistantStore, EaraError, type Scope, type TeamStore } from '@eara/core';
 import type { HandlerDeps } from '../common/types/jobs.ts';
 import type { Tell } from './tell.ts';
 
@@ -15,21 +15,28 @@ interface PersonalDeps {
 export interface PersonalMessage {
   subject: string;
   text: string;
+  /** What an email says instead, when it can't promise the same. */
+  emailText?: string;
   /** The same key sends the email once. */
   key: string;
 }
+
+/** Someone waits for this message, so the job isn't done: it is tried again, then given up aloud. */
+export const unreachable = () =>
+  new EaraError('channel_unavailable', 'no chat or email reaches them');
 
 export type Personal = ReturnType<typeof createPersonal>;
 
 export function createPersonal({ team, assistants, tell, email }: PersonalDeps) {
   /** False when no email can be sent, or they left the company. */
-  async function byEmail(member: Scope, { subject, text, key }: PersonalMessage) {
+  async function byEmail(member: Scope, { subject, text, emailText, key }: PersonalMessage) {
     const addresses = await team.memberAddresses(member);
     const to = addresses.find(({ personId }) => personId === member.personId);
     if (email === null || to === undefined) return false;
     const { name, company } = await assistants.get(member);
     const eara = { name, company, address: email.address };
-    await email.client.send(newEmail(eara, { to: to.email, subject, text, idempotencyKey: key }));
+    const message = { to: to.email, subject, text: emailText ?? text, idempotencyKey: key };
+    await email.client.send(newEmail(eara, message));
     return true;
   }
 

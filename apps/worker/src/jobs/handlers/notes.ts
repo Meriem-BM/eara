@@ -1,17 +1,25 @@
 import { type Answering, answerQuestion, type MeetingNote, notesIn } from '@eara/agent';
 import { formatAnswer } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import type { AgentOperations, ChatRef, Clock, JobQueue, TeamStore } from '@eara/core';
+import type { AgentOperations, ChatRef, Clock, JobPayload, JobQueue, TeamStore } from '@eara/core';
 import { z } from 'zod';
+import { NotYetError } from '../../common/errors/not-yet.ts';
 import type { JobHandler } from '../../common/types/jobs.ts';
+import { MINUTE_MS } from '../../common/utils/time.ts';
 import { orLimitReached } from '../limits.ts';
-import type { Personal } from '../personal.ts';
+import { type Personal, type PersonalMessage, unreachable } from '../personal.ts';
 import type { Tell } from '../tell.ts';
 
 // What people asked Eara to note in a meeting, once it is over. Each person hears only of their
 // own notes, privately.
 
 type Notes = Pick<AgentOperations, 'appliedIn'>;
+
+/**
+ * What was asked with the last words may still be on its way to a note. The agent has 20 seconds for
+ * it, so by then it is noted or given up.
+ */
+const LAST_WORDS_MS = MINUTE_MS;
 
 /** One job for each member with notes, so one that fails doesn't hold up the others. */
 export function meetingNotesHandler(deps: {
@@ -22,7 +30,8 @@ export function meetingNotesHandler(deps: {
 }): JobHandler<'meeting_notes'> {
   return {
     run: async (job) => {
-      const { botId, scope, title } = job.payload;
+      const { botId, scope, title, endedAt } = job.payload;
+      if (deps.clock.now().getTime() - Date.parse(endedAt) < LAST_WORDS_MS) throw new NotYetError();
       const { workspaceId } = scope;
       let people = 0;
       for (const { personId } of await deps.team.memberAddresses(scope)) {
@@ -59,27 +68,36 @@ interface PersonalNotesDeps {
 
 const Progress = z.object({ told: z.boolean() });
 
+/** What becomes of the notes Eara can do itself. */
+const STARTING = "I'm starting on this now:";
+const ASK_ME =
+  "I can do this for you. Ask me in a chat, and link one on the Channels page if you haven't:";
+const COULD_NOT = "I said I'd start on this, but I couldn't. Please ask me again in our chat:";
+
 /** Sends someone their notes, then starts on those Eara can do, in the same chat. */
 export function personalNotesHandler(deps: PersonalNotesDeps): JobHandler<'personal_notes'> {
+  const theirNotes = ({ botId, scope }: JobPayload<'personal_notes'>) =>
+    notesIn(deps.operations, scope, refsOf(botId));
+
   return {
     run: async (job, progress) => {
-      const { botId, scope, title } = job.payload;
-      const notes = await notesIn(deps.operations, scope, refsOf(botId));
+      const { scope, title } = job.payload;
+      const notes = await theirNotes(job.payload);
       if (notes.length === 0) return;
 
       const chat = await deps.team.privateChat(scope);
-      const told = Progress.safeParse(job.state).data?.told ?? false;
-      if (!told) {
-        const text = notesText(title, notes, chat !== null);
-        const message = { subject: `Your notes from ${title}`, text, key: `notes:${job.id}` };
-        const sent = await deps.personal.send(scope, message);
+      if (!wasTold(job.state)) {
+        const sent = await deps.personal.send(scope, messageOf(job.id, title, notes));
+        if (sent === null) throw unreachable();
         await progress.save({ told: true }, scope.workspaceId);
-        logInfo('notes sent', { jobId: job.id, notes: notes.length, sent: sent ?? 'nowhere' });
+        logInfo('notes sent', { jobId: job.id, notes: notes.length, sent });
         if (sent !== 'chat') return;
       }
 
       const doable = notes.filter(({ canDo }) => canDo);
-      if (chat === null || doable.length === 0) return;
+      if (doable.length === 0) return;
+      // They were told it would go on there, so it can't end in silence.
+      if (chat === null) throw unreachable();
       const answer = await orLimitReached(
         answerQuestion(deps.answering, {
           scope,
@@ -89,12 +107,44 @@ export function personalNotesHandler(deps: PersonalNotesDeps): JobHandler<'perso
           question: toDo(title, doable),
           place: { kind: 'direct', name: null },
           requestKey: `job:${job.id}`,
+          startsNew: true,
         }),
       );
-      await deps.tell(chat, formatAnswer(answer, chat.channel));
+      if (!(await deps.tell(chat, formatAnswer(answer, chat.channel)))) throw unreachable();
+    },
+
+    /** Their chat didn't take the notes, or the work Eara said it would start on failed. */
+    giveUp: async (job) => {
+      const { scope, title } = job.payload;
+      const notes = await theirNotes(job.payload);
+      const message = messageOf(job.id, title, notes);
+      if (!wasTold(job.state)) {
+        await deps.personal.byEmail(scope, message);
+        return;
+      }
+      const text = notesText(
+        title,
+        notes.filter(({ canDo }) => canDo),
+        COULD_NOT,
+      );
+      await deps.personal.byEmail(scope, { ...message, emailText: text });
     },
   };
 }
+
+const wasTold = (state: unknown): boolean => Progress.safeParse(state).data?.told ?? false;
+
+/** Only a chat is where Eara can go on by itself. */
+const messageOf = (
+  jobId: string,
+  title: string,
+  notes: readonly MeetingNote[],
+): PersonalMessage => ({
+  subject: `Your notes from ${title}`,
+  text: notesText(title, notes, STARTING),
+  emailText: notesText(title, notes, ASK_ME),
+  key: `notes:${jobId}`,
+});
 
 /** Every conversation of that meeting starts with its bot's id. */
 const refsOf = (botId: string) => `${botId}:`;
@@ -106,15 +156,12 @@ const conversationRef = ({ channel, ref }: ChatRef) =>
 const toDo = (title: string, notes: readonly MeetingNote[]) =>
   [`In ${title}, I asked you to do this after the meeting:`, ...notes.map(bullet)].join('\n');
 
-function notesText(title: string, notes: readonly MeetingNote[], inChat: boolean): string {
+function notesText(title: string, notes: readonly MeetingNote[], forMine: string): string {
   const mine = notes.filter(({ canDo }) => canDo).map(bullet);
   const theirs = notes.filter(({ canDo }) => !canDo).map(bullet);
-  const starting = inChat
-    ? "I'm starting on this now:"
-    : 'I can do this for you. Link a chat on the Channels page, then ask me there:';
   return [
     `Here's what you asked me to note in ${title}.`,
-    mine.length === 0 ? null : [starting, ...mine].join('\n'),
+    mine.length === 0 ? null : [forMine, ...mine].join('\n'),
     theirs.length === 0 ? null : ["I can't do this myself, so it's yours:", ...theirs].join('\n'),
   ]
     .filter((part) => part !== null)
