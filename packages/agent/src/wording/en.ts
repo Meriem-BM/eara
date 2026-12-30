@@ -77,8 +77,8 @@ export const en = {
   booking: {
     meeting: ({ title, day, from, to, timezone, people }: MeetingWords) =>
       `"${title}" on ${day}, ${from}–${to} (${timezone}), with ${people.length === 0 ? 'no one else' : people.join(', ')}`,
-    propose: (meeting: string) =>
-      `Book ${meeting}, on your Google Calendar; they get an invitation.`,
+    propose: (meeting: string, hasGuests: boolean) =>
+      `Book ${meeting}, on your Google Calendar.${hasGuests ? ' They get an invitation.' : ''}`,
     booked: (meeting: string) => `Booked ${meeting}.`,
     notSetUp: "Calendars aren't set up.",
     connect: 'Connect your Google Calendar first, from the Integrations page.',

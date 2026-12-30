@@ -100,6 +100,17 @@ describe('discord', () => {
     ]);
   });
 
+  it('mentioned in a channel nobody linked, says how to link it and keeps nothing', async () => {
+    await say(`link ${codeFor(people.sara)}`, DM);
+    discord.sent.length = 0;
+    await say('Just talking to the team.', GENERAL);
+    await say('When is the launch?', GENERAL, true);
+    expect(discord.sent).toEqual([
+      { channelId: 'general', text: expect.stringMatching(/isn't linked yet.*link <code>/) },
+    ]);
+    expect(await buffered()).toEqual([]);
+  });
+
   it('turns down a code that was changed', async () => {
     await say(`link ${codeFor(people.sara)}x`, DM);
     expect(discord.sent.at(-1)?.text).toMatch(/expired or isn't valid/);

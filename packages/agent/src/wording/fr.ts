@@ -76,8 +76,8 @@ export const fr: Wording = {
   booking: {
     meeting: ({ title, day, from, to, timezone, people }) =>
       `« ${title} » le ${day}, ${from}–${to} (${timezone}), ${people.length === 0 ? 'sans autre participant' : `avec ${people.join(', ')}`}`,
-    propose: (meeting) =>
-      `Réserver ${meeting}, dans votre Google Agenda. Les participants reçoivent une invitation.`,
+    propose: (meeting, hasGuests) =>
+      `Réserver ${meeting}, dans votre Google Agenda.${hasGuests ? ' Les participants reçoivent une invitation.' : ''}`,
     booked: (meeting) => `C'est réservé : ${meeting}.`,
     notSetUp: 'Les agendas ne sont pas configurés.',
     connect: "Connectez d'abord votre Google Agenda, depuis la page Integrations.",

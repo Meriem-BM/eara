@@ -252,6 +252,12 @@ describe('forgetting a memory in a chat', () => {
       answer: 'Got it.',
       channelRef: 'sara-dm',
     });
+    // Said again by Eara, in words nobody asked it to forget.
+    await answeredBefore(h, scopeOf(people.sara), {
+      question: 'What is my pay?',
+      answer: 'You make €4,321.',
+      channelRef: 'sara-dm',
+    });
     const next = (text: string, id: number) =>
       ask(text, { message: { channel: 'telegram', externalId: `sara-dm:${id}` } });
     const shownNext = async () => {
@@ -259,7 +265,7 @@ describe('forgetting a memory in a chat', () => {
       await agent.run(next('hi', 10));
       return JSON.stringify(inputs[0]?.messages);
     };
-    expect(await shownNext()).toContain('4321');
+    expect(await shownNext()).toMatch(/4,?321/);
 
     const forget = { name: 'forget_memory', input: { refs: [], messages: ['I earn 4321'] } };
     await agentOver([plan('forget_memory'), forget]).agent.run(next('forget what I earn', 11));
@@ -268,7 +274,7 @@ describe('forgetting a memory in a chat', () => {
     ).agent.run(next('yes', 12));
     expect(done.outcome).toBe('answered');
 
-    expect(await shownNext()).not.toContain('4321');
+    expect(await shownNext()).not.toMatch(/4,?321/);
   });
 
   it('a yes forgets it even when the run kept nothing, as after reading a calendar', async () => {
