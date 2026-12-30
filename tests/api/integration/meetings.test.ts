@@ -376,6 +376,16 @@ describe('a message to a teammate from a meeting', () => {
     ]);
   });
 
+  it('tells who asked when it could not reach them at all', async () => {
+    await linkTelegram(people.sara, '111');
+    await send(people.lina);
+    mail.failSends = 1_000;
+    await channels.settle({ untilGivenUp: true });
+    mail.failSends = 0;
+    expect(channels.sent.map(({ chatId }) => chatId)).toEqual(['111']);
+    expect(channels.sent[0]?.text).toContain("couldn't reach Lina Haddad");
+  });
+
   it('goes by email when their chat does not take it, or they have none', async () => {
     await linkTelegram(people.lina, '222');
     await send(people.lina);
