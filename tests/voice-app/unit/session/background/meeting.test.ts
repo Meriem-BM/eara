@@ -1,7 +1,8 @@
 import type { Question } from '@eara/agent';
 import { type AgentReply, EaraError } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { AFTERWARDS, HANDED_OVER } from '@voice-app/common/constants/phrases.ts';
+import { fakeVoice } from '@support/voice.ts';
+import { noteThis, PHRASES } from '@voice-app/common/constants/phrases.ts';
 import { openMeeting } from '@voice-app/session/meeting.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,12 +26,22 @@ const reply = (answer: string, outcome: AgentReply['outcome'] = 'answered'): Age
 });
 
 function setUp({ guest }: { guest?: string } = {}) {
-  const said: string[] = [];
   const posted: string[] = [];
   const asked: Question[] = [];
+  const finishers: ((result: AgentReply | Error) => void)[] = [];
   const mayHandOver: boolean[] = [];
+  const chat = { fails: false };
   let finish: (result: AgentReply | Error) => void = () => {};
   let hear: (event: 'StartOfTurn' | 'EndOfTurn', transcript: string) => void = () => {};
+  let hearVoice: { onAudio(sound: Uint8Array): void; onSpoken(): void } | undefined;
+  const voice = fakeVoice({
+    audio: (sound) => hearVoice?.onAudio(sound),
+    spoken: () => hearVoice?.onSpoken(),
+    playback: (event) => {
+      if (event !== 'lost') page.message({ kind: 'playback', event });
+    },
+    played: (id) => page.message({ kind: 'played', id }),
+  });
   const reader: Pick<MemoryReader, 'matchParticipants' | 'meetingContext' | 'find'> = {
     matchParticipants: async (_scope, people) =>
       people.map(({ name }) => (name === guest ? null : name)),
@@ -64,6 +75,7 @@ function setUp({ guest }: { guest?: string } = {}) {
       asked.push(question);
       return new Promise((resolve, reject) => {
         finish = (result) => (result instanceof Error ? reject(result) : resolve(result));
+        finishers.push(finish);
       });
     },
     transcriber: {
@@ -73,25 +85,27 @@ function setUp({ guest }: { guest?: string } = {}) {
       },
     },
     speaker: {
-      open: () => ({
-        // The page plays it, and says so.
-        say: (text) => {
-          said.push(text);
-          setTimeout(() => page.message({ kind: 'playback', event: 'started' }), 100);
-          setTimeout(() => page.message({ kind: 'playback', event: 'ended' }), 400);
-        },
-        flush: () => {},
-        clear: () => {},
-        close: () => {},
-      }),
+      open: (onAudio, onSpoken) => {
+        hearVoice = { onAudio, onSpoken };
+        return { ...voice.speech, close: () => {} };
+      },
     },
-    sendChat: async (_botId, message) => void posted.push(message),
+    sendChat: async (_botId, message) => {
+      if (chat.fails) throw new Error('chat is down');
+      posted.push(message);
+    },
     leave: async () => {},
     timeIsUp: async () => false,
     log: () => {},
   });
   meeting.recallConnected(new Date(STARTED));
-  const page = meeting.page({ audio: () => {}, send: () => {} });
+  const page = meeting.page({
+    audio: voice.output.audio,
+    send: (message) => {
+      if (message.kind === 'mark') voice.output.mark(message.id);
+      if (message.kind === 'stop') voice.output.stop();
+    },
+  });
 
   const names = new Map([
     [SARA, 'Sara'],
@@ -116,18 +130,26 @@ function setUp({ guest }: { guest?: string } = {}) {
     await wait(500);
     event('speech_off', id);
     hear('EndOfTurn', text);
-    await wait(10);
+    // Longer than old sound is dropped for, after which it speaks again.
+    await wait(500);
   };
   return {
     meeting,
     join: (id: number) => event('join', id),
+    leave: (id: number) => event('leave', id),
     startTalking: (id: number) => event('speech_on', id),
     say,
     finish: async (result: AgentReply | Error) => {
       finish(result);
       await wait(10);
     },
-    said,
+    /** Ends the request asked at that place, counted from 0. */
+    finishAt: async (at: number, result: AgentReply) => {
+      finishers[at]?.(result);
+      await wait(10);
+    },
+    chat,
+    ...voice,
     posted,
     asked,
     mayHandOver,
@@ -164,7 +186,7 @@ describe('work in the background of a meeting', () => {
   it('goes on while others are answered, and comes back at a pause', async () => {
     const { say, finish, startTalking, said, asked, meeting } = await inAMeeting();
     await say(SARA, PRICE);
-    expect(said).toEqual([HANDED_OVER[0]]);
+    expect(said).toEqual([PHRASES.handedOver[0]]);
 
     await say(OMAR, 'Eara, who owns billing?');
     expect(said.at(-1)).toBe('Omar does.');
@@ -198,7 +220,19 @@ describe('work in the background of a meeting', () => {
     await wait(16_000);
     meeting.close();
     expect(posted).toEqual(['About the Fernway price: It went up in March.']);
-    expect(said).toEqual([HANDED_OVER[0]]);
+    expect(said).toEqual([PHRASES.handedOver[0]]);
+  });
+
+  // Eara stops listening to Sara 8 seconds after its last words.
+  it.each([7_400, 7_700, 8_000])('is heard when it comes %i ms later', async (later) => {
+    const { say, finish, heard, settings, meeting } = await inAMeeting();
+    settings.delayMs = 350;
+    await say(SARA, PRICE);
+    await wait(later);
+    await finish(reply('It went up in March.'));
+    await wait(10_000);
+    meeting.close();
+    expect(heard.at(-1)).toBe('About the Fernway price: It went up in March.');
   });
 
   it('stops on "never mind"', async () => {
@@ -209,7 +243,7 @@ describe('work in the background of a meeting', () => {
     await finish(reply('It went up in March.'));
     await aPause();
     meeting.close();
-    expect(said.at(-1)).toBe(AFTERWARDS.dropped);
+    expect(said.at(-1)).toBe(PHRASES.dropped);
   });
 
   it('says when it could not finish, and notes it for later after a yes', async () => {
@@ -217,13 +251,72 @@ describe('work in the background of a meeting', () => {
     await say(SARA, PRICE);
     await finish(new EaraError('unavailable', 'down'));
     await aPause();
-    expect(said.at(-1)).toBe(AFTERWARDS.tooLong('the Fernway price'));
+    expect(said.at(-1)).toBe(PHRASES.tooLong('the Fernway price'));
     await say(SARA, 'Yes, please.');
     meeting.close();
+    expect(asked[1]?.question).toBe(noteThis('how did the Fernway price change, and why?'));
+  });
+
+  it('notes the whole request, and not only the last detail given', async () => {
+    const { say, finish, asked, meeting } = await inAMeeting();
+    await say(SARA, 'Eara, book a review with Lina.');
+    await finish(reply('Which day?', 'needs_clarification'));
+    await aPause();
+    await say(SARA, 'Tuesday.');
+    await finish(new EaraError('unavailable', 'down'));
+    await aPause();
+    await say(SARA, 'Yes, please.');
+    meeting.close();
+    expect(asked[2]?.question).toBe(noteThis('book a review with Lina. Tuesday.'));
+  });
+});
+
+describe('an offer to note it for later', () => {
+  async function offered() {
+    const room = await inAMeeting();
+    await room.say(SARA, PRICE);
+    await room.finish(new EaraError('unavailable', 'down'));
+    await aPause();
+    return room;
+  }
+
+  it.each(["Please don't.", 'No, thanks.', 'Okay, not now.'])('is dropped on "%s"', async (no) => {
+    const { say, said, asked, meeting } = await offered();
+    await say(SARA, no);
+    expect(said.at(-1)).toBe(PHRASES.okay);
+    await say(SARA, 'Yes.');
+    meeting.close();
+    expect(asked).toHaveLength(1);
+  });
+
+  it.each(['Okay, who owns billing?', 'Yes, who owns billing?', 'Yes, but not now.'])(
+    'is not taken on "%s"',
+    async (line) => {
+      const { say, asked, meeting } = await offered();
+      await say(SARA, line);
+      meeting.close();
+      expect(asked.filter(({ question }) => question.startsWith(noteThis('')))).toEqual([]);
+    },
+  );
+
+  it('keeps what else they said with the yes', async () => {
+    const { say, asked, meeting } = await offered();
+    await say(SARA, 'Yes, remind me tomorrow.');
+    meeting.close();
     expect(asked[1]?.question).toBe(
-      AFTERWARDS.noteThis('how did the Fernway price change, and why?'),
+      noteThis('how did the Fernway price change, and why? Yes, remind me tomorrow.'),
     );
   });
+
+  it.each(['Yes, please, Eara.', 'Sure, go ahead.', 'Please do.', 'Yes, note that one.'])(
+    'is taken on "%s"',
+    async (yes) => {
+      const { say, asked, meeting } = await offered();
+      await say(SARA, yes);
+      meeting.close();
+      expect(asked).toHaveLength(2);
+    },
+  );
 });
 
 describe('a yes to a message', () => {
@@ -232,6 +325,13 @@ describe('a yes to a message', () => {
     await say(SARA, 'Yes.');
     meeting.close();
     expect(asked[1]).toMatchObject({ question: 'Yes.', channelRef: asked[0]?.channelRef });
+  });
+
+  it('counts when it is put as a question', async () => {
+    const { say, asked, meeting } = await proposed();
+    await say(SARA, 'Yes, can you send it?');
+    meeting.close();
+    expect(asked[1]?.channelRef).toBe(asked[0]?.channelRef);
   });
 
   it('counts when someone else was talking to Eara in between', async () => {
@@ -253,12 +353,86 @@ describe('a yes to a message', () => {
     expect(asked.filter(({ channelRef }) => channelRef === asked[0]?.channelRef)).toHaveLength(1);
   });
 
+  it('goes to the one thing it asked, and the next is asked only after', async () => {
+    const { say, finishAt, said, asked, meeting } = await inAMeeting();
+    await say(SARA, TELL_LINA);
+    await say(SARA, 'Eara, tell Omar the price went up.');
+    await finishAt(0, reply('First message. Shall I?', 'needs_approval'));
+    await finishAt(1, reply('Second message. Shall I?', 'needs_approval'));
+    await wait(30_000);
+    expect(said.at(-1)).toBe('Sara, First message. Shall I?');
+
+    await say(SARA, 'Eara, yes.');
+    expect(asked[2]?.channelRef).toBe(asked[0]?.channelRef);
+    await aPause();
+    expect(said.at(-1)).toBe('Sara, Second message. Shall I?');
+    await say(SARA, 'Yes.');
+    meeting.close();
+    expect(asked[3]?.channelRef).toBe(asked[1]?.channelRef);
+  });
+
+  it('says how to answer when it could only ask in the chat', async () => {
+    const { say, finish, startTalking, posted, asked, meeting } = await inAMeeting();
+    await say(SARA, TELL_LINA);
+    startTalking(OMAR);
+    await finish(reply(PROPOSAL, 'needs_approval'));
+    await wait(16_000);
+    expect(posted).toEqual([`Sara, ${PROPOSAL} ${PHRASES.howToAnswer('Eara')}`]);
+
+    await say(OMAR, 'Anyway.');
+    await wait(10_000);
+    await say(SARA, 'Eara, yes.');
+    meeting.close();
+    expect(asked[1]).toMatchObject({ question: 'yes.', channelRef: asked[0]?.channelRef });
+  });
+
+  it('is asked for out loud when the chat never got the question', async () => {
+    const { say, finish, startTalking, chat, said, asked, meeting } = await inAMeeting();
+    await say(SARA, TELL_LINA);
+    startTalking(OMAR);
+    chat.fails = true;
+    await finish(reply(PROPOSAL, 'needs_approval'));
+    await wait(16_000);
+    expect(said).not.toContain(`Sara, ${PROPOSAL}`);
+
+    await say(OMAR, 'Anyway.');
+    await aPause();
+    expect(said.at(-1)).toBe(`Sara, ${PROPOSAL}`);
+    await say(SARA, 'Yes.');
+    meeting.close();
+    expect(asked[1]?.channelRef).toBe(asked[0]?.channelRef);
+  });
+
+  it('is asked for as before when someone left meanwhile', async () => {
+    const { say, leave, asked, meeting } = await proposed();
+    leave(OMAR);
+    await wait(10);
+    await say(SARA, 'Eara, yes.');
+    meeting.close();
+    // The run is only found again with the same listeners.
+    expect(asked[1]?.scope).toEqual(asked[0]?.scope);
+  });
+
+  it('counts after someone left in the middle of a sentence', async () => {
+    const { say, finish, startTalking, leave, said, asked, meeting } = await inAMeeting();
+    await say(SARA, TELL_LINA);
+    startTalking(OMAR);
+    await wait(500);
+    leave(OMAR);
+    await finish(reply(PROPOSAL, 'needs_approval'));
+    await aPause();
+    expect(said.at(-1)).toBe(`Sara, ${PROPOSAL}`);
+    await say(SARA, 'Yes.');
+    meeting.close();
+    expect(asked[1]?.question).toBe('Yes.');
+  });
+
   it('is asked for again when more than one voice was heard', async () => {
     const { say, startTalking, said, asked, meeting } = await proposed();
     startTalking(OMAR);
     await say(SARA, 'Yes.');
     meeting.close();
-    expect(said.at(-1)).toBe(AFTERWARDS.whoSaidThat('Sara'));
+    expect(said.at(-1)).toBe(PHRASES.whoSaidThat('Sara'));
     expect(asked).toHaveLength(1);
   });
 
@@ -268,7 +442,7 @@ describe('a yes to a message', () => {
     await finish(new EaraError('unavailable', 'down'));
     await aPause();
     meeting.close();
-    expect(said.at(-1)).toBe(AFTERWARDS.unsure);
+    expect(said.at(-1)).toBe(PHRASES.unsure);
   });
 
   it('is not taken back by "never mind" once it was given', async () => {
@@ -292,7 +466,7 @@ describe('when someone joins meanwhile', () => {
     await aPause();
     meeting.close();
     expect(asked[0]?.signal?.aborted).toBe(true);
-    expect(said.at(-1)).toBe(AFTERWARDS.someoneJoined);
+    expect(said.at(-1)).toBe(PHRASES.listenersChanged);
     expect([...said, ...posted].join(' ')).not.toContain('March');
   });
 
@@ -324,7 +498,7 @@ describe('when someone joins meanwhile', () => {
     await wait(20_000);
     meeting.close();
     expect(asked[1]?.signal?.aborted).toBe(false);
-    expect([...said, ...posted]).toContain(AFTERWARDS.doneBefore('Sara'));
+    expect([...said, ...posted]).toContain(PHRASES.doneBefore('Sara'));
     expect([...said, ...posted].join(' ')).not.toContain('on its way');
   });
 });

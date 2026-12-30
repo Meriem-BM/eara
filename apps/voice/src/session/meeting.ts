@@ -1,15 +1,20 @@
 import { botIdOf, parseRecallEvent } from '@eara/channels';
 import type { SpeechStream } from '@eara/core';
-import { BACKGROUND, ROOM } from '../common/constants/limits.ts';
-import { AFTERWARDS, MEMORY_OFF, sourceLine, TIME_IS_UP } from '../common/constants/phrases.ts';
-import { errorKind } from '../common/log.ts';
+import { type ConversationOptions, createConversation, errorKind } from '@eara/voice';
+import { ROOM } from '../common/constants/limits.ts';
+import { EARA } from '../common/constants/name.ts';
+import {
+  MEMORY_OFF,
+  PHRASES,
+  sourceLine,
+  TIME_IS_UP,
+  workingOn,
+} from '../common/constants/phrases.ts';
 import type { PageLink, PageMessage } from '../common/messages.ts';
-import { createAnswerFlow } from './answer/flow.ts';
-import { createBackground } from './background/tasks.ts';
-import { createConversation } from './conversation.ts';
 import { createRoom } from './room/room.ts';
-import type { Found, PlaybackDeps } from './types/answer.ts';
 import type { MeetingDeps } from './types/meeting.ts';
+import type { Found } from './types/room.ts';
+import { createAgentWorker } from './worker.ts';
 
 export function openMeeting(deps: MeetingDeps) {
   const { botName, log, telemetry } = deps;
@@ -31,71 +36,48 @@ export function openMeeting(deps: MeetingDeps) {
     log,
   });
 
-  const answer = createAnswerFlow({
-    search: (question) => counted(() => room.search(question)),
-    answerer: {
-      version: deps.voiceAnswerer.version,
-      stream: (...input) => counted(() => deps.voiceAnswerer.stream(...input)),
-    },
-    voice: throughSpeaker(() => voice),
-    page: throughPage(() => page),
-    context: (asker) => ({
-      recent: room.recent(),
-      names: room.keyterms(),
-      canHandOver: room.asker(asker) !== null,
-    }),
-    onHandedOver: (request) => {
-      noteSaid(AFTERWARDS.workingOn(request.topic));
-      background.handOver(request);
-    },
-    onAsked: room.asked,
-    onFailed: (step, error) => log('model call failed', { step, ...errorKind(error) }),
-    onAnswered: ({ text, found }) => {
-      noteSaid(text);
-      postSource(found);
-    },
-    onEnded: (timing) => telemetry?.recordSpokenAnswer({ ...timing, workspaceId, botId }),
-  });
-
-  const background = createBackground({
-    run: ({ scope, channelRef, question, signal }) =>
-      counted(() =>
-        deps.askAgent({
-          scope,
-          surface: 'voice',
-          origin: 'voice',
-          channelRef,
-          question,
-          signal,
-          place: { kind: 'group', name: deps.session.title },
-          recentMessages: room.lastLines(BACKGROUND.recentLines),
-          meeting: { roomRef: roomRef(), title: deps.session.title },
-        }),
-      ),
-    asker: room.asker,
-    roomRef,
-    isQuiet: () => conversation.isQuiet(),
-    say,
-    post: (text) => {
-      noteSaid(text);
-      post(text);
-    },
-    log,
-  });
-
-  const conversation = createConversation({
-    answer,
-    background,
-    addressChecker: {
-      version: deps.addressChecker.version,
+  const conversation = createConversation<Found>({
+    listeners: {
+      kind: 'group',
+      assistant: EARA,
+      names: room.participantNames(),
       check: (input) => counted(() => deps.addressChecker.check(input)),
     },
-    participantNames: room.participantNames(),
+    phrases: PHRASES,
+    search: (question) => counted(() => room.search(question)),
+    answer: ({ question, found, asker }, onPiece, signal) => {
+      const input = {
+        question,
+        found: found?.text ?? '',
+        recent: room.recent(),
+        names: room.keyterms(),
+        canHandOver: room.asker(asker) !== null,
+      };
+      return counted(() => deps.voiceAnswerer.stream(input, onPiece, signal));
+    },
+    worker: createAgentWorker({
+      ask: (question) => counted(() => deps.askAgent(question)),
+      room,
+      roomRef,
+      title: deps.session.title,
+    }),
+    speech: throughSpeaker(() => voice),
+    output: throughPage(() => page),
+    show: post,
+    onSaid: noteSaid,
+    onAsked: room.asked,
+    onAnswered: ({ text, found }) => {
+      noteSaid(text);
+      if (found !== null) postSource(found);
+    },
+    onHandedOver: ({ topic }) => noteSaid(workingOn(topic)),
+    onFailed: (error) => log('model call failed', { step: 'answer', ...errorKind(error) }),
+    onEnded: (timing) => telemetry?.recordSpokenAnswer({ ...timing, workspaceId, botId }),
     log,
   });
 
   const transcription = deps.transcriber.open(room.keyterms(), conversation.turn);
-  const voice = deps.speaker.open(answer.speech);
+  const voice = deps.speaker.open(conversation.audio, conversation.spoken);
 
   // Checked as it goes, not only before joining: two meetings at once share the same time.
   const timeCheck = setInterval(() => {
@@ -115,18 +97,6 @@ export function openMeeting(deps: MeetingDeps) {
     return `${botId ?? 'unknown'}:${room.arrivals()}:`;
   }
 
-  /** Out loud, or in the chat while Eara's page is gone. */
-  function say(text: string, to: string | null) {
-    noteSaid(text);
-    if (page === null) {
-      post(text);
-      return;
-    }
-    answer.announce(text);
-    conversation.expectSound();
-    if (to !== null) conversation.listenTo(to);
-  }
-
   /** Kept with what was said, so the next question can be about it. */
   function noteSaid(text: string) {
     room.addLine({ speaker: botName, text, at: new Date() });
@@ -141,10 +111,13 @@ export function openMeeting(deps: MeetingDeps) {
         if (!heardFromStart(recordingStartedAt)) room.missedTheStart(event.at);
         startOver(room.joined(event.participant, event.at));
         break;
-      case 'left':
-        // What was found for them too may be less than the others can see.
-        inBackground(room.left(event.participant.id).then(answer.forgetSearch));
+      case 'left': {
+        const { id } = event.participant;
+        const reload = room.left(id);
+        conversation.left(id, reload);
+        inBackground(reload);
         break;
+      }
       case 'speech':
         if (event.speaking && room.heardStranger(event.participantId, event.at)) startOver();
         if (room.isParticipant(event.participantId)) {
@@ -170,14 +143,22 @@ export function openMeeting(deps: MeetingDeps) {
       : new Date(recordingStartedAt.getTime() + startSeconds * 1_000);
 
   function onPage(message: PageMessage) {
-    if (message.kind === 'playback') conversation.playback(message.event === 'started');
-    else conversation.talkedOver(message.voicedMs);
+    switch (message.kind) {
+      case 'playback':
+        conversation.playback(message.event);
+        break;
+      case 'played':
+        conversation.played(message.id);
+        break;
+      case 'talkedOver':
+        conversation.talkedOver(message.voicedMs);
+        break;
+    }
   }
 
   /** The answer in progress was for the people here before. */
   function startOver(roomReady: Promise<void> = Promise.resolve()) {
-    answer.startOver(roomReady);
-    background.startOver();
+    conversation.listenersChanged(roomReady);
     inBackground(roomReady);
   }
 
@@ -192,28 +173,37 @@ export function openMeeting(deps: MeetingDeps) {
   function postSource({ source, memoryOff }: Found) {
     if (memoryOff !== undefined && !saidMemoryIsOff) {
       saidMemoryIsOff = true;
-      post(MEMORY_OFF[memoryOff]);
+      void post(MEMORY_OFF[memoryOff]);
     }
-    if (source !== null) post(sourceLine(source));
+    if (source !== null) void post(sourceLine(source));
   }
 
-  function post(message: string) {
-    if (botId === null) return;
-    deps.sendChat(botId, message).catch(() => log('chat post failed'));
+  /** False when it didn't get there. */
+  async function post(message: string): Promise<boolean> {
+    if (botId === null) return false;
+    try {
+      await deps.sendChat(botId, message);
+      return true;
+    } catch {
+      log('chat post failed');
+      return false;
+    }
   }
 
   return {
     page: (link: PageLink) => {
       page = link;
-      // A page that dropped while Eara was talking never said that it stopped.
-      conversation.playback(false);
+      // It plays nothing yet, whatever the page before it was saying.
+      conversation.playback('lost');
       log('page connected');
       return {
         audio: (pcm: Uint8Array) => transcription.send(pcm),
         message: onPage,
         closed: () => {
           // A new page may have come before the old one was gone.
-          if (page === link) page = null;
+          if (page !== link) return;
+          page = null;
+          conversation.playback('lost');
         },
       };
     },
@@ -233,7 +223,6 @@ export function openMeeting(deps: MeetingDeps) {
 
     close: () => {
       clearInterval(timeCheck);
-      background.close();
       conversation.close();
       transcription.close();
       voice.close();
@@ -242,15 +231,16 @@ export function openMeeting(deps: MeetingDeps) {
 }
 
 /** The voice opens after the answers that use it, so it is looked up on each call. */
-const throughSpeaker = (voice: () => SpeechStream): PlaybackDeps['voice'] => ({
+const throughSpeaker = (voice: () => SpeechStream): ConversationOptions<Found>['speech'] => ({
   say: (text) => voice().say(text),
-  flush: () => voice().flush(),
   clear: () => voice().clear(),
 });
 
 /** The bot may open Eara's page late, or lose it. */
-const throughPage = (page: () => PageLink | null): PlaybackDeps['page'] => ({
+const throughPage = (page: () => PageLink | null): ConversationOptions<Found>['output'] => ({
   audio: (pcm) => page()?.audio(pcm),
   burst: (label) => page()?.send({ kind: 'burst', label }),
+  mark: (id) => page()?.send({ kind: 'mark', id }),
   stop: () => page()?.send({ kind: 'stop' }),
+  isOn: () => page() !== null,
 });

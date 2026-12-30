@@ -12,6 +12,7 @@ const PING_EVERY_MS = 15_000;
 
 const PageMessageWire = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('playback'), event: z.enum(['started', 'ended', 'stopped']) }),
+  z.object({ kind: z.literal('played'), id: z.number().int() }),
   z.object({ kind: z.literal('talkedOver'), voicedMs: z.number().nonnegative() }),
 ]);
 

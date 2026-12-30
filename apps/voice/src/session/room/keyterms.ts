@@ -1,11 +1,11 @@
 import { namesIn } from '@eara/memory';
 import { ROOM } from '../../common/constants/limits.ts';
-import { NAME } from '../../common/constants/words.ts';
+import { NAME } from '../../common/constants/name.ts';
 
 // Names the transcriber should expect. Speech to text misspells unusual names, and a
 // misheard project name turns a question memory can answer into "I don't have that".
 
-export interface NameSources {
+interface NameSources {
   participants: readonly string[];
   title: string;
   records: readonly string[];

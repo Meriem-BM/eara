@@ -19,7 +19,7 @@ import {
 } from '@eara/storage';
 import { connectLangfuseFromEnv } from '@eara/telemetry';
 import { buildAgent } from './agent.ts';
-import { NAME } from './common/constants/words.ts';
+import { NAME } from './common/constants/name.ts';
 import { readVoiceEnv } from './config/env.ts';
 import { startVoiceServer } from './server/routes.ts';
 import { openMeeting } from './session/meeting.ts';
