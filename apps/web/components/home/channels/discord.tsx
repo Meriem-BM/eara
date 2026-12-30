@@ -19,15 +19,17 @@ interface DiscordProps {
 export function Discord({ assistantName, connected, link }: DiscordProps) {
   const [shown, setShown] = useState(false);
   const message = link === null ? '' : `link ${link.code}`;
+  const where = connected
+    ? 'Send this in the server channel to link'
+    : `Send ${assistantName}'s bot this in a direct message, or in a channel to link it`;
   const detail = shown
-    ? `Send ${assistantName}'s bot this in a direct message, or in a channel to link it. It works for 15 minutes.`
+    ? `${where}. It works for 15 minutes.`
     : `Message ${assistantName}, or mention it in a channel you link`;
   return (
     <Row id="discord" icon={<ServiceLogo name="discord" />} title="Discord" detail={detail}>
-      {connected ? (
-        <Connected />
-      ) : link === null ? (
-        <NotSetUp />
+      {connected && !shown && <Connected />}
+      {link === null ? (
+        !connected && <NotSetUp />
       ) : shown ? (
         <>
           <Code>{message}</Code>
@@ -39,7 +41,7 @@ export function Discord({ assistantName, connected, link }: DiscordProps) {
             Add to a server
           </ExternalButton>
           <Button type="button" size="small" onClick={() => setShown(true)}>
-            Connect
+            {connected ? 'Link a channel' : 'Connect'}
           </Button>
         </>
       )}

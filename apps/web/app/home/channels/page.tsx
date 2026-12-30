@@ -27,10 +27,10 @@ export default async function ChannelsPage() {
     getChannelSetup(workspaceId),
   ]);
   const { name, emailAddress, canEdit: isOwner } = assistant;
-  // Only when they're needed: each is a 15-minute code.
+  // Each is a 15-minute code. Discord's also links a server channel, so it's always there.
   const [telegramLink, discordLink] = await Promise.all([
     member.telegram ? null : newTelegramLink(workspaceId),
-    member.discord ? null : newDiscordLink(workspaceId),
+    newDiscordLink(workspaceId),
   ]);
 
   return (
