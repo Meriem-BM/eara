@@ -246,6 +246,19 @@ describe('work in the background of a meeting', () => {
     expect(said.at(-1)).toBe(PHRASES.dropped);
   });
 
+  it('is finished without a word once nobody can tell who is there', async () => {
+    const { say, finish, said, posted, asked, meeting } = await inAMeeting();
+    await say(SARA, 'Eara, note that Dana owns the launch.');
+    const before = [...said];
+    meeting.recallLost();
+    expect(asked[0]?.signal?.aborted).toBe(false);
+    await finish(reply("I've noted that Dana owns the launch."));
+    await wait(20_000);
+    meeting.close();
+    expect(said).toEqual(before);
+    expect(posted).toEqual([]);
+  });
+
   it('says when it could not finish, and notes it for later after a yes', async () => {
     const { say, finish, said, asked, meeting } = await inAMeeting();
     await say(SARA, PRICE);

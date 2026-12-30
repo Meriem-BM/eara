@@ -218,7 +218,7 @@ export function openMeeting(deps: MeetingDeps) {
     recallLost: () => {
       log('recall connection lost');
       room.lostConnection(new Date());
-      startOver();
+      conversation.listenersUnknown();
     },
 
     close: () => {

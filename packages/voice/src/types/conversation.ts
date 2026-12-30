@@ -26,10 +26,15 @@ export interface Conversation {
   /** How long someone has talked over the assistant. */
   talkedOver(voicedMs: number): void;
   /**
-   * Someone came, or nobody can tell who is here any more. What was found, asked or worked on for the
-   * people before is dropped. `ready` resolves once a search may be done for everyone here now.
+   * Someone came. What was found, asked or worked on for the people before is dropped. `ready`
+   * resolves once a search may be done for everyone here now.
    */
   listenersChanged(ready?: Promise<void>): void;
+  /**
+   * Nobody can tell who is here any more, often because it just ended. What was asked for is still
+   * finished, and nothing more is said of it.
+   */
+  listenersUnknown(): void;
   /**
    * Someone left, maybe in the middle of a sentence. There may be more to find for the others, once
    * `ready` resolves.

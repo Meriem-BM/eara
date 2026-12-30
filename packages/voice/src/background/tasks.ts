@@ -221,7 +221,15 @@ export function createBackground(deps: BackgroundDeps) {
 
     dropWhatIsSaid: (): void => onTheWay.clear(),
 
-    /** Someone came, or nobody can tell who is here any more. */
+    /** Nobody can tell who is here any more. What is running goes on, and nothing more is said of it. */
+    goQuiet: (): void => {
+      tasks.clear();
+      awaited.clear();
+      onTheWay.clear();
+      ready = [];
+    },
+
+    /** Someone came. */
     startOver: (): void => {
       audience += 1;
       // A change they said yes to goes on. Everything else was for the people here before.

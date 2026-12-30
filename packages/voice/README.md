@@ -42,7 +42,8 @@ Then tell it what happens:
 | `playback(event)` | The assistant `started` to be heard, went quiet (`ended`), was `stopped`, or the line was `lost` |
 | `played(id)` | All sound sent before `output.mark(id)` was heard |
 | `talkedOver(ms)` | Someone made sound over the assistant for this long |
-| `listenersChanged(ready)` | Someone came, or you can't tell who is there any more |
+| `listenersChanged(ready)` | Someone came |
+| `listenersUnknown()` | You can't tell who is there any more. Work goes on, but nothing more is said of it |
 | `left(id, ready)` | Someone left, maybe while talking |
 | `close()` | It is over |
 

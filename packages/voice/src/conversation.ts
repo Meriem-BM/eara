@@ -95,6 +95,11 @@ export function createConversation<Found extends SearchResult>(
       background.startOver();
     },
 
+    listenersUnknown: () => {
+      answer.startOver(Promise.resolve());
+      background.goQuiet();
+    },
+
     left: (speakerId, ready = Promise.resolve()) => {
       listening.left(speakerId);
       // Without it, the search only finds less than it could.
