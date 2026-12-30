@@ -92,6 +92,13 @@ export interface RecentTurnsQuery {
   limit: number;
 }
 
+/** An answer made with this tool from this item. */
+export interface AnswerUsingQuery {
+  tool: string;
+  itemId: string;
+  since: Date;
+}
+
 /** Each call runs in its own transaction, in the asker's scope. */
 export interface AgentLog {
   startRun(scope: Scope, run: AgentRunStart): Promise<void>;
@@ -128,6 +135,11 @@ export interface AgentLog {
    * only those everyone listening now could already read.
    */
   recentTurns(scope: Scope, query: RecentTurnsQuery): Promise<RecentTurn[]>;
+  /**
+   * The asker's newest private answer that this tool made from this item. Null when there is none,
+   * or when it was forgotten.
+   */
+  lastAnswerUsing(scope: Scope, query: AnswerUsingQuery): Promise<string | null>;
   /** Everything the asker asked, answered or not, oldest first: for their export. */
   allTurns(scope: Scope): Promise<{ question: string; answer: string | null; at: Date }[]>;
   /** The message the run's reply went out as, so a reaction to it can find the run. */

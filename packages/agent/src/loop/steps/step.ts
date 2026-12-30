@@ -1,5 +1,6 @@
 import type { ChatModel, Clock, StepOutput, ToolCall } from '@eara/core';
 import { fitContext, type Limits, type Spent } from '@eara/runtime';
+import { draftFollowUpTool, FollowUpInput } from '../../tools/meeting/follow-up.ts';
 import {
   AnswerInput,
   answerTool,
@@ -35,6 +36,10 @@ const FINISHES: Readonly<Record<string, (call: ToolCall) => Finish | null>> = {
   [replyTool.name]: (call) => {
     const parsed = ReplyInput.safeParse(call.input);
     return parsed.success ? { kind: 'reply', text: parsed.data.text } : null;
+  },
+  [draftFollowUpTool.name]: (call) => {
+    const parsed = FollowUpInput.safeParse(call.input);
+    return parsed.success ? { kind: 'follow_up', who: parsed.data.who } : null;
   },
   [clarifyTool.name]: (call) => {
     const parsed = ClarifyInput.safeParse(call.input);

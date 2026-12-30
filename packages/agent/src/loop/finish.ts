@@ -1,3 +1,4 @@
+import { followUpReply } from './answer/follow-up.ts';
 import { outcomeOf } from './answer/outcome.ts';
 import { replyFor } from './answer/reply.ts';
 import { assessCompletion, needsRepair, repairMessage } from './evaluate/completion.ts';
@@ -22,6 +23,7 @@ export async function finish(run: Run, asked: Finish): Promise<Performed> {
     assistant: run.assistant,
     wording: run.ctx.wording,
     cite: (cited) => deps.reader.cite(scope, cited),
+    followUp: (who) => followUpReply(run, who),
   });
 
   let completion: Completion | null = null;

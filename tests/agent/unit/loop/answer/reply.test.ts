@@ -17,7 +17,13 @@ async function stoppedAfter(found: number) {
   );
   const reply = await replyFor(
     { kind: 'escalate', failed: 'model', resumeAt: { phase: 'step', finishOnly: false } },
-    { evidence, assistant: UNNAMED_ASSISTANT, wording: en, cite: async () => [] },
+    {
+      evidence,
+      assistant: UNNAMED_ASSISTANT,
+      wording: en,
+      cite: async () => [],
+      followUp: async () => '',
+    },
   );
   return reply?.answer;
 }

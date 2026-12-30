@@ -63,6 +63,7 @@ export function contextFor(
     github: deps.github ?? null,
     githubChanges: deps.githubChanges ?? null,
     teammates: deps.teammates ?? null,
+    followUps: deps.followUps === undefined ? null : { models: deps.followUps, words },
     room: request.meeting === undefined ? null : roomOf(deps, request.meeting),
     changes: memoryChanges(deps, request, words),
     askedIn: askedIn(request),

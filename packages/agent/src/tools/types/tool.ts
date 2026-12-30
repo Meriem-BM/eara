@@ -22,6 +22,7 @@ import type {
   TerminalTool as RuntimeTerminalTool,
   ToolOutcome as RuntimeToolOutcome,
 } from '@eara/runtime';
+import type { FollowUpModels } from '../../follow-up/types/follow-up.ts';
 import type { Wording } from '../../wording/wording.ts';
 import type { Service } from '../constants/services.ts';
 import type { CitableItem } from './citable.ts';
@@ -61,6 +62,13 @@ interface MeetingAccess {
   words: readonly string[];
 }
 
+/** Lets a run end with the follow-up to a call. */
+interface FollowUpAccess {
+  models: FollowUpModels;
+  /** What the asker wrote in this request. Changes to a draft must come from here. */
+  words: readonly string[];
+}
+
 /** The live meeting it was asked in, and what was noted there. */
 interface MeetingRoom {
   /** The start of every conversation's ref since the last person joined. */
@@ -87,6 +95,8 @@ export interface ToolContext {
   meetings: MeetingAccess | null;
   /** Writes to teammates. Null outside a meeting. */
   teammates: TeammateMessages | null;
+  /** Null where follow-ups aren't offered. */
+  followUps: FollowUpAccess | null;
   /** Null outside a meeting. */
   room: MeetingRoom | null;
   /** Null where memory can't be changed. */

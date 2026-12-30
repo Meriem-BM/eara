@@ -44,6 +44,7 @@ const SavedFinish = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('answer'), input: AnswerInput, callId: z.string() }),
   z.object({ kind: z.literal('reply'), text: z.string() }),
   z.object({ kind: z.literal('introduce') }),
+  z.object({ kind: z.literal('follow_up'), who: z.string().nullable() }),
   z.object({ kind: z.literal('out_of_budget') }),
   z.object({ kind: z.literal('clarify'), question: z.string(), callId: z.string() }),
   z.object({

@@ -22,6 +22,8 @@ export const AgentOrigin = z.enum([
   'email',
   'voice',
   'briefing',
+  /** Eara wrote the follow-up to a call without being asked. */
+  'follow_up',
   'eval',
 ]);
 export type AgentOrigin = z.infer<typeof AgentOrigin>;

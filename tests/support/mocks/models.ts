@@ -8,6 +8,10 @@ import {
   type ExtractionInput,
   type ExtractionOutput,
   type Extractor,
+  type FollowUpChoice,
+  type FollowUpChoiceInput,
+  type FollowUpInput,
+  type FollowUpPlan,
   type QueryPlan,
   type ResolveInput,
   type ResolveOutput,
@@ -147,3 +151,38 @@ export function fakeConfirmationReader(reading: Confirmation | Error): {
   };
   return { reader, heard };
 }
+
+/** A follow-up writer that gives these plans in turn, and a chooser that takes the first draft. */
+export function fakeFollowUps(
+  plans: readonly FollowUpPlan[],
+  choice: FollowUpChoice = { best: 0, missing: null },
+) {
+  const written: FollowUpInput[] = [];
+  const read: FollowUpChoiceInput[] = [];
+  const followUps = {
+    writer: {
+      version: 'follow-up@fake',
+      write: async (input: FollowUpInput) => {
+        const plan = plans[Math.min(written.length, plans.length - 1)];
+        if (plan === undefined) throw new Error('no plan to give');
+        written.push(input);
+        return plan;
+      },
+    },
+    chooser: {
+      version: 'follow-up-choice@fake',
+      choose: async (input: FollowUpChoiceInput) => {
+        read.push(input);
+        return choice;
+      },
+    },
+  };
+  return { followUps, written, read };
+}
+
+/** A plan with these drafts, none of which promises anything. */
+export const drafting = (...texts: string[]): FollowUpPlan => ({
+  worthSending: true,
+  reason: 'It settles the date.',
+  drafts: texts.map((text) => ({ text, promises: [] })),
+});

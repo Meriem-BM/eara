@@ -7,6 +7,7 @@ import { removeMemberTool } from './company/members.ts';
 import type { Service } from './constants/services.ts';
 import { closeIssueTool, commentTool, createIssueTool } from './github/change.ts';
 import { readGithubFileTool, readGithubTool, searchGithubTool } from './github/read.ts';
+import { draftFollowUpTool } from './meeting/follow-up.ts';
 import { sendMessageTool } from './meeting/message.ts';
 import { dropNoteTool, listNotesTool, noteForLaterTool } from './meeting/notes.ts';
 import { correctMemoryTool } from './memory/correct.ts';
@@ -47,6 +48,7 @@ export const TOOLS: readonly Tool[] = [
   noteForLaterTool,
   listNotesTool,
   dropNoteTool,
+  draftFollowUpTool,
 
   searchWebTool,
   readPageTool,

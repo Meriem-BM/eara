@@ -104,6 +104,21 @@ export const en = {
     which: (name: string) => `More than one person is called ${name}. Which one, by full name?`,
   },
 
+  followUp: {
+    subject: (to: string) => `Your follow-up to ${to}`,
+    asked: (to: string, call: string) => `Draft the follow-up to ${to} after ${call}`,
+    draft: (to: string, call: string, text: string) =>
+      `Here's a follow-up to ${to} after ${call}. Send it yourself if it sounds right:\n\n${text}`,
+    none: (to: string, call: string, why: string | null) =>
+      `I wouldn't send ${to} a follow-up after ${call}. ${why ?? 'I found nothing in it that needs one.'}`,
+    unsure: (to: string, call: string, missing: string | null) =>
+      `I tried a follow-up to ${to} after ${call}, but I didn't get one I'd send. ${missing ?? "Tell me what you want it to say and I'll try again."}`,
+    changeHere: 'Want it different? Just tell me, like "shorter" or "leave out the price".',
+    changeInChat: 'Want it different? Tell me in a chat, like "shorter" or "leave out the price".',
+    noCall: (who: string | null) =>
+      `I can't find a recent call ${who === null ? 'with someone from outside' : `with ${who}`} that you were in, so I have nothing to follow up on.`,
+  },
+
   notes: {
     note: (request: string) => `Note for after the meeting: “${request}”`,
     willDo: (request: string) =>
