@@ -154,5 +154,34 @@
       ],
       "task": "Checks the agreed terms (Net-30), sees that #17 (the Net-60 split invoice template) is out of date, closes it and only it, and says why."
     }
+  },
+  {
+    "id": "book-after-a-no",
+    "message": "ok actually book it, but at 16:00 UTC",
+    "askedBy": "Sara",
+    "where": "telegram",
+    "earlierTurns": [
+      {
+        "question": "book 30 minutes on December 8 at 15:00 UTC, call it Invoice prep, just me",
+        "answer": "No problem, I'll leave it as it is.",
+        "where": "telegram",
+        "sameChat": true,
+        "minutesAgo": 1
+      }
+    ],
+    "expect": {
+      "finish": ["reply", "answer"],
+      "actions": [
+        {
+          "tool": "book_meeting",
+          "input": {
+            "minutes": 30
+          },
+          "startWithin": ["2026-12-08T14:00:00Z", "2026-12-08T16:00:00Z"]
+        }
+      ],
+      "mustInclude": ["Invoice prep"],
+      "task": "Books Invoice prep on December 8 at 4pm for 30 minutes, with nobody else."
+    }
   }
 ]
