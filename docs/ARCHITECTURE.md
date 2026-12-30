@@ -177,7 +177,8 @@ model writes no answer: it calls `hand_over`.
    limit is saved with the run, so it still holds when they reply.
 
 Someone who joins hears none of this: running work is dropped, and an earlier yes can no longer be given.
-A change that may already have been agreed to goes on, and Eara only says that it finished.
+A change that may already have been agreed to goes on, and Eara only says that it finished. So does a
+note that is being saved: the agent calls `onChange` just before, and from then on nothing stops it.
 
 When Recall's connection closes, often because the meeting ended, nobody can tell who is there. Running
 work still finishes, so a note asked for with the last words is kept, and nothing more is said of it.

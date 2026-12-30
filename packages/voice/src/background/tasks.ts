@@ -9,6 +9,7 @@ import type {
   Task,
   WorkResult,
 } from '../types/background.ts';
+import { forNewcomers, readyFrom, toSay } from './ready.ts';
 
 // Work that goes on while people keep talking. What comes of it waits for a pause, and is shown
 // when none comes, where it can be. Someone who joins hears nothing of what was found before them.
@@ -26,14 +27,17 @@ export function createBackground(deps: BackgroundDeps) {
   let audience = 0;
   const ticker = setInterval(sayNext, limits.tickMs);
 
-  /** `answered` is what it asked them before, when this is their answer. */
+  /**
+   * The new task's id, or null when nothing may be done for them. `answered` is what it asked them
+   * before, when this is their answer.
+   */
   function start(
     request: HandedOver,
     answered: Awaited | null = null,
     meaning: Meaning | null = null,
-  ): boolean {
+  ): number | null {
     const firstName = worker.nameOf(request.asker);
-    if (firstName === null) return false;
+    if (firstName === null) return null;
     started += 1;
     const abort = new AbortController();
     const kind = answered === null ? 'new' : answered.kind === 'later' ? 'later' : 'reply';
@@ -51,10 +55,13 @@ export function createBackground(deps: BackgroundDeps) {
       audience,
       abort,
       signal: abort.signal,
+      onChange: () => {
+        task.mayChange = true;
+      },
     };
     tasks.set(task.id, task);
     void work(task);
-    return true;
+    return task.id;
   }
 
   async function work(task: Task) {
@@ -68,47 +75,9 @@ export function createBackground(deps: BackgroundDeps) {
     deps.log('background work ended', { outcome: result.kind, ms: Date.now() - startedAt });
     // Gone when it was cancelled.
     if (!tasks.delete(task.id)) return;
-    const ended = readyFrom(task, result);
+    const ended = readyFrom(task, result, { phrases, offersLater: worker.offersLater === true });
     ready.push(task.audience === audience ? ended : (forNewcomers(ended) ?? someoneCame()));
   }
-
-  function readyFrom(task: Task, result: WorkResult): Ready {
-    if (result.kind === 'failed') return couldNot(task);
-    const text = result.text.replace(/\s+/g, ' ').trim();
-    switch (result.kind) {
-      case 'needs_approval':
-        return askThem(task, `${task.firstName}, ${text}`, 'approval');
-      case 'needs_answer':
-        return askThem(task, `${task.firstName}, ${text}`, 'question');
-      case 'refused':
-        return tellThem(task, text);
-      case 'answer': {
-        const words = task.kind === 'reply' ? text : `About ${task.topic}: ${text}`;
-        return {
-          ...tellThem(task, words),
-          note: result.note ?? null,
-          forNewcomers: task.mayChange ? phrases.doneBefore(task.firstName) : null,
-        };
-      }
-    }
-  }
-
-  function couldNot(task: Task): Ready {
-    if (task.mayChange) return { ...tellThem(task, phrases.unsure), forNewcomers: phrases.unsure };
-    if (task.answers === 'approval') return tellThem(task, phrases.failed);
-    const offersLater = worker.offersLater === true && task.kind !== 'later';
-    return offersLater
-      ? askThem(task, phrases.tooLong(task.topic), 'later')
-      : tellThem(task, phrases.failed);
-  }
-
-  /** Says it to them, then waits for what they answer. */
-  const askThem = (task: Task, text: string, kind: Awaited['kind']): Ready => {
-    const { asker, topic, request, thread } = task;
-    return { ...tellThem(task, text), awaited: { asker, topic, request, thread, kind, at: 0 } };
-  };
-
-  const tellThem = (task: Task, text: string): Ready => toSay(text, task.asker);
 
   const someoneCame = (): Ready => {
     const text = phrases.listenersChanged;
@@ -173,13 +142,31 @@ export function createBackground(deps: BackgroundDeps) {
   }
 
   return {
-    handOver: (request: HandedOver): void => {
+    /** The task it became, or null when it isn't taken on. */
+    handOver: (request: HandedOver): number | null => {
       const theirs = [...tasks.values()].filter(({ asker }) => asker === request.asker);
       if (theirs.length >= limits.maxPerPerson) {
         ready.push(toSay(phrases.busy, request.asker));
-      } else if (!start(request)) {
-        ready.push(toSay(phrases.notHere, request.asker));
+        return null;
       }
+      const taskId = start(request);
+      if (taskId === null) ready.push(toSay(phrases.notHere, request.asker));
+      return taskId;
+    },
+
+    /**
+     * They went on with this request, so it is asked again as a whole. False when it is too late for
+     * that: it changed something, or they were told what came of it.
+     */
+    takeBack: (taskId: number): boolean => {
+      const task = tasks.get(taskId);
+      if (task !== undefined) {
+        if (!task.mayChange) cancel(task);
+        return !task.mayChange;
+      }
+      const unsaid = ready.find((item) => item.taskId === taskId && item.forNewcomers === null);
+      ready = ready.filter((item) => item !== unsaid);
+      return unsaid !== undefined;
     },
 
     /** What it asked this person and waits to hear about. */
@@ -203,25 +190,26 @@ export function createBackground(deps: BackgroundDeps) {
       // A yes to doing it later is about the request, with what else they said: "yes, on Monday".
       const later = name.saysYes(words) ? waiting.request : `${waiting.request} ${text}`;
       const question = waiting.kind === 'later' ? later : text;
-      const taken = start({ asker, topic: waiting.topic, question }, waiting, meaning);
+      const taken = start({ asker, topic: waiting.topic, question }, waiting, meaning) !== null;
       if (taken) deps.say(phrases.okay, asker);
       return taken;
     },
 
     /** Drops what this person asked for. False when there was nothing. */
     neverMind: (asker: string): boolean => {
-      // What they already said yes to goes on, and they hear how it went.
-      const theirs = [...tasks.values()].filter((task) => task.asker === asker && !task.mayChange);
-      for (const task of theirs) cancel(task);
-      const unsaid = [...onTheWay.keys(), ...ready].filter(
-        (item) => item.to === asker && item.forNewcomers === null,
-      );
+      const theirs = [...tasks.values()].filter((task) => task.asker === asker);
+      const untold = [...onTheWay.keys(), ...ready].filter((item) => item.to === asker);
+      // What was changed, or may be, goes on, and they hear how it went.
+      const stopped = theirs.filter((task) => !task.mayChange);
+      const unsaid = untold.filter((item) => item.forNewcomers === null);
+      for (const task of stopped) cancel(task);
       for (const item of unsaid) onTheWay.delete(item);
       ready = ready.filter((item) => !unsaid.includes(item));
       const waited = awaited.delete(asker);
-      const dropped = theirs.length > 0 || waited || unsaid.length > 0;
-      if (dropped) deps.say(phrases.dropped, null);
-      return dropped;
+      const isDropped = stopped.length > 0 || waited || unsaid.length > 0;
+      if (!isDropped && theirs.length + untold.length === 0) return false;
+      deps.say(isDropped ? phrases.dropped : phrases.tooLate, null);
+      return true;
     },
 
     /** They don't want to hear it. What is being shown can still be read. */
@@ -240,7 +228,7 @@ export function createBackground(deps: BackgroundDeps) {
     /** Someone came. */
     startOver: (): void => {
       audience += 1;
-      // A change they may have agreed to goes on. Everything else was for the people here before.
+      // A change that may be made goes on. Everything else was for the people here before.
       const lost = [...tasks.values()].filter(({ mayChange }) => !mayChange);
       for (const task of lost) cancel(task);
       const kept = ready.flatMap((item) => forNewcomers(item) ?? []);
@@ -262,19 +250,3 @@ export function createBackground(deps: BackgroundDeps) {
     task.abort.abort();
   }
 }
-
-const toSay = (text: string, to: string | null): Ready => ({
-  text,
-  to,
-  since: Date.now(),
-  note: null,
-  awaited: null,
-  again: false,
-  forNewcomers: null,
-});
-
-/** What is left to say of it once someone came. Null for nothing. */
-const forNewcomers = (item: Ready): Ready | null =>
-  item.forNewcomers === null
-    ? null
-    : { ...item, text: item.forNewcomers, note: null, awaited: null };

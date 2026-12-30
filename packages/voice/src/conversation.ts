@@ -31,7 +31,7 @@ export function createConversation<Found extends SearchResult>(
     limits: limits.answer,
     onHandedOver: (request) => {
       options.onHandedOver?.(request);
-      background.handOver(request);
+      listening.tookOn(background.handOver(request));
     },
   });
 

@@ -19,6 +19,11 @@ export interface Work extends HandedOver {
   /** The same for a request and every reply to it. */
   thread: number;
   signal: AbortSignal;
+  /**
+   * Call it just before you change something without asking first, like saving a note. From then on
+   * the work is never stopped, and people aren't told that it was.
+   */
+  onChange(): void;
 }
 
 export type WorkResult =
@@ -85,7 +90,7 @@ export interface Task extends Work {
   abort: AbortController;
   /** What it asked them, when this is what they answered. */
   answers: Awaited['kind'] | null;
-  /** They may have agreed to a change, so it may be made at any moment. It is never cancelled. */
+  /** They agreed to a change, or it makes one without asking. It is never cancelled. */
   mayChange: boolean;
 }
 
@@ -97,6 +102,8 @@ export interface Awaited extends Pick<Task, 'asker' | 'topic' | 'request' | 'thr
 
 /** Something to say at the next pause. */
 export interface Ready {
+  /** The task it came of. Null when it came of none. */
+  taskId: number | null;
   text: string;
   note: string | null;
   /** Null when it is for everyone. */

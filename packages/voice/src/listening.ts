@@ -17,7 +17,7 @@ interface ListeningDeps {
   listeners: Listeners;
   name: NameMatcher;
   answer: Pick<AnswerFlow, 'turn' | 'cancel' | 'isBusy' | 'giveUpIfSilent'>;
-  background: Pick<Background, 'awaits' | 'reply' | 'neverMind' | 'dropWhatIsSaid'>;
+  background: Pick<Background, 'awaits' | 'reply' | 'neverMind' | 'takeBack' | 'dropWhatIsSaid'>;
   limits: VoiceLimits;
   log: VoiceLog;
 }
@@ -47,8 +47,11 @@ export function createListening({
 
   /** The latest person heard to start talking: turns come without a speaker. */
   let talker = 'unknown';
-  /** What was asked, until the answer is heard: the person may go on, and it is one question. */
-  let unheard: { asker: string; text: string } | null = null;
+  /**
+   * What was asked, until the answer is heard: the person may go on, and it is one question. With the
+   * task it became, when it takes longer than an answer.
+   */
+  let unheard: { asker: string; text: string; taskId: number | null } | null = null;
   let lastLine = { speakerId: '', text: '', at: 0 };
   const speaking = new Set<string>();
   /** When each person was last heard, to tell whose words a turn has. */
@@ -108,12 +111,15 @@ export function createListening({
   }
 
   function ask(event: TurnEvent, text: string, asker: string) {
-    const goesOn = unheard?.asker === asker;
-    const question = unheard !== null && goesOn ? `${unheard.text} ${text}` : text;
+    let first = unheard?.asker === asker ? unheard : null;
     // An answer to the first half would only talk over the second.
-    if (event === 'StartOfTurn' && goesOn) answer.cancel();
+    if (event === 'StartOfTurn' && first !== null) answer.cancel();
+    // Both halves are asked again as one, unless the first can't be taken back any more.
+    const taskId = first?.taskId ?? null;
+    if (event === 'EndOfTurn' && taskId !== null && !background.takeBack(taskId)) first = null;
+    const question = first === null ? text : `${first.text} ${text}`;
     if (event === 'EndOfTurn') {
-      unheard = name.isOnlyTheName(question) ? null : { asker, text: question };
+      unheard = name.isOnlyTheName(question) ? null : { asker, text: question, taskId: null };
     }
     answer.turn(event, question, asker);
   }
@@ -197,6 +203,11 @@ export function createListening({
 
     talkedOver: (voicedMs: number) => {
       tellFloor({ kind: 'talkedOver', voicedMs });
+    },
+
+    /** What was just asked is worked on in the background, or can't be when it is null. */
+    tookOn: (taskId: number | null) => {
+      if (unheard !== null) unheard.taskId = taskId;
     },
 
     /** The assistant asked this person something, or answered them: it listens to them for a moment. */

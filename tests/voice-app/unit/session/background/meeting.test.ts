@@ -311,6 +311,110 @@ describe('work in the background of a meeting', () => {
   });
 });
 
+describe('a request that goes on after a short pause', () => {
+  const FIRST = 'note that I should call the bank.';
+  const SECOND = 'and also email Omar.';
+
+  /** Sara paused, and Eara has taken on the first half without a word of it heard yet. */
+  async function halfAsked() {
+    const room = await inAMeeting();
+    room.settings.delayMs = 5_000;
+    await room.say(SARA, `Eara, ${FIRST}`);
+    expect(room.asked).toHaveLength(1);
+    return room;
+  }
+
+  it('is taken on once, as a whole', async () => {
+    const { say, asked, meeting } = await halfAsked();
+    await say(SARA, SECOND);
+    meeting.close();
+    expect(asked[0]?.signal?.aborted).toBe(true);
+    expect(asked.slice(1).map(({ question }) => question)).toEqual([`${FIRST} ${SECOND}`]);
+  });
+
+  it('is taken on once, also when a noise kept Eara from being heard', async () => {
+    const { say, settings, asked, meeting } = await inAMeeting();
+    settings.isNoisy = true;
+    await say(SARA, `Eara, ${FIRST}`);
+    await say(SARA, SECOND);
+    meeting.close();
+    expect(asked[0]?.signal?.aborted).toBe(true);
+    expect(asked.slice(1).map(({ question }) => question)).toEqual([`${FIRST} ${SECOND}`]);
+  });
+
+  it('is told of once when the first half was already done', async () => {
+    const { say, finish, settings, said, asked, meeting } = await halfAsked();
+    await finish(reply('That is the first half.'));
+    settings.delayMs = 100;
+    await say(SARA, SECOND);
+    await finish(reply('That is all of it.'));
+    await wait(20_000);
+    meeting.close();
+    expect(asked[1]?.question).toBe(`${FIRST} ${SECOND}`);
+    expect(said.filter((text) => text.includes('That is'))).toEqual([
+      'About the Fernway price: That is all of it.',
+    ]);
+  });
+
+  it('is not started over once the first half changed something', async () => {
+    const { say, asked, meeting } = await halfAsked();
+    asked[0]?.onChange?.();
+    await say(SARA, SECOND);
+    meeting.close();
+    expect(asked[0]?.signal?.aborted).toBe(false);
+    expect(asked.slice(1).map(({ question }) => question)).toEqual([SECOND]);
+  });
+});
+
+describe('a note that is already saved', () => {
+  /** Eara saved it, and still has to say so. */
+  async function noted({ isFinished }: { isFinished: boolean }) {
+    const room = await inAMeeting();
+    await room.say(SARA, 'Eara, note to book the venue.');
+    room.asked[0]?.onChange?.();
+    if (isFinished) await room.finish(reply('Noted: book the venue.'));
+    return room;
+  }
+
+  it.each([false, true])(
+    'is not said to be stopped by "never mind" (the work is over: %s)',
+    async (isFinished) => {
+      const { say, finish, said, asked, meeting } = await noted({ isFinished });
+      await say(SARA, 'Eara, never mind.');
+      expect(said.at(-1)).toBe(PHRASES.tooLate);
+      expect(asked[0]?.signal?.aborted).toBe(false);
+      if (!isFinished) await finish(reply('Noted: book the venue.'));
+      await aPause();
+      meeting.close();
+      expect(said.at(-1)).toBe('About the Fernway price: Noted: book the venue.');
+      expect(said).not.toContain(PHRASES.dropped);
+    },
+  );
+
+  it.each([false, true])(
+    'is not said to be dropped when someone joins (the work is over: %s)',
+    async (isFinished) => {
+      const { join, finish, said, posted, meeting } = await noted({ isFinished });
+      join(3);
+      if (!isFinished) await finish(reply('Noted: book the venue.'));
+      await wait(20_000);
+      meeting.close();
+      const told = [...said, ...posted];
+      expect(told).toContain(PHRASES.doneBefore('Sara'));
+      expect(told).not.toContain(PHRASES.listenersChanged);
+      expect(told.join(' ')).not.toContain('venue');
+    },
+  );
+
+  it('is not offered again when what came after it failed', async () => {
+    const { finish, said, meeting } = await noted({ isFinished: false });
+    await finish(new EaraError('unavailable', 'down'));
+    await aPause();
+    meeting.close();
+    expect(said.at(-1)).toBe(PHRASES.unsure);
+  });
+});
+
 describe('an offer to note it for later', () => {
   async function offered() {
     const room = await inAMeeting();

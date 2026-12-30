@@ -26,7 +26,14 @@ export function createAgentWorker({ ask, room, roomRef, title }: AgentWorkerDeps
    */
   const scopes = new Map<number, Scope>();
 
-  async function run({ asker, question, kind, thread, signal }: Work): Promise<WorkResult> {
+  async function run({
+    asker,
+    question,
+    kind,
+    thread,
+    signal,
+    onChange,
+  }: Work): Promise<WorkResult> {
     const person = room.asker(asker);
     if (person === null) return { kind: 'failed' };
     const scope = (kind === 'reply' ? scopes.get(thread) : undefined) ?? person.scope;
@@ -39,6 +46,7 @@ export function createAgentWorker({ ask, room, roomRef, title }: AgentWorkerDeps
         channelRef: `${roomRef()}${thread}`,
         question: kind === 'later' ? noteThis(question) : question,
         signal,
+        onChange,
         place: { kind: 'group', name: title },
         recentMessages: room.lastLines(ROOM.linesForAgent),
         meeting: { roomRef: roomRef(), title },

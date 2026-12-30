@@ -6,7 +6,7 @@ export const PHRASES: VoicePhrases = {
   notHere: "I can't do that while there's someone here I don't know. Ask me in a private chat.",
   tooLong: (topic) => `I couldn't finish ${topic} in time. Shall I note it for after the meeting?`,
   doneBefore: (name) =>
-    `${name}, I've finished with what you answered before someone joined. Ask me about it in a private chat.`,
+    `${name}, I've finished with what you asked for before someone joined. Ask me about it in a private chat.`,
 };
 
 export const NONE_LEFT = "I've used up the questions I can take today, so I can't look into that.";

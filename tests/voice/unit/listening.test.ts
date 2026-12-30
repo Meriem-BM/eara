@@ -27,6 +27,7 @@ function setUp(check: () => Promise<boolean> = async () => false) {
       awaits: () => null,
       reply: () => false,
       neverMind: () => false,
+      takeBack: () => false,
       dropWhatIsSaid: () => {},
     },
     limits: DEFAULT_LIMITS,

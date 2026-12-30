@@ -74,10 +74,16 @@ listeners: {
 - **Fills a silence.** When the search is slow, it says "one sec".
 - **Works in the background.** When `answer` returns `handOver`, the `worker` takes over and people keep
   talking. What it found waits for a pause. With `show`, it is shown after 15 seconds without one.
-  It asks each person one thing at a time.
+  It asks each person one thing at a time. When they go on after a short pause, both halves are one
+  request.
 - **Takes a yes from the right person.** Only from whoever asked, only when no other voice was heard
   with it, and only once they heard the question to the end. A silence could be a gap, so it waits for the mark
   sent after the last sound.
+- **Knows a remark from an answer.** In a group, a yes, a no or a change of mind ("make it Friday
+  instead") needs no name. Anything else said while it waits for a yes does, or it is taken for a remark
+  to the others.
+- **Never says it stopped what is done.** A worker calls `onChange` just before it changes something
+  without asking. From then on, a "never mind" comes too late, and it says so.
 - **Loses nothing it had to say.** What was cut off, or never reached them, is said once more. Not after
   a "stop" or a "never mind".
 - **Keeps things apart.** When the listeners change, it drops what was found and asked before them.
