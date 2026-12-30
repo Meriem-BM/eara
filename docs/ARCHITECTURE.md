@@ -141,19 +141,20 @@ is settled from the operation alone.
 
 Someone says "Eara, when do we ship SSO?" in a call. An answer has to start within a second or two,
 so this path skips the agent: one search, then one model call that writes the answer. What takes
-longer is handed to the agent, and the meeting goes on.
+longer is handed to the agent, and the meeting goes on. `packages/voice` decides when Eara talks, and
+`apps/voice` who may hear what.
 
 1. **Joined.** `apps/worker/src/meetings/book.ts` books a Recall bot up to an hour before the meeting.
    The bot opens our page as its camera, and `apps/voice/src/server/routes.ts` checks its signed session.
 2. **Heard.** The page sends the call's sound to us, and we pass it to Deepgram, which writes it down
    and says when a person has finished. Recall says who is in the call and who is talking.
-3. **For Eara?** `session/hearing/wake-word.ts` looks for its name. When that finds nothing,
+3. **For Eara?** `packages/voice/src/hearing/name.ts` looks for its name. When that finds nothing,
    `address-check.ts` asks a small model.
-4. **Prepared early.** `session/answer/flow.ts` searches memory from the third word on, and writes the
+4. **Prepared early.** `packages/voice/src/answer/flow.ts` searches memory from the third word on, and writes the
    answer when the person seems done. Nobody hears it until they really are. If they go on, it is dropped.
-5. **Only what all may see.** `session/room/room.ts` reads memory as everyone in the call. With a guest,
+5. **Only what all may see.** `apps/voice/src/session/room/room.ts` reads memory as everyone in the call. With a guest,
    or when it can't tell who is there, memory is off.
-6. **Spoken.** The first words are spoken while the rest is written. `session/turn-taking.ts` stops Eara
+6. **Spoken.** The first words are spoken while the rest is written. `packages/voice/src/turn-taking.ts` stops Eara
    when someone really talks over it, not for an "mm-hm".
 
 ![Live voice: from the bot to the spoken answer, what is prepared early, and who may hear what](images/architecture-voice.png)
@@ -161,15 +162,17 @@ longer is handed to the agent, and the meeting goes on.
 **When it takes longer** ("how did the price change, and why?", "tell Lina the launch moved"), the voice
 model writes no answer: it calls `hand_over`.
 
-1. **Taken on.** Eara says it will come back, and `session/background/tasks.ts` asks the agent, as the
+1. **Taken on.** Eara says it will come back, and `apps/voice/src/session/worker.ts` asks the agent, as the
    person who asked, with only what everyone in the call may see. The agent has 20 seconds, and fewer
    tools: memory, the web, `send_message` and notes (`packages/agent/src/tools/meeting/`).
-2. **Told at a pause.** The answer waits until nobody talks. After 15 seconds without a pause, it goes to
+2. **Told at a pause.** The answer waits until nobody talks (`packages/voice/src/background/tasks.ts`). After 15 seconds without a pause, it goes to
    the meeting's chat.
-3. **A message** is read out first. Only a yes from the person who asked sends it, and only when no other
-   voice was heard with it. The worker delivers it (`teammate_message`): in their private chat, or by email.
-4. **What it can't do there** is noted, as a change of the asker's own in `agent_operations`. When the
-   meeting ends, `meeting_notes` queues one `personal_notes` job per person. It sends them their own
+3. **A message** is read out first. Only a yes from the person who asked sends it, only when no other
+   voice was heard with it, and only once it was read out to the end. The page says so, with a
+   mark sent after the last sound. The worker delivers it (`teammate_message`): in their private chat,
+   or by email. If neither reaches them, whoever asked is told.
+4. **What it can't do there** is noted, as a change of the asker's own in `agent_operations`. A minute
+   after the meeting ends, with or without a transcript, when nothing asked with the last words is still running, `meeting_notes` queues one `personal_notes` job per person. It sends them their own
    notes, then asks the agent to start on what it can do, where every change needs a yes again.
 
 Someone who joins hears none of this: running work is dropped, and an earlier yes can no longer be given.
@@ -188,6 +191,7 @@ After the call, the transcript becomes memory as in section 2.
 | See why a job failed | the worker's log, then the `jobs` table by id; its tries are in `dbos.workflow_status`, as `<job id>:<try>` |
 | See how Eara is doing | the "Eara" dashboard in Langfuse (`pnpm observe:dashboard`). Filter by the tag `company:<id>` for one company |
 | Get told when it goes wrong | `apps/worker/src/alerts/`: failed, slow and 👎 answers, stuck jobs |
-| Change how it talks in meetings | `apps/voice/src/session/`, and [its README](../apps/voice/README.md) |
+| Change when it talks | `packages/voice/`, and [its README](../packages/voice/README.md) |
+| Change what it does in meetings | `apps/voice/src/session/`, and [its README](../apps/voice/README.md) |
 | Test how well it answers | `evals/`, and the `pnpm evals…` commands in [AGENTS.md](../AGENTS.md#commands) |
 | See what a run did | Langfuse (`pnpm observe:up`), or `agent_runs` and `agent_steps`. The `stopped_by` score says which limit cut it short |

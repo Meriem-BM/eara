@@ -98,6 +98,7 @@ A modular monolith in one TypeScript repo: packages with strict borders (ports a
 | `packages/runtime` | The parts any agent loop needs: the state machine, budgets, deadlines, context fitting, the tool kit. | Built |
 | `packages/guard` | Text safety: takes secrets out, spots text giving orders, catches a private text quoted in a reply. | Built |
 | `packages/prompts` | Prompts as typed functions: checked output, retries, versions, and the cost of each call. | Built |
+| `packages/voice` | When a voice assistant may talk: turn-taking, interruptions, early answers, background work. For meetings and one-to-one calls. | Built (meetings use it, calls later) |
 | `packages/telemetry` | Agent runs and model calls as traces in Langfuse, without their words unless set to keep them. | Built |
 | `packages/channels` | Where people talk to Eara: its mailbox (Resend), Telegram, Slack, Discord and meetings (Recall.ai), and the web sign-up and interview. | Built |
 | `packages/integrations` | What Eara uses to get things done, by provider and plugin: Google Calendar, GitHub (read through MCP, changed after a yes), and web search (Tavily). Other tools later. | Built (Google Calendar, GitHub, web search) |

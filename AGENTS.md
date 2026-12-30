@@ -61,7 +61,7 @@ packages/
   llm/           Every model Eara uses. Prompts are in llm/prompts/<name>/v1.md
   channels/      Where people talk to Eara: Slack, Discord, Telegram, email, meetings
   integrations/  What Eara uses: Google Calendar, GitHub, web search, MCP
-  runtime/  guard/  prompts/    Reusable parts: agent loop, text safety, model calls
+  runtime/  guard/  prompts/  voice/    Reusable parts: agent loop, text safety, model calls, talking
   connect/  telemetry/  config/  Shared: requests and signatures, traces, settings
 db/              Migrations, seed and roles. Runs as the owner, the app never does
 evals/           Datasets, judges and runs: evals/README.md
@@ -80,9 +80,10 @@ apps/*  ──►  agent  ──►  memory  ──►  core  ◄──  storage
                                 llm  ─────┘   └─────  channels
 ```
 
-Three leaf packages sit under these and import nothing internal, so any project could use them:
+Four leaf packages sit under these and import nothing internal, so any project could use them:
 `runtime` (an agent loop's parts: used by core, llm and agent), `guard` (text safety: used by
-memory, agent and llm) and `prompts` (model calls on the AI SDK: used by llm).
+memory, agent and llm), `prompts` (model calls on the AI SDK: used by llm) and `voice` (when an
+assistant may talk: used by `apps/voice`).
 
 | Package | May import | Must never import |
 |---|---|---|
@@ -93,6 +94,7 @@ memory, agent and llm) and `prompts` (model calls on the AI SDK: used by llm).
 | `agent` | `core`, `guard`, `memory`, `runtime`, `zod` | `config`, `storage`, `llm`, `channels`, apps, any other npm package |
 | `storage` | `core`, `kysely`, `pg`, `pgvector` | `memory`, `llm`, apps |
 | `prompts` | `ai`, `zod`, Node built-ins | anything internal, provider SDKs |
+| `voice` | nothing | anything internal, any npm package, Node built-ins |
 | `llm` | `core`, `config`, `guard`, `prompts`, `runtime`, `ai`, provider SDKs | `memory`, `storage`, `channels`, apps |
 | `channels` | `core`, `connect`, `zod`, `mailparser`, `ical.js`, `email-reply-parser`, `email-forward-parser` | `integrations`, `memory`, `storage`, `llm`, apps |
 | `integrations` | `core`, `connect`, `zod`, `@ai-sdk/mcp` | `channels`, `memory`, `agent`, `storage`, `llm`, apps |
