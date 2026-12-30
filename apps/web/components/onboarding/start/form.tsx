@@ -19,7 +19,13 @@ export function StartForm({ yourName }: { yourName: string }) {
   const { state, pending, form } = useFormAction(hireFromHere);
   return (
     <form {...form} className="grid gap-4">
-      <TextField label="Your name" name="yourName" autoComplete="name" defaultValue={yourName} />
+      <TextField
+        label="Your name"
+        name="yourName"
+        autoComplete="name"
+        defaultValue={yourName}
+        hint="Use the same name as in Google Meet, so Eara knows it's you in a call."
+      />
       <TextField label="Company" name="companyName" autoComplete="organization" />
       <FormError message={state.error} />
       <div className="mt-2.5">
