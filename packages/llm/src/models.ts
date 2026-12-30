@@ -6,6 +6,8 @@ import type {
   EmailReplyChecker,
   Embedder,
   Extractor,
+  FollowUpChooser,
+  FollowUpWriter,
   InjectionCheck,
   Resolver,
   VoiceAnswerer,
@@ -18,6 +20,7 @@ import { injectionCheck } from './agent/injection-check.ts';
 import { addressChecker } from './meeting/address.ts';
 import { voiceAnswerer } from './meeting/answerer.ts';
 import { contradictionChecker } from './meeting/contradictions.ts';
+import { followUpChooser, followUpWriter } from './meeting/follow-up.ts';
 import { createEmbedder } from './memory/embedder.ts';
 import { extractor } from './memory/extractor.ts';
 import { resolver } from './memory/resolver.ts';
@@ -48,6 +51,10 @@ export interface Models {
   /** Was a line said to Eara, when its name was misheard? */
   addressChecker: AddressChecker;
   voiceAnswerer: VoiceAnswerer;
+
+  // After a call with someone from outside
+  followUpWriter: FollowUpWriter;
+  followUpChooser: FollowUpChooser;
 }
 
 /** Every model Eara uses. It reads the prompts too, so a missing one stops startup. */
@@ -94,5 +101,8 @@ export async function createModels(
     checker: await run(contradictionChecker, small),
     addressChecker: await run(addressChecker, voice),
     voiceAnswerer: await run(voiceAnswerer, voice, env.VOICE_TIMEOUT_MS),
+
+    followUpWriter: await run(followUpWriter, env.MODEL_AGENT),
+    followUpChooser: await run(followUpChooser, env.MODEL_AGENT),
   };
 }

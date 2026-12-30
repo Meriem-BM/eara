@@ -287,6 +287,16 @@ export type {
   ContradictionChecker,
   ContradictionCheckInput,
 } from './ports/models/meeting/contradictions.ts';
+export type {
+  FinishedCall,
+  FollowUpChoice,
+  FollowUpChoiceInput,
+  FollowUpChooser,
+  FollowUpDraft,
+  FollowUpInput,
+  FollowUpPlan,
+  FollowUpWriter,
+} from './ports/models/meeting/follow-up.ts';
 export { EMBEDDING_DIMS, type Embedder } from './ports/models/memory/embedder.ts';
 export {
   ConversationLine,
