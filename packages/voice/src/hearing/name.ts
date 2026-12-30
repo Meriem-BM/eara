@@ -51,17 +51,25 @@ export function createNameMatcher(listeners: Listeners) {
     return text.trim().endsWith('?') && !isNoun && soundsLikeName(last);
   }
 
+  const mayBeName = (word: string) => isName(word) || soundsLikeName(word);
+
   /** Every word is one of these or the name, and at least one of them says it. */
   function saysOnly(text: string, says: ReadonlySet<string>, around: ReadonlySet<string>) {
     const words = wordsOf(text);
     return (
       words.some((word) => says.has(word)) &&
-      words.every((word) => says.has(word) || around.has(word) || isName(word))
+      words.every((word) => says.has(word) || around.has(word) || mayBeName(word))
     );
   }
 
-  const withoutName = (text: string): string =>
-    (atTheStart === null ? text : text.replace(atTheStart, '')).trim();
+  function withoutName(text: string): string {
+    if (atTheStart === null) return text.trim();
+    const [call = '', greeting = '', word = '', pause] = CALL.exec(text) ?? [];
+    const isMisheard = soundsLikeName(foldCase(word)) && (greeting !== '' || pause !== '');
+    const rest = (isMisheard ? text.slice(call.length) : text.replace(atTheStart, '')).trim();
+    // "Okay, Nova." says okay, and "Hey, Nova." says nothing.
+    return rest === '' && foldCase(greeting).startsWith('ok') ? greeting : rest;
+  }
 
   return {
     isOnlyTheName,
@@ -122,7 +130,7 @@ export function createNameMatcher(listeners: Listeners) {
     isNeverMind: (text: string): boolean =>
       NEVER_MIND.test(
         wordsOf(text)
-          .filter((word) => !isName(word))
+          .filter((word) => !mayBeName(word))
           .join(' '),
       ),
 
@@ -130,6 +138,9 @@ export function createNameMatcher(listeners: Listeners) {
     withoutName,
   };
 }
+
+/** A first word that may be the name, after a greeting or not, with the pause that follows it. */
+const CALL = /^\s*(?:(hey|hi|ok|okay)[,\s]+)?([\p{L}\p{N}]+)(?![\p{L}\p{N}'])([,.!?:;]?)\s*/iu;
 
 /** The name, after a greeting or not, with the pause that follows it. */
 const startsWith = (name: string) =>

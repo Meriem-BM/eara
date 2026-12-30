@@ -248,6 +248,15 @@ describe('work in the background of a meeting', () => {
     expect(said.at(-1)).toBe(PHRASES.dropped);
   });
 
+  it('stops on "never mind" when its name was misheard', async () => {
+    const { say, said, asked, meeting } = await inAMeeting();
+    await say(SARA, PRICE);
+    await say(SARA, 'Era, never mind.');
+    meeting.close();
+    expect(asked[0]?.signal?.aborted).toBe(true);
+    expect(said.at(-1)).toBe(PHRASES.dropped);
+  });
+
   it('is finished without a word once nobody can tell who is there', async () => {
     const { say, finish, said, posted, asked, meeting } = await inAMeeting();
     await say(SARA, 'Eara, note that Dana owns the launch.');
@@ -295,14 +304,17 @@ describe('an offer to note it for later', () => {
     return room;
   }
 
-  it.each(["Please don't.", 'No, thanks.', 'Okay, not now.'])('is dropped on "%s"', async (no) => {
-    const { say, said, asked, meeting } = await offered();
-    await say(SARA, no);
-    expect(said.at(-1)).toBe(PHRASES.okay);
-    await say(SARA, 'Yes.');
-    meeting.close();
-    expect(asked).toHaveLength(1);
-  });
+  it.each(["Please don't.", 'No, thanks.', 'Okay, not now.', 'Era, no thanks.'])(
+    'is dropped on "%s"',
+    async (no) => {
+      const { say, said, asked, meeting } = await offered();
+      await say(SARA, no);
+      expect(said.at(-1)).toBe(PHRASES.okay);
+      await say(SARA, 'Yes.');
+      meeting.close();
+      expect(asked).toHaveLength(1);
+    },
+  );
 
   it.each(['Okay, who owns billing?', 'Yes, who owns billing?', 'Yes, but not now.'])(
     'is not taken on "%s"',
@@ -323,13 +335,13 @@ describe('an offer to note it for later', () => {
     );
   });
 
-  it.each(['Yes, please, Eara.', 'Sure, go ahead.', 'Please do.', 'Yes, note that one.'])(
+  it.each(['Yes, please, Eara.', 'Sure, go ahead.', 'Please do, Era.', 'Yes, note that one.'])(
     'is taken on "%s"',
     async (yes) => {
       const { say, asked, meeting } = await offered();
       await say(SARA, yes);
       meeting.close();
-      expect(asked).toHaveLength(2);
+      expect(asked[1]?.question).toContain(noteThis(''));
     },
   );
 });

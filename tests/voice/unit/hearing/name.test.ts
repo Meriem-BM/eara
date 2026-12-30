@@ -54,11 +54,18 @@ it('tells "okay, Eara" from a question that starts that way', () => {
 it('takes the name off a question, and off nothing else', () => {
   expect(withoutName('Hey Eara, who owns it?')).toBe('who owns it?');
   expect(withoutName('Earases are hard to hear.')).toBe('Earases are hard to hear.');
+  expect(withoutName('Era, yes please.')).toBe('yes please.');
+  expect(withoutName('Era of cheap models is over.')).toBe('Era of cheap models is over.');
+  expect(matcher('Ira Cohen').withoutName('Ira, who owns it?')).toBe('Ira, who owns it?');
 });
 
 it('takes "never mind" only when that is all they said', () => {
   const { isNeverMind } = matcher();
-  for (const line of ['Never mind.', 'Eara, cancel that, please.', 'Actually, forget it, Eara.']) {
+  for (const line of [
+    'Never mind, Era.',
+    'Eara, cancel that, please.',
+    'Actually, forget it, Eara.',
+  ]) {
     expect(isNeverMind(line)).toBe(true);
   }
   for (const line of [
