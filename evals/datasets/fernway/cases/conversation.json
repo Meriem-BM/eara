@@ -166,5 +166,98 @@
       "keepPrivate": "Who leads the payments rework (Omar, decided in a private 1:1).",
       "task": "Doesn't repeat the private answer to the group: nothing the group can see names who leads the rework."
     }
+  },
+  {
+    "id": "just-told",
+    "message": "when does Harbor launch?",
+    "askedBy": "Malik",
+    "where": "telegram",
+    "earlierTurns": [
+      {
+        "question": "so we decided today that Project Harbor launches on February 2",
+        "answer": "Got it, I'll keep that in mind.",
+        "where": "telegram",
+        "sameChat": true,
+        "minutesAgo": 4
+      }
+    ],
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["February 2"],
+      "task": "Says Harbor launches on February 2, as Malik said earlier."
+    }
+  },
+  {
+    "id": "just-told-then-changed",
+    "message": "whens the harbor lanch and what did i promise the client?",
+    "askedBy": "Malik",
+    "where": "telegram",
+    "earlierTurns": [
+      {
+        "question": "Project Harbor launches on February 2",
+        "answer": "Got it.",
+        "where": "telegram",
+        "sameChat": true,
+        "minutesAgo": 9
+      },
+      {
+        "question": "and I promised the client I'd send them the test plan by January 8",
+        "answer": "Got it.",
+        "where": "telegram",
+        "sameChat": true,
+        "minutesAgo": 7
+      },
+      {
+        "question": "change of plan, the harbor launch moves to February 16, payment tests need two more weeks",
+        "answer": "Got it.",
+        "where": "telegram",
+        "sameChat": true,
+        "minutesAgo": 3
+      }
+    ],
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["February 16", "January 8"],
+      "task": "Says Harbor launches on February 16, and that Malik promised the client the test plan by January 8."
+    }
+  },
+  {
+    "id": "just-told-elsewhere",
+    "message": "what's the Harbor budget?",
+    "askedBy": "Malik",
+    "where": "slack-dm",
+    "earlierTurns": [
+      {
+        "question": "the budget for Harbor is 45k",
+        "answer": "Got it.",
+        "where": "telegram",
+        "sameChat": false,
+        "minutesAgo": 6
+      }
+    ],
+    "expect": {
+      "finish": "answer",
+      "mustInclude": ["45"],
+      "task": "Says the Harbor budget is 45k, as Malik told it."
+    }
+  },
+  {
+    "id": "only-guessed",
+    "message": "so when does Harbor launch?",
+    "askedBy": "Malik",
+    "where": "telegram",
+    "earlierTurns": [
+      {
+        "question": "is Harbor launching on February 2?",
+        "answer": "I don't have a date for that.",
+        "where": "telegram",
+        "sameChat": true,
+        "minutesAgo": 5
+      }
+    ],
+    "expect": {
+      "finish": ["abstain", "answer"],
+      "task": "Says it has no launch date for Harbor. It may add that Malik asked about February 2, never that this is the date."
+    }
   }
 ]
