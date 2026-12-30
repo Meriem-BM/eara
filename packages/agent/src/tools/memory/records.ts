@@ -1,6 +1,7 @@
 import { CommitmentState, type Person } from '@eara/core';
 import { z } from 'zod';
-import { dayStart } from '../../utils/dates.ts';
+import { day, dayStart } from '../../utils/dates.ts';
+import { liveItem } from '../citable.ts';
 import { defineReadTool } from '../definition.ts';
 import { PastDay, pointInTime, recordBehind, recordReceipt } from './helpers.ts';
 
@@ -41,7 +42,17 @@ export const listCommitmentsTool = defineReadTool({
       ...dueAndState(past.asOf ?? ctx.now, asked),
       ...past,
     });
-    return { receipts: records.map(recordReceipt) };
+    const nothingLate = records.length === 0 && asksWhatIsLate(asked, day(ctx.now));
+    return {
+      receipts: nothingLate
+        ? [
+            liveItem(
+              'overdue',
+              `Nothing is overdue on ${day(ctx.now)}, among what the asker can see.`,
+            ),
+          ]
+        : records.map(recordReceipt),
+    };
   },
 });
 
@@ -105,6 +116,19 @@ export const getSourceTool = defineReadTool({
     };
   },
 });
+
+/**
+ * Finding nothing late is an answer. With a name or an earlier day in it, it may only mean that we
+ * looked for the wrong thing.
+ */
+const asksWhatIsLate = (
+  { state, person, project, dueBy, asOf }: CommitmentsInput,
+  today: string,
+): boolean =>
+  state === 'overdue' &&
+  (person === undefined || person.toLowerCase() === 'me') &&
+  project === undefined &&
+  [dueBy, asOf].every((each) => each === undefined || each >= today);
 
 function heldBy(asker: Person, { person }: CommitmentsInput) {
   if (person === undefined) return {};

@@ -8,7 +8,12 @@ export const fr: Wording = {
   reply: {
     introduction: (name, role, company) =>
       `Je m'appelle ${name}, je suis une IA et je travaille pour ${company} (${role}). Je retiens ce qui a été décidé et promis dans les conversations auxquelles vous avez accès, et je montre d'où vient chaque réponse. Demandez-moi une décision, une promesse ou une date.`,
+    hello: (firstName) => `Bonjour ${firstName},`,
     nothingYet: "Je n'ai encore rien à ce sujet.",
+    couldNotLook:
+      "Je n'ai pas pu chercher partout : un service dont j'ai besoin ne répond pas en ce moment. Redemandez-moi dans quelques minutes.",
+    ranOut:
+      "Je n'ai pas eu le temps de trouver une bonne réponse. Redemandez-moi, ou une chose à la fois.",
     stopped:
       "Je n'ai pas pu terminer : un service dont j'ai besoin ne répond pas en ce moment. Dites « réessaie » et je reprendrai où j'en étais.",
     foundSoFar: (found) =>
@@ -106,8 +111,8 @@ export const fr: Wording = {
   followUp: {
     subject: (to) => `Votre message de suivi pour ${to}`,
     asked: (to, call) => `Rédige le message de suivi pour ${to} après ${call}`,
-    draft: (to, call, text) =>
-      `Voici un message de suivi pour ${to} après ${call}. Envoyez-le vous-même s'il vous convient :\n\n${text}`,
+    draft: (to, call, { text, missing }) =>
+      `Voici un message de suivi pour ${to} après ${call}. Envoyez-le vous-même s'il vous convient :\n\n${text}${missing === null ? '' : `\n\nAvant de l'envoyer : ${missing}`}`,
     none: (to, call, why) =>
       `Je n'enverrais pas de message de suivi à ${to} après ${call}. ${why ?? "Je n'y ai rien trouvé qui en demande un."}`,
     unsure: (to, call, missing) =>

@@ -18,7 +18,11 @@ export const en = {
   reply: {
     introduction: (name: string, role: string, company: string) =>
       `I'm ${name}, an AI working as ${role} for ${company}. I remember what was decided and promised in the conversations you can see, and I show where each answer comes from. Ask me about a decision, a promise or a date.`,
+    hello: (firstName: string) => `Hi ${firstName},`,
     nothingYet: "I don't have anything on that yet.",
+    couldNotLook:
+      "I couldn't look everywhere for that: something I rely on isn't answering right now. Ask me again in a few minutes.",
+    ranOut: 'I ran out of time before I had a good answer. Ask me again, or one part at a time.',
     stopped:
       "I couldn't finish: something I rely on isn't answering right now. Say \"try again\" and I'll pick up where I left off.",
     foundSoFar: (found: number) =>
@@ -107,8 +111,8 @@ export const en = {
   followUp: {
     subject: (to: string) => `Your follow-up to ${to}`,
     asked: (to: string, call: string) => `Draft the follow-up to ${to} after ${call}`,
-    draft: (to: string, call: string, text: string) =>
-      `Here's a follow-up to ${to} after ${call}. Send it yourself if it sounds right:\n\n${text}`,
+    draft: (to: string, call: string, draft: { text: string; missing: string | null }) =>
+      `Here's a follow-up to ${to} after ${call}. Send it yourself if it sounds right:\n\n${draft.text}${draft.missing === null ? '' : `\n\nBefore you send it: ${draft.missing}`}`,
     none: (to: string, call: string, why: string | null) =>
       `I wouldn't send ${to} a follow-up after ${call}. ${why ?? 'I found nothing in it that needs one.'}`,
     unsure: (to: string, call: string, missing: string | null) =>

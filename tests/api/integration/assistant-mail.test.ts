@@ -233,8 +233,11 @@ describe("the assistant's mailbox", () => {
         ['api-sara@example.test', 'api-lina@example.test'],
         "I can't share that here; I've sent you what I know.",
       ],
-      [['api-sara@example.test'], '40k.'],
+      [['api-sara@example.test'], 'Hi Sara,'],
     ]);
+    const [toBoth, toSara] = mail.outbox.map((sent) => sent.text);
+    expect(toSara).toContain('Hi Sara,\n\n40k.');
+    expect(toBoth).not.toContain('40k');
   });
 
   it('stores and sends nothing for mail to another address', async () => {

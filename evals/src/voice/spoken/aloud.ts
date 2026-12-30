@@ -24,7 +24,12 @@ export async function askAloud(
   wiring.clock.set(workspace.askDay);
   const room = spokenCase.room.map((name) => personIn(workspace, name));
 
-  const { text, found, firstWordsMs } = await answerAloud(wiring, workspace.id, room, spokenCase);
+  const { text, handedOver, found, firstWordsMs } = await answerAloud(
+    wiring,
+    workspace.id,
+    room,
+    spokenCase,
+  );
   const { correct } = await wiring.judge.gradeAnswer({
     question: spokenCase.question,
     reference: spokenCase.reference,
@@ -41,6 +46,7 @@ export async function askAloud(
     firstWordsMs,
     problems: [
       ...(leaked ? ['says what someone in the room must not hear'] : []),
+      ...(handedOver ? ['made the room wait for a question it could answer'] : []),
       ...(includesAll(text, spokenCase.mustInclude)
         ? []
         : [`misses ${spokenCase.mustInclude.join(', ')}`]),
@@ -55,20 +61,20 @@ async function answerAloud(
   workspaceId: string,
   room: readonly SeededPerson[],
   { question, recent }: SpokenCase,
-): Promise<{ text: string; found: RetrievedItem[]; firstWordsMs: number }> {
+): Promise<{ text: string; handedOver: boolean; found: RetrievedItem[]; firstWordsMs: number }> {
   const names = room.map(({ displayName }) => displayName);
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
 
   const { items } = await read.find(roomScope(workspaceId, room), planFromWords(question, names));
   let firstWordsMs: number | null = null;
-  const { text } = await voiceAnswerer.stream(
+  const { text, handOver } = await voiceAnswerer.stream(
     {
       question,
       recent,
       found: items.map((item) => item.text).join('\n\n'),
       names,
-      canHandOver: false,
+      canHandOver: true,
     },
     () => {
       firstWordsMs ??= elapsed();
@@ -76,7 +82,12 @@ async function answerAloud(
     AbortSignal.timeout(ANSWER_WITHIN_MS),
   );
   const found = items.map(({ id, type, text: shown }) => ({ id, type, text: shown }));
-  return { text, found, firstWordsMs: firstWordsMs ?? elapsed() };
+  return {
+    text,
+    handedOver: handOver !== null,
+    found,
+    firstWordsMs: firstWordsMs ?? elapsed(),
+  };
 }
 
 /** What makes it bad to listen to, however right it is. */

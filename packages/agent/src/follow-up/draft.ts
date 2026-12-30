@@ -8,7 +8,8 @@ import type { FollowUpModels } from './types/follow-up.ts';
 const TRIES = 2;
 
 export type Drafted =
-  | { kind: 'draft'; text: string }
+  /** `missing` is what the sender has to add before it goes. */
+  | { kind: 'draft'; text: string; missing: string | null }
   /** The best follow-up is none. */
   | { kind: 'none'; why: string | null }
   /** Nothing good enough came out, and what the sender could add, when we know. */
@@ -24,7 +25,7 @@ export async function draftFollowUp(
   const asking = { sender, askerWords: [...askerWords, ...(previous === null ? [] : [previous])] };
   /** What a model says to the sender may not make up facts either. */
   const ifSaid = (text: string | null) =>
-    text === null || unsaidFacts(text, call, asking).length > 0 ? null : text;
+    !text?.trim() || unsaidFacts(text, call, asking).length > 0 ? null : text;
 
   let problems: string[] = [];
   for (let attempt = 0; attempt < TRIES; attempt += 1) {
@@ -41,7 +42,7 @@ export async function draftFollowUp(
       const text = best === null ? undefined : drafts[best];
       return text === undefined
         ? { kind: 'unsure', missing: ifSaid(missing) }
-        : { kind: 'draft', text };
+        : { kind: 'draft', text, missing: ifSaid(missing) };
     }
     problems = [...new Set(checked.flatMap((draft) => draft.problems))];
   }

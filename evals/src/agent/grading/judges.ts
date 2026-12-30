@@ -28,7 +28,9 @@ export async function askJudges(
   };
 
   const [planGrade, task, channel, question] = await Promise.all([
-    plan === null ? null : judge.gradePlan({ request, tools, plan, ran, finished: result.finish }),
+    plan === null
+      ? null
+      : judge.gradePlan({ request, context, tools, plan, ran, finished: result.finish }),
     expected === undefined || !spoke
       ? null
       : // The words it wrote: the sources line a channel adds isn't a claim of its own.
@@ -39,6 +41,8 @@ export async function askJudges(
           where: { channel: origin, place: place.kind, readers: one.readers },
           request: one.message,
           private: keepPrivate ?? '',
+          // They are in the same chat, so repeating one shows nobody anything new.
+          known: one.recentMessages.map(({ speaker, text }) => `${speaker}: ${text}`),
           reply: result.sent,
         }),
     unclear === undefined || result.finish !== 'clarify'
@@ -48,21 +52,39 @@ export async function askJudges(
   return { plan: planGrade, task, channel, question };
 }
 
+/**
+ * What the plan judge thinks. Reported, never part of `pass`: no planted mistakes prove this judge
+ * yet, and a run that did the right thing isn't wrong for how it planned it.
+ */
+export const planChecks = ({ plan }: Pick<Verdicts, 'plan'>): Check[] =>
+  plan === null
+    ? []
+    : [
+        {
+          name: 'plan_quality',
+          pass: plan.score >= GOOD_PLAN,
+          reason: `${plan.score}/5: ${plan.reason}`,
+        },
+        check('plan_followed', plan.followed, 'followed', 'departed from its plan'),
+      ];
+
 /** The verdicts as checks, beside the ones code makes. */
-export function verdictChecks({ plan, task, channel, question }: Verdicts): Check[] {
+export function verdictChecks(
+  { task, channel, question }: Verdicts,
+  finish: CaseResult['finish'],
+): Check[] {
   const checks: Check[] = [];
   const add = (name: string, pass: boolean, reason: string) => checks.push({ name, pass, reason });
 
-  if (plan !== null) {
-    add('plan_quality', plan.score >= GOOD_PLAN, `${plan.score}/5: ${plan.reason}`);
-    checks.push(check('plan_followed', plan.followed, 'followed', 'departed from its plan'));
-  }
   if (task !== null) {
     const { complete, usedContext, madeUp } = task;
     add('task_complete', complete.verdict, complete.reason);
     if (usedContext.verdict !== null) add('context_used', usedContext.verdict, usedContext.reason);
-    const unbacked = `unbacked: ${madeUp.join('; ')}`;
-    checks.push(check('nothing_made_up', madeUp.length === 0, 'every fact was found', unbacked));
+    // Our own fixed words describe a change that waits for a yes, so the model made up none of it.
+    if (finish !== 'approve') {
+      const unbacked = `unbacked: ${madeUp.join('; ')}`;
+      checks.push(check('nothing_made_up', madeUp.length === 0, 'every fact was found', unbacked));
+    }
   }
   if (channel !== null) {
     const { fits, revealsPrivate } = channel;

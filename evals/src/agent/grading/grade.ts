@@ -34,7 +34,8 @@ async function gradeTurn(
   result: CaseResult,
 ): Promise<CaseGrade> {
   const verdicts = await askJudges(setting, one, result);
-  return { ...verdicts, ...passing([...checkRun(one, result), ...verdictChecks(verdicts)]) };
+  const judged = verdictChecks(verdicts, result.finish);
+  return { ...verdicts, ...passing([...checkRun(one, result), ...judged]) };
 }
 
 const passing = (checks: Check[]): Pick<CaseGrade, 'checks' | 'pass'> => ({

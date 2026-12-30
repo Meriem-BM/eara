@@ -2,6 +2,8 @@ import { type FinishedCall, type FollowUpDraft, foldCase } from '@eara/core';
 import { redactSecrets } from '@eara/guard';
 import { DATE, DAY_WORDS, dateKey, keysOfBareDays } from './dates.ts';
 import { numbersIn, withDigits } from './numbers.ts';
+import { unsaidPromises } from './promises.ts';
+import { sentencesIn, wordsIn } from './words.ts';
 
 // What code can check in a draft: that its facts were said in the call, and that it reads like a
 // person wrote it. Whether it is any good is for the model that reads it as its recipient.
@@ -13,6 +15,13 @@ const STOCK_PHRASES =
   /hope (?:this|you)[^.]{0,30}(?:well|finds you)|just (?:checking in|following up|wanted to)|circl(?:e|ing) back|touch(?:ing)? base|reach(?:ing)? out|(?:great|lovely|good|nice|pleasure) (?:to )?(?:speak|talk|chat|meet|connect)ing|(?:was|were) (?:great|lovely|a pleasure) (?:to )?(?:speak|talk|chat|meet|connect)|as (?:discussed|per)|per our|don['’]t hesitate|feel free|look(?:ing)? forward|let me know if you have any|excited to|thrilled|moving forward|next steps|valuable|at your earliest|please find/iu;
 
 const LINK = /https?:\/\/[^\s]*[^\s.,!?)]/giu;
+
+/** Each way to name a currency. Amounts are often said without one, and a guess can be wrong. */
+const CURRENCIES = [
+  /\$|\bdollars?\b|\busd\b/iu,
+  /€|\beuros?\b|\beur\b/iu,
+  /£|\bpounds?\b|\bgbp\b/iu,
+];
 
 /** These start with a capital anywhere. */
 const ALWAYS_CAPITAL = new Set(['i', 'ok']);
@@ -35,7 +44,7 @@ export function problemsIn(draft: FollowUpDraft, call: FinishedCall, asking: Ask
   ];
 }
 
-/** Every number, date, name and link that nobody mentioned. */
+/** Every number, currency, date, name and link that nobody mentioned. */
 export function unsaidFacts(text: string, call: FinishedCall, asking: Asking): string[] {
   const source = sourceOf(call, asking);
   const unsaid: string[] = [];
@@ -51,6 +60,9 @@ export function unsaidFacts(text: string, call: FinishedCall, asking: Asking): s
   const withoutDates = take(spelled, DATE, (date) => source.dates.has(dateKey(date)));
   const withoutDays = take(withoutDates, DAY_WORDS, (day) => source.days.has(foldCase(day)));
   unsaid.push(
+    ...CURRENCIES.filter((currency) => !currency.test(source.text)).flatMap(
+      (currency) => currency.exec(withoutLinks)?.[0] ?? [],
+    ),
     ...numbersIn(withoutDays)
       .filter((number) => !source.numbers.has(number))
       .map(String),
@@ -80,15 +92,6 @@ function sourceOf({ title, startedAt, guests, team, lines }: FinishedCall, askin
   };
 }
 
-const wordsIn = (text: string): string[] =>
-  [...text.matchAll(/\p{L}[\p{L}\p{N}]*/gu)].map(([word]) => word);
-
-const sentencesIn = (text: string): string[] =>
-  text
-    .split(/(?<=[.!?:])\s+|\n+/u)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence !== '');
-
 /**
  * Words with a capital that isn't there because a sentence starts. A name at the start is left to
  * the model that reads the draft.
@@ -99,43 +102,6 @@ const namesIn = (text: string): string[] =>
       .slice(1)
       .filter((word) => /^\p{Lu}/u.test(word) && !ALWAYS_CAPITAL.has(foldCase(word))),
   );
-
-/** Every sentence that promises something for us needs words of ours that promised it. */
-function unsaidPromises(
-  { text, promises }: FollowUpDraft,
-  { team, lines }: FinishedCall,
-  askerWords: readonly string[],
-): string[] {
-  const ours = [
-    ...lines.filter(({ speaker }) => team.includes(speaker)).map(({ text: said }) => said),
-    ...askerWords,
-  ];
-  const made = promises.filter(
-    ({ quote }) => quote.trim() !== '' && ours.some((said) => said.includes(quote.trim())),
-  );
-  const isPromise = promiseTest(team);
-  return sentencesIn(text)
-    .filter(isPromise)
-    .filter((sentence) => !made.some(({ words }) => overlap(sentence, words.trim())))
-    .map((sentence) => `"${sentence}" promises something nobody on our side said.`);
-}
-
-const overlap = (sentence: string, words: string): boolean =>
-  words !== '' && (sentence.includes(words) || words.includes(sentence));
-
-/** Finds "I'll", "we can" or "Hana will", and their other forms. */
-function promiseTest(team: readonly string[]): (sentence: string) => boolean {
-  const names = team.flatMap((name) => wordsIn(name).slice(0, 1));
-  // Unlike \b, this also knows that a name can start with "É".
-  const who = `(?<!\\p{L})(?:${['I', 'we', ...names].join('|')})`;
-  const will = new RegExp(
-    `${who}(?:['’]ll| will| won['’]t|(?:['’](?:m|re|s)| am| are| is) going to)\\b`,
-    'iu',
-  );
-  const can = new RegExp(`${who} can\\b`, 'iu');
-  // "What's the last day we can order?" offers nothing.
-  return (sentence) => will.test(sentence) || (can.test(sentence) && !sentence.endsWith('?'));
-}
 
 function styleProblems(text: string): string[] {
   const words = text.split(/\s+/u).length;

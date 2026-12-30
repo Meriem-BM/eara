@@ -70,7 +70,7 @@ function failureOf(error: unknown, options: RetryOptions): unknown {
 }
 
 /** OpenAI answers 429 both for too many calls and for an account with no credit left. */
-const NoCredit = z.object({ error: z.object({ code: z.literal('insufficient_quota') }) });
+const NoCredit = z.object({ error: z.object({ type: z.literal('insufficient_quota') }) });
 
 function reasonFor(error: unknown): FailureReason {
   if (error instanceof Error && BAD_GATEWAY_KEY.includes(error.name)) return 'bad_key';

@@ -95,12 +95,23 @@ describe('after the call', () => {
   it('says so when none is worth sending, or when something is missing', async () => {
     const nothing = { worthSending: false, reason: 'He has all he needs.', drafts: [] };
     expect((await (await afterCall([nothing])).whenOver())?.text).toContain('He has all he needs.');
+    const silent = { ...nothing, reason: ' ' };
+    expect((await (await afterCall([silent])).whenOver())?.text).toContain('I found nothing in it');
 
     const choice = { best: null, missing: 'Say who signs.' };
     const { whenOver } = await afterCall([drafting(DRAFT)], choice);
     const message = await whenOver();
     expect(message?.text).toContain('Say who signs.');
     expect(message?.text).not.toContain(DRAFT);
+  });
+
+  it('gives the draft and what to add to it, without a fact nobody said', async () => {
+    const withMissing = async (missing: string) =>
+      (await (await afterCall([drafting(DRAFT)], { best: 0, missing })).whenOver())?.text;
+    const text = await withMissing('Add who signs on our side.');
+    expect(text).toContain(DRAFT);
+    expect(text).toContain('Add who signs on our side.');
+    expect(await withMissing('Add the 500 you owe.')).not.toContain('500');
   });
 
   it('leaves alone someone who said nothing in it, or was not there', async () => {

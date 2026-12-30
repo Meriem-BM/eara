@@ -53,7 +53,7 @@ export interface FollowUpChoiceInput {
 export interface FollowUpChoice {
   /** The position of the draft to send, or null when none is good enough. */
   best: number | null;
-  /** What the sender would have to add, when none is. */
+  /** What only the sender can add: to the draft picked, or to have one worth sending. */
   missing: string | null;
 }
 

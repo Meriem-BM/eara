@@ -107,7 +107,11 @@ describe('read tools', () => {
     const { ctx, call } = await contextFor(h, people.sara);
 
     ctx.now = new Date('2026-12-18T23:00:00Z');
-    expect((await call('list_commitments', { state: 'overdue' })).receipts).toEqual([]);
+    expect(texts(await call('list_commitments', { state: 'overdue' }))).toContain(
+      'Nothing is overdue on 2026-12-18',
+    );
+    const today = await call('list_commitments', { state: 'overdue', asOf: '2026-12-18' });
+    expect(texts(today)).toContain('Nothing is overdue on 2026-12-18');
     ctx.now = new Date('2026-12-19T01:00:00Z');
     const late = await call('list_commitments', { state: 'overdue' });
     expect(late.receipts).toHaveLength(1);
