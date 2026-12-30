@@ -1,6 +1,6 @@
 import type { MemoryReader } from '@eara/memory';
-import { MEMORY_OFF } from '@voice/common/constants/phrases.ts';
-import { openMeeting } from '@voice/session/meeting.ts';
+import { MEMORY_OFF } from '@voice-app/common/constants/phrases.ts';
+import { openMeeting } from '@voice-app/session/meeting.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const QUESTION = 'Eara, what is the hiring plan?';

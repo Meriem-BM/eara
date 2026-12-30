@@ -1,8 +1,8 @@
 import type { Question } from '@eara/agent';
 import { type AgentReply, EaraError } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { AFTERWARDS, HANDED_OVER } from '@voice/common/constants/phrases.ts';
-import { openMeeting } from '@voice/session/meeting.ts';
+import { AFTERWARDS, HANDED_OVER } from '@voice-app/common/constants/phrases.ts';
+import { openMeeting } from '@voice-app/session/meeting.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Work that goes on in the background of a whole meeting: only the models, memory and the agent

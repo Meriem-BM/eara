@@ -34,7 +34,7 @@ export default defineConfig({
       '@channels/': from('./packages/channels/src/'),
       '@web/': from('./apps/web/'),
       '@worker/': from('./apps/worker/src/'),
-      '@voice/': from('./apps/voice/src/'),
+      '@voice-app/': from('./apps/voice/src/'),
       '@api/': from('./apps/api/src/'),
       '@evals/': from('./evals/src/'),
       '@db/': from('./db/'),

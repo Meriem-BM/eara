@@ -1,4 +1,4 @@
-import { sameWords } from '@voice/common/text.ts';
+import { sameWords } from '@voice-app/common/text.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('same words', () => {

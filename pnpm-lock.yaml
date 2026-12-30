@@ -514,7 +514,7 @@ importers:
       '@eara/telemetry':
         specifier: workspace:*
         version: link:../packages/telemetry
-      '@eara/voice':
+      '@eara/voice-app':
         specifier: workspace:*
         version: link:../apps/voice
       '@eara/worker':

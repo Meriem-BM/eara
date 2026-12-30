@@ -1,5 +1,5 @@
 {
-  "name": "@eara/voice",
+  "name": "@eara/voice-app",
   "private": true,
   "type": "module",
   "scripts": {

@@ -22,7 +22,7 @@
       "@channels/*": ["../packages/channels/src/*"],
       "@web/*": ["../apps/web/*"],
       "@worker/*": ["../apps/worker/src/*"],
-      "@voice/*": ["../apps/voice/src/*"],
+      "@voice-app/*": ["../apps/voice/src/*"],
       "@api/*": ["../apps/api/src/*"],
       "@evals/*": ["../evals/src/*"],
       "@db/*": ["../db/*"],

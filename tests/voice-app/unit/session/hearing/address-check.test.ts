@@ -1,6 +1,6 @@
 import type { AddressCheckInput, Turn } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { openMeeting } from '@voice/session/meeting.ts';
+import { openMeeting } from '@voice-app/session/meeting.ts';
 import { expect, it } from 'vitest';
 
 it('answers a line the name was misheard in, joined with the name said just before it', async () => {

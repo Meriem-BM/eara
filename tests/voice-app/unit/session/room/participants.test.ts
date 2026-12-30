@@ -1,4 +1,4 @@
-import { roomScope } from '@voice/session/room/participants.ts';
+import { roomScope } from '@voice-app/session/room/participants.ts';
 import { describe, expect, it } from 'vitest';
 
 const W = '00000000-0000-4000-8000-000000000001';

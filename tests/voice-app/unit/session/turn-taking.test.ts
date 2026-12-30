@@ -1,5 +1,5 @@
-import { createFloor } from '@voice/session/turn-taking.ts';
-import type { FloorEvent } from '@voice/session/types/turn-taking.ts';
+import { createFloor } from '@voice-app/session/turn-taking.ts';
+import type { FloorEvent } from '@voice-app/session/types/turn-taking.ts';
 import { describe, expect, it } from 'vitest';
 
 const limits = { yieldAfterMs: 8000, interruptAfterMs: 500 };

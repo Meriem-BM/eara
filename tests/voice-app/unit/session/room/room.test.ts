@@ -1,6 +1,6 @@
 import type { Scope } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
-import { createRoom } from '@voice/session/room/room.ts';
+import { createRoom } from '@voice-app/session/room/room.ts';
 import { describe, expect, it } from 'vitest';
 
 const NOW = new Date('2026-12-12T10:00:00Z');

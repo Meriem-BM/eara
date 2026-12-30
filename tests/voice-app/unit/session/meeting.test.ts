@@ -1,5 +1,5 @@
 import type { MemoryReader } from '@eara/memory';
-import { openMeeting } from '@voice/session/meeting.ts';
+import { openMeeting } from '@voice-app/session/meeting.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const quiet = { send: () => {}, setKeyterms: () => {}, close: () => {} };

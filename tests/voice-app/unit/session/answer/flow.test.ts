@@ -1,8 +1,8 @@
 import type { VoiceAnswerer } from '@eara/core';
-import { createAnswerFlow } from '@voice/session/answer/flow.ts';
-import { createStopwatch } from '@voice/session/answer/timing.ts';
-import type { Found } from '@voice/session/types/answer.ts';
-import type { AnswerTiming } from '@voice/session/types/timing.ts';
+import { createAnswerFlow } from '@voice-app/session/answer/flow.ts';
+import { createStopwatch } from '@voice-app/session/answer/timing.ts';
+import type { Found } from '@voice-app/session/types/answer.ts';
+import type { AnswerTiming } from '@voice-app/session/types/timing.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FOUND: Found = { text: 'Omar Said owns the billing migration.', source: null };

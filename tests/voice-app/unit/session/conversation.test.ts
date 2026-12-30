@@ -1,5 +1,5 @@
 import type { TurnEvent } from '@eara/core';
-import { createConversation } from '@voice/session/conversation.ts';
+import { createConversation } from '@voice-app/session/conversation.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const QUESTION = 'Eara, who owns billing?';

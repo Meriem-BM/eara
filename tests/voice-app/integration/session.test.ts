@@ -1,7 +1,7 @@
 import { request } from 'node:http';
 import { connect as openSocket } from 'node:net';
 import { signMeetingSession } from '@eara/channels';
-import { startVoiceServer } from '@voice/server/routes.ts';
+import { startVoiceServer } from '@voice-app/server/routes.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const SECRET = 'test-secret-test-secret-test-secret';

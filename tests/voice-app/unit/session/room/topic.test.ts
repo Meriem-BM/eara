@@ -1,4 +1,4 @@
-import { createTopic } from '@voice/session/room/topic.ts';
+import { createTopic } from '@voice-app/session/room/topic.ts';
 import { expect, it } from 'vitest';
 
 it('reads a follow-up with the questions before it, until a new one stands alone', () => {

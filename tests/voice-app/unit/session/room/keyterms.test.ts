@@ -1,4 +1,4 @@
-import { keytermsFor } from '@voice/session/room/keyterms.ts';
+import { keytermsFor } from '@voice-app/session/room/keyterms.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('names the transcriber expects', () => {

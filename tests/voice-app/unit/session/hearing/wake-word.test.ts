@@ -1,4 +1,4 @@
-import { isAddressed, isDismissal } from '@voice/session/hearing/wake-word.ts';
+import { isAddressed, isDismissal } from '@voice-app/session/hearing/wake-word.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('addressing', () => {
