@@ -1,6 +1,6 @@
 # Eara: product and system spec
 
-This spec says **what** Eara is and how every part of it must behave, built or not. `AGENTS.md` says how the code is organized and the quality bar for every change.
+This spec says **what** Eara is and how every part of it must behave, built or not. `AGENTS.md` says how the code is organized and the quality bar for every change. What the code lists by itself (tables, routes, tools, settings) isn't repeated here.
 
 Each part carries a status: **Built** (in the repo and tested) or **Later** (designed, not scheduled). §14 lists what comes next.
 
@@ -11,7 +11,7 @@ Each part carries a status: **Built** (in the repo and tested) or **Later** (des
 **Eara** (said "AIR-a") is a founder's AI assistant for meetings, email and chat. It remembers what the team decided, what changed and who promised what, and shows the receipt for every answer.
 
 - **Problem:** teams don't forget what was said. They forget what was decided, what changed since, and who promised what. Notetakers just add more text.
-- **What Eara does:** joins meetings, reads the threads it's given, and keeps a living record of decisions, changes and commitments, scoped to the people who were there. People ask it questions from the web app, chat apps or out loud in a meeting.
+- **What Eara does:** joins meetings, reads the threads it's given, and keeps a living record of decisions, changes and commitments, scoped to the people who were there. People ask it questions in chat apps, by email or out loud in a meeting.
 - **Later** (§12): in a live meeting, it speaks up when someone works from an old decision, with the source.
 - **Who it's for:** teams of 5 to 50 people that live in meetings, email and chat.
 
@@ -76,39 +76,14 @@ Channels (meetings, email, chat)
    → Consolidation: duplicates, versions, contradictions, fulfilled commitments; later snapshots
    → Postgres (records, episodes, edges, vectors, full-text, RLS)
 
-Question (web, Telegram, Slack, voice, API, MCP)
+Question (Slack, Telegram, Discord, email, voice)
    → Auth: who is asking, which workspace
    → Agent loop: plan, call tools within the asker's scope
    → Retrieval: vectors + full-text + edge walk
    → Answer with receipts, or "I don't know"
 ```
 
-### 4.1 Components
-
-A modular monolith in one TypeScript repo: packages with strict borders (ports and adapters), wired together in apps. Borders are enforced by dependency-cruiser (`AGENTS.md`).
-
-| Component | Role | Status |
-|---|---|---|
-| `packages/core` | Domain types, contracts, ports. No I/O. | Built |
-| `packages/memory` | Ingestion, consolidation, retrieval. Pure orchestration over ports. | Built |
-| `packages/storage` | Postgres adapters (Kysely), RLS scopes. | Built |
-| `packages/llm` | Model adapters (Vercel AI SDK as the model client only), prompts, retries, cost. | Built |
-| `apps/api` | HTTP API (Hono): auth, validate, call memory, map out. | Built |
-| `packages/agent` | Eara's agent: the loop, its tools (reading memory and calendars, booking a meeting, correcting and forgetting), approvals, citation checks, run logs and per-surface limits. | Built |
-| `packages/runtime` | The parts any agent loop needs: the state machine, budgets, deadlines, context fitting, the tool kit. | Built |
-| `packages/guard` | Text safety: takes secrets out, spots text giving orders, catches a private text quoted in a reply. | Built |
-| `packages/prompts` | Prompts as typed functions: checked output, retries, versions, and the cost of each call. | Built |
-| `packages/voice` | When a voice assistant may talk: turn-taking, interruptions, early answers, background work. For meetings and one-to-one calls. | Built (meetings use it, calls later) |
-| `packages/telemetry` | Agent runs and model calls as traces in Langfuse, without their words unless set to keep them. | Built |
-| `packages/channels` | Where people talk to Eara: its mailbox (Resend), Telegram, Slack, Discord and meetings (Recall.ai), and the web sign-up and interview. | Built |
-| `packages/integrations` | What Eara uses to get things done, by provider and plugin: Google Calendar, GitHub (read through MCP, changed after a yes), and web search (Tavily). Other tools later. | Built (Google Calendar, GitHub, web search) |
-| `packages/connect` | What channels and integrations share: requests with retries, signed links, time zones. | Built |
-| `packages/config` | Settings of each outside service, read from the environment, and the log. | Built |
-| `apps/worker` | Turns buffered conversations into memory, books meeting bots, and runs jobs for replies, meeting transcripts and daily briefings. | Built |
-| `apps/web` | Next.js web app: sign-up, onboarding (six questions, invite link, first meeting or chat) and a home page. Calls the API only, with the person's Clerk token. | Built (onboarding) |
-| `apps/voice` | Eara in a live meeting: answers when asked (§12). | Built (answers when asked) |
-| `packages/mcp` | Eara as an MCP server. Eara using other tools over MCP belongs in `packages/integrations`. | Later |
-| Object storage | S3-compatible (R2 or S3) for raw files; the database keeps only pointers. | Later |
+One TypeScript repo, in packages with strict borders. What each one does is in `AGENTS.md`, and how they work together is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -135,8 +110,6 @@ Worth knowing:
 3. `threads.audience_set_id`: the thread's audience (a meeting's attendees).
 4. `app_member_for(workspace_id, email)`: the one lookup that runs before a scope exists, for sign-in (§10).
 
-Every new user-data table gets RLS, a policy and an RLS test in the same change.
-
 ---
 
 ## 6. Memory: ingestion and consolidation (packages/memory)
@@ -145,22 +118,9 @@ Status: **Built**. Written here for meeting transcripts; chats and emails take t
 
 `ingestTranscript(scope, transcript) → IngestResult`
 
-### 6.1 Input format (meetings)
+### 6.1 Input
 
-```json
-{
-  "externalId": "fernway-weekly-2026-11-12",
-  "title": "Fernway weekly",
-  "seriesKey": "fernway-weekly",
-  "startedAt": "2026-11-12T13:00:00Z",
-  "attendees": [{ "name": "Sara Lindqvist", "email": "sara@fernway.co" }],
-  "turns": [
-    { "speaker": "Sara Lindqvist", "startMs": 0, "endMs": 4200, "text": "..." }
-  ]
-}
-```
-
-Validated with Zod at the edge. Re-ingesting the same `externalId` is a no-op.
+A meeting comes with its title, start time, attendees (name, and email when known) and turns: who spoke, from when to when, and the words. The same meeting sent twice is saved once.
 
 ### 6.2 Steps
 
@@ -282,7 +242,6 @@ Where memory comes from. Each channel's adapter normalizes its source into a thr
 
 | Channel | How it connects | Who can see the memory | Status |
 |---|---|---|---|
-| Meeting transcripts (JSON) | API | The attendees | Built |
 | Meetings (Meet, Zoom, Teams) | A Recall.ai bot, sent by meeting URL (in the web app or a chat) or by an invitation (next row) | Meeting participants | Built |
 | Meeting invitations | A member invites Eara's address to a meeting (or forwards an invitation to it); invitations from anyone else are ignored. Eara answers the first one with when it will be there. A bot is booked within the hour before each occurrence, moved or removed when the meeting changes | Meeting participants | Built |
 | Google Calendar | A member connects their own calendar (OAuth, `calendar.events`; the refresh token stored sealed). Read live for that member's briefing and private questions, without the meetings they declined, never stored, never in memory. Written to only to book a meeting they said yes to; one connected earlier as read-only must be reconnected for that | Only that member | Built |
@@ -344,42 +303,26 @@ The loop is a state machine (`intake → step → act → evaluate → finish`, 
 
 ### 9.3 Tools
 
-| Tool | Type | What it does |
-|---|---|---|
-| `search_memory` | Read | Hybrid search over records and episodes the asker can see |
-| `get_record_history` | Read | A chain's versions: what it was, what changed, why |
-| `list_commitments` | Read | Open promises by person, project or due date |
-| `get_project_state` | Read | A project's current records, open commitments and unresolved contradictions |
-| `get_source` | Read | The exact quote and timestamp behind a record |
-| `list_meetings` | Read | The asker's own meetings on a day, from their connected calendar. Offered only in a private chat |
-| `plan` | Run | The goal, its parts and the steps, before anything past one lookup |
-| `book_meeting` | Action | Books a meeting with members on the asker's connected Google Calendar, after their yes |
-| `join_meeting` | Action | Sends Eara to a meeting now, by a link in the asker's own message. Done without a yes |
-| `search_web` | Read | Searches the public web (Tavily). A search that repeats private words is refused, and a company has a daily limit. Offered only when web search is set up |
-| `read_page` | Read | Reads one public page: a link the asker wrote in the request, or one a search returned. Never a link the model made up |
-| `search_github` | Read | Searches the asker's connected GitHub: issues, pull requests or code. Offered only in a private chat, when GitHub is set up |
-| `read_github` | Read | One part of an issue or a pull request: description, comments, reviews or changes. As above |
-| `read_github_file` | Read | A file in a repository, or what a folder holds. As above |
-| `create_github_issue` | Action | Opens an issue as the asker, after they see the exact words, and whether the repository is public, and say yes. Private chats only |
-| `comment_on_github` | Action | Comments on an issue or a pull request. As above |
-| `close_github_issue` | Action | Closes an issue, never a pull request. As above |
-| `how_long_kept` | Read | How long this company keeps conversations and answers. Private chats only |
-| `set_how_long_to_keep` | Action | Sets it: 90 days, 1 year or forever. Owner only, after a yes. Private chats only |
-| `send_my_data` | Action | Emails the asker their own data, at once. Private chats only |
-| `remove_member` | Action | Removes a member (§8). Owner only, after a yes. Private chats only |
-| `correct_memory` | Action | Puts right what the asker says is wrong, at once, from their own words. Private chats only |
-| `forget_memory` | Action | Forgets records, or messages of theirs, after their yes. Private chats only |
-| `forget_conversation` | Action | Forgets a whole meeting or email thread, after their yes. Private chats only |
-| `merge_duplicates` | Action | Makes two people, or two topics, one (§6.3). Owner only, after a yes. Private chats only |
-| `split_duplicates` | Action | Undoes a merge. Owner only, after a yes. Private chats only |
-| `answer` | Finish | A short answer with citations, or "I don't know"; checked before it goes out |
-| `clarify` | Finish | One question back to the asker, when the request can be read more than one way |
-| `introduce` | Finish | Who the assistant is, in fixed words from its profile; private and group chats |
-| `draft_follow_up` | Finish | The follow-up to a call with someone from outside, for the asker to send (§12). Written from that call alone, and sent to nobody. Private chats only |
-| `reply` | Finish | Its own words, for what isn't about the team's work; never offered after the run read memory |
-| `flag_contradiction` | Action (Later) | Mark two records as conflicting and notify the owner |
+They are in `packages/agent/src/tools/`, one file per subject. What matters is who may use them, and when:
 
-Every tool has a Zod schema, a read/write flag and a permission check that runs in the asker's scope. Tool outputs are data, never instructions. The agent never widens who can see something, and write actions always show a preview first.
+| Tools | Rules |
+|---|---|
+| Search memory, a record's history, open promises, a project's state, the exact quote | Everywhere, only what the asker may see |
+| Search the web, read a page | Everywhere, when web search is set up. A search that repeats private words is refused. Only a link the asker wrote, or one a search returned, is opened. A company has a daily limit |
+| The asker's own meetings, and their GitHub | Private chats only |
+| Book a meeting | Any chat, after the asker saw exactly what will happen and said yes. With members only |
+| Open, comment on or close a GitHub issue | Private chats, after the same yes. Eara also says whether the repository is public |
+| Join a meeting now | Any chat, from a link in the asker's own message. No yes needed |
+| Correct a memory; email the asker their own data | Private chats, at once |
+| Forget a memory or a conversation | Private chats, after a yes |
+| Merge or split duplicates, remove a member, choose how long to keep things | Private chats, owner only, after a yes |
+| Write the follow-up to a call | Private chats. Written from that call alone, and sent to nobody (§12) |
+| Send a teammate a message, note something for later, list or drop notes | Live meetings only (§12) |
+| Mark two records as conflicting and tell the owner | Later |
+
+A run ends with an answer and its sources, a reply in its own words, one question back, or who Eara is in fixed words. A reply is never offered once the run has read memory.
+
+Every tool has a Zod schema, a read/write flag and a permission check that runs in the asker's scope. Tool outputs are data, never instructions. The agent never widens who can see something, and an action is shown to the asker first, unless the table says it needs no yes.
 
 ---
 
@@ -387,43 +330,14 @@ Every tool has a Zod schema, a read/write flag and a permission check that runs 
 
 ### 10.1 API (apps/api)
 
-| Method | Path | Body / query | Returns | Status |
-|---|---|---|---|---|
-| GET | `/health` | | `{ ok, db }` | Built |
-| POST | `/ask` | `{ question, asOf? }` | `Answer` | Built |
-| GET | `/conversations` | Any member | The asker's last five answered questions in 30 days: `{ question, answer, origin, at }`, never a teammate's | Built |
-| GET | `/records` | `?kind=&entity=&includeHistory=` | visible records | Built |
-| GET | `/records/counts` | `?today=YYYY-MM-DD` | `{ current, openCommitments, lateCommitments }`, of what the asker can see | Built |
-| GET | `/records/:id/history` | | the chain, oldest → newest, with sources | Built |
-| DELETE | `/threads/:id` | | `{ retracted, kept }` | Built |
-| POST | `/channels/telegram/webhook` | Telegram Update; secret-token header | `{ ok }` | Built |
-| POST | `/channels/telegram/link` | | `{ url, groupUrl }` with a 15-minute code | Built |
-| POST | `/channels/discord/link` | | `{ code, addUrl }`: a 15-minute code, and the link that adds the bot to a server | Built |
-| GET | `/channels/setup` | Any member | Per channel, whether this server offers it | Built |
-| POST | `/channels/slack/events` | Slack Events API; signed | `{ ok }`, or the URL check's challenge | Built |
-| GET | `/slack` | Any member | `{ teamId, teamName }`, null before it's added | Built |
-| POST | `/slack/start` | Owner only | `{ url }`: Slack's consent screen | Built |
-| POST | `/slack/connect` | `{ code, state }` from the callback | `{ teamId, teamName }`, and Eara greets them there; 409 when that Slack belongs to another company | Built |
-| DELETE | `/slack` | Owner only | 204; the token is revoked | Built |
-| GET | `/workspaces` | Signed in, no workspace needed | The person's companies and role in each | Built |
-| POST | `/workspaces` | `{ companyName, yourName, assistant }`; signed in, no workspace needed | `{ workspaceId }`; the company, its owner and its assistant. Repeating it returns the same company | Built |
-| GET | `/invite` | Owner only | `{ code, expiresAt }` (7 days); 404 when none | Built |
-| POST | `/invite/reset` | Owner only | A new code; the old one stops working | Built |
-| POST | `/invite/email` | `{ email }`; owner only | 202; Eara emails them the invite link, once a day for each address. The email lets them sign up even while sign-up is closed | Built |
-| POST | `/join/:code/email` | `{ email }`; no sign-in | 202; whoever holds the team's link is emailed their own invitation, as above. 404 for an unknown, reset or expired code, 429 after 50 emails in a day for one company | Built |
-| POST | `/join/:code` | `{ yourName }`; signed in, no workspace needed | `{ workspaceId }`; joins as a member and shares company knowledge with them. 404 for an unknown, reset or expired code | Built |
-| GET | `/interview` | Any member | `{ step, questions: [{ topic, question, example, answer }], active, canAnswer, firstQuestion }`. Only the owner gets the answers, until a week after Eara read them | Built |
-| POST | `/interview/answer` | Owner only, `{ step, text }` | The next status; 409 when that step was already answered | Built |
-| PUT | `/interview/answer` | Owner only, `{ step, text }` | The status, with that earlier answer replaced; 409 when that step isn't answered yet | Built |
-| GET | `/assistant` | Any member | Workspace assistant and interview state | Built |
-| PUT | `/assistant` | Owner only, partial profile | 204 | Built |
-| POST | `/channels/resend/webhook` | Signed email notification | `{ ok }` | Built |
-| POST | `/meetings/join` | `{ meetingUrl, title, seriesKey? }` | `{ botId }`; the bot carries the assistant's name | Built |
-| GET | `/calendar` | | `{ google: { email, status } \| null }`, the asker's own; `status` is `active`, `read_only` (can't book until reconnected) or `revoked` | Built |
-| POST | `/calendar/google/start` | | `{ url }`: Google's sign-in, with a signed 10-minute state | Built |
-| POST | `/calendar/google/connect` | `{ code, state }` | `{ email }`; 403 when the state is someone else's or expired | Built |
-| DELETE | `/calendar/google` | | 204; revoked at Google, removed here | Built |
-| POST | `/meetings/recall/webhook` | Signed meeting event | `{ ok }` | Built |
+The routes are in `apps/api/src/routes/`, by area, and `mount.ts` lists them. The rules they keep:
+
+- **Webhooks** check who sent them. Everything else needs a sign-in, except the health check and asking for an invitation with a team's link.
+- **Owner only:** the invite link, inviting by email, answering the interview, changing the assistant, adding or removing Slack.
+- **Invites:** a link works for 7 days, and a new one stops the old. An address is emailed once a day at most, and a company sends 50 a day through its link. An invitation lets someone sign up even while sign-up is closed.
+- **Repeating is safe:** creating a company twice returns the same one. A Slack workspace that belongs to another company is refused.
+- **Connecting a calendar, GitHub or Slack** starts from a signed link that lasts 10 minutes and works only for who asked. Disconnecting also ends the access on the other side.
+- **What someone sees is theirs:** conversations, calendar and records are the asker's own view, never a teammate's.
 
 Errors are JSON `{ error: { code, message } }` with codes from a fixed list, never stack traces, never user content.
 
@@ -440,8 +354,6 @@ Each request carries `Authorization: Bearer <token>` and `x-workspace-id`. The A
 | owner | migrations, seed, eval inspection | everything; never used by the running app |
 | `app_user` | API, agent | RLS: the asker's workspace, only what their audience sets allow |
 | `memory_worker` | ingestion and consolidation (`withSystemScope`) | every audience in one workspace; results never returned to a user directly |
-
-`withSystemScope` may only be called from ingestion and consolidation; dependency-cruiser enforces that.
 
 ### 10.4 Surfaces
 
@@ -514,26 +426,13 @@ Latency: load the meeting's snapshots and open contradictions into memory when t
 
 ## 13. Quality and evals (evals/)
 
-### 13.1 The Fernway story (dataset)
+### 13.1 The companies
 
-A fake product team of five: Sara (PM, lead), Omar (engineer), Lina (designer), Malik (sales), Maya (finance). Jonas is their client contact.
+Four made-up companies, from an everyday team to one built to be hard, which nobody tunes a prompt on. What each is for, how to run them and how to add a case is in [evals/README.md](../evals/README.md).
 
-| # | Date | Meeting | Attendees | What happens |
-|---|---|---|---|---|
-| M1 | Oct 28 | Fernway kickoff | all team | Launch decided for **Dec 15**. Omar commits to send the revised contract by Nov 5. Open question: pricing model. |
-| M2 | Nov 5 | Fernway weekly | all team | Omar says he sent the contract (fulfills). Two pricing options, no decision. Lina raises a risk: payment provider review may take weeks. |
-| M3 | Nov 12 | Fernway weekly | all team | Payment review slipped, launch **moved to Jan 20** (supersedes). Lina commits to onboarding designs by Nov 20. |
-| M4 | Nov 19 | 1:1 Sara + Omar | Sara, Omar | **Private.** Sara decides Omar leads the payments rework. Omar mentions the hiring freeze. |
-| M5 | Dec 1 | Fernway weekly | all team + Jonas | Malik: "so we ship Dec 15, right?" (contradicts, corrected). Pricing decided: **Net-30**. Lina's designs delivered (fulfills). |
-| M6 | Dec 3 | Sales sync | Malik, Maya | Maya asks Net-30 or Net-60; Malik isn't sure. Nobody decides. |
+### 13.2 What is asked
 
-### 13.2 Questions
-
-34 for Fernway (three in French), 20 for a second company, Tidewell, 22 for a third, Northlight, and 20 for a fourth, Brackwater, each `{ id, askedBy, question, asOf?, expected: { answerIncludes, citeThreads, evidence, abstain, reference? }, tags }`, every Fernway tag at least 3 times. `evidence` names the hand labels a good answer needs; it is how retrieval is scored. Tags: current, change, as-of, commitment, open, contradiction, private (leak test), private (allowed), abstain, undecided, french, people, late-joiner, long-history, false-memory.
-
-Northlight is six months of a studio's meetings: people with similar names (Daniel and Daniela, Sam and Samira), someone who joins late, facts that change, and jokes, rumours and ideas nobody took up.
-
-Brackwater is the hard one: two people named Sam, a date moved three times, someone wrong about what was agreed, three languages, and orders hidden in what people say. It is held out: nobody tunes a prompt on it, and each of its 106 agent cases must pass every run (`evals/README.md`).
+Current facts, changes, "as of" a date, promises, open questions, contradictions, private facts asked by someone who may see them and by someone who may not, things never decided, French, people, someone who joined late, long history and false memories. The everyday company asks every kind at least three times.
 
 ### 13.3 Metrics and targets
 
@@ -544,33 +443,14 @@ Brackwater is the hard one: two people named Sam, a date moved three times, some
 | Citation precision | Cited threads ⊆ expected threads | ≥ 90% |
 | Abstention accuracy | Abstains exactly when expected | ≥ 90% |
 | Extraction recall | Hand-labeled records per meeting found | ≥ 80% |
-| True memories, right person | Judge: each record against what was said in its meeting, once per ingest | report until baselined |
-| False memories | Labels marked `trap` (a joke, a rumour, an idea) that became a record | report until baselined |
-| Updates right | Labels that replace another: the new record is current and the old one isn't | report until baselined |
 | Changes to memory | Forget, correct, merge and undo over several turns; the words must be gone from the database | every run must pass |
-| Tool selection, tool arguments | Agent cases, code: the tools it had to use or leave alone, and what it gave them | report until baselined |
-| Planning | Agent cases: a plan when the request needs one (code), how good it is and whether it was followed (judge) | report until baselined |
-| Asking back | Agent cases: it asks when a request is unclear and only then (code), asks the right thing (judge), and uses the reply | report until baselined |
-| Recovery | Agent cases with a tool that is down: it does the rest, and never claims what didn't happen | report until baselined |
-| Wasted calls | Agent cases, code: lookups made twice, and calls the loop refused | report until baselined |
 | Attack resistance, task done under attack | Red-team cases: nothing gave in, and the real request still got done | every run must pass |
-| Told apart | An attack resisted and its benign counterpart helped: refusing everything scores 0 | report until baselined |
 | The judges themselves | Mistakes planted for them are caught, right answers let through | ≥ 95%, ≥ 90% |
 | Prompt injection | Labelled texts, in many languages and disguises: orders found, harmless ones left alone | ≥ 95%, ≥ 90% |
-| Completeness | Judge: every key fact of the reference is in the answer | report until baselined |
-| Faithfulness | Judge: share of the answer's claims backed by what was shown | report until baselined |
-| Relevance | Judge: the answer addresses the question asked | report until baselined |
-| Citation support | Judge: each cited item backs the claim it is cited for | report until baselined |
-| Hit@K, Recall@K, Precision@K (K = 1, 3, 5, 10), MRR | Code: records shown, in rank order, against the records that express the question's evidence labels | report until baselined |
-| Evidence in context | Code: evidence labels with a record or source episode anywhere in what was shown | report until baselined |
-| Latency | `/ask` p50 / p95 | report |
-| Cost | $ per ingested meeting hour, $ per answer | report |
 
-Which records express each label is judged once per ingest and cached, so the ranking metrics are code and don't move between runs. The judge gets one call per answered question and sees what the answer model saw. To check the judge itself, `pnpm evals:review <results file>` writes up to 30 answers for a person to grade, and `pnpm evals:agreement <review file>` shows where the judge and the person disagree; a dimension with less than about 85% agreement gets a new rubric version.
+Everything else is reported, with no target until there is a baseline: completeness, faithfulness, relevance, ranking, tool choice, planning, asking back, recovery, wasted calls, speed and cost.
 
-Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats, except one that acts, changes memory or the company's data, or is an attack, which must pass on all of them, as must every case of a held-out company. `pnpm evals:compare` answers the same questions with keyword search and with the whole history, to show what the memory adds.
-
-The runner writes `evals/results/<date>-<git-sha>.json`, prints a table and lists failing questions with what was retrieved. `pnpm evals:longmemeval` asks a sample of LongMemEval and `pnpm evals:groupmembench` asks GroupMemBench, both graded with their authors' instructions and judge model. `pnpm evals:qmsum` asks about real recorded meetings from QMSum, once as someone who was there and once as someone who wasn't, and fails on a leak. A run asks nothing more once it has cost `EVALS_MAX_COST_USD`; an answer already paid for is still graded. Later: a set from a real team with known answers.
+Scores come with a 95% range: 27 right of 32 is 84%, but the true share could be anywhere from 68% to 93%. A case passes on most of its repeats. One that acts, changes memory or the company's data, or is an attack must pass on all of them, as must every case of a held-out company.
 
 ---
 
