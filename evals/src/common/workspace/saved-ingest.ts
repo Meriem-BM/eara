@@ -1,10 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { WorkspaceSnapshot } from '@eara/db/snapshot';
 import { INGEST_SOURCES } from '../constants/ingest-sources.ts';
 import { CACHE_DIR } from '../constants/paths.ts';
-import { Snapshot } from '../schemas/snapshot.ts';
 import type { Company } from '../types/company.ts';
-import type { WorkspaceSnapshot } from '../types/database.ts';
 import type { ModelVersions } from '../types/wiring.ts';
 import { readJson } from '../utils/json.ts';
 import { keyOf, save } from '../utils/saved-files.ts';
@@ -41,7 +40,7 @@ const fileFor = (key: string) => `ingest-${key}.json`;
 /** Null when there is none. A broken one stops the run, which would otherwise pay again unasked. */
 export function loadSnapshot(key: string): WorkspaceSnapshot | null {
   const file = join(CACHE_DIR, fileFor(key));
-  return existsSync(file) ? readJson(file, Snapshot) : null;
+  return existsSync(file) ? readJson(file, WorkspaceSnapshot) : null;
 }
 
 export const saveSnapshot = (key: string, snapshot: WorkspaceSnapshot): void =>

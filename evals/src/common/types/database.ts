@@ -19,12 +19,6 @@ export interface MeetingIndex {
   recordEpisodes: Map<string, string[]>;
 }
 
-export interface WorkspaceSnapshot {
-  workspaceId: string;
-  /** Table name → its rows as Postgres renders them in JSON. */
-  tables: Record<string, unknown[]>;
-}
-
 export interface UnhelpfulRun {
   id: string;
   question: string;

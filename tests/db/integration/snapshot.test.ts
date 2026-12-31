@@ -1,5 +1,5 @@
 import { removeWorkspace, seedFernway, stableUuid } from '@eara/db/seed';
-import { restoreWorkspace, snapshotWorkspace } from '@evals/common/setup/database/snapshot.ts';
+import { restoreWorkspace, snapshotWorkspace } from '@eara/db/snapshot';
 import { countRows, ownerUrl, withOwner } from '@support/db.ts';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';

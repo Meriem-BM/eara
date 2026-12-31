@@ -1,9 +1,16 @@
-import { withOwner } from '@eara/db/owner';
 import { type Kysely, type RawBuilder, sql } from 'kysely';
-import type { WorkspaceSnapshot } from '../../types/database.ts';
+import { z } from 'zod';
+import { withOwner } from '../common/owner.ts';
 
-// Saves and restores one workspace's rows, so reading the meetings is paid for once. Owner role,
-// evals only.
+// Saves and restores one workspace's rows, so reading a made-up company's meetings is paid for
+// once. Runs as the owner role, for the evals and the demo only.
+
+export const WorkspaceSnapshot = z.object({
+  workspaceId: z.uuid(),
+  /** Table name → its rows as Postgres renders them in JSON. */
+  tables: z.record(z.string(), z.array(z.unknown())),
+});
+export type WorkspaceSnapshot = z.infer<typeof WorkspaceSnapshot>;
 
 type Rows = (workspaceId: string) => RawBuilder<unknown>;
 const inWorkspace: Rows = (id) => sql`workspace_id = ${id}`;

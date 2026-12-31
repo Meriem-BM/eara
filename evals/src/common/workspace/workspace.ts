@@ -1,6 +1,6 @@
 import type { TranscriptInput } from '@eara/core';
 import { removeWorkspace, type SeededPerson, seedFernway } from '@eara/db/seed';
-import { restoreWorkspace, snapshotWorkspace } from '../setup/database/snapshot.ts';
+import { restoreWorkspace, snapshotWorkspace } from '@eara/db/snapshot';
 import type { AskedCompany } from '../types/company.ts';
 import type { Dataset } from '../types/dataset.ts';
 import type { EvalWiring } from '../types/wiring.ts';
