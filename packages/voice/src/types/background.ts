@@ -92,6 +92,8 @@ export interface Task extends Work {
   answers: Awaited['kind'] | null;
   /** They agreed to a change, or it makes one without asking. It is never cancelled. */
   mayChange: boolean;
+  /** They asked for quiet meanwhile, so what comes of it is shown, where it can be. */
+  onlyShown: boolean;
 }
 
 /** What it waits to hear from someone. */
@@ -112,6 +114,8 @@ export interface Ready {
   awaited: Awaited | null;
   /** It didn't reach them before, so this is the last time. */
   again: boolean;
+  /** It isn't said out loud, where it can be shown. */
+  onlyShown: boolean;
   /** What to say instead once the listeners changed, who may not hear the rest. */
   forNewcomers: string | null;
 }

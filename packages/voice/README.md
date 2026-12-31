@@ -84,8 +84,11 @@ listeners: {
   to the others.
 - **Never says it stopped what is done.** A worker calls `onChange` just before it changes something
   without asking. From then on, a "never mind" comes too late, and it says so.
-- **Loses nothing it had to say.** What was cut off, or never reached them, is said once more. Not after
-  a "stop" or a "never mind".
+- **Loses nothing it had to say.** What was cut off, or never reached them, is said once more. When they
+  heard most of it, it is shown instead, where the app can show text. Not after a "never mind".
+- **Stays quiet once told to.** After "stop", what it was saying isn't said again, and what it still works
+  on is shown.
+- **Leaves people to each other.** When someone calls a colleague by name, what comes next is for them.
 - **Keeps things apart.** When the listeners change, it drops what was found and asked before them.
 
 Everything it says by itself is in `DEFAULT_PHRASES`, and every time limit in `DEFAULT_LIMITS`. Pass

@@ -17,7 +17,10 @@ interface ListeningDeps {
   listeners: Listeners;
   name: NameMatcher;
   answer: Pick<AnswerFlow, 'turn' | 'cancel' | 'isBusy' | 'giveUpIfSilent'>;
-  background: Pick<Background, 'awaits' | 'reply' | 'neverMind' | 'takeBack' | 'dropWhatIsSaid'>;
+  background: Pick<
+    Background,
+    'awaits' | 'reply' | 'neverMind' | 'takeBack' | 'dropWhatIsSaid' | 'onlyShow'
+  >;
   limits: VoiceLimits;
   log: VoiceLog;
 }
@@ -27,6 +30,7 @@ export type Listening = ReturnType<typeof createListening>;
 const FLOOR_EVENTS = {
   open: 'floor open',
   close: 'floor close',
+  release: 'floor close',
   stopSpeaking: 'stopped speaking',
   toldToStop: 'stopped speaking',
 } as const;
@@ -73,7 +77,7 @@ export function createListening({
 
   function act({ kind }: FloorAction) {
     log(FLOOR_EVENTS[kind]);
-    if (kind === 'open') return;
+    if (kind === 'open' || kind === 'release') return;
     // They don't want to hear it, so it isn't said again later.
     if (kind === 'toldToStop') background.dropWhatIsSaid();
     answer.cancel();
@@ -159,6 +163,9 @@ export function createListening({
       const meaning = final && isToUs ? meaningOf(speakerId, text, heard) : null;
       lastSoundAt = Date.now();
       if (event === 'StartOfTurn') turnStartedAt = Date.now() - limits.floor.heardBeforeTurnMs;
+      if (final && (isCalled || floor.isOpen() || isTalking) && name.saysStop(text)) {
+        background.onlyShow();
+      }
       if (final || event === 'StartOfTurn' || event === 'Update') {
         tellFloor({ kind: 'line', speakerId, text, final });
       }

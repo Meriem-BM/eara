@@ -46,6 +46,7 @@ function askThem(task: Task, text: string, kind: Awaited['kind']): Ready {
 const tellThem = (task: Task, text: string): Ready => ({
   ...toSay(text, task.asker),
   taskId: task.id,
+  onlyShown: task.onlyShown,
 });
 
 export const toSay = (text: string, to: string | null): Ready => ({
@@ -56,6 +57,7 @@ export const toSay = (text: string, to: string | null): Ready => ({
   note: null,
   awaited: null,
   again: false,
+  onlyShown: false,
   forNewcomers: null,
 });
 

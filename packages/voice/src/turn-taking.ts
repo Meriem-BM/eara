@@ -11,7 +11,7 @@ type State = { kind: 'listening' } | { kind: 'hasFloor'; addresser: string; last
 
 export function createFloor(
   limits: Pick<FloorLimits, 'yieldAfterMs' | 'interruptAfterMs'>,
-  name: Pick<NameMatcher, 'isAddressed' | 'isDismissal' | 'saysStop'>,
+  name: Pick<NameMatcher, 'isAddressed' | 'isDismissal' | 'isForSomeoneElse' | 'saysStop'>,
   listeners: Listeners['kind'],
 ) {
   /** With one person, every line is for the assistant, so nobody opens or closes anything. */
@@ -44,7 +44,11 @@ export function createFloor(
 
   function onLine(event: Extract<FloorEvent, { kind: 'line' }>, now: number): FloorAction[] {
     // Also before the answer is heard: it may still be on its way.
-    if ((isOpen() || agentSpeaking) && name.saysStop(event.text)) return [{ kind: 'toldToStop' }];
+    if ((isOpen() || agentSpeaking) && name.saysStop(event.text)) {
+      // With its name, they are done with it. A "wait" may only make room for the next question.
+      const isDone = state.kind === 'hasFloor' && event.final && name.isDismissal(event.text);
+      return [{ kind: 'toldToStop' }, ...(isDone ? close() : [])];
+    }
     const isInterruption = event.text.trim() !== '' && !isFiller(event.text);
     return [...(isInterruption ? heardOver({ words: true }) : []), ...whoseTurn(event, now)];
   }
@@ -62,6 +66,11 @@ export function createFloor(
     if (name.isAddressed(event.text, event.final)) {
       if (state.kind === 'hasFloor' && state.addresser === event.speakerId) return [];
       return open(event.speakerId, now);
+    }
+    // Whoever asked may answer their colleague now, and not the assistant.
+    if (state.kind === 'hasFloor' && event.final && name.isForSomeoneElse(event.text)) {
+      state = { kind: 'listening' };
+      return [{ kind: 'release' }];
     }
     return [];
   }

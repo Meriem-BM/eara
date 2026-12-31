@@ -7,6 +7,12 @@ export const ASKS = new Set(
   'who what when where why how which can could tell walk show remind'.split(' '),
 );
 
+/** "While it does that, Omar, are you okay with it?": a name between commas, then one of these. */
+export const ASKS_THEM = new Set([
+  ...ASKS,
+  ...'are is do did does will would have has were was should'.split(' '),
+]);
+
 /** "the start of a new era?": after one of these, the last word isn't a name. */
 export const BEFORE_A_NOUN = new Set('a an the this that new whole different of our'.split(' '));
 

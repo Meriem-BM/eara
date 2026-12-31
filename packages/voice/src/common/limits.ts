@@ -38,6 +38,8 @@ export const DEFAULT_LIMITS = {
     pauseMs: 1_000,
     /** No pause in this time: the answer is shown instead, where it can be. */
     showAfterMs: 15_000,
+    /** Cut off after this long, most of it was heard, so it isn't said from the start again. */
+    mostHeardMs: 4_000,
     /** After this, a "yes" is about something else. */
     awaitReplyMs: 2 * 60_000,
     maxPerPerson: 3,
