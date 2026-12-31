@@ -13,6 +13,15 @@ import { prepareWorkspace } from '../../common/workspace/workspace.ts';
 
 const FILE = join(import.meta.dirname, '../../../../apps/demo/data/fernway.json.gz');
 
+/** What the demo searches with, set in apps/demo/compose.yml. Another model's memory finds nothing. */
+const DEMO_MODEL_EMBED = 'openai:text-embedding-3-small';
+
+if (process.env.MODEL_EMBED !== DEMO_MODEL_EMBED) {
+  console.error(
+    `save-demo: set MODEL_EMBED to ${DEMO_MODEL_EMBED}, the model the demo searches with.`,
+  );
+  process.exit(1);
+}
 requireModelKey('save-demo: reads the meetings when no saved copy fits');
 
 const company = loadCompany();
