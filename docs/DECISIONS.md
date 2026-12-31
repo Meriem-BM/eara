@@ -1,7 +1,7 @@
 # Decisions
 
-Why Eara is built the way it is. Read the entry before changing what it covers. To
-reverse one, add a new entry that says what changed, and mark the old one replaced.
+Why Eara is built the way it is. Read the entry before changing what it covers. When a
+decision changes, rewrite its entry and say what it replaces. The old one stays in git.
 
 What the product does is in [SPEC.md](SPEC.md); how the code runs is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -150,7 +150,7 @@ live in `packages/channels` and `packages/integrations`, and neither may import 
 
 ## Background jobs run on DBOS
 
-*2026-12-22*
+*2026-12-22. Replaces our own queue.*
 
 DBOS is an open-source library that keeps queues, retries and unfinished runs in our own Postgres. It
 runs every job: replies, emails, meetings, briefings. The `jobs` table stays, and holds what a job
@@ -232,16 +232,6 @@ merged one is never edited.
 - **Why:** only the team's own data runs on the schema so far, so a long history would only be noise.
 - **Cost:** a database that is already migrated has to be recreated, or changed by hand.
 
-## Background jobs run on a queue in Postgres
-
-*2026-12-17. Replaced by DBOS, above.*
-
-Webhooks added rows to the `jobs` table and the worker claimed them.
-
-- **Why:** jobs are short, and Postgres was already there, so there was nothing extra to run or pay
-  for. This reason was written down later, on 2026-12-22.
-- **Cost:** claims, leases and retries were our own code.
-
 ## Eara joins only the meetings it is invited to
 
 *2026-12-15*
@@ -259,8 +249,7 @@ which can look several times, converse and act. The pipeline is gone.
 
 - **Why:** the agent is the product. The pipeline couldn't hold a conversation, book a meeting or
   change a memory, and every feature and privacy check had to be built and tested twice.
-- **Cost:** the agent hasn't been measured since it was rebuilt, and there is nothing left to compare
-  it with. An answer takes more model calls. Live voice still searches once, for speed.
+- **Cost:** an answer takes more model calls. Live voice still searches once, for speed.
 
 ## Old words go, what was learned stays
 
