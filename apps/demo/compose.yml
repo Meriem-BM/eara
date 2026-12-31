@@ -1,0 +1,40 @@
+# Eara with a made-up company, to try from a terminal. Needs Docker and an OpenAI key:
+#
+#   OPENAI_API_KEY=sk-… docker compose -f apps/demo/compose.yml run --rm --build demo
+#
+# It has a project and a database of its own, so it never touches an Eara you already run.
+name: eara-demo
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    # Nothing outside this file can reach it: no port is open, and nothing is kept.
+    environment:
+      POSTGRES_USER: eara
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: eara
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U eara -d eara"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  demo:
+    build:
+      context: ../..
+      dockerfile: apps/demo/Dockerfile
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      MODEL_AGENT: openai:gpt-6-luna
+      MODEL_EXTRACT: openai:gpt-6-luna
+      MODEL_RESOLVE: openai:gpt-6-luna
+      # The model the saved memory was indexed with. Another one would find nothing.
+      MODEL_EMBED: openai:text-embedding-3-small
+      DATABASE_ADMIN_URL: postgres://eara:demo@postgres:5432/eara
+      DATABASE_URL: postgres://app_user:demo@postgres:5432/eara
+      DATABASE_WORKER_URL: postgres://memory_worker:demo@postgres:5432/eara
+    depends_on:
+      postgres:
+        condition: service_healthy

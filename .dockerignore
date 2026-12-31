@@ -8,4 +8,5 @@
 !**/.env.example
 .superpowers
 evals/results
+evals/.cache
 coverage
