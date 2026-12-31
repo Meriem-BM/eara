@@ -25,6 +25,7 @@
       "@worker/*": ["../apps/worker/src/*"],
       "@voice-app/*": ["../apps/voice/src/*"],
       "@api/*": ["../apps/api/src/*"],
+      "@demo/*": ["../apps/demo/src/*"],
       "@evals/*": ["../evals/src/*"],
       "@db/*": ["../db/*"],
       // Shared test helpers: tests/support (mocks, fixtures, harnesses, the database).

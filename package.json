@@ -40,6 +40,7 @@
     "evals:live": "pnpm --filter @eara/evals run live",
     "evals:compare": "pnpm --filter @eara/evals run compare",
     "evals:from-feedback": "pnpm --filter @eara/evals run from-feedback",
+    "evals:save-demo": "pnpm --filter @eara/evals run save-demo",
     "evals:view": "pnpm --filter @eara/evals run view",
     "evals:quick": "pnpm evals:agent && pnpm evals:leak",
     "evals:full": "pnpm evals --repeat 3 --gate baseline; memory=$?; pnpm evals:agent --repeat 3 --gate baseline; agentic=$?; exit $((memory | agentic))",

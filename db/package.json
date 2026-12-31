@@ -5,7 +5,8 @@
   "exports": {
     "./env": "./common/env.ts",
     "./owner": "./common/owner.ts",
-    "./seed": "./seed/fernway.ts"
+    "./seed": "./seed/fernway.ts",
+    "./snapshot": "./snapshot/workspace.ts"
   },
   "scripts": {
     "migrate": "tsx --env-file-if-exists=../.env migrate/index.ts",

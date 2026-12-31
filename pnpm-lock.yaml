@@ -93,6 +93,30 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  apps/demo:
+    dependencies:
+      '@eara/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@eara/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
+      '@eara/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@eara/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
+      '@eara/memory':
+        specifier: workspace:*
+        version: link:../../packages/memory
+      '@eara/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   apps/voice:
     dependencies:
       '@eara/agent':

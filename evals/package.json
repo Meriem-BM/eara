@@ -5,6 +5,7 @@
   "scripts": {
     "evals": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 PROMPTFOO_CONFIG_DIR=results/promptfoo tsx --conditions=development --env-file-if-exists=../.env src/memory/commands/memory.ts",
     "leak-gate": "tsx --conditions=development --env-file-if-exists=../.env src/memory/commands/leak.ts",
+    "save-demo": "tsx --conditions=development --env-file-if-exists=../.env src/memory/commands/save-demo.ts",
     "typecheck": "tsc -p tsconfig.json",
     "review": "tsx --conditions=development src/judges/commands/review.ts",
     "agreement": "tsx --conditions=development src/judges/commands/agreement.ts",

@@ -37,6 +37,7 @@ export default defineConfig({
       '@worker/': from('./apps/worker/src/'),
       '@voice-app/': from('./apps/voice/src/'),
       '@api/': from('./apps/api/src/'),
+      '@demo/': from('./apps/demo/src/'),
       '@evals/': from('./evals/src/'),
       '@db/': from('./db/'),
       // Shared test helpers, not a package: tests/support.

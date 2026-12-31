@@ -21,4 +21,5 @@ This will be the first release.
 - **Web search**, for questions your team's memory can't answer.
 - **Corrections in chat:** say something is wrong, or ask Eara to forget it.
 - **Web app:** sign-up, onboarding, invitations, channels and settings.
+- **Demo:** ask Eara about a made-up company from your terminal, with one command.
 - **Self-hosting** with Docker.
