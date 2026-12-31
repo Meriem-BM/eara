@@ -56,6 +56,8 @@ export type FloorEvent =
 export type FloorAction =
   | { kind: 'open'; addresser: string }
   | { kind: 'close' }
+  /** People went on among themselves. An answer on its way still comes. */
+  | { kind: 'release' }
   /** Someone talks over it. */
   | { kind: 'stopSpeaking' }
   /** Someone asked it to be quiet. */

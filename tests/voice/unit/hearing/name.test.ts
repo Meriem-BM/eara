@@ -38,6 +38,30 @@ describe('addressing', () => {
   });
 });
 
+describe('a line with more than one sentence', () => {
+  const { isAddressed: isCalled, isForSomeoneElse } = matcher('Omar Said', 'Lina Haddad');
+
+  it('is for Eara when a later sentence calls it', () => {
+    expect(isCalled('Okay, thanks. And Eara, is Omar showing the demo?', true)).toBe(true);
+    expect(isCalled('It was fine. And Eara said so.', true)).toBe(false);
+  });
+
+  it('is for the colleague it calls, unless it calls Eara too', () => {
+    for (const line of [
+      'Sorry, one thing first. Omar, did the sync test pass?',
+      'While it does that, Omar, are you still okay to show the demo?',
+    ]) {
+      expect(isForSomeoneElse(line)).toBe(true);
+    }
+    for (const line of [
+      'Can you message Lina, Omar, and Sara?',
+      'Omar, thanks. Eara, who owns billing?',
+    ]) {
+      expect(isForSomeoneElse(line)).toBe(false);
+    }
+  });
+});
+
 it('tells "okay, Eara" from a question that starts that way', () => {
   for (const line of ['Okay, Eara.', 'Great, thanks Eara', 'Thanks, Eara, bye', 'Not now, Eara']) {
     expect(isDismissal(line)).toBe(true);

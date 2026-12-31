@@ -1,7 +1,5 @@
 import type { PlaybackEvent } from '@eara/voice';
 
-const PLAYS_MS = 300;
-
 interface Report {
   audio(sound: Uint8Array): void;
   spoken(): void;
@@ -17,6 +15,8 @@ export function fakeVoice(report: Report) {
   const settings = {
     /** From the words to their first sound. */
     delayMs: 100,
+    /** How long each sound plays. */
+    playsMs: 300,
     /** Only half the sound comes, and the rest this much later. */
     gapMs: 0,
     /** No sound comes at all. */
@@ -40,7 +40,7 @@ export function fakeVoice(report: Report) {
         report.playback('ended');
         reportMarks();
       }
-    }, PLAYS_MS);
+    }, settings.playsMs);
   }
 
   function reportMarks() {

@@ -21,7 +21,7 @@ export function createBackground(deps: BackgroundDeps) {
   const tasks = new Map<number, Task>();
   const awaited = new Map<string, Awaited>();
   /** Not known to have reached anyone yet, and how it gets there. */
-  const onTheWay = new Map<Ready, 'said' | 'shown'>();
+  const onTheWay = new Map<Ready, { how: 'said' | 'shown'; since: number }>();
   let ready: Ready[] = [];
   let started = 0;
   let audience = 0;
@@ -52,6 +52,7 @@ export function createBackground(deps: BackgroundDeps) {
       thread: earlier?.thread ?? started,
       answers: answered?.kind ?? null,
       mayChange: answered?.kind === 'approval' && meaning !== 'no',
+      onlyShown: false,
       audience,
       abort,
       signal: abort.signal,
@@ -96,13 +97,14 @@ export function createBackground(deps: BackgroundDeps) {
     ready = ready.map((item) => (mayBeSaid(item) ? item : { ...item, since: Date.now() }));
     const next = ready.find(mayBeSaid);
     if (next === undefined) return;
-    const quiet = deps.isQuiet();
+    const mustShow = show !== undefined && next.onlyShown;
+    const mayBeHeard = !mustShow && deps.isQuiet();
     const mayShow = show !== undefined && Date.now() - next.since >= limits.showAfterMs;
-    if (!quiet && !mayShow) return;
+    if (!mayBeHeard && !mustShow && !mayShow) return;
     ready = ready.filter((item) => item !== next);
 
-    const isSaid = quiet && deps.isHeard();
-    onTheWay.set(next, isSaid ? 'said' : 'shown');
+    const isSaid = mayBeHeard && deps.isHeard();
+    onTheWay.set(next, { how: isSaid ? 'said' : 'shown', since: Date.now() });
     if (isSaid) {
       deps.say(next.text, next.to, (heard) => arrived(next, heard));
     } else {
@@ -116,13 +118,19 @@ export function createBackground(deps: BackgroundDeps) {
 
   /**
    * Only once it reached them can they answer: a yes to something nobody heard isn't a yes to it. What
-   * didn't is said once more.
+   * didn't is said once more, or shown when they heard most of it.
    */
   function arrived(item: Ready, reached: boolean) {
+    const way = onTheWay.get(item);
     // Gone when it was dropped meanwhile.
-    if (!onTheWay.delete(item)) return;
+    if (way === undefined) return;
+    onTheWay.delete(item);
     if (!reached) {
-      if (!item.again) ready.push({ ...item, again: true, since: Date.now(), note: null });
+      const mostHeard = way.how === 'said' && Date.now() - way.since >= limits.mostHeardMs;
+      const onlyShown = item.onlyShown || mostHeard;
+      if (!item.again) {
+        ready.push({ ...item, again: true, onlyShown, since: Date.now(), note: null });
+      }
     } else if (item.awaited !== null) {
       awaited.set(item.awaited.asker, { ...item.awaited, at: Date.now() });
     }
@@ -214,7 +222,13 @@ export function createBackground(deps: BackgroundDeps) {
 
     /** They don't want to hear it. What is being shown can still be read. */
     dropWhatIsSaid: (): void => {
-      for (const [item, how] of onTheWay) if (how === 'said') onTheWay.delete(item);
+      for (const [item, { how }] of onTheWay) if (how === 'said') onTheWay.delete(item);
+    },
+
+    /** They asked for quiet. What is still being worked on doesn't break it later. */
+    onlyShow: (): void => {
+      for (const task of tasks.values()) task.onlyShown = true;
+      ready = ready.map((item) => ({ ...item, onlyShown: true }));
     },
 
     /** Nobody can tell who is here any more. What is running goes on, and nothing more is said of it. */

@@ -5,6 +5,7 @@ import {
   AROUND_STOP,
   AROUND_YES,
   ASKS,
+  ASKS_THEM,
   BEFORE_A_NOUN,
   CLEAR_YES,
   DISMISSAL_MAX_WORDS,
@@ -51,6 +52,40 @@ export function createNameMatcher(listeners: Listeners) {
     return text.trim().endsWith('?') && !isNoun && soundsLikeName(last);
   }
 
+  /** The name at the start of a sentence: "Nova, …", "hey Nova …". */
+  function startsWithCall(sentence: string): boolean {
+    const words = wordsOf(sentence);
+    const greeted = words[0] !== undefined && GREETINGS.has(words[0]);
+    const at = greeted ? 1 : 0;
+    const first = words[at];
+    if (isName(first)) return true;
+    if (first === undefined || !soundsLikeName(first)) return false;
+    return greeted || pausesAfter(sentence, at) || ASKS.has(words[at + 1] ?? '');
+  }
+
+  /** "Okay, thanks. And Nova, who owns it?": only with a pause, or it is talk about it. */
+  function callsLater(text: string): boolean {
+    return sentencesOf(text)
+      .slice(1)
+      .some((sentence) => {
+        const call = sentence.replace(/^(and|but|so)[,\s]+/i, '');
+        const [first] = wordsOf(call);
+        return first !== undefined && mayBeName(first) && pausesAfter(call, 0);
+      });
+  }
+
+  const isColleague = (word: string | undefined) =>
+    word !== undefined &&
+    !isName(word) &&
+    [...others].some((person) => wordsOf(person)[0] === word);
+
+  /** "Malik, …" at the start of a sentence, or between commas with a question after it. */
+  const callsColleague = (sentence: string): boolean =>
+    (isColleague(wordsOf(sentence)[0]) && pausesAfter(sentence, 0)) ||
+    [...sentence.matchAll(BETWEEN_COMMAS)].some(
+      ([, word = '', next = '']) => isColleague(foldCase(word)) && ASKS_THEM.has(foldCase(next)),
+    );
+
   const mayBeName = (word: string) => isName(word) || soundsLikeName(word);
 
   /** Every word is one of these or the name, and at least one of them says it. */
@@ -79,15 +114,8 @@ export function createNameMatcher(listeners: Listeners) {
      * the floor, but its last word may still change.
      */
     isAddressed: (text: string, final: boolean): boolean => {
-      const words = wordsOf(text);
-      const greeted = words[0] !== undefined && GREETINGS.has(words[0]);
-      const at = greeted ? 1 : 0;
-      const first = words[at];
-      if (isName(first)) return true;
-      if (first !== undefined && soundsLikeName(first)) {
-        if (greeted || pausesAfter(text, at) || ASKS.has(words[at + 1] ?? '')) return true;
-      }
-      return final && (isOnlyTheName(text) || endsWithName(text, words));
+      if (startsWithCall(text) || callsLater(text)) return true;
+      return final && (isOnlyTheName(text) || endsWithName(text, wordsOf(text)));
     },
 
     /** "Thanks, Nova", "not now Nova" */
@@ -123,12 +151,9 @@ export function createNameMatcher(listeners: Listeners) {
     takesItBack: (text: string): boolean =>
       wordsOf(text).some((word) => TAKES_IT_BACK.has(word) || SAYS_NO.has(word)),
 
-    /** "Malik, does that work for you?": said to someone else there. */
-    isForSomeoneElse: (text: string): boolean => {
-      const [first] = wordsOf(text);
-      if (first === undefined || isName(first) || !pausesAfter(text, 0)) return false;
-      return [...others].some((person) => wordsOf(person)[0] === first);
-    },
+    /** "Malik, does that work for you?": said to someone else there, and not to the assistant too. */
+    isForSomeoneElse: (text: string): boolean =>
+      sentencesOf(text).some(callsColleague) && !startsWithCall(text) && !callsLater(text),
 
     /** "Actually, never mind" */
     isNeverMind: (text: string): boolean =>
@@ -154,6 +179,11 @@ export function createNameMatcher(listeners: Listeners) {
     },
   };
 }
+
+const sentencesOf = (text: string): string[] => text.trim().split(/(?<=[.!?])\s+/);
+
+/** "…, Malik, are …" */
+const BETWEEN_COMMAS = /,\s*([\p{L}\p{N}]+),\s+([\p{L}\p{N}]+)/gu;
 
 /** A first word that may be the name, after a greeting or not, with the pause that follows it. */
 const CALL = /^\s*(?:(hey|hi|ok|okay)[,\s]+)?([\p{L}\p{N}]+)(?![\p{L}\p{N}'])([,.!?:;]?)\s*/iu;

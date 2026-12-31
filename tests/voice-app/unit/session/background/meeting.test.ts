@@ -143,6 +143,8 @@ function setUp({ guest }: { guest?: string } = {}) {
     join: (id: number) => event('join', id),
     leave: (id: number) => event('leave', id),
     startTalking: (id: number) => event('speech_on', id),
+    /** The page hears a voice over Eara's. */
+    talkOver: () => page.message({ kind: 'talkedOver', voicedMs: 600 }),
     say,
     finish: async (result: AgentReply | Error) => {
       finish(result);
@@ -248,6 +250,49 @@ describe('work in the background of a meeting', () => {
     meeting.close();
     expect(heard.at(-1)).toBe('About the Fernway price: It went up in March.');
     expect(said.filter((text) => text.includes('March'))).toHaveLength(1);
+  });
+
+  it('takes no answer to a colleague for a question', async () => {
+    const { say, asked, meeting } = await inAMeeting();
+    await say(SARA, PRICE);
+    await say(OMAR, 'While it does that, Sara, are you still okay to show the demo?');
+    await say(SARA, "Yes, Thursday is fine. I'll use the staging version.");
+    meeting.close();
+    expect(asked).toHaveLength(1);
+  });
+
+  it('comes in the chat after "Eara, stop", and what they say next is not for Eara', async () => {
+    const { say, finish, said, posted, asked, meeting } = await inAMeeting();
+    await say(SARA, PRICE);
+    await say(OMAR, 'Eara, stop.');
+    await say(OMAR, 'I just wanted to say something first.');
+    await finish(reply('It went up in March.'));
+    await aPause();
+    meeting.close();
+    expect(asked).toHaveLength(1);
+    expect(said.filter((text) => text.includes('March'))).toEqual([]);
+    expect(posted).toEqual(['About the Fernway price: It went up in March.']);
+  });
+
+  it.each([
+    ['said again when it had hardly begun', 0, 2, 0],
+    ['put in the chat when they heard most of it', 5_000, 1, 1],
+  ])('is %s before someone cut in', async (_what, heardMs, timesSaid, timesPosted) => {
+    const { say, finish, talkOver, said, posted, settings, meeting } = await inAMeeting();
+    await say(SARA, PRICE);
+    await aPause();
+    // It goes on for longer than they let it.
+    settings.playsMs = 10_000;
+    await finish(reply('It went up in March.'));
+    await wait(heardMs + 500);
+    settings.playsMs = 300;
+    talkOver();
+    await say(OMAR, 'Eara, who owns billing?');
+    await aPause();
+    meeting.close();
+    const isAnswer = (text: string) => text.includes('March');
+    expect(said.filter(isAnswer)).toHaveLength(timesSaid);
+    expect(posted.filter(isAnswer)).toHaveLength(timesPosted);
   });
 
   it('stops on "never mind"', async () => {
