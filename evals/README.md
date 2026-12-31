@@ -140,6 +140,7 @@ Most call real models and cost money.
 | `pnpm evals:live` | Scripted meetings held out loud in real time, with computer voices, through Eara's real voice server and page: is it right, how soon does it speak, does it stop when told (`--only`, `--repeat 3`). Paid |
 | `pnpm evals:compare` | The memory questions answered by keyword search and by reading the whole history, beside Eara's last results. Paid |
 | `pnpm evals:from-feedback` | Drafts of new cases from what people gave a 👎, private details taken out; stays on this machine. Free |
+| `pnpm evals:save-demo` | Saves Fernway's memory again for the demo in `apps/demo`. Paid only when its meetings have to be read again |
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
 | `pnpm evals:full` | Everything three times, compared with the run saved in `evals/results/baselines/`, once there is one (about $2): before a release |
 | `pnpm evals:view` | Promptfoo's viewer of those runs, on :15500 (traces and scores are in Langfuse too) |

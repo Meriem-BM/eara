@@ -38,6 +38,7 @@ Instructions for AI coding agents (and humans) working in this repo. Read this a
 | `pnpm evals:quick` | The agentic cases once, then the leak gate (about $0.55): after a prompt or agent change |
 | `pnpm evals:full` | Everything three times, compared with the run saved in `evals/results/baselines/`, once there is one (about $2): before a release |
 | `pnpm evals…` | The other evals, listed in `evals/README.md`. Paid, except the reports |
+| `pnpm evals:save-demo` | Save Fernway's memory for the demo again, after a change to the tables or to what is remembered. Paid only when its meetings have to be read again |
 | `pnpm observe:setup` | Once: write Langfuse's secrets (`observability/.env`) and its keys into `.env` |
 | `pnpm observe:up` / `observe:down` | Start or stop Langfuse (http://localhost:3030): every agent run and model call, traced; a 👍 or 👎 from the person a reply answered (Slack, Telegram, Discord DMs) is its run's `user_feedback` score |
 | `pnpm observe:dashboard` | Create or update the "Eara" dashboard in Langfuse: cost, tokens, speed, memory, answers, live meetings |
@@ -53,6 +54,7 @@ apps/
   api/           Hono: validate, call memory, map out. Routes by area, listed in mount.ts
   worker/        Jobs with retries (DBOS), and timers: inbox, briefings, meetings, alerts
   voice/         Eara in a live meeting: hearing, turn-taking, answers
+  demo/          Eara in a terminal, with a made-up company. It can only answer
 packages/
   core/          Types and ports. domain/, contracts/ (in and out), ports/ (what adapters implement)
   memory/        ingestion/ (conversation to memory), consolidation/ (keep it true), retrieval/

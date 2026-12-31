@@ -16,7 +16,7 @@ What was agreed, what changed, who promised what. Always with the source.
 [![Vitest](https://img.shields.io/badge/Tests-1%2C500%2B-1d2027?logo=vitest&logoColor=white)](tests)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-1d2027)](LICENSE)
 
-[**Live site**](https://eara.meoumi.dev) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md)
+[**Live site**](https://eara.meoumi.dev) · [Screenshots](#screenshots) · [Try it](#try-it) · [Quick start](#quick-start) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md)
 
 <br />
 
@@ -61,7 +61,20 @@ What was agreed, what changed, who promised what. Always with the source.
 
 ## Try it
 
-The live app is invite-only for now: [join the waitlist](https://eara.meoumi.dev), or run your own copy.
+Ask Eara about Fernway, a made-up company, from your terminal. You need Docker and an OpenAI key.
+There is nothing to sign up for or set up.
+
+```bash
+git clone https://github.com/Meriem-BM/eara && cd eara
+OPENAI_API_KEY=sk-… docker compose -f apps/demo/compose.yml run --rm --build demo
+```
+
+Ask as Lina what Sara and Omar said in their one-on-one, then type `/as omar` and ask again. Lina
+wasn't in that meeting, so the database doesn't show it to her.
+
+A question costs about $0.0013 on your key. The demo only answers: it can't send, book or change anything.
+
+The live app is invite-only for now: [join the waitlist](https://eara.meoumi.dev).
 
 ## How it works
 
@@ -87,7 +100,7 @@ Go deeper: [Agent](docs/ARCHITECTURE.md#1-a-question-in-slack) · [Memory](docs/
 
 ## Quick start
 
-You need Docker, a free Clerk account and a model key (calls are paid).
+To run all of Eara for your own team, you need Docker, a free Clerk account and a model key (calls are paid).
 
 ```bash
 cp .env.example .env                      # add your Clerk and model settings
@@ -103,7 +116,7 @@ Step by step: [Setup](docs/SETUP.md) · [Connect Slack, Telegram, Discord, email
 
 | Folder | Inside |
 |---|---|
-| `apps/` | API, worker, web app, voice server |
+| `apps/` | API, worker, web app, voice server, demo |
 | `packages/memory` | Conversations in, facts out |
 | `packages/agent` | What Eara looks up, does and says |
 | `packages/runtime` `guard` `prompts` `voice` | Reusable parts that know nothing about Eara |
