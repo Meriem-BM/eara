@@ -20,13 +20,14 @@ export function createConfirmation({ confirm, onConfirmed, onFailed }: Confirmat
   const confirmed = new Set<string>();
   let question: Question | null = null;
 
-  function drop() {
+  /** An answer to it no longer counts. */
+  function withdraw() {
     question?.stop.abort();
     question = null;
   }
 
   async function ask(people: ReadonlyMap<string, PersonHere>) {
-    drop();
+    withdraw();
     const asked = { ids: new Set(people.keys()), refused: false, stop: new AbortController() };
     question = asked;
     let isYes = false;
@@ -51,7 +52,7 @@ export function createConfirmation({ confirm, onConfirmed, onFailed }: Confirmat
     check: (here: ReadonlyMap<string, PersonHere>, inviterIsHere: boolean): boolean => {
       const unknown = new Map([...here].filter(([id]) => !confirmed.has(id)));
       if (unknown.size === 0) {
-        drop();
+        withdraw();
         return true;
       }
       const isAsked = [...unknown.keys()].every((id) => question?.ids.has(id));
@@ -67,6 +68,6 @@ export function createConfirmation({ confirm, onConfirmed, onFailed }: Confirmat
       question?.ids.delete(id);
     },
 
-    close: drop,
+    withdraw,
   };
 }

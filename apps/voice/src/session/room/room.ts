@@ -99,12 +99,15 @@ export function createRoom(deps: RoomDeps) {
     const present = participants.list();
     const matched = await deps.reader.matchParticipants(joinerScope, present);
     if (load !== loads) return;
+    const inviterIsHere = matched.includes(session.joinerId);
+    // They can't see who is here any more, so their yes wouldn't count.
+    if (!inviterIsHere) confirmation.withdraw();
     const everyone = roomScope(session.workspaceId, session.joinerId, matched);
     scope = null;
     closedFor = everyone === null ? 'guest' : 'unconfirmed';
     if (everyone === null) return;
     const people = peopleHere(present, matched, session.joinerId);
-    if (!confirmation.check(people, matched.includes(session.joinerId))) return;
+    if (!confirmation.check(people, inviterIsHere)) return;
     scope = everyone;
     closedFor = null;
     members = new Map(present.flatMap(({ id }, at) => (matched[at] ? [[id, matched[at]]] : [])));
@@ -208,6 +211,6 @@ export function createRoom(deps: RoomDeps) {
       };
     },
 
-    close: confirmation.close,
+    close: confirmation.withdraw,
   };
 }

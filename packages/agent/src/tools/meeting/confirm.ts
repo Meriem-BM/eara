@@ -4,6 +4,7 @@ import {
   type ChatRef,
   type Clock,
   type Ids,
+  nameKey,
   PersonHere,
   type Scope,
 } from '@eara/core';
@@ -56,17 +57,21 @@ interface WhoIsHere extends z.infer<typeof ConfirmChange> {
   languages: readonly string[];
 }
 
-/** Saves the question as the last thing said in that chat, and returns its words to send. */
+/**
+ * Sends the question, then saves it as the last thing said in that chat. In that order, so a yes can't
+ * answer a question that never arrived. False when it didn't.
+ */
 export async function askWhoIsHere(
   { log, operations, clock, ids }: AskDeps,
   scope: Scope,
   { id, channel, channelRef, languages, ...change }: WhoIsHere,
-): Promise<string> {
-  const asked = await operations.get(scope, id);
-  if (asked !== null) return asked.description;
+  send: (text: string) => Promise<boolean>,
+): Promise<boolean> {
+  if ((await operations.get(scope, id)) !== null) return true;
 
   const words = wordingFor(languages).whoIsHere;
   const text = words.ask(change);
+  if (!(await send(text))) return false;
   const now = clock.now();
   const requestKey = `confirm_people:${id}`;
   // A job that was cut off goes on with the run it started.
@@ -105,7 +110,7 @@ export async function askWhoIsHere(
     createdAt: now,
     expiresAt: new Date(now.getTime() + ANSWER_WITHIN_MS),
   });
-  return text;
+  return true;
 }
 
 /**
@@ -117,7 +122,8 @@ export async function turnedAwayIn(
   scope: Scope,
   botId: string,
 ): Promise<string[]> {
-  const turnedAway = new Set<string>();
+  /** By their key, since a name may be typed another way the next time. */
+  const turnedAway = new Map<string, string>();
   for (const { input, status } of await operations.aboutMeeting(
     scope,
     confirmPeopleTool.name,
@@ -126,9 +132,9 @@ export async function turnedAwayIn(
     const people = ConfirmChange.safeParse(input).data?.people ?? [];
     const others = people.filter(({ isInviter }) => !isInviter);
     for (const { name } of others.length === 0 ? people : others) {
-      if (status === 'declined') turnedAway.add(name);
-      if (status === 'applied') turnedAway.delete(name);
+      if (status === 'declined') turnedAway.set(nameKey(name), name);
+      if (status === 'applied') turnedAway.delete(nameKey(name));
     }
   }
-  return [...turnedAway];
+  return [...turnedAway.values()];
 }

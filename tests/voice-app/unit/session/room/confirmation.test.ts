@@ -117,4 +117,10 @@ it('stays closed while whoever brought Eara is not in the call to see them', asy
   await room.joined(OMAR, NOW);
   expect(await memory()).toBe('unconfirmed');
   expect(questions).toEqual([]);
+
+  // They came, were asked, and left before they answered.
+  await room.joined(SARA, NOW);
+  await room.left(SARA.id);
+  await questions.at(-1)?.answer(true);
+  expect(await memory()).toBe('unconfirmed');
 });

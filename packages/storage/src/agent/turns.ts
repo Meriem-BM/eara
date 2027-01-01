@@ -7,7 +7,7 @@ import { runInScope } from '../database/scope.ts';
 
 export function turnMethods(
   db: Database,
-): Pick<AgentLog, 'recentTurns' | 'lastAnswerUsing' | 'allTurns'> {
+): Pick<AgentLog, 'recentTurns' | 'isLatest' | 'lastAnswerUsing' | 'allTurns'> {
   return {
     recentTurns: (scope, query) =>
       runInScope(db, scope, async (trx) => {
@@ -35,6 +35,26 @@ export function turnMethods(
           channelRef: row.channel_ref,
           at: row.created_at,
         }));
+      }),
+
+    isLatest: (scope, runId) =>
+      runInScope(db, scope, async (trx) => {
+        const later = await trx
+          .selectFrom('agent_runs as run')
+          .innerJoin('agent_runs as later', (join) =>
+            join
+              .onRef('later.workspace_id', '=', 'run.workspace_id')
+              .onRef('later.person_id', '=', 'run.person_id')
+              .onRef('later.channel_ref', '=', 'run.channel_ref')
+              // One started at the same moment counts as later.
+              .onRef('later.created_at', '>=', 'run.created_at')
+              .onRef('later.id', '<>', 'run.id'),
+          )
+          .select('later.id')
+          .where('run.id', '=', runId)
+          .limit(1)
+          .executeTakeFirst();
+        return later === undefined;
       }),
 
     lastAnswerUsing: (scope, { tool, itemId, since }) =>

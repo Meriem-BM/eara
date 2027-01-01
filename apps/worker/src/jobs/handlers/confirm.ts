@@ -34,14 +34,16 @@ export function confirmPeopleHandler({
         return;
       }
       const { languages } = await assistants.get(scope);
-      const text = await askWhoIsHere({ ...deps, log: agentLog }, scope, {
+      const question = {
         ...call,
         id: operationId,
         channel: chat.channel,
         channelRef: conversationRef(chat),
         languages,
-      });
-      const isSent = await tell(chat, text);
+      };
+      const isSent = await askWhoIsHere({ ...deps, log: agentLog }, scope, question, (text) =>
+        tell(chat, text),
+      );
       logInfo('asked who is in a call', { jobId: job.id, sent: isSent });
     },
   };

@@ -138,6 +138,8 @@ export interface AgentLog {
    * only those everyone listening now could already read.
    */
   recentTurns(scope: Scope, query: RecentTurnsQuery): Promise<RecentTurn[]>;
+  /** Whether nothing was asked in that run's conversation after it, answered or not. */
+  isLatest(scope: Scope, runId: string): Promise<boolean>;
   /**
    * The asker's newest private answer that this tool made from this item. Null when there is none,
    * or when it was forgotten.

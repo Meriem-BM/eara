@@ -408,7 +408,7 @@ Status: joining and answering when asked are **Built**. It answers a simple ques
 3. **Who is there.** Anyone can type a teammate's name to join, so memory starts closed. Eara writes to whoever brought it, in their private chat: "I see you and Lina Haddad in “Weekly”. Is that right?" **Built.**
    - A yes opens memory. Until then, and after a no, Eara answers only from what is said in the call, and says so once in the meeting's chat.
    - When someone comes in, memory closes and Eara asks about that person only. A yes doesn't outlive their stay. A second person under the same name is pointed out.
-   - It counts only from whoever brought Eara, in that chat, and while the question is the last thing said there. They must be in the call when it is asked.
+   - It counts only from whoever brought Eara, in that chat, and while the question is the last thing said there. They must be in the call, and a question is withdrawn when they leave.
    - With no chat linked, or no answer, memory stays closed for that call. The notes still go out.
    - After a no, the call isn't remembered as something those teammates said or heard. With no answer, it is remembered by the names people typed.
 4. **When asked** ("Eara, what did we decide about pricing?"): Eara speaks a short answer from the attendees' shared audience (§7.1) and posts the source in the meeting chat. **Built**, at two speeds:

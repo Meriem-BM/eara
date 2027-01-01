@@ -18,7 +18,8 @@ export async function confirmRooms(
   const { operations, clock } = deps;
   for (const { scope, operationId, ...call } of await takeRoomQuestions(adminUrl, workspaceId)) {
     const chat = { channel: 'telegram' as const, channelRef: 'eval', languages: ['en'] };
-    await askWhoIsHere(deps, scope, { ...call, ...chat, id: operationId });
+    const question = { ...call, ...chat, id: operationId };
+    await askWhoIsHere(deps, scope, question, async () => true);
     await operations.decide(scope, operationId, 'approved', clock.now());
     await operations.begin(scope, operationId, clock.now());
     await operations.settle(scope, operationId, { status: 'applied', receipt: null }, clock.now());
