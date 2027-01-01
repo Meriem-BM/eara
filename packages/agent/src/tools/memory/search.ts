@@ -62,21 +62,25 @@ export const searchMemoryTool = defineReadTool({
 /** The names that nothing found mentions. Search returns the closest things, whatever their name. */
 function unmentioned(names: readonly string[], found: readonly Receipt[]): string[] {
   if (found.length === 0) return [];
-  const texts = found.map(({ text }) => foldCase(text));
+  const texts = found.map(({ text }) => {
+    const folded = foldCase(text);
+    return { folded, words: new Set(wordsOf(folded)) };
+  });
   return names.filter((name) => {
-    const words = tellingWords(foldCase(name.trim()));
-    return !texts.some((text) => words.every((word) => text.includes(word)));
+    const whole = foldCase(name.trim());
+    const telling = wordsOf(whole).filter((word) => !COMMON_WORDS.has(word));
+    return !texts.some(
+      ({ folded, words }) =>
+        folded.includes(whole) || (telling.length > 0 && telling.every((word) => words.has(word))),
+    );
   });
 }
 
 /** People say "the Harbor launch" for Project Harbor, so the common words of a name don't count. */
 const COMMON_WORDS = new Set(['the', 'project', 'company', 'team', 'product', 'customer']);
 
-/** The words that tell this name from others, or all of it when it has none. */
-function tellingWords(name: string): string[] {
-  const words = name.split(/\s+/).filter((word) => !COMMON_WORDS.has(word));
-  return words.length === 0 ? [name] : words;
-}
+const wordsOf = (text: string): string[] =>
+  text.split(/[^\p{L}\p{M}\p{N}]+/u).filter((word) => word !== '');
 
 const notAbout = (names: readonly string[]): string =>
   `Nothing here mentions ${names.map((name) => `"${name}"`).join(' or ')}. Unless that is a misspelling of a name you see, these items are about something else: don't answer with them, say you have nothing on it.`;

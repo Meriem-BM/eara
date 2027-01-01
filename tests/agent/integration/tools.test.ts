@@ -89,6 +89,8 @@ describe('read tools', () => {
     const about = async (name: string) =>
       (await call('search_memory', { query: 'launch date', names: [name] })).data;
     expect(await about('Project Launch')).toBeUndefined();
+    // "Lau" is in "launch", and is another name.
+    expect(await about('Project Lau')).toMatchObject({ warning: expect.any(String) });
     expect(await about('Project Orchard')).toMatchObject({ warning: expect.any(String) });
     // Nothing but common words: only the whole name counts.
     expect(await about('The Project')).toMatchObject({ warning: expect.any(String) });
