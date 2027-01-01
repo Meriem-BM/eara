@@ -1,13 +1,16 @@
+import { turnedAwayIn } from '@eara/agent';
 import { type RecallClient, toTranscriptInput } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import type { Clock, JobQueue } from '@eara/core';
+import type { AgentOperations, Clock, JobQueue } from '@eara/core';
 import type { MemoryWriter } from '@eara/memory';
 import type { JobHandler } from '../../common/types/jobs.ts';
 import type { MeetingEmails } from '../../meetings/emails.ts';
+import { withoutTurnedAway } from '../../meetings/turned-away.ts';
 
 interface TranscriptDeps {
   recall: RecallClient;
   write: MemoryWriter;
+  operations: Pick<AgentOperations, 'aboutMeeting'>;
   /** Null when no email can be sent. */
   emails: MeetingEmails | null;
   jobs: JobQueue;
@@ -21,6 +24,7 @@ interface TranscriptDeps {
 export function meetingTranscriptHandler({
   recall,
   write,
+  operations,
   emails,
   jobs,
   clock,
@@ -29,9 +33,11 @@ export function meetingTranscriptHandler({
     run: async (job) => {
       const { botId, title, startedAt, seriesKey, scope } = job.payload;
       const meeting = { title, startedAt: new Date(startedAt), seriesKey };
-      const transcript = toTranscriptInput(botId, meeting, await recall.transcript(botId));
-      const nobodySpoke = transcript.turns.length === 0;
+      const recorded = toTranscriptInput(botId, meeting, await recall.transcript(botId));
+      const nobodySpoke = recorded.turns.length === 0;
       if (nobodySpoke) return;
+      const turnedAway = await turnedAwayIn(operations, scope, botId);
+      const transcript = withoutTurnedAway(recorded, turnedAway);
       const { episodes, threadId } = await write.ingestTranscript(scope, transcript);
       logInfo('meeting ingested', { jobId: job.id, episodes });
 

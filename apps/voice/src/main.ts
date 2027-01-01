@@ -13,7 +13,9 @@ import {
 import { createMemoryReader } from '@eara/memory';
 import {
   createDatabase,
+  createPgAgentOperations,
   createPgAssistantStore,
+  createPgJobQueue,
   createPgModelUsage,
   createPgScopedStore,
 } from '@eara/storage';
@@ -22,6 +24,7 @@ import { buildAgent } from './agent.ts';
 import { NAME } from './common/constants/name.ts';
 import { createUnfinished } from './common/unfinished.ts';
 import { readVoiceEnv } from './config/env.ts';
+import { createAskWhoIsThere } from './confirm.ts';
 import { startVoiceServer } from './server/routes.ts';
 import { openMeeting } from './session/meeting.ts';
 
@@ -89,6 +92,13 @@ const meeting = {
   addressChecker: models.addressChecker,
   voiceAnswerer: models.voiceAnswerer,
   askAgent: (question: Question) => unfinished.add(answerQuestion(answering, question)),
+  askWhoIsThere: createAskWhoIsThere({
+    jobs: createPgJobQueue(db, ids),
+    operations: createPgAgentOperations(db),
+    clock,
+    ids,
+    log: logInfo,
+  }),
   transcriber,
   speaker,
   sendChat: recall.sendChat,

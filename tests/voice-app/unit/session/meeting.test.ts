@@ -18,6 +18,7 @@ const deps = {
   reader: {} as MemoryReader,
   addressChecker: { version: 'a', check: async () => false },
   voiceAnswerer: { version: 'v', stream: async () => ({ text: '', handOver: null }) },
+  askWhoIsThere: async () => true,
   askAgent: async () => Promise.reject(new Error('not asked here')),
   transcriber: { open: () => quiet },
   speaker: { open: () => silent },

@@ -1,4 +1,4 @@
-import type { Scope } from '@eara/core';
+import type { PersonHere, Scope } from '@eara/core';
 import type { Participant } from '../types/room.ts';
 
 export function createParticipants() {
@@ -47,4 +47,18 @@ export function roomScope(
   return listenerIds.length < 2
     ? { workspaceId, personId: askerId }
     : { workspaceId, personId: askerId, listenerIds };
+}
+
+/** Everyone here by their id in the call, as whoever brought Eara is asked about them. */
+export function peopleHere(
+  present: readonly Participant[],
+  matched: readonly (string | null)[],
+  inviterId: string,
+): ReadonlyMap<string, PersonHere> {
+  return new Map(
+    present.map(({ id, name }, at) => {
+      const isTwice = matched.filter((personId) => personId === matched[at]).length > 1;
+      return [id, { name, isInviter: matched[at] === inviterId, isTwice }];
+    }),
+  );
 }

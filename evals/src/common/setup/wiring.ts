@@ -22,6 +22,7 @@ import type { AgentExtras, EvalWiring } from '../types/wiring.ts';
 import { createBudget } from '../utils/budget.ts';
 import { outcomeOf } from './agent-outcome.ts';
 import { createStoryClock } from './clock.ts';
+import { confirmRooms } from './confirm-rooms.ts';
 import { readJudgeEnv, readTelemetryEnv } from './env.ts';
 import { limitedBy } from './limits.ts';
 import { recordTurn } from './run-log.ts';
@@ -67,13 +68,14 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
   const tracedLast = (): AgentRunTrace | null => lastTrace;
   const watched = watch === null ? null : atRealTime(watch.telemetry);
   const agentLog = createPgAgentLog(db);
+  const operations = createPgAgentOperations(db);
   const agentDeps = {
     model: models.agent,
     replies: models.replies,
     instructions: models.instructions,
     reader: toolReads.reader,
     log: agentLog,
-    operations: createPgAgentOperations(db),
+    operations,
     clock,
     ids,
     telemetry: {
@@ -146,6 +148,12 @@ export async function wireEval(env: NodeJS.ProcessEnv): Promise<EvalWiring> {
       return { reply, trace: trace && { ...trace, steps: calls.putBack(trace.steps) } };
     }),
     recordTurn: (scope, turn) => recordTurn(agentLog, scope, turn),
+    confirmRooms: (workspaceId) =>
+      confirmRooms(
+        { log: agentLog, operations, clock, ids },
+        dbEnv.DATABASE_ADMIN_URL,
+        workspaceId,
+      ),
     score: (scores) => {
       for (const score of scores) watch?.score(score);
     },

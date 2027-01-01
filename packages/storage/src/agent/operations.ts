@@ -77,6 +77,19 @@ export function createPgAgentOperations(db: Database): AgentOperations {
         return rows.flatMap((row) => toOperation(row) ?? []);
       }),
 
+    aboutMeeting: (scope, tool, botId) =>
+      runInScope(db, scope, async (trx) => {
+        const rows = await selectOperation(trx)
+          .where('agent_operations.workspace_id', '=', scope.workspaceId)
+          .where('agent_operations.person_id', '=', scope.personId)
+          .where('agent_operations.tool', '=', tool)
+          .where(sql<boolean>`agent_operations.input ->> 'botId' = ${botId}`)
+          .orderBy('agent_operations.created_at')
+          .orderBy('agent_operations.id')
+          .execute();
+        return rows.flatMap((row) => toOperation(row) ?? []);
+      }),
+
     triedBefore: (scope, { runId, tool, input }) =>
       runInScope(db, scope, async (trx) =>
         toOperation(

@@ -70,6 +70,8 @@ export interface EvalWiring {
   runAgent(request: AgentRequest, extras?: AgentExtras): Promise<TracedReply>;
   /** An earlier turn in the run log, as if the agent had answered it then. */
   recordTurn(scope: Scope, turn: EarlierTurn): Promise<void>;
+  /** Says yes, as whoever brought Eara, to every call that asked who is there. */
+  confirmRooms(workspaceId: string): Promise<void>;
   /** Scores on runs' traces in Langfuse. Dropped when it isn't connected. */
   score(scores: readonly Score[]): void;
   close(): Promise<void>;

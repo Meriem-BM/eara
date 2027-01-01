@@ -22,6 +22,7 @@ it('a call that is remembered gets a follow-up, even when its notes cannot be em
       }),
     },
     write: { ingestTranscript: async () => ({ episodes: 1, threadId }) },
+    operations: { aboutMeeting: async () => [] },
     emails: {
       recap: async () => {
         throw new Error('the mail is down');

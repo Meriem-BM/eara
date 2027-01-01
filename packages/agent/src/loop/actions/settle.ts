@@ -1,4 +1,5 @@
 import type { AgentOperation } from '@eara/core';
+import { confirmPeopleTool } from '../../tools/meeting/confirm.ts';
 import type { Tool, ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
 import type { Wording } from '../../wording/wording.ts';
 import { mayBeDecision, readDecision } from '../intent/read.ts';
@@ -61,6 +62,10 @@ export async function settleLate(
   const since = new Date(now.getTime() - LATE_FOR_MS);
   const operation = await deps.operations.latestIn(ctx.scope, channelRef, since);
   if (operation === null || !stillAnswerable(operation, now)) return null;
+  // They may have talked about something else since Eara asked who is in a call. A yes could be meant
+  // for that, and a wrong one would open memory to a stranger.
+  const asksWho = operation.tool === confirmPeopleTool.name && operation.status === 'proposed';
+  if (asksWho && !(await deps.log.isLatest(ctx.scope, operation.runId))) return null;
 
   // Checked last, so other chat messages never cost a model call.
   const decision = await readDecision(deps.replies, message);

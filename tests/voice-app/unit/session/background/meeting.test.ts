@@ -75,6 +75,7 @@ function setUp({ guest }: { guest?: string } = {}) {
         return { text: 'Omar does.', handOver: null };
       },
     },
+    askWhoIsThere: async () => true,
     askAgent: (question) => {
       asked.push(question);
       return new Promise((resolve, reject) => {

@@ -232,7 +232,7 @@ Returned citations carry `{ type: 'record' | 'episode', id, quote, source: { thr
 
 - **Chains:** if a newer version exists in a conversation the asker wasn't in, they see the latest version visible to them, with no hint that something newer exists. Known trade-off.
 - **Contradictions:** a contradiction counts as resolved once either record is no longer current **for the asker**, computed at read time, never stored. The stored `resolved` flag is for an explicit settle action.
-- **Group answers** (voice in a meeting, a group chat): only what **every** listener can see. The answer's scope is the intersection of the listeners' audiences, not the asker's. On an email, people are known only by their address. In a meeting a name counts too, unless they came with an email we don't know and the person with that name has another one: then they are a guest. In a live meeting, memory also stays off when Eara can't be sure who is there: she came in midway, lost the connection that says who joins, or hears someone who was never announced.
+- **Group answers** (voice in a meeting, a group chat): only what **every** listener can see. The answer's scope is the intersection of the listeners' audiences, not the asker's. On an email, people are known only by their address. In a meeting a name counts too, unless they came with an email we don't know and the person with that name has another one: then they are a guest. In a live meeting a typed name proves nothing, so memory opens only once whoever brought Eara says yes to who is there (§12). It also stays off when Eara can't be sure who is there: it came in midway, lost the connection that says who joins, or hears someone who was never announced.
 
 ---
 
@@ -401,19 +401,25 @@ Eara is the processor; the customer is the controller. Their data is used only t
 
 ## 12. Voice in meetings
 
-Status: joining and answering when asked are **Built**. It answers a simple question from one search in the attendees' shared scope and a voice model, hands harder ones to the agent, stops when someone says "stop" or talks over it (a noise or an "mm-hm" only makes it quieter), and what was said becomes memory from the final transcript, after the meeting. The recap (5) is **Built**; speaking up (4) is **Later**. The design:
+Status: joining and answering when asked are **Built**. It answers a simple question from one search in the attendees' shared scope and a voice model, hands harder ones to the agent, stops when someone says "stop" or talks over it (a noise or an "mm-hm" only makes it quieter), and what was said becomes memory from the final transcript, after the meeting. The recap (6) is **Built**; speaking up (5) is **Later**. The design:
 
 1. The calendar connection sees a meeting; the Recall.ai bot joins as "Eara" and says it's taking notes.
 2. The live transcript is saved as episodes (memory always runs, voice or not).
-3. **When asked** ("Eara, what did we decide about pricing?"): Eara speaks a short answer from the attendees' shared audience (§7.1) and posts the source in the meeting chat. **Built**, at two speeds:
+3. **Who is there.** Anyone can type a teammate's name to join, so memory starts closed. Eara writes to whoever brought it, in their private chat: "I see you and Lina Haddad in “Weekly”. Is that right?" **Built.**
+   - A yes opens memory. Until then, and after a no, Eara answers only from what is said in the call, and says so once in the meeting's chat.
+   - When someone comes in, memory closes and Eara asks about that person only. A yes doesn't outlive their stay. A second person under the same name is pointed out.
+   - It counts only from whoever brought Eara, in that chat, and while the question is the last thing said there. They must be in the call, and a question is withdrawn when they leave.
+   - With no chat linked, or no answer, memory stays closed for that call. The notes still go out.
+   - After a no, the call isn't remembered as something those teammates said or heard. With no answer, it is remembered by the names people typed.
+4. **When asked** ("Eara, what did we decide about pricing?"): Eara speaks a short answer from the attendees' shared audience (§7.1) and posts the source in the meeting chat. **Built**, at two speeds:
    - A simple question is answered at once, from one search.
    - One that needs several searches, the web or an action goes to the agent in the background (§9), for 20 seconds at most. People keep talking and can ask other things. The answer waits for a pause and says what it is about; with no pause in 15 seconds, it goes to the chat. "Never mind" stops it, or Eara says it's too late when a note is already saved. If it fails, Eara says so and offers to note it for later.
    - **A message to a teammate** ("tell Lina the launch moved"): Eara reads out who it is for and what it says, and sends it after a yes from the person who asked. A yes, a no or a change of mind ("make it Friday instead") needs no name. Anything else does, so a remark to the others doesn't cancel the message. It goes to a private chat they linked, or by email, and says who asked and in which meeting.
    - **What it can't do in a call** (a booking, a GitHub issue, a document) is noted at once, never just refused. "What have you noted?" lists the asker's notes, and "drop that one" removes one. After the meeting, each person gets one private message with their own notes. Eara starts on what it can do, asking for a yes as always, and lists the rest as theirs.
    - With a guest or anyone unknown, none of this is offered: Eara suggests a private chat. When someone joins, work in progress is dropped, and Eara says so.
-4. **Speaking up:** a light checker compares claims about dates, owners or decisions with current records. It interrupts only if the conflict is clear and confident, everyone in the room can see the source, and it hasn't spoken in the last few minutes; otherwise it posts quietly in the chat.
-5. After the meeting: extraction runs and a short email is written for each teammate who was there: the news, what they promised, what others promised and what is still open. It is written from what that person may see, and its names, numbers and dates are checked in code. If Eara never got in, whoever sent it is told why.
-6. **The follow-up:** after a call where someone from outside spoke, whoever sent Eara gets a message to send them, in a private chat or by email. **Built.**
+5. **Speaking up:** a light checker compares claims about dates, owners or decisions with current records. It interrupts only if the conflict is clear and confident, everyone in the room can see the source, and it hasn't spoken in the last few minutes; otherwise it posts quietly in the chat.
+6. After the meeting: extraction runs and a short email is written for each teammate who was there: the news, what they promised, what others promised and what is still open. It is written from what that person may see, and its names, numbers and dates are checked in code. If Eara never got in, whoever sent it is told why.
+7. **The follow-up:** after a call where someone from outside spoke, whoever sent Eara gets a message to send them, in a private chat or by email. **Built.**
    - They get it only if they spoke in the call too. A speaker who may be a teammate never counts as a guest.
    - One model picks what the message has to do, finds what nobody settled, and writes three. Another reads them as the person receiving one, and picks the one it would answer, or none.
    - Eara says so when the best follow-up is none, or when something is missing.

@@ -123,6 +123,11 @@ The bot opens a page that `pnpm voice` serves on :8790, so that needs a public a
 
 `pnpm voice` also needs `DEEPGRAM_API_KEY`, from deepgram.com, to hear and speak.
 
+Whoever sends Eara to a meeting needs a private chat with it. Telegram and Discord are linked on the
+Channels page. In Slack, they send Eara a direct message once, before the call. Eara asks them there who
+is in the call, and uses what it remembers only after their yes. `pnpm worker` must be running to send
+the question.
+
 `DAILY_MEETING_MINUTES_PER_COMPANY` (120) limits how long a company's meetings run in a day. The API, the
 worker and `pnpm voice` all read it, so give each the same number.
 

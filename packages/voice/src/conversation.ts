@@ -78,6 +78,11 @@ export function createConversation<Found extends SearchResult>(
     };
   }
 
+  /** Without it, the search only finds less than it could. */
+  function mayHearMore(ready: Promise<void>) {
+    ready.then(answer.forgetSearch, () => {});
+  }
+
   return {
     turn: listening.turn,
     speech: listening.speech,
@@ -105,9 +110,9 @@ export function createConversation<Found extends SearchResult>(
 
     left: (speakerId, ready = Promise.resolve()) => {
       listening.left(speakerId);
-      // Without it, the search only finds less than it could.
-      ready.then(answer.forgetSearch, () => {});
+      mayHearMore(ready);
     },
+    mayHearMore,
 
     close: () => {
       background.close();

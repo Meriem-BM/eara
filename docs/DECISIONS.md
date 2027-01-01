@@ -24,6 +24,26 @@ another model picks the one its reader would answer, or none.
   language gets fewer drafts through. They can't see an invented name that starts a sentence, or a
   sentence that is wrong without a number or a name in it. The second model reads for those.
 
+## In a live call, whoever brought Eara says who is there
+
+*2027-01-01*
+
+A call gives us the name each person typed, and nothing we can check. Someone who joined as "Lina
+Haddad" was Lina to Eara. So memory starts closed in every call, and opens on a yes from whoever
+brought Eara, in their own private chat.
+
+- **Why them:** they are in the call and can see faces. Nothing else we get is as good.
+- **Why not the emails Recall can send:** it guesses them from the typed name.
+- **Why not treat every typed name as a guest:** memory would never open on Google Meet.
+- **Why not ask each person:** everyone would have to answer in every call.
+- **Why a second "Lina" is pointed out:** a glance at the real one would be enough for a yes.
+- **No new table:** the question is one of the agent's operations, so the same rules decide who can
+  answer it and when it is deleted. The call looks for the answer every two seconds.
+- **Cost:** a message in every call, and no memory for someone who linked no chat or doesn't look at it.
+  If someone joins just as a yes to the earlier question is being typed, that yes counts for both: a
+  chat message doesn't say what it answers. With no answer, the notes still go by typed names, to the
+  real teammate's own address. A no to several people counts against all of them.
+
 ## In a meeting, hard questions go to the agent in the background
 
 *2026-12-29*

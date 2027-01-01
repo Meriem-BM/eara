@@ -1,4 +1,4 @@
-import type { SensitiveKind } from '@eara/core';
+import type { PersonHere, SensitiveKind } from '@eara/core';
 
 // What Eara says in fixed words, in English. Every other language has the same lines.
 
@@ -108,6 +108,25 @@ export const en = {
     which: (name: string) => `More than one person is called ${name}. Which one, by full name?`,
   },
 
+  whoIsHere: {
+    question: (title: string) => `Who is in “${title}”?`,
+    ask: ({ title, people }: PeopleHereWords) => {
+      const names = people.map(
+        ({ name, isInviter, isTwice }) =>
+          `${isInviter ? 'you' : name}${isTwice ? ' (there twice)' : ''}`,
+      );
+      const isIt = !people.some(({ isInviter }) => isInviter)
+        ? 'Is that really them?'
+        : people.length === 1
+          ? 'Is that really you?'
+          : 'Is that right?';
+      const list = new Intl.ListFormat('en-GB').format(names);
+      return `I see ${list} in “${title}”. ${isIt}\n\nAnyone can type a name, so I only use what is said in the call until you say yes.`;
+    },
+    confirmed: (title: string) =>
+      `Thanks. I can use what I remember in “${title}” now, as far as everyone there may see it.`,
+  },
+
   followUp: {
     subject: (to: string) => `Your follow-up to ${to}`,
     asked: (to: string, call: string) => `Draft the follow-up to ${to} after ${call}`,
@@ -172,6 +191,11 @@ export const en = {
 
 /** The lines every language must have. */
 export type Wording = typeof en;
+
+export interface PeopleHereWords {
+  title: string;
+  people: readonly PersonHere[];
+}
 
 export interface IssueWords {
   repo: string;

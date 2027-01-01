@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Scope } from '../domain/conversation/people.ts';
 import { ChatRef } from './conversation.ts';
+import { PersonHere } from './person-here.ts';
 
 /**
  * Work handed to the worker, and what each job carries. Adding one: describe it here,
@@ -80,6 +81,17 @@ export const JOBS = {
     to: z.uuid(),
     text: z.string().min(1),
     meeting: z.string().min(1),
+  }),
+
+  /** Names alone prove nothing in a live call: whoever brought Eara is asked who is there. */
+  confirm_people: z.object({
+    /** Whoever brought Eara. */
+    scope: Scope,
+    /** The operation their yes or no is saved on, which the call waits for. */
+    operationId: z.uuid(),
+    botId: z.string().min(1),
+    title: z.string().min(1),
+    people: z.array(PersonHere).min(1),
   }),
 
   /** A meeting ended: everyone who had something noted in it gets their own `personal_notes`. */
@@ -186,6 +198,8 @@ export function laneOf(job: JobContent): JobLane {
       return chat('slack', job.payload.teamId, job.payload.user);
     case 'discord_message':
       return chat('discord', job.payload.channelId, job.payload.author.id);
+    case 'confirm_people':
+      return chat('confirm', job.payload.scope.personId);
     case 'reply_reaction':
     case 'assistant_email':
     case 'meeting_transcript':

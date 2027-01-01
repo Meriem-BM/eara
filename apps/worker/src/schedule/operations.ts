@@ -76,6 +76,7 @@ export const ownFinders: Readonly<Record<string, FindByKey>> = {
   send_message: untold,
   note_for_later: untold,
   drop_note: untold,
+  confirm_people: untold,
 };
 
 export async function reconcileOperations(

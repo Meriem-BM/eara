@@ -8,7 +8,7 @@ const QUESTION = 'Eara, what is the hiring plan?';
 const RECORDING_STARTED = new Date('2026-12-12T10:00:00Z').getTime();
 
 /** Memory holds one thing, and only Sara may see it. Recall connects just after it starts recording. */
-function setUp(searchMs: number, connectedAfterMs = 700) {
+function setUp(searchMs: number, connectedAfterMs = 700, whoIsThere = Promise.resolve(true)) {
   const answeredFrom: string[] = [];
   const toldBefore: string[][] = [];
   const heard: string[] = [];
@@ -50,6 +50,7 @@ function setUp(searchMs: number, connectedAfterMs = 700) {
         return { text: found, handOver: null };
       },
     },
+    askWhoIsThere: () => whoIsThere,
     askAgent: async () => Promise.reject(new Error('not asked here')),
     transcriber: {
       open: (_names, onTurn) => {
@@ -299,4 +300,28 @@ it('answers again when the page comes back after dropping while Eara was talking
   await wait(1_000);
   meeting.close();
   expect(answeredFrom).toHaveLength(2);
+});
+
+it('uses memory from the yes on, also for a question it was asked before', async () => {
+  let sayYes: (isYes: boolean) => void = () => {};
+  const whoIsThere = new Promise<boolean>((resolve) => {
+    sayYes = resolve;
+  });
+  const { meeting, join, ask, finishAnswer, answeredFrom, posted } = setUp(0, 700, whoIsThere);
+  join(1, 'Sara');
+  await wait(10);
+  ask();
+  await wait(10);
+  finishAnswer();
+  await wait(10);
+  expect(answeredFrom).toEqual(['']);
+  expect(posted).toEqual([MEMORY_OFF.unconfirmed]);
+
+  sayYes(true);
+  // Long enough not to be one sentence with the first.
+  await wait(10_000);
+  ask();
+  await wait(10);
+  meeting.close();
+  expect(answeredFrom).toEqual(['', 'SECRET']);
 });

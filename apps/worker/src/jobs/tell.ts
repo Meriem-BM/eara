@@ -7,6 +7,10 @@ export type Tell = (chat: ChatRef, text: string) => Promise<boolean>;
 /** The agent names a Discord chat with this in front. Discord doesn't. */
 const DISCORD = /^discord:/;
 
+/** The chat as its channel names it to the agent, so a yes there finds what was asked. */
+export const conversationRef = ({ channel, ref }: ChatRef): string =>
+  channel === 'discord' ? `discord:${ref}` : ref;
+
 export function createTell({
   telegram,
   slack,
