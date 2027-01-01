@@ -63,7 +63,19 @@ export const searchMemoryTool = defineReadTool({
 function unmentioned(names: readonly string[], found: readonly Receipt[]): string[] {
   if (found.length === 0) return [];
   const texts = found.map(({ text }) => foldCase(text));
-  return names.filter((name) => !texts.some((text) => text.includes(foldCase(name.trim()))));
+  return names.filter((name) => {
+    const words = tellingWords(foldCase(name.trim()));
+    return !texts.some((text) => words.every((word) => text.includes(word)));
+  });
+}
+
+/** People say "the Harbor launch" for Project Harbor, so the common words of a name don't count. */
+const COMMON_WORDS = new Set(['the', 'project', 'company', 'team', 'product', 'customer']);
+
+/** The words that tell this name from others, or all of it when it has none. */
+function tellingWords(name: string): string[] {
+  const words = name.split(/\s+/).filter((word) => !COMMON_WORDS.has(word));
+  return words.length === 0 ? [name] : words;
 }
 
 const notAbout = (names: readonly string[]): string =>

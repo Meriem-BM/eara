@@ -82,6 +82,18 @@ describe('read tools', () => {
     expect(await about('LAUNCH')).toBeUndefined();
   });
 
+  it('search_memory knows a project by its name, with or without the word "project"', async () => {
+    const h = await readHarness();
+    await launchMovedWithoutLina(h);
+    const { call } = await contextFor(h, people.sara);
+    const about = async (name: string) =>
+      (await call('search_memory', { query: 'launch date', names: [name] })).data;
+    expect(await about('Project Launch')).toBeUndefined();
+    expect(await about('Project Orchard')).toMatchObject({ warning: expect.any(String) });
+    // Nothing but common words: only the whole name counts.
+    expect(await about('The Project')).toMatchObject({ warning: expect.any(String) });
+  });
+
   it('search_memory finds the launch decision as an item to cite', async () => {
     const h = await readHarness();
     await launchMovedWithoutLina(h);
