@@ -58,12 +58,12 @@
     "@types/node": "24.19.5",
     "dependency-cruiser": "18.9.1",
     "husky": "9.1.7",
-    "knip": "6.58.0",
+    "knip": "6.59.0",
     "kysely-codegen": "0.20.0",
     "tsx": "4.23.16",
-    "turbo": "2.11.17",
+    "turbo": "2.11.18",
     "typescript": "6.0.3",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   },
   "commitlint": {
