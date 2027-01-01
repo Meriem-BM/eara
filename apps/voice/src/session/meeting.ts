@@ -23,7 +23,7 @@ export function openMeeting(deps: MeetingDeps) {
   let botId: string | null = null;
   let connectedAt: Date | null = null;
   let recordingStartedAt: Date | null = null;
-  let saidMemoryIsOff = false;
+  const saidMemoryIsOff = new Set<Found['memoryOff']>();
 
   const { workspaceId } = deps.session;
   /** Its model calls are counted to this meeting. */
@@ -33,6 +33,15 @@ export function openMeeting(deps: MeetingDeps) {
   const room = createRoom({
     session: deps.session,
     reader: deps.reader,
+    confirm: (people, signal) => {
+      const { joinerId, title } = deps.session;
+      const scope = { workspaceId, personId: joinerId };
+      return deps.askWhoIsThere({ scope, botId: botId ?? 'unknown', title, people }, signal);
+    },
+    onConfirmed: (roomReady) => {
+      conversation.mayHearMore(roomReady);
+      inBackground(roomReady);
+    },
     onNamesChanged: (names) => transcription.setKeyterms(names),
     log,
   });
@@ -187,8 +196,8 @@ export function openMeeting(deps: MeetingDeps) {
   }
 
   function sayMemoryIsOff(why: NonNullable<Found['memoryOff']>) {
-    if (saidMemoryIsOff) return;
-    saidMemoryIsOff = true;
+    if (saidMemoryIsOff.has(why)) return;
+    saidMemoryIsOff.add(why);
     void post(MEMORY_OFF[why]);
   }
 
@@ -237,6 +246,7 @@ export function openMeeting(deps: MeetingDeps) {
 
     close: () => {
       clearInterval(timeCheck);
+      room.close();
       conversation.close();
       transcription.close();
       voice.close();

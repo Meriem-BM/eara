@@ -112,6 +112,7 @@ export {
   TelegramLink,
   WorkspaceCreated,
 } from './contracts/onboarding.ts';
+export { PersonHere } from './contracts/person-here.ts';
 export {
   type BriefingFacts,
   type MeetingRecap,

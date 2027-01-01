@@ -108,6 +108,22 @@ export const fr: Wording = {
     which: (name) => `Plusieurs personnes s'appellent ${name}. Laquelle, avec son nom complet ?`,
   },
 
+  whoIsHere: {
+    question: (title) => `Qui est dans « ${title} » ?`,
+    ask: ({ title, people }) => {
+      const names = people.map(
+        ({ name, isInviter, isTwice }) =>
+          `${isInviter ? 'vous' : name}${isTwice ? ' (deux fois)' : ''}`,
+      );
+      const onlyYou = people.length === 1 && people[0]?.isInviter === true;
+      const isIt = onlyYou ? 'Est-ce bien vous ?' : 'Est-ce bien cela ?';
+      const list = new Intl.ListFormat('fr').format(names);
+      return `Je vois ${list} dans « ${title} ». ${isIt}\n\nN'importe qui peut taper un nom, alors je n'utilise que ce qui se dit pendant l'appel tant que vous n'avez pas dit oui.`;
+    },
+    confirmed: (title) =>
+      `Merci. Je peux maintenant utiliser ce que je sais dans « ${title} », dans la limite de ce que chacun peut voir.`,
+  },
+
   followUp: {
     subject: (to) => `Votre message de suivi pour ${to}`,
     asked: (to, call) => `Rédige le message de suivi pour ${to} après ${call}`,

@@ -31,6 +31,7 @@ it('answers a line the name was misheard in, joined with the name said just befo
         return { text: 'Sara.', handOver: null };
       },
     },
+    askWhoIsThere: async () => true,
     askAgent: async () => Promise.reject(new Error('not asked here')),
     transcriber: {
       open: (_keyterms, onTurn) => {

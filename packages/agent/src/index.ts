@@ -26,6 +26,7 @@ export type { AgentDeps } from './loop/deps.ts';
 export type { NotedPromise } from './recap/types/recap.ts';
 export { writeRecap } from './recap/write.ts';
 export { defineActionTool, defineReadTool } from './tools/definition.ts';
+export { askWhoIsHere, turnedAwayIn } from './tools/meeting/confirm.ts';
 export { type MeetingNote, notesIn } from './tools/meeting/notes.ts';
 export { TOOLS, toolsetFor } from './tools/registry.ts';
 export type { OutsideItem } from './tools/types/citable.ts';

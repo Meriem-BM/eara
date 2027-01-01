@@ -161,7 +161,9 @@ longer is handed to the agent, and the meeting goes on. `packages/voice` decides
 4. **Prepared early.** `packages/voice/src/answer/flow.ts` searches memory from the third word on, and writes the
    answer when the person seems done. Nobody hears it until they really are. If they go on, it is dropped.
 5. **Only what all may see.** `apps/voice/src/session/room/room.ts` reads memory as everyone in the call. With a guest,
-   or when it can't tell who is there, memory is off.
+   or when it can't tell who is there, memory is off. It is also off until whoever brought Eara confirms
+   the names: `apps/voice/src/confirm.ts` queues a `confirm_people` job, the worker asks in their private
+   chat (`packages/agent/src/tools/meeting/confirm.ts`), and the call looks for the answer in `agent_operations`.
 6. **Spoken.** The first words are spoken while the rest is written. `packages/voice/src/turn-taking.ts` stops Eara
    when someone really talks over it, not for an "mm-hm".
 

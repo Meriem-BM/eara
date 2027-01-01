@@ -3,7 +3,7 @@ import { DEFAULT_PHRASES, type VoicePhrases } from '@eara/voice';
 
 export const PHRASES: VoicePhrases = {
   ...DEFAULT_PHRASES,
-  notHere: "I can't do that while there's someone here I don't know. Ask me in a private chat.",
+  notHere: "I can't do that until I'm sure who is here. Ask me in a private chat.",
   tooLong: (topic) => `I couldn't finish ${topic} in time. Shall I note it for after the meeting?`,
   doneBefore: (name) =>
     `${name}, I've finished with what you asked for before someone joined. Ask me about it in a private chat.`,
@@ -17,10 +17,12 @@ export const workingOn = (topic: string): string => `I'm looking into ${topic}.`
 export const noteThis = (question: string): string =>
   `Note this for after the meeting: ${question}`;
 
-/** Posted once in the chat, so an answer without memory doesn't look like a mistake. */
+/** Each is posted once in the chat, so an answer without memory doesn't look like a mistake. */
 export const MEMORY_OFF = {
   guest:
     "There's someone here I don't know, so I'm not using what I remember, in case it isn't for them.",
+  unconfirmed:
+    "Until whoever invited me confirms who is here, in our private chat, I only use what's said in this call.",
   unsure: "I can't be sure who is listening, so I'm not using what I remember in this meeting.",
 } as const;
 

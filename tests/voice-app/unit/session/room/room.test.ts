@@ -29,37 +29,44 @@ function setUp() {
       expiresAt: 0,
     },
     reader: reader as MemoryReader,
+    confirm: async () => true,
+    onConfirmed: () => {},
     onNamesChanged: () => {},
     log: () => {},
   });
-  return { room, lookups, searchedAs };
+  const finish = async (at: number) => {
+    lookups[at]?.();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  return { room, lookups, finish, searchedAs };
 }
 
 const everyone: Scope = { workspaceId: 'w', personId: 'Sara', listenerIds: ['Omar', 'Sara'] };
 
 describe('the room', () => {
   it('keeps memory off from the moment someone joins until it knows who they are', async () => {
-    const { room, lookups, searchedAs } = setUp();
-    const sara = room.joined(SARA, NOW);
-    lookups[0]?.();
-    await sara;
+    const { room, finish, searchedAs } = setUp();
+    void room.joined(SARA, NOW);
+    // Who is here, then the same again once they were confirmed.
+    await finish(0);
+    await finish(1);
+    expect((await room.search('who owns billing?')).memoryOff).toBeUndefined();
     void room.joined(OMAR, NOW);
     const search = room.search('who owns billing?');
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(searchedAs).toEqual([]);
-    lookups[1]?.();
-    expect((await search).memoryOff).toBeUndefined();
-    expect(searchedAs).toEqual([everyone]);
+    await finish(2);
+    expect((await search).memoryOff).toBe('unconfirmed');
+    await finish(3);
+    await room.search('who owns billing?');
+    expect(searchedAs).toEqual([{ workspaceId: 'w', personId: 'Sara' }, everyone]);
   });
 
   it('ignores a slow lookup for a room that has changed since', async () => {
-    const { room, lookups, searchedAs } = setUp();
-    const sara = room.joined(SARA, NOW);
-    const omar = room.joined(OMAR, NOW);
-    lookups[1]?.();
-    await omar;
-    lookups[0]?.();
-    await sara;
+    const { room, finish, searchedAs } = setUp();
+    void room.joined(SARA, NOW);
+    void room.joined(OMAR, NOW);
+    await finish(1);
+    await finish(2);
+    await finish(0);
     await room.search('who owns billing?');
     expect(searchedAs).toEqual([everyone]);
   });

@@ -99,8 +99,8 @@ export interface HandlerDeps {
   followUps: FollowUpModels;
   /** Writes what each person gets after a meeting. */
   recapWriter: RecapWriter;
-  /** What people had noted in meetings. */
-  operations: Pick<AgentOperations, 'appliedIn'>;
+  /** What people had noted in meetings, and who they said was there. */
+  operations: Pick<AgentOperations, 'aboutMeeting' | 'appliedIn' | 'get' | 'propose'>;
   /** Work one job hands to others. */
   jobs: JobQueue;
   /** Members' calendars for briefings. Null when Google isn't set up. */

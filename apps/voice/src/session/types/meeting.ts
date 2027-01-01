@@ -10,6 +10,7 @@ import type {
 } from '@eara/core';
 import type { MemoryReader } from '@eara/memory';
 import type { MeetingLog } from '../../common/types/log.ts';
+import type { WhoIsThere } from '../../confirm.ts';
 
 export interface MeetingDeps {
   session: MeetingSession;
@@ -19,6 +20,8 @@ export interface MeetingDeps {
   voiceAnswerer: VoiceAnswerer;
   /** Takes on what is more than a quick answer, in the background. */
   askAgent(question: Question): Promise<AgentReply>;
+  /** Asks whoever brought Eara if these people are who they say. True only on a yes. */
+  askWhoIsThere(call: WhoIsThere, signal: AbortSignal): Promise<boolean>;
   transcriber: LiveTranscriber;
   speaker: Speaker;
   sendChat(botId: string, message: string): Promise<void>;

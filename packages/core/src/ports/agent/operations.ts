@@ -53,6 +53,8 @@ export interface AgentOperations {
    * starts with `refPrefix`.
    */
   appliedIn(scope: Scope, refPrefix: string, tools: readonly string[]): Promise<AgentOperation[]>;
+  /** What the asker was asked about that meeting with this tool, oldest first, answered or not. */
+  aboutMeeting(scope: Scope, tool: string, botId: string): Promise<AgentOperation[]>;
   /**
    * This same change, when this run already made it, or tried and nobody knows if it went
    * through. Null when it did neither.

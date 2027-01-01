@@ -1,4 +1,5 @@
-import type { AgentOperation } from '@eara/core';
+import type { AgentOperation, Scope } from '@eara/core';
+import { confirmPeopleTool } from '../../tools/meeting/confirm.ts';
 import type { Tool, ToolContext, ToolOutcome } from '../../tools/types/tool.ts';
 import type { Wording } from '../../wording/wording.ts';
 import { mayBeDecision, readDecision } from '../intent/read.ts';
@@ -61,6 +62,7 @@ export async function settleLate(
   const since = new Date(now.getTime() - LATE_FOR_MS);
   const operation = await deps.operations.latestIn(ctx.scope, channelRef, since);
   if (operation === null || !stillAnswerable(operation, now)) return null;
+  if (await movedOn(deps, ctx.scope, channelRef, operation)) return null;
 
   // Checked last, so other chat messages never cost a model call.
   const decision = await readDecision(deps.replies, message);
@@ -75,6 +77,27 @@ function stillAnswerable({ status, decidedAt, expiresAt }: AgentOperation, now: 
   if (decidedAt !== null && since(decidedAt) <= RETRY_WINDOW_MS) return true;
   const undecided = status === 'proposed' || status === 'expired';
   return undecided && since(expiresAt) <= TOLD_EXPIRED_FOR_MS;
+}
+
+/** More turns than anyone has with Eara while a call lasts. */
+const TURNS_SINCE = 50;
+
+/**
+ * True when Eara asked who is in a call, and they have talked about something else here since. A yes
+ * may then be meant for that, and a wrong one would open memory to a stranger.
+ */
+async function movedOn(
+  { log }: SettleDeps,
+  scope: Scope,
+  channelRef: string,
+  { tool, status, description, expiresAt }: AgentOperation,
+): Promise<boolean> {
+  if (tool !== confirmPeopleTool.name || status !== 'proposed') return false;
+  const since = new Date(expiresAt.getTime() - LATE_FOR_MS);
+  const turns = await log.recentTurns(scope, { since, limit: TURNS_SINCE });
+  const here = turns.filter((turn) => turn.channelRef === channelRef);
+  const question = here.find(({ answer }) => answer === description);
+  return question === undefined || here.some((turn) => turn !== question && turn.at >= question.at);
 }
 
 /** Applies the yes or no, and completes the run if it is still paused. */

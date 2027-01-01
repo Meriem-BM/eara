@@ -1,7 +1,8 @@
 import type { AgentReply, AgentRequest } from '@eara/core';
 import { createDeadline } from '@eara/runtime';
 import { LIMITS } from '../../constants/limits.ts';
-import type { ToolContext } from '../../tools/types/tool.ts';
+import { confirmPeopleTool } from '../../tools/meeting/confirm.ts';
+import type { Tool, ToolContext } from '../../tools/types/tool.ts';
 import { settleLate, settlePaused } from '../actions/settle.ts';
 import type { AgentDeps } from '../deps.ts';
 import { mayBeDecision } from '../intent/read.ts';
@@ -63,7 +64,8 @@ async function settle(
   paused: Paused | null,
 ): Promise<{ runId: string; settled: Settled } | null> {
   const { channelRef, question } = request;
-  const tools = toolsetOf(deps, request).byName;
+  const tools = new Map<string, Tool>(toolsetOf(deps, request).byName);
+  tools.set(confirmPeopleTool.name, confirmPeopleTool);
   if (paused !== null) {
     const run = { runId: paused.id, unsaved: paused.state === null };
     const settled = await settlePaused(deps, ctx, tools, run, question);

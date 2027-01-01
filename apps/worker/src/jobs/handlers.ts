@@ -2,6 +2,7 @@ import type { Answering } from '@eara/agent';
 import type { HandlerDeps, JobHandlers } from '../common/types/jobs.ts';
 import { createMeetingEmails } from '../meetings/emails.ts';
 import { briefingHandler } from './handlers/briefing.ts';
+import { confirmPeopleHandler } from './handlers/confirm.ts';
 import { discordMessageHandler } from './handlers/discord.ts';
 import { assistantEmailHandler } from './handlers/email.ts';
 import { exportHandler } from './handlers/export.ts';
@@ -28,6 +29,7 @@ export function createHandlers(deps: HandlerDeps): JobHandlers {
   const handlers: JobHandlers = {
     share_company_knowledge: shareKnowledgeHandler(write),
     teammate_message: teammateMessageHandler(deps.team, personal),
+    confirm_people: confirmPeopleHandler({ ...deps, tell }),
     meeting_notes: meetingNotesHandler(deps),
     follow_up: followUpHandler({ ...deps, personal }),
     personal_notes: personalNotesHandler({

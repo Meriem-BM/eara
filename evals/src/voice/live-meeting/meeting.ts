@@ -10,6 +10,8 @@ import { durationMs, louder, noise } from './sound.ts';
 // platform would report goes to the server, as late as it does in a real call.
 
 const ANSWER_WITHIN_MS = 12_000;
+/** The transcriber connects, and whoever brought Eara is asked who is there and says yes. */
+const READY_AFTER_MS = 10_000;
 /** Eara may say "one sec" and then answer: this much quiet and it is done. */
 const DONE_AFTER_MS = 2_500;
 const QUIET_FOR_MS = 6_000;
@@ -24,8 +26,7 @@ export async function holdMeeting(options: MeetingOptions): Promise<StepResult[]
   const room = createRoomSound(page, one.noise);
   const results: StepResult[] = [];
 
-  // Joining looks everyone up, and the transcriber connects.
-  await sleep(2_000);
+  await sleep(READY_AFTER_MS);
   for (const [index, step] of one.steps.entries()) {
     const clip = clips[index] ?? new Float32Array(0);
     await momentFor(step, page);

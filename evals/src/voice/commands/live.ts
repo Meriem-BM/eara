@@ -28,6 +28,8 @@ import type { StepResult } from '../types/live.ts';
 
 /** More at once would slow each other down, and the times would be wrong. */
 const AT_ONCE = 8;
+/** How often the calls that asked who is there get their yes. */
+const CONFIRM_EVERY_MS = 500;
 
 const { values } = parseArgs({
   options: {
@@ -74,6 +76,10 @@ await withWiring(async (wiring) => {
     return holdMeeting({ one, origin: server.origin, session, voices, fullNameOf });
   };
 
+  const confirming = setInterval(() => {
+    wiring.confirmRooms(workspace.id).catch((error: unknown) => console.error(error));
+  }, CONFIRM_EVERY_MS);
+
   const held: { id: string; steps: StepResult[] }[] = [];
   try {
     const waiting = [...runs];
@@ -87,6 +93,7 @@ await withWiring(async (wiring) => {
     };
     await Promise.all(Array.from({ length: AT_ONCE }, holdNext));
   } finally {
+    clearInterval(confirming);
     server.stop();
   }
 

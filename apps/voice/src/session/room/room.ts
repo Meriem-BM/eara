@@ -3,17 +3,22 @@ import type { ChatLine, MeetingRecord, Scope } from '@eara/core';
 import { type MemoryReader, planFromWords } from '@eara/memory';
 import { ROOM } from '../../common/constants/limits.ts';
 import type { MeetingLog } from '../../common/types/log.ts';
-import type { Found, Participant } from '../types/room.ts';
+import type { ConfirmPeople, Found, Participant } from '../types/room.ts';
+import { createConfirmation } from './confirmation.ts';
 import { keytermsFor } from './keyterms.ts';
-import { createParticipants, roomScope } from './participants.ts';
+import { createParticipants, peopleHere, roomScope } from './participants.ts';
 import { createTopic } from './topic.ts';
 
 // Who is listening, and what Eara may say to all of them. When someone comes, everything kept for
-// the room is dropped at once, before we know who they are. All of it lives in this process only.
+// the room is dropped at once, before we know who they are. Memory opens once whoever brought Eara
+// confirms them, because names are only typed. All of it lives in this process only.
 
 interface RoomDeps {
   session: MeetingSession;
   reader: MemoryReader;
+  confirm: ConfirmPeople;
+  /** Everyone here was confirmed: memory opens once this resolves. */
+  onConfirmed(ready: Promise<void>): void;
   onNamesChanged(keyterms: string[]): void;
   log: MeetingLog;
 }
@@ -23,6 +28,11 @@ export function createRoom(deps: RoomDeps) {
   const joinerScope: Scope = { workspaceId: session.workspaceId, personId: session.joinerId };
   const participants = createParticipants();
   const topic = createTopic();
+  const confirmation = createConfirmation({
+    confirm: deps.confirm,
+    onConfirmed: () => deps.onConfirmed(reload()),
+    onFailed: () => deps.log('could not ask who is here'),
+  });
 
   /** We weren't listening from the start, so there may be people we never heard of. */
   let joinedMidway = false;
@@ -31,7 +41,8 @@ export function createRoom(deps: RoomDeps) {
   const unannounced = new Set<string>();
 
   let scope: Scope | null = null;
-  let guestIsHere = false;
+  /** Why memory is off, when we know who they say they are. */
+  let closedFor: 'guest' | 'unconfirmed' | null = null;
   /** Which member each participant is. Empty while we can't tell. */
   let members = new Map<string, string>();
   /** Counts who came in: something said to the room before is not for them. */
@@ -64,7 +75,7 @@ export function createRoom(deps: RoomDeps) {
     since = at.getTime();
     scope = null;
     members = new Map();
-    guestIsHere = false;
+    closedFor = null;
     records = [];
     lines = [];
     topic.forget();
@@ -88,9 +99,14 @@ export function createRoom(deps: RoomDeps) {
     const present = participants.list();
     const matched = await deps.reader.matchParticipants(joinerScope, present);
     if (load !== loads) return;
-    scope = roomScope(session.workspaceId, session.joinerId, matched);
-    guestIsHere = scope === null;
-    if (scope === null) return;
+    const everyone = roomScope(session.workspaceId, session.joinerId, matched);
+    scope = null;
+    closedFor = everyone === null ? 'guest' : 'unconfirmed';
+    if (everyone === null) return;
+    const people = peopleHere(present, matched, session.joinerId);
+    if (!confirmation.check(people, matched.includes(session.joinerId))) return;
+    scope = everyone;
+    closedFor = null;
     members = new Map(present.flatMap(({ id }, at) => (matched[at] ? [[id, matched[at]]] : [])));
 
     const context = await deps.reader.meetingContext(scope, {
@@ -107,6 +123,7 @@ export function createRoom(deps: RoomDeps) {
     /** Recall never announces Eara, so anyone who joins under that name is a person. */
     joined: (participant: Participant, at: Date): Promise<void> => {
       unannounced.delete(participant.id);
+      confirmation.forget(participant.id);
       participants.add(participant);
       startFresh(at);
       return reload();
@@ -115,6 +132,7 @@ export function createRoom(deps: RoomDeps) {
     left: (participantId: string): Promise<void> => {
       const wasUnannounced = unannounced.delete(participantId);
       const wasHere = participants.remove(participantId);
+      confirmation.forget(participantId);
       return wasHere || wasUnannounced ? reload() : Promise.resolve();
     },
 
@@ -179,9 +197,8 @@ export function createRoom(deps: RoomDeps) {
       if (scope === null && loading !== null) await loading.catch(() => {});
       const listeners = scope;
       if (listeners === null) {
-        const reason = doubt() ?? (guestIsHere ? 'someone we do not know' : 'room not known yet');
-        deps.log('memory off', { reason });
-        return { text: '', source: null, memoryOff: guestIsHere ? 'guest' : 'unsure' };
+        deps.log('memory off', { reason: doubt() ?? closedFor ?? 'room not known yet' });
+        return { text: '', source: null, memoryOff: closedFor ?? 'unsure' };
       }
       const plan = planFromWords(topic.inFull(question), [...participants.names()]);
       const findings = await deps.reader.find(listeners, plan);
@@ -190,5 +207,7 @@ export function createRoom(deps: RoomDeps) {
         source: findings.source,
       };
     },
+
+    close: confirmation.close,
   };
 }

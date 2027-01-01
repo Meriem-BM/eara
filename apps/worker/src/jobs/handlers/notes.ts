@@ -1,14 +1,14 @@
 import { type Answering, answerQuestion, type MeetingNote, notesIn } from '@eara/agent';
 import { formatAnswer } from '@eara/channels';
 import { logInfo } from '@eara/config';
-import type { AgentOperations, ChatRef, Clock, JobPayload, JobQueue, TeamStore } from '@eara/core';
+import type { AgentOperations, Clock, JobPayload, JobQueue, TeamStore } from '@eara/core';
 import { z } from 'zod';
 import { NotYetError } from '../../common/errors/not-yet.ts';
 import type { JobHandler } from '../../common/types/jobs.ts';
 import { MINUTE_MS } from '../../common/utils/time.ts';
 import { orLimitReached } from '../limits.ts';
 import { type Personal, type PersonalMessage, unreachable } from '../personal.ts';
-import type { Tell } from '../tell.ts';
+import { conversationRef, type Tell } from '../tell.ts';
 
 // What people asked Eara to note in a meeting, once it is over. Each person hears only of their
 // own notes, privately.
@@ -146,10 +146,6 @@ const keyOf = (jobId: string) => `notes:${jobId}`;
 
 /** Every conversation of that meeting starts with its bot's id. */
 const refsOf = (botId: string) => `${botId}:`;
-
-/** The chat as its channel names it to the agent, so a yes there finds this run. */
-const conversationRef = ({ channel, ref }: ChatRef) =>
-  channel === 'discord' ? `discord:${ref}` : ref;
 
 const toDo = (title: string, notes: readonly MeetingNote[]) =>
   [`In ${title}, I asked you to do this after the meeting:`, ...notes.map(bullet)].join('\n');

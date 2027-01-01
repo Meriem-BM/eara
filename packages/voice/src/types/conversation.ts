@@ -41,6 +41,8 @@ export interface Conversation {
    * `ready` resolves.
    */
   left(speakerId: string, ready?: Promise<void>): void;
+  /** The same people may hear more than before, once `ready` resolves. */
+  mayHearMore(ready: Promise<void>): void;
   close(): void;
 }
 
